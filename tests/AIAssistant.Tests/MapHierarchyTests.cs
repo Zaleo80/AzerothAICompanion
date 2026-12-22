@@ -163,7 +163,12 @@ public sealed class MapHierarchyTests
                 Right(); Assert.Equal(1426, canvas.Tag); Assert.NotNull(canvas.Player);
                 void Neighbor(int id, int x)
                 {
-                    var point = new Point(x, canvas.Height / 2);
+                    // A POI can cover the edge midpoint at smaller viewport sizes and takes click priority.
+                    var point = Enumerable.Range(0, canvas.Height)
+                        .OrderBy(y => Math.Abs(y - canvas.Height / 2))
+                        .Select(y => new Point(x, y))
+                        .First(p => canvas.HitTest(p) is null && canvas.HitTestTravel(p) is null
+                            && canvas.HitTestMap(p)?.MapId == id);
                     Mouse("OnMouseMove", MouseButtons.None, point);
                     Assert.Equal(Cursors.Hand, canvas.Cursor);
                     Assert.DoesNotContain(canvas.MapTargets, t => t.MapId == id);

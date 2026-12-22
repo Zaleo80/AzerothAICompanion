@@ -39,9 +39,13 @@ public sealed class MapViewSettingsTests
             using (var form = new MapForm(() => states, directory, "Player-one", companion: view) { Opacity = 0, ShowInTaskbar = false })
             {
                 form.Show(); Application.DoEvents();
-                form.Bounds = new(screen.WorkingArea.Left + 10, screen.WorkingArea.Top + 15,
-                    Math.Min(1320, screen.WorkingArea.Width - 20), Math.Min(820, screen.WorkingArea.Height - 30));
+                // WinForms can enlarge the requested size to the minimum on small desktops.
+                var area = screen.WorkingArea;
+                form.Size = new(Math.Min(1320, area.Width - 20), Math.Min(820, area.Height - 30));
+                form.Location = new(area.Left + Math.Min(10, area.Width - form.Width),
+                    area.Top + Math.Min(15, area.Height - form.Height));
                 firstBounds = form.Bounds;
+                Assert.True(area.Contains(firstBounds));
                 var map = form.Canvas.Parent!;
                 var advice = view.Controls.OfType<AdvicePanels>().Single();
                 Assert.True(advice.Right < map.Left);
