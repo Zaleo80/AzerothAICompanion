@@ -73,12 +73,14 @@ public sealed class ComponentUpdateTests
             ((Button)about.Controls.Find("OpenComponentUpdates",true).Single()).PerformClick();Assert.True(about.UpdatesRequested);
             var state=ContextMerger.Apply(null,ContextTests.Update());state.Sections["client"].Data!["build"]="71309";
             var calls=0;var busy=false;var pending=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var uiThread=Environment.CurrentManagedThreadId;
             CancellationToken observedToken=default;
             async Task Act(PublicResourceComponent component,bool fetch,IProgress<string> progress,CancellationToken token)
             {
                 calls++;Assert.Equal(PublicResourceComponent.TerrainTransport,component);observedToken=token;
                 if(calls==1){Assert.False(fetch);progress.Report("Checking fixture source");await pending.Task.WaitAsync(token);}
                 else Assert.True(fetch);
+                Assert.Equal(uiThread,Environment.CurrentManagedThreadId);
                 var info=PublicComponentUpdates.Describe(component,state);
                 new PublicComponentChecks(directory).Save(new(component,SqliteKnowledgeStore.ClientKey(state)!,info.InstalledRevision,
                     "fixture-source",1000,fetch?PublicComponentState.Current:PublicComponentState.UpdateAvailable,"fixture result"));
@@ -239,7 +241,24 @@ public sealed class ComponentUpdateTests
     private static void RunDesktop(Action<string> test)
     {
         var directory=Path.Combine(Path.GetTempPath(),"component-update-ui-"+Guid.NewGuid().ToString("N"));Exception? failure=null;
-        var thread=new Thread(()=>{try{test(directory);}catch(Exception error){failure=error;}});
+        var thread=new Thread(()=>
+        {
+            try
+            {
+                // Keep a WinForms message loop active between DoEvents calls so awaited
+                // button handlers resume on the thread that owns the controls.
+                using var context=new WindowsFormsSynchronizationContext();
+                SynchronizationContext.SetSynchronizationContext(context);
+                context.Post(_=>
+                {
+                    try{test(directory);}
+                    catch(Exception error){failure=error;}
+                    finally{Application.ExitThread();}
+                },null);
+                Application.Run();
+            }
+            catch(Exception error){failure=error;}
+        });
         thread.SetApartmentState(ApartmentState.STA);thread.Start();Assert.True(thread.Join(TimeSpan.FromSeconds(20)));
         try{Assert.Null(failure);}finally{if(Directory.Exists(directory))Directory.Delete(directory,true);}
     }
