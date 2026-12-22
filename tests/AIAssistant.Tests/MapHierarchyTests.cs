@@ -218,8 +218,11 @@ public sealed class MapHierarchyTests
                 button.PerformClick();
                 Assert.False(button.Visible);
                 Assert.Equal(1455, canvas.Tag); Assert.Equal(new MapPoint(.2, .3), canvas.Player);
-                var mapCenter = canvas.View.Project(new(.5, .5), canvas.Width, canvas.Height);
-                Assert.Equal(canvas.Width / 2d, mapCenter.X, 8); Assert.Equal(canvas.Height / 2d, mapCenter.Y, 8);
+                // Reset fits the artwork, then pans only as needed to keep the player in view.
+                var expected = new MapViewport();
+                expected.KeepPlayerVisible(new(.2, .3), canvas.Width, canvas.Height);
+                Assert.Equal(expected.Rectangle(canvas.Width, canvas.Height),
+                    canvas.View.Rectangle(canvas.Width, canvas.Height));
                 Assert.True(new SqliteMapPreferencesStore(directory).Read(state.CharacterId)!.FollowPlayer);
                 if (Environment.GetEnvironmentVariable("AIASSISTANT_UI_PREVIEW") is { } preview)
                 {
