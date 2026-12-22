@@ -1,0 +1,642 @@
+{
+  "clientKey": "Forever/1.60.1/71139",
+  "observedAt": 1796064900,
+  "sources": [
+    {
+      "url": "https://wago.tools/db2/UiMap/csv?build=1.60.1.71139",
+      "sha256": "1f4aac70eaac015b1d2d0ea0faf6e3d7fb2cf7afdf45e5bb6772d9b80a72346b"
+    },
+    {
+      "url": "https://wago.tools/db2/UiMapAssignment/csv?build=1.60.1.71139",
+      "sha256": "79267e8be8034e47daab14350411b3acc0b1f64e86efc9d821a217497254ca0a"
+    }
+  ],
+  "maps": [
+    {
+      "mapId": 947,
+      "parentMapId": null,
+      "name": "Azeroth",
+      "bounds": null,
+      "kind": "World"
+    },
+    {
+      "mapId": 1411,
+      "parentMapId": 1414,
+      "name": "Durotar",
+      "bounds": {
+        "left": 0.5170977568774638,
+        "top": 0.44802826582615213,
+        "width": 0.143682794971294,
+        "height": 0.14368283998282222
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1412,
+      "parentMapId": 1414,
+      "name": "Mulgore",
+      "bounds": {
+        "left": 0.39639966620497313,
+        "top": 0.5108683039807599,
+        "width": 0.16723365965018822,
+        "height": 0.16720533801512327
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1413,
+      "parentMapId": 1414,
+      "name": "The Barrens",
+      "bounds": {
+        "left": 0.3924934093633627,
+        "top": 0.45601064776019806,
+        "width": 0.27536372761769307,
+        "height": 0.27539211452815127
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1414,
+      "parentMapId": 947,
+      "name": "Kalimdor",
+      "bounds": {
+        "left": -0.18589326491949285,
+        "top": 0.06767681692474252,
+        "width": 0.8199845631633045,
+        "height": 0.8200667764285748
+      },
+      "kind": "Continent"
+    },
+    {
+      "mapId": 1415,
+      "parentMapId": 947,
+      "name": "Eastern Kingdoms",
+      "bounds": {
+        "left": 0.3714831056511142,
+        "top": 0.08150108209052712,
+        "width": 0.7876719991572801,
+        "height": 0.787598892539473
+      },
+      "kind": "Continent"
+    },
+    {
+      "mapId": 1416,
+      "parentMapId": 1415,
+      "name": "Alterac Mountains",
+      "bounds": {
+        "left": 0.43229289055216946,
+        "top": 0.2542592481580718,
+        "width": 0.07954567791079936,
+        "height": 0.07954567976298277
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1417,
+      "parentMapId": 1415,
+      "name": "Arathi Highlands",
+      "bounds": {
+        "left": 0.4791680214660141,
+        "top": 0.3238617181132403,
+        "width": 0.10227301321819793,
+        "height": 0.10227301414429174
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1418,
+      "parentMapId": 1415,
+      "name": "Badlands",
+      "bounds": {
+        "left": 0.5136141382014061,
+        "top": 0.5691571446177536,
+        "width": 0.0706678136129758,
+        "height": 0.07066782103894687
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1419,
+      "parentMapId": 1415,
+      "name": "Blasted Lands",
+      "bounds": {
+        "left": 0.48982146070415233,
+        "top": 0.7684652245419364,
+        "width": 0.09517072039277208,
+        "height": 0.09517075226411098
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1420,
+      "parentMapId": 1415,
+      "name": "Tirisfal Glades",
+      "bounds": {
+        "left": 0.36837225685730607,
+        "top": 0.15464960099436253,
+        "width": 0.12837393935163532,
+        "height": 0.12837393590712115
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1421,
+      "parentMapId": 1415,
+      "name": "Silverpine Forest",
+      "bounds": {
+        "left": 0.356535106772152,
+        "top": 0.24715695701734341,
+        "width": 0.11931851253130282,
+        "height": 0.11931851509283442
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1422,
+      "parentMapId": 1415,
+      "name": "Western Plaguelands",
+      "bounds": {
+        "left": 0.4427095864071326,
+        "top": 0.1747135748974345,
+        "width": 0.1221594339963668,
+        "height": 0.12215943180921623
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1423,
+      "parentMapId": 1415,
+      "name": "Eastern Plaguelands",
+      "bounds": {
+        "left": 0.5186449335766387,
+        "top": 0.16086408298429788,
+        "width": 0.12221864086640422,
+        "height": 0.12215945131624834
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1424,
+      "parentMapId": 1415,
+      "name": "Hillsbrad Foothills",
+      "bounds": {
+        "left": 0.4242436259280064,
+        "top": 0.301134381130993,
+        "width": 0.09090934469752004,
+        "height": 0.09090934532805095
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1425,
+      "parentMapId": 1415,
+      "name": "The Hinterlands",
+      "bounds": {
+        "left": 0.49929118562735636,
+        "top": 0.25567970846696547,
+        "width": 0.10937530951154034,
+        "height": 0.10937530853619282
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1426,
+      "parentMapId": 1415,
+      "name": "Dun Morogh",
+      "bounds": {
+        "left": 0.4033510490225227,
+        "top": 0.4833969685596801,
+        "width": 0.1399151617250316,
+        "height": 0.13991516616337757
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1427,
+      "parentMapId": 1415,
+      "name": "Searing Gorge",
+      "bounds": {
+        "left": 0.4637205354376946,
+        "top": 0.5781238032437092,
+        "width": 0.0633879591320185,
+        "height": 0.06338794309906748
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1428,
+      "parentMapId": 1415,
+      "name": "Burning Steppes",
+      "bounds": {
+        "left": 0.46212251955197403,
+        "top": 0.6178078438735153,
+        "width": 0.08321519558160739,
+        "height": 0.08318561223057919
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1429,
+      "parentMapId": 1415,
+      "name": "Elwynn Forest",
+      "bounds": {
+        "left": 0.4109268268803351,
+        "top": 0.6565153469763795,
+        "width": 0.09860349641437072,
+        "height": 0.0986330784255226
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1430,
+      "parentMapId": 1415,
+      "name": "Deadwind Pass",
+      "bounds": {
+        "left": 0.478221049667277,
+        "top": 0.7386355944682593,
+        "width": 0.07102292652028802,
+        "height": 0.07102294261849484
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1431,
+      "parentMapId": 1415,
+      "name": "Duskwood",
+      "bounds": {
+        "left": 0.4308724319870845,
+        "top": 0.7322435308810428,
+        "width": 0.07670476078062954,
+        "height": 0.07670476304659835
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1432,
+      "parentMapId": 1415,
+      "name": "Loch Modan",
+      "bounds": {
+        "left": 0.5111875226420266,
+        "top": 0.5094091196811316,
+        "width": 0.07836195839399152,
+        "height": 0.07839154373267021
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1433,
+      "parentMapId": 1415,
+      "name": "Redridge Mountains",
+      "bounds": {
+        "left": 0.5023096600781618,
+        "top": 0.6835928524327819,
+        "width": 0.06167159452965876,
+        "height": 0.06170114160549467
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1434,
+      "parentMapId": 1415,
+      "name": "Stranglethorn Vale",
+      "bounds": {
+        "left": 0.39145470853993636,
+        "top": 0.7941222852950677,
+        "width": 0.18128601743313044,
+        "height": 0.1812859978830038
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1435,
+      "parentMapId": 1415,
+      "name": "Swamp of Sorrows",
+      "bounds": {
+        "left": 0.5176979565760254,
+        "top": 0.7281597263497647,
+        "width": 0.06516353667327157,
+        "height": 0.06516355099690097
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1436,
+      "parentMapId": 1415,
+      "name": "Westfall",
+      "bounds": {
+        "left": 0.3688457453576127,
+        "top": 0.7187492021624727,
+        "width": 0.09943209435406969,
+        "height": 0.09943208637390344
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1437,
+      "parentMapId": 1415,
+      "name": "Wetlands",
+      "bounds": {
+        "left": 0.46561447990214816,
+        "top": 0.4097106765169054,
+        "width": 0.11748376106521968,
+        "height": 0.1174541684151037
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1438,
+      "parentMapId": 1414,
+      "name": "Teldrassil",
+      "bounds": {
+        "left": 0.36011099406454,
+        "top": 0.039483246495092716,
+        "width": 0.13836121513235833,
+        "height": 0.13833295179519084
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1439,
+      "parentMapId": 1414,
+      "name": "Darkshore",
+      "bounds": {
+        "left": 0.3838316799885883,
+        "top": 0.18206215851390742,
+        "width": 0.17799004012577763,
+        "height": 0.17799008972097083
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1440,
+      "parentMapId": 1414,
+      "name": "Ashenvale",
+      "bounds": {
+        "left": 0.4175727946172868,
+        "top": 0.3312647278797096,
+        "width": 0.15670369755002989,
+        "height": 0.15667543766524095
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1441,
+      "parentMapId": 1414,
+      "name": "Thousand Needles",
+      "bounds": {
+        "left": 0.4755441036869511,
+        "top": 0.6834235550621074,
+        "width": 0.11956582464519949,
+        "height": 0.11956585298533562
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1442,
+      "parentMapId": 1414,
+      "name": "Stonetalon Mountains",
+      "bounds": {
+        "left": 0.3755662366744316,
+        "top": 0.40285139354167765,
+        "width": 0.13269995299737986,
+        "height": 0.1327282943509578
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1443,
+      "parentMapId": 1414,
+      "name": "Desolace",
+      "bounds": {
+        "left": 0.34873186603000833,
+        "top": 0.5033104926929075,
+        "width": 0.12217000416580354,
+        "height": 0.1221983492196066
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1444,
+      "parentMapId": 1414,
+      "name": "Feralas",
+      "bounds": {
+        "left": 0.31589654763741654,
+        "top": 0.6182058098326988,
+        "width": 0.18885966130196513,
+        "height": 0.1888597072915823
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1445,
+      "parentMapId": 1414,
+      "name": "Dustwallow Marsh",
+      "bounds": {
+        "left": 0.49026338125732316,
+        "top": 0.6046187828937192,
+        "width": 0.14266377959603338,
+        "height": 0.1426638077378941
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1446,
+      "parentMapId": 1414,
+      "name": "Tanaris",
+      "bounds": {
+        "left": 0.4697130049650232,
+        "top": 0.7612093099127274,
+        "width": 0.18750095243529807,
+        "height": 0.18750101753454973
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1447,
+      "parentMapId": 1414,
+      "name": "Azshara",
+      "bounds": {
+        "left": 0.5528203150778357,
+        "top": 0.30400574842835526,
+        "width": 0.13779507797228352,
+        "height": 0.1378234331848634
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1448,
+      "parentMapId": 1414,
+      "name": "Felwood",
+      "bounds": {
+        "left": 0.41915794549405005,
+        "top": 0.23097546743596384,
+        "width": 0.15625079445626067,
+        "height": 0.15625084462831093
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1449,
+      "parentMapId": 1414,
+      "name": "Un'Goro Crater",
+      "bounds": {
+        "left": 0.4492758536168797,
+        "top": 0.7649457365988681,
+        "width": 0.10054399090401511,
+        "height": 0.10054401726104811
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1450,
+      "parentMapId": 1414,
+      "name": "Moonglade",
+      "bounds": {
+        "left": 0.5013028419229613,
+        "top": 0.17560833241083143,
+        "width": 0.06272676999281779,
+        "height": 0.06275508272690136
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1451,
+      "parentMapId": 1414,
+      "name": "Silithus",
+      "bounds": {
+        "left": 0.3948145219624995,
+        "top": 0.7646060940139275,
+        "width": 0.09465630210074005,
+        "height": 0.09468459056021516
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1452,
+      "parentMapId": 1414,
+      "name": "Winterspring",
+      "bounds": {
+        "left": 0.47237379778699184,
+        "top": 0.17390994036023133,
+        "width": 0.19293577173089504,
+        "height": 0.1929358263198533
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 1453,
+      "parentMapId": 1429,
+      "name": "Stormwind City",
+      "bounds": {
+        "left": -0.05402259467901059,
+        "top": 0.024301167909142652,
+        "width": 0.500601416850353,
+        "height": 0.50045292816901
+      },
+      "kind": "City"
+    },
+    {
+      "mapId": 1454,
+      "parentMapId": 1411,
+      "name": "Orgrimmar",
+      "bounds": {
+        "left": 0.3249364189663089,
+        "top": -0.13206920891751148,
+        "width": 0.26526800743856943,
+        "height": 0.2653664279063431
+      },
+      "kind": "City"
+    },
+    {
+      "mapId": 1455,
+      "parentMapId": 1426,
+      "name": "Ironforge",
+      "bounds": {
+        "left": 0.5107969027996595,
+        "top": 0.2108095358802424,
+        "width": 0.16053301527468689,
+        "height": 0.16069172749176555
+      },
+      "kind": "City"
+    },
+    {
+      "mapId": 1456,
+      "parentMapId": 1412,
+      "name": "Thunder Bluff",
+      "bounds": {
+        "left": 0.31888968380322885,
+        "top": 0.27221931352980916,
+        "width": 0.16960052274984483,
+        "height": 0.1696293023121781
+      },
+      "kind": "City"
+    },
+    {
+      "mapId": 1457,
+      "parentMapId": 1438,
+      "name": "Darnassus",
+      "bounds": {
+        "left": 0.17208913001511106,
+        "top": 0.4693726979742173,
+        "width": 0.2078559644747497,
+        "height": 0.20794975828729279
+      },
+      "kind": "City"
+    },
+    {
+      "mapId": 1458,
+      "parentMapId": 1420,
+      "name": "Undercity",
+      "bounds": {
+        "left": 0.47803943200097077,
+        "top": 0.6504745435567892,
+        "width": 0.2123098326825571,
+        "height": 0.21248271033471877
+      },
+      "kind": "City"
+    },
+    {
+      "mapId": 2482,
+      "parentMapId": 1414,
+      "name": "Mount Hyjal",
+      "bounds": {
+        "left": 0.48884804996713904,
+        "top": 0.26477321846666346,
+        "width": 0.0943732567407175,
+        "height": 0.09434492807239614
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 2521,
+      "parentMapId": 947,
+      "name": "Zephras Isle",
+      "bounds": null,
+      "kind": "Region"
+    },
+    {
+      "mapId": 2548,
+      "parentMapId": 1415,
+      "name": "Riverglades",
+      "bounds": {
+        "left": 0.5082874047106734,
+        "top": 0.5937488198246847,
+        "width": 0.13778448081323924,
+        "height": 0.1377845095122211
+      },
+      "kind": "Region"
+    },
+    {
+      "mapId": 2652,
+      "parentMapId": 1414,
+      "name": "Shen'dralas",
+      "bounds": {
+        "left": 0.4087412240944897,
+        "top": 0.5991839741084155,
+        "width": 0.05570680852796084,
+        "height": 0.05570679751295138
+      },
+      "kind": "Region"
+    }
+  ]
+}

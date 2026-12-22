@@ -1,0 +1,2057 @@
+{
+  "reviewedAt": 1796047218,
+  "flights": [
+    {
+      "connections": [
+        {
+          "costCopper": 630,
+          "to": "flight:19"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:12"
+        },
+        {
+          "costCopper": 50,
+          "to": "flight:6"
+        },
+        {
+          "costCopper": 210,
+          "to": "flight:5"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:71"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:45"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:4"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/2/",
+      "faction": "Alliance",
+      "x": 0.716,
+      "mapId": 1453,
+      "id": "flight:2",
+      "name": "Stormwind",
+      "y": 0.723,
+      "flightMaster": "Dungar Longdrink",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 630,
+          "to": "flight:19"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:12"
+        },
+        {
+          "costCopper": 210,
+          "to": "flight:5"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:2"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/4/",
+      "faction": "Alliance",
+      "x": 0.5660000000000001,
+      "mapId": 1436,
+      "id": "flight:4",
+      "name": "Sentinel Hill",
+      "y": 0.527,
+      "flightMaster": "Thor",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 330,
+          "to": "flight:12"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:3276"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:71"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:4"
+        },
+        {
+          "costCopper": 210,
+          "to": "flight:2"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/5/",
+      "faction": "Alliance",
+      "x": 0.253,
+      "mapId": 1433,
+      "id": "flight:5",
+      "name": "Lakeshire",
+      "y": 0.59,
+      "flightMaster": "Ariena Stormfeather",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 730,
+          "to": "flight:43"
+        },
+        {
+          "costCopper": 1020,
+          "to": "flight:66"
+        },
+        {
+          "costCopper": 1020,
+          "to": "flight:67"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:7"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:16"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:14"
+        },
+        {
+          "costCopper": 50,
+          "to": "flight:2"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:8"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:74"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/6/",
+      "faction": "Alliance",
+      "x": 0.5589999999999999,
+      "mapId": 1455,
+      "id": "flight:6",
+      "name": "Ironforge",
+      "y": 0.479,
+      "flightMaster": "Gryth Thurden",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 330,
+          "to": "flight:6"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:16"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:14"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:8"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/7/",
+      "faction": "Alliance",
+      "x": 0.095,
+      "mapId": 1437,
+      "id": "flight:7",
+      "name": "Menethil Harbor",
+      "y": 0.597,
+      "flightMaster": "Shellei Brondir",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 630,
+          "to": "flight:3276"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:6"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:7"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:16"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/8/",
+      "faction": "Alliance",
+      "x": 0.33899999999999997,
+      "mapId": 1432,
+      "id": "flight:8",
+      "name": "Thelsamar",
+      "y": 0.508,
+      "flightMaster": "Thorgrum Borrelson",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 330,
+          "to": "flight:13"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:11"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/10/",
+      "faction": "Horde",
+      "x": 0.456,
+      "mapId": 1421,
+      "id": "flight:10",
+      "name": "The Sepulcher",
+      "y": 0.424,
+      "flightMaster": "Karos Razok",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 530,
+          "to": "flight:17"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:21"
+        },
+        {
+          "costCopper": 1020,
+          "to": "flight:68"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:76"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:13"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:10"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/11/",
+      "faction": "Horde",
+      "x": 0.631,
+      "mapId": 1458,
+      "id": "flight:11",
+      "name": "Undercity",
+      "y": 0.483,
+      "flightMaster": "Michael Garrett",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 630,
+          "to": "flight:19"
+        },
+        {
+          "costCopper": 210,
+          "to": "flight:5"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:45"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:4"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:2"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/12/",
+      "faction": "Alliance",
+      "x": 0.7759999999999999,
+      "mapId": 1431,
+      "id": "flight:12",
+      "name": "Darkshire",
+      "y": 0.444,
+      "flightMaster": "Felicia Maline",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 530,
+          "to": "flight:17"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:76"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:10"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:11"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/13/",
+      "faction": "Horde",
+      "x": 0.602,
+      "mapId": 1424,
+      "id": "flight:13",
+      "name": "Tarren Mill",
+      "y": 0.188,
+      "flightMaster": "Zarise",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 730,
+          "to": "flight:43"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:66"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:6"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:7"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:16"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/14/",
+      "faction": "Alliance",
+      "x": 0.494,
+      "mapId": 1424,
+      "id": "flight:14",
+      "name": "Southshore",
+      "y": 0.521,
+      "flightMaster": "Darla Harris",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 730,
+          "to": "flight:43"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:6"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:7"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:14"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:8"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/16/",
+      "faction": "Alliance",
+      "x": 0.45799999999999996,
+      "mapId": 1417,
+      "id": "flight:16",
+      "name": "Refuge Pointe",
+      "y": 0.461,
+      "flightMaster": "Cedrik Prose",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 630,
+          "to": "flight:21"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:76"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:3203"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:13"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:11"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/17/",
+      "faction": "Horde",
+      "x": 0.731,
+      "mapId": 1417,
+      "id": "flight:17",
+      "name": "Hammerfall",
+      "y": 0.326,
+      "flightMaster": "Urda",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 630,
+          "to": "flight:20"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:21"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:56"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/18/",
+      "faction": "Horde",
+      "x": 0.268,
+      "mapId": 1434,
+      "id": "flight:18",
+      "name": "Booty Bay",
+      "y": 0.77,
+      "flightMaster": "Gringer",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 330,
+          "to": "flight:12"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:4"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:2"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/19/",
+      "faction": "Alliance",
+      "x": 0.275,
+      "mapId": 1434,
+      "id": "flight:19",
+      "name": "Booty Bay",
+      "y": 0.777,
+      "flightMaster": "Gyll",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 630,
+          "to": "flight:18"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:21"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:56"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/20/",
+      "faction": "Horde",
+      "x": 0.325,
+      "mapId": 1434,
+      "id": "flight:20",
+      "name": "Grom'gol",
+      "y": 0.293,
+      "flightMaster": "Thysta",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 630,
+          "to": "flight:18"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:70"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:20"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:17"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:3203"
+        },
+        {
+          "costCopper": 710,
+          "to": "flight:56"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:75"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:11"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/21/",
+      "faction": "Horde",
+      "x": 0.040999999999999995,
+      "mapId": 1418,
+      "id": "flight:21",
+      "name": "Kargath",
+      "y": 0.449,
+      "flightMaster": "Gorrik",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 630,
+          "to": "flight:55"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:42"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:77"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:25"
+        },
+        {
+          "costCopper": 430,
+          "to": "flight:30"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:40"
+        },
+        {
+          "costCopper": 0,
+          "to": "flight:63"
+        },
+        {
+          "costCopper": 50,
+          "to": "flight:23"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:38"
+        },
+        {
+          "costCopper": 210,
+          "to": "flight:29"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:44"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/22/",
+      "faction": "Horde",
+      "x": 0.467,
+      "mapId": 1456,
+      "id": "flight:22",
+      "name": "Thunder Bluff",
+      "y": 0.499,
+      "flightMaster": "Tal",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 830,
+          "to": "flight:48"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:55"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:25"
+        },
+        {
+          "costCopper": 1020,
+          "to": "flight:53"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:40"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:61"
+        },
+        {
+          "costCopper": 50,
+          "to": "flight:22"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:44"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/23/",
+      "faction": "Horde",
+      "x": 0.45299999999999996,
+      "mapId": 1454,
+      "id": "flight:23",
+      "name": "Orgrimmar",
+      "y": 0.637,
+      "flightMaster": "Doras",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 930,
+          "to": "flight:48"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:55"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:42"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:77"
+        },
+        {
+          "costCopper": 430,
+          "to": "flight:30"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:40"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:23"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:80"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:61"
+        },
+        {
+          "costCopper": 210,
+          "to": "flight:29"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:22"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:44"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:58"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/25/",
+      "faction": "Horde",
+      "x": 0.515,
+      "mapId": 1413,
+      "id": "flight:25",
+      "name": "Crossroads",
+      "y": 0.304,
+      "flightMaster": "Devrak",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 330,
+          "to": "flight:28"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:41"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:49"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:37"
+        },
+        {
+          "costCopper": 0,
+          "to": "flight:27"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:33"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:65"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:64"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:32"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/26/",
+      "faction": "Alliance",
+      "x": 0.364,
+      "mapId": 1439,
+      "id": "flight:26",
+      "name": "Auberdine",
+      "y": 0.456,
+      "flightMaster": "Caylais Moonfeather",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 0,
+          "to": "flight:26"
+        },
+        {
+          "costCopper": 0,
+          "to": "flight:62"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/27/",
+      "faction": "Alliance",
+      "x": 0.584,
+      "mapId": 1438,
+      "id": "flight:27",
+      "name": "Rut'theran Village",
+      "y": 0.9390000000000001,
+      "flightMaster": "Vesprystus",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 330,
+          "to": "flight:26"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:33"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:64"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/28/",
+      "faction": "Alliance",
+      "x": 0.345,
+      "mapId": 1440,
+      "id": "flight:28",
+      "name": "Astranaar",
+      "y": 0.48,
+      "flightMaster": "Daelyshia",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 210,
+          "to": "flight:25"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:38"
+        },
+        {
+          "costCopper": 210,
+          "to": "flight:22"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/29/",
+      "faction": "Horde",
+      "x": 0.452,
+      "mapId": 1442,
+      "id": "flight:29",
+      "name": "Sun Rock Retreat",
+      "y": 0.599,
+      "flightMaster": "Tharm",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 730,
+          "to": "flight:42"
+        },
+        {
+          "costCopper": 430,
+          "to": "flight:77"
+        },
+        {
+          "costCopper": 430,
+          "to": "flight:25"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:40"
+        },
+        {
+          "costCopper": 430,
+          "to": "flight:22"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/30/",
+      "faction": "Horde",
+      "x": 0.45,
+      "mapId": 1441,
+      "id": "flight:30",
+      "name": "Freewind Post",
+      "y": 0.491,
+      "flightMaster": "Nyse",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 630,
+          "to": "flight:41"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:39"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:32"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/31/",
+      "faction": "Alliance",
+      "x": 0.895,
+      "mapId": 1444,
+      "id": "flight:31",
+      "name": "Thalanaar",
+      "y": 0.45899999999999996,
+      "flightMaster": "Thyssiana",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 630,
+          "to": "flight:26"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:39"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:37"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:80"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:64"
+        },
+        {
+          "costCopper": 430,
+          "to": "flight:31"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/32/",
+      "faction": "Alliance",
+      "x": 0.675,
+      "mapId": 1445,
+      "id": "flight:32",
+      "name": "Theramore",
+      "y": 0.512,
+      "flightMaster": "Baldruc",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 330,
+          "to": "flight:28"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:26"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:37"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/33/",
+      "faction": "Alliance",
+      "x": 0.365,
+      "mapId": 1442,
+      "id": "flight:33",
+      "name": "Stonetalon Peak",
+      "y": 0.07200000000000001,
+      "flightMaster": "Teloren",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 530,
+          "to": "flight:26"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:41"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:33"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:32"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/37/",
+      "faction": "Alliance",
+      "x": 0.647,
+      "mapId": 1443,
+      "id": "flight:37",
+      "name": "Nijel's Point",
+      "y": 0.10400000000000001,
+      "flightMaster": "Baritanas Skyriver",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 730,
+          "to": "flight:42"
+        },
+        {
+          "costCopper": 210,
+          "to": "flight:29"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:22"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/38/",
+      "faction": "Horde",
+      "x": 0.21600000000000003,
+      "mapId": 1443,
+      "id": "flight:38",
+      "name": "Shadowprey Village",
+      "y": 0.74,
+      "flightMaster": "Thalon",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 1020,
+          "to": "flight:73"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:79"
+        },
+        {
+          "costCopper": 430,
+          "to": "flight:31"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:32"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/39/",
+      "faction": "Alliance",
+      "x": 0.51,
+      "mapId": 1446,
+      "id": "flight:39",
+      "name": "Gadgetzan",
+      "y": 0.293,
+      "flightMaster": "Bera Stonehammer",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 630,
+          "to": "flight:55"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:42"
+        },
+        {
+          "costCopper": 1020,
+          "to": "flight:72"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:25"
+        },
+        {
+          "costCopper": 430,
+          "to": "flight:30"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:79"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:23"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:22"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/40/",
+      "faction": "Horde",
+      "x": 0.516,
+      "mapId": 1446,
+      "id": "flight:40",
+      "name": "Gadgetzan",
+      "y": 0.255,
+      "flightMaster": "Bulkrek Ragefist",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 730,
+          "to": "flight:26"
+        },
+        {
+          "costCopper": 1030,
+          "to": "flight:73"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:37"
+        },
+        {
+          "costCopper": 430,
+          "to": "flight:31"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/41/",
+      "faction": "Alliance",
+      "x": 0.303,
+      "mapId": 1444,
+      "id": "flight:41",
+      "name": "Feathermoon",
+      "y": 0.433,
+      "flightMaster": "Fyldren Moonfeather",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 1030,
+          "to": "flight:72"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:25"
+        },
+        {
+          "costCopper": 430,
+          "to": "flight:30"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:40"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:38"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:22"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/42/",
+      "faction": "Horde",
+      "x": 0.754,
+      "mapId": 1444,
+      "id": "flight:42",
+      "name": "Camp Mojache",
+      "y": 0.44299999999999995,
+      "flightMaster": "Shyn",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 1020,
+          "to": "flight:66"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:6"
+        },
+        {
+          "costCopper": 1020,
+          "to": "flight:67"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:16"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:14"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/43/",
+      "faction": "Alliance",
+      "x": 0.111,
+      "mapId": 1425,
+      "id": "flight:43",
+      "name": "Aerie Peak",
+      "y": 0.461,
+      "flightMaster": "Guthrum Thunderfist",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 930,
+          "to": "flight:48"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:25"
+        },
+        {
+          "costCopper": 1020,
+          "to": "flight:53"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:23"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:61"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:22"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/44/",
+      "faction": "Horde",
+      "x": 0.22,
+      "mapId": 1447,
+      "id": "flight:44",
+      "name": "Valormok",
+      "y": 0.49700000000000005,
+      "flightMaster": "Kroum",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 330,
+          "to": "flight:12"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:71"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:2"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/45/",
+      "faction": "Alliance",
+      "x": 0.655,
+      "mapId": 1419,
+      "id": "flight:45",
+      "name": "Nethergarde Keep",
+      "y": 0.244,
+      "flightMaster": "Alexandra Constantine",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 930,
+          "to": "flight:25"
+        },
+        {
+          "costCopper": 1020,
+          "to": "flight:53"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:69"
+        },
+        {
+          "costCopper": 930,
+          "to": "flight:23"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:44"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/48/",
+      "faction": "Horde",
+      "x": 0.344,
+      "mapId": 1448,
+      "id": "flight:48",
+      "name": "Bloodvenom Post",
+      "y": 0.539,
+      "flightMaster": "Brakkar",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 830,
+          "to": "flight:26"
+        },
+        {
+          "costCopper": 1020,
+          "to": "flight:52"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:65"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/49/",
+      "faction": "Alliance",
+      "x": 0.479,
+      "mapId": 1450,
+      "id": "flight:49",
+      "name": "Moonglade",
+      "y": 0.6709999999999999,
+      "flightMaster": "Sindrayl",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 830,
+          "to": "flight:49"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:3242"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:65"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:64"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/52/",
+      "faction": "Alliance",
+      "x": 0.623,
+      "mapId": 1452,
+      "id": "flight:52",
+      "name": "Everlook",
+      "y": 0.366,
+      "flightMaster": "Maethrya",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 930,
+          "to": "flight:48"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:69"
+        },
+        {
+          "costCopper": 1020,
+          "to": "flight:23"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:3242"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:44"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/53/",
+      "faction": "Horde",
+      "x": 0.605,
+      "mapId": 1452,
+      "id": "flight:53",
+      "name": "Everlook",
+      "y": 0.363,
+      "flightMaster": "Yugrek",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 630,
+          "to": "flight:25"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:40"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:23"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:22"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/55/",
+      "faction": "Horde",
+      "x": 0.35600000000000004,
+      "mapId": 1445,
+      "id": "flight:55",
+      "name": "Brackenwall Village",
+      "y": 0.318,
+      "flightMaster": "Shardi",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 630,
+          "to": "flight:18"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:70"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:20"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:21"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:3203"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/56/",
+      "faction": "Horde",
+      "x": 0.461,
+      "mapId": 1435,
+      "id": "flight:56",
+      "name": "Stonard",
+      "y": 0.547,
+      "flightMaster": "Breyk",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 110,
+          "to": "flight:25"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:61"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/58/",
+      "faction": "Horde",
+      "x": 0.122,
+      "mapId": 1440,
+      "id": "flight:58",
+      "name": "Zoram'gar Outpost",
+      "y": 0.33799999999999997,
+      "flightMaster": "Andruk",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 530,
+          "to": "flight:25"
+        },
+        {
+          "costCopper": 530,
+          "to": "flight:23"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:44"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:58"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/61/",
+      "faction": "Horde",
+      "x": 0.733,
+      "mapId": 1440,
+      "id": "flight:61",
+      "name": "Splintertree Post",
+      "y": 0.617,
+      "flightMaster": "Vhulgra",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 0,
+          "to": "flight:27"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/62/",
+      "faction": "Neutral",
+      "x": null,
+      "mapId": null,
+      "id": "flight:62",
+      "name": "Nighthaven",
+      "y": null,
+      "flightMaster": "",
+      "coordinateSourceUrl": null
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 0,
+          "to": "flight:22"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/63/",
+      "faction": "Neutral",
+      "x": null,
+      "mapId": null,
+      "id": "flight:63",
+      "name": "Nighthaven",
+      "y": null,
+      "flightMaster": "",
+      "coordinateSourceUrl": null
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 330,
+          "to": "flight:28"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:26"
+        },
+        {
+          "costCopper": 1030,
+          "to": "flight:52"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:80"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:65"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:32"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/64/",
+      "faction": "Alliance",
+      "x": 0.11900000000000001,
+      "mapId": 1447,
+      "id": "flight:64",
+      "name": "Talrendis Point",
+      "y": 0.775,
+      "flightMaster": "Jarrodenus",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 730,
+          "to": "flight:26"
+        },
+        {
+          "costCopper": 1020,
+          "to": "flight:52"
+        },
+        {
+          "costCopper": 1020,
+          "to": "flight:49"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:64"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/65/",
+      "faction": "Alliance",
+      "x": 0.625,
+      "mapId": 1448,
+      "id": "flight:65",
+      "name": "Talonbranch Glade",
+      "y": 0.242,
+      "flightMaster": "Mishellena",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 730,
+          "to": "flight:43"
+        },
+        {
+          "costCopper": 1020,
+          "to": "flight:6"
+        },
+        {
+          "costCopper": 1020,
+          "to": "flight:67"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:14"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/66/",
+      "faction": "Alliance",
+      "x": 0.429,
+      "mapId": 1422,
+      "id": "flight:66",
+      "name": "Chillwind Camp",
+      "y": 0.85,
+      "flightMaster": "Bibilfaz Featherwhistle",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 730,
+          "to": "flight:43"
+        },
+        {
+          "costCopper": 1020,
+          "to": "flight:66"
+        },
+        {
+          "costCopper": 1020,
+          "to": "flight:6"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/67/",
+      "faction": "Alliance",
+      "x": 0.7170000000000001,
+      "mapId": 1423,
+      "id": "flight:67",
+      "name": "Light's Hope Chapel",
+      "y": 0.496,
+      "flightMaster": "Khaelyn Steelwing",
+      "coordinateSourceUrl": "https://metabot.gg/en/wow-forever/zones/eastern-plaguelands"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 730,
+          "to": "flight:76"
+        },
+        {
+          "costCopper": 1020,
+          "to": "flight:11"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/68/",
+      "faction": "Horde",
+      "x": 0.7040000000000001,
+      "mapId": 1423,
+      "id": "flight:68",
+      "name": "Light's Hope Chapel",
+      "y": 0.47600000000000003,
+      "flightMaster": "Georgia",
+      "coordinateSourceUrl": "https://metabot.gg/en/wow-forever/zones/eastern-plaguelands"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 930,
+          "to": "flight:48"
+        },
+        {
+          "costCopper": 1020,
+          "to": "flight:53"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/69/",
+      "faction": "Horde",
+      "x": 0.322,
+      "mapId": 1450,
+      "id": "flight:69",
+      "name": "Moonglade",
+      "y": 0.6629999999999999,
+      "flightMaster": "Faustron",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 830,
+          "to": "flight:21"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:3203"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:56"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:75"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/70/",
+      "faction": "Horde",
+      "x": 0.6559999999999999,
+      "mapId": 1428,
+      "id": "flight:70",
+      "name": "Flame Crest",
+      "y": 0.242,
+      "flightMaster": "Vahgruk",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 630,
+          "to": "flight:3276"
+        },
+        {
+          "costCopper": 210,
+          "to": "flight:5"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:45"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:2"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:74"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/71/",
+      "faction": "Alliance",
+      "x": 0.8440000000000001,
+      "mapId": 1428,
+      "id": "flight:71",
+      "name": "Morgan's Vigil",
+      "y": 0.6829999999999999,
+      "flightMaster": "Borgus Stoutarm",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 730,
+          "to": "flight:42"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:40"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:79"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/72/",
+      "faction": "Horde",
+      "x": 0.488,
+      "mapId": 1451,
+      "id": "flight:72",
+      "name": "Cenarion Hold",
+      "y": 0.36700000000000005,
+      "flightMaster": "Runk Windtamer",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 730,
+          "to": "flight:41"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:39"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:79"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/73/",
+      "faction": "Alliance",
+      "x": 0.507,
+      "mapId": 1451,
+      "id": "flight:73",
+      "name": "Cenarion Hold",
+      "y": 0.34600000000000003,
+      "flightMaster": "Cloud Skydancer",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 830,
+          "to": "flight:6"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:71"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/74/",
+      "faction": "Alliance",
+      "x": 0.379,
+      "mapId": 1427,
+      "id": "flight:74",
+      "name": "Thorium Point",
+      "y": 0.304,
+      "flightMaster": "Lanie Reed",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 830,
+          "to": "flight:70"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:21"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/75/",
+      "faction": "Horde",
+      "x": 0.348,
+      "mapId": 1427,
+      "id": "flight:75",
+      "name": "Thorium Point",
+      "y": 0.306,
+      "flightMaster": "Grisha",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 530,
+          "to": "flight:17"
+        },
+        {
+          "costCopper": 1030,
+          "to": "flight:68"
+        },
+        {
+          "costCopper": 330,
+          "to": "flight:13"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:11"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/76/",
+      "faction": "Horde",
+      "x": 0.8170000000000001,
+      "mapId": 1425,
+      "id": "flight:76",
+      "name": "Revantusk Village",
+      "y": 0.8190000000000001,
+      "flightMaster": "Gorkas",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 110,
+          "to": "flight:25"
+        },
+        {
+          "costCopper": 430,
+          "to": "flight:30"
+        },
+        {
+          "costCopper": 110,
+          "to": "flight:22"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/77/",
+      "faction": "Horde",
+      "x": 0.445,
+      "mapId": 1413,
+      "id": "flight:77",
+      "name": "Camp Taurajo",
+      "y": 0.591,
+      "flightMaster": "Omusa Thunderhorn",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 1030,
+          "to": "flight:72"
+        },
+        {
+          "costCopper": 1030,
+          "to": "flight:73"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:39"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:40"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/79/",
+      "faction": "Neutral",
+      "x": 0.45299999999999996,
+      "mapId": 1449,
+      "id": "flight:79",
+      "name": "Marshal's Refuge",
+      "y": 0.06,
+      "flightMaster": "",
+      "coordinateSourceUrl": "https://undying.app/zones/ungoro-crater"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 110,
+          "to": "flight:25"
+        },
+        {
+          "costCopper": 730,
+          "to": "flight:64"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:32"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/80/",
+      "faction": "Neutral",
+      "x": 0.631,
+      "mapId": 1413,
+      "id": "flight:80",
+      "name": "Ratchet",
+      "y": 0.371,
+      "flightMaster": "",
+      "coordinateSourceUrl": "https://undying.app/zones/the-barrens"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 510,
+          "to": "flight:3242"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/559/",
+      "faction": "Alliance",
+      "x": 0.6859999999999999,
+      "mapId": 2482,
+      "id": "flight:559",
+      "name": "Summit of Eternity",
+      "y": 0.441,
+      "flightMaster": "",
+      "coordinateSourceUrl": "https://undying.app/zones/mount-hyjal"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 630,
+          "to": "flight:70"
+        },
+        {
+          "costCopper": 830,
+          "to": "flight:17"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:21"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:56"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/3203/",
+      "faction": "Horde",
+      "x": 0.596,
+      "mapId": 2548,
+      "id": "flight:3203",
+      "name": "Rog'mar",
+      "y": 0.451,
+      "flightMaster": "",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 1020,
+          "to": "flight:52"
+        },
+        {
+          "costCopper": 1020,
+          "to": "flight:53"
+        },
+        {
+          "costCopper": 510,
+          "to": "flight:559"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/3242/",
+      "faction": "Alliance",
+      "x": 0.551,
+      "mapId": 2482,
+      "id": "flight:3242",
+      "name": "Tainted Foothills",
+      "y": 0.825,
+      "flightMaster": "",
+      "coordinateSourceUrl": "https://undying.app/zones/mount-hyjal"
+    },
+    {
+      "connections": [
+        {
+          "costCopper": 630,
+          "to": "flight:5"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:71"
+        },
+        {
+          "costCopper": 630,
+          "to": "flight:8"
+        }
+      ],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/3276/",
+      "faction": "Alliance",
+      "x": 0.606,
+      "mapId": 2548,
+      "id": "flight:3276",
+      "name": "Farholde Keep",
+      "y": 0.816,
+      "flightMaster": "",
+      "coordinateSourceUrl": "https://foreverwowmap.com/flight-paths/"
+    }
+  ],
+  "sourceBuild": "70938",
+  "sources": [
+    {
+      "url": "https://metabot.gg/en/wow-forever/zones/eastern-plaguelands",
+      "title": "Forever Eastern Plaguelands: two chapel flight masters and coordinates, reviewed 1 December 2026"
+    },
+    {
+      "url": "https://foreverquestlog.com/flight-paths/",
+      "title": "Forever flight-point catalogue and published list fares (source build 70938)"
+    },
+    {
+      "url": "https://foreverwowmap.com/flight-paths/",
+      "title": "Forever flight master zone coordinates"
+    },
+    {
+      "url": "https://www.wowhead.com/forever/guide/flight-points-zeppelins-and-ships",
+      "title": "Wowhead Forever travel guide, patch 1.60.1, updated 30 November 2026; Eastern Plaguelands flight masters reviewed 1 December 2026"
+    }
+  ],
+  "version": "1.60.1",
+  "flavor": "Forever"
+}

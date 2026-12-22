@@ -1,0 +1,193 @@
+using System.Text.Json.Nodes;
+
+namespace AIAssistant.Core;
+
+public sealed record AdventureChoice(string Label, string Icon)
+{
+    internal static readonly string[] Icons = ["Quest", "Book", "DungeonEntrance", "Skull", "Ore", "Herb",
+        "Coins", "Gryphon", "Tower", "Portal", "Boat", "Objective", "Hearthstone"];
+
+    internal static JsonObject ReviewSchema()
+    {
+        var fields = new JsonObject();
+        var required = new JsonArray();
+        foreach (var domain in StrategicOpportunities.Domains)
+        {
+            var benefits = new JsonObject
+            {
+                ["type"] = "array", ["maxItems"] = GoalPreferences.MaximumGoals,
+                ["items"] = new JsonObject
+                {
+                    ["type"] = "object", ["additionalProperties"] = false,
+                    ["properties"] = new JsonObject
+                    {
+                        ["goalId"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 100 },
+                        ["value"] = new JsonObject { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = GoalPreferences.Total }
+                    },
+                    ["required"] = new JsonArray("goalId", "value")
+                }
+            };
+            fields[domain] = new JsonObject { ["anyOf"] = new JsonArray(benefits, new JsonObject { ["type"] = "null" }) };
+            required.Add(domain);
+        }
+        return new JsonObject
+        {
+            ["type"] = "object", ["additionalProperties"] = false, ["properties"] = fields, ["required"] = required,
+            ["description"] = """
+                Evaluate every domain for this character before routing. Apply hard constraints,
+                exclusions and exclusive interests first, including indirect activities. Return null
+                for forbidden or infeasible domains. Check access, group needs, time, cost and readiness.
+                Look beyond current steps and cached opportunities using observations and lookups.
+                For each feasible domain link every applicable Active strategicContext.preferences.progress
+                id as goalId once, with expected benefit (1..10000) independent of weight. Use [] for
+                no active link. A goal can benefit from several domains. Rank by summed benefit times
+                planningWeight. Respect explicit session focus. Social participation can itself be the goal.
+                Reassess playstyle, current memory and explicit corrections. Distinguish usual preferences
+                from strict limits and goal-specific exceptions. Consider solo and group play separately
+                for each activity, including preparation before joining a group. Never assume a party
+                is available. Preserve requested story order and timing across changes of activity.
+                """
+        };
+    }
+
+    internal static JsonObject ResponseSchema() => new()
+    {
+        ["anyOf"] = new JsonArray(Schema(), new JsonObject
+        {
+            ["type"] = "object", ["additionalProperties"] = false,
+            ["properties"] = new JsonObject
+            {
+                ["noAlternativeReason"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 240,
+                    ["description"] = "Only when no distinct alternative is feasible in any domain. Give the concrete blocker for the strongest other direction. A preferred route or missing cached proposals alone are insufficient." }
+            },
+            ["required"] = new JsonArray("noAlternativeReason")
+        })
+    };
+
+    internal static JsonObject Schema() => new()
+    {
+        ["type"] = "array", ["minItems"] = 2, ["maxItems"] = 3,
+        ["description"] = "Prepare the next session menu. First the recommended domain matching the plan, then one or two distinct domains fitting this player's playstyle and weighted goals. Use brief, personal topic labels, not individual tasks. Respect exclusions. No markup, numbering, Other or recommendation tags. Windows adds these.",
+        ["items"] = new JsonObject
+        {
+            ["type"] = "object", ["additionalProperties"] = false,
+            ["required"] = new JsonArray("label", "icon", "domain", "goalIds"),
+            ["properties"] = new JsonObject
+            {
+                ["domain"] = new JsonObject { ["type"] = "string", ["enum"] = System.Text.Json.JsonSerializer.SerializeToNode(StrategicOpportunities.Domains) },
+                ["goalIds"] = new JsonObject { ["type"] = "array", ["maxItems"] = GoalPreferences.MaximumGoals,
+                    ["items"] = new JsonObject { ["type"] = "string", ["maxLength"] = 100 },
+                    ["description"] = "Only sessionReview goalIds this particular activity advances. Make solo or group intent clear in the label when relevant." },
+                ["label"] = new JsonObject { ["type"] = "string", ["minLength"] = 2, ["maxLength"] = 72 },
+                ["icon"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray(Icons.Select(s => (JsonNode)JsonValue.Create(s)!).ToArray()) }
+            }
+        }
+    };
+
+    internal static string Question(JsonNode? node)
+    {
+        var text = Opening(node);
+        return text.Length is > 1 and <= 120 && char.IsLetter(text[0]) && text.EndsWith('?') ? text : "";
+    }
+
+    internal static string Opening(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<string>(out var text) && text.Length <= 200
+        && !text.Any(c => char.IsControl(c) || "[]*_#`<>".Contains(c)) ? text.Trim() : "";
+
+    internal static List<AdventureChoice>? Read(JsonNode? node)
+    {
+        if (node is JsonObject { Count: 1 } reason && reason["noAlternativeReason"] is JsonValue value
+            && value.TryGetValue<string>(out var textReason) && textReason.Length is > 0 and <= 240) return [];
+        if (node is JsonArray { Count: 0 }) return [];
+        if (node is not JsonArray { Count: >= 2 and <= 5 } rows) return null;
+        var choices = new List<AdventureChoice>();
+        foreach (var row in rows.OfType<JsonObject>())
+        {
+            if (row["label"] is not JsonValue title || !title.TryGetValue<string>(out var text)
+                || row["icon"] is not JsonValue symbol || !symbol.TryGetValue<string>(out var icon)
+                || !Icons.Contains(icon)) continue;
+            var label = text.Trim();
+            if (label.Length is < 2 or > 72 || !char.IsLetter(label[0])
+                || label.Any(c => char.IsControl(c) || !char.IsLetterOrDigit(c) && !" ’'.,!?:-–—()".Contains(c))
+                || choices.Any(c => c.Label.Equals(label, StringComparison.OrdinalIgnoreCase))) continue;
+            var domain = row["domain"]?.ToString();
+            if (domain is not null && !StrategicOpportunities.Domains.Contains(domain)) continue;
+            choices.Add(new(label, icon) { Domain = domain, GoalIds = row["goalIds"] is JsonArray ids
+                ? ids.Take(GoalPreferences.MaximumGoals).Select(id => id?.ToString() ?? "").ToList() : null });
+        }
+        // Never promote an alternative when the actual recommendation was invalid.
+        return choices.Count >= 2 && choices[0].Label == (rows[0] as JsonObject)?["label"]?.ToString().Trim() ? choices : [];
+    }
+
+    public string? Domain { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal List<string>? GoalIds { get; init; }
+    public List<OpportunityContribution>? GoalBenefits { get; init; }
+
+    internal static async Task<List<AdventureChoice>> RankAlternativesAsync(CharacterState state, List<AdventureChoice> choices, JsonObject review, CancellationToken token = default)
+    {
+        var profile = GameplayProgression.Planning(state);
+        var goals = profile.Goals.Where(g => !g.Rejected && g.Weight > 0)
+            .ToDictionary(g => g.Id, StringComparer.Ordinal);
+        AdventureChoice? Bind(AdventureChoice choice)
+        {
+            if (choice.Domain is null || review[choice.Domain] is not JsonArray rows || rows.Count > GoalPreferences.MaximumGoals)
+                return null;
+            // Only exact, whole-domain exclusions here. Free-form constraints are interpreted in the assessment.
+            if (profile.HardConstraints.Any(rule => rule.Trim().TrimEnd('.').Equals("Avoid " + choice.Domain,
+                StringComparison.OrdinalIgnoreCase))) return null;
+            var benefits = new List<OpportunityContribution>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var row in rows.OfType<JsonObject>())
+                if (row["goalId"] is JsonValue key && key.TryGetValue<string>(out var id) && goals.ContainsKey(id)
+                    && (choice.GoalIds is null || choice.GoalIds.Contains(id))
+                    && row["value"] is JsonValue amount && amount.TryGetValue<int>(out var value)
+                    && value is > 0 and <= GoalPreferences.Total && seen.Add(id))
+                    benefits.Add(new(id, value));
+            return choice with { GoalBenefits = benefits };
+        }
+        // Keep the accepted itinerary first. Ties preserve the provider's feasibility ordering.
+        if (choices.Count < 2 || Bind(choices[0]) is not { } recommended) return [];
+        var alternatives = choices.Skip(1).Select(Bind).OfType<AdventureChoice>()
+            .Where(choice => goals.Count == 0 || choice.GoalBenefits!.Count > 0)
+            .ToList();
+        if (alternatives.Count == 0) return [];
+        if (alternatives.Count == 1) return [recommended, alternatives[0]];
+        // Only anonymous numeric evidence crosses the process boundary. The primary itinerary
+        // and excluded choices cannot be returned by the ranker.
+        var rows = alternatives.Select(choice => choice.GoalBenefits!
+            .Select(c => new Benefit(goals[c.GoalId].Weight, c.Value)).ToArray()).ToArray();
+        var result = await IntelligenceClient.PrepareAsync(new(1, Guid.NewGuid(), "rank",
+            false, false, false, false, false, false, false, 1, false, rows), token);
+        return [recommended, .. result.Order!.Select(index => alternatives[index])];
+    }
+
+    internal const string Prefix = "Choose session activity ";
+    public string Request(CharacterState state) => $"{Prefix}{state.LastAdviceBatchId}/{state.SessionId}/{SessionMenu.Login(state)?.Sequence}/{Label}";
+}
+
+public sealed record SessionActivity(string Label, string CharacterId, long ChosenAt)
+{
+    public string? Question { get; init; }
+    public const int MaximumLength = 200;
+    internal const string Prefix = "Set session focus ";
+    public static string Request(CharacterState state, string focus) =>
+        $"{Prefix}{state.CharacterId}/{state.SessionId}/{SessionMenu.Login(state)?.Sequence}/{state.LastAdviceBatchId}/{focus.Trim()}";
+
+    internal static SessionActivity ReadRequest(CharacterState state, string request, long now)
+    {
+        var prefix = Request(state, "");
+        if (!request.StartsWith(prefix, StringComparison.Ordinal))
+            throw new ProviderRejectedException("Your session or plan has changed. Choose a focus for your current adventure.");
+        var label = request[prefix.Length..].Trim();
+        if (label.Length is 0 or > MaximumLength || label.Any(char.IsControl))
+            throw new ProviderRejectedException("Describe your focus in one line of up to 200 characters.");
+        return new(label, state.CharacterId, now) { Question = SessionMenu.Prompt };
+    }
+
+    public static string? Current(CharacterState state) => state.Activity is { } activity
+        && activity.CharacterId == state.CharacterId ? activity.Label : null;
+
+    internal static string? Context(CharacterState state) => Current(state) is { } focus
+        && state.Activity?.Question is { Length: > 0 } question ? question + "\nPlayer answer: " + focus : Current(state);
+}

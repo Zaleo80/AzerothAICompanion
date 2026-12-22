@@ -1,0 +1,7 @@
+# ADR 0012: One-second positions and minute context capture
+
+The Product Owner requested automatic minute context exports and one-second coordinates without minute AI calls. Use independent in-game scheduling: sample coordinates/facing and prepare the observation envelope every second; recapture character sections every 60 seconds, on world entry or explicit export. Keep per-section observation timestamps, separate local map data and the major event journal. The timer itself never records a gameplay event, advances an acknowledged AI baseline or requests inference. Windows map refresh remains local.
+
+These cadences update Lua memory. Ordinary SavedVariables reach disk on manual reload/logout; the minute timer cannot force a file save or provide a one-second Windows feed. No automatic reload/input, memory reading, injection, packet interception or sandbox bypass is introduced. The inspected C_ExternalEventURL interface only exposes a restricted existing-URL launcher, not a general outbound data API. No verified supported live transport is available in the current environment; genuine live Windows tracking remains blocked by that boundary.
+
+A fake Lua-clock test checks all 59 intermediate position timestamps, unchanged section timestamps, minute recapture, the next position update and absence of timer-generated events. Existing import tests verify no AI calls for position/map-only observations. Real client disk-save behavior and current city-map detection remain separate smoke checks, not claims established by timer tests.

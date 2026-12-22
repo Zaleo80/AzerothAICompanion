@@ -1,0 +1,14 @@
+{
+  "clientKey": "Forever/1.60.1/71139",
+  "reviewedOn": "2026-12-04",
+  "maps": [
+    {
+      "id": 1424,
+      "imageSource": "https://efficient.games/game-maps/wow/594c939d2abc6cdee9bc0657e93ccc332f2b21670e6760a060f99b1d2703eb01.jpg",
+      "sourceUrl": "https://efficient.games/wowf/world-map?map=1424",
+      "artSha256": "4fae62aaa1addd2b4fce206930e4e7348560681304855b5996bf70f7c10a54dd",
+      "replacesArtSha256": "08fd84ac88979989b14212b87ed2cba45b1e0b37d4faf181c68e0d8fa4df449a",
+      "reason": "The Undying artwork contains a black patch southeast of Southshore. The replacement is an unmodified 1002x668 JPEG from the page identifying Forever 1.60.1 build 71139, with matching map framing. Existing Undying POIs retain their own provenance."
+    }
+  ]
+}

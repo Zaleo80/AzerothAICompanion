@@ -1,0 +1,2255 @@
+{
+  "clientKey": "Forever/1.60.1/71139",
+  "researchedAt": 1796045384,
+  "expiresAt": 1796563784,
+  "nodes": [
+    {
+      "id": "if:forge-north",
+      "name": "Great Forge north walkway",
+      "mapId": 1455,
+      "x": 0.5,
+      "y": 0.315,
+      "sourceUrl": "https://undying.app/zones",
+      "accessToken": "",
+      "position": {
+        "x": 0.5,
+        "y": 0.315,
+        "valid": true
+      },
+      "valid": true
+    },
+    {
+      "id": "if:forge-east",
+      "name": "Great Forge east walkway",
+      "mapId": 1455,
+      "x": 0.552,
+      "y": 0.385,
+      "sourceUrl": "https://undying.app/zones",
+      "accessToken": "",
+      "position": {
+        "x": 0.552,
+        "y": 0.385,
+        "valid": true
+      },
+      "valid": true
+    },
+    {
+      "id": "if:flight",
+      "name": "Gryth Thurden",
+      "mapId": 1455,
+      "x": 0.555,
+      "y": 0.477,
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/6/",
+      "accessToken": "flight:6",
+      "position": {
+        "x": 0.555,
+        "y": 0.477,
+        "valid": true
+      },
+      "valid": true
+    },
+    {
+      "id": "if:forge-south",
+      "name": "Great Forge south walkway",
+      "mapId": 1455,
+      "x": 0.475,
+      "y": 0.575,
+      "sourceUrl": "https://undying.app/zones",
+      "accessToken": "",
+      "position": {
+        "x": 0.475,
+        "y": 0.575,
+        "valid": true
+      },
+      "valid": true
+    },
+    {
+      "id": "if:forge-west",
+      "name": "Great Forge west walkway",
+      "mapId": 1455,
+      "x": 0.408,
+      "y": 0.472,
+      "sourceUrl": "https://undying.app/zones",
+      "accessToken": "",
+      "position": {
+        "x": 0.408,
+        "y": 0.472,
+        "valid": true
+      },
+      "valid": true
+    },
+    {
+      "id": "if:commons",
+      "name": "The Commons road junction",
+      "mapId": 1455,
+      "x": 0.33,
+      "y": 0.755,
+      "sourceUrl": "https://undying.app/zones",
+      "accessToken": "",
+      "position": {
+        "x": 0.33,
+        "y": 0.755,
+        "valid": true
+      },
+      "valid": true
+    },
+    {
+      "id": "if:gate",
+      "name": "Gates of Ironforge",
+      "mapId": 1455,
+      "x": 0.184,
+      "y": 0.852,
+      "sourceUrl": "https://undying.app/zones",
+      "accessToken": "",
+      "position": {
+        "x": 0.184,
+        "y": 0.852,
+        "valid": true
+      },
+      "valid": true
+    },
+    {
+      "id": "if:tinker",
+      "name": "Tinker Town junction",
+      "mapId": 1455,
+      "x": 0.673,
+      "y": 0.469,
+      "sourceUrl": "https://undying.app/zones",
+      "accessToken": "",
+      "position": {
+        "x": 0.673,
+        "y": 0.469,
+        "valid": true
+      },
+      "valid": true
+    },
+    {
+      "id": "if:tram",
+      "name": "Tinker Town tram entrance",
+      "mapId": 1455,
+      "x": 0.762,
+      "y": 0.515,
+      "sourceUrl": "https://undying.app/zones",
+      "accessToken": "",
+      "position": {
+        "x": 0.762,
+        "y": 0.515,
+        "valid": true
+      },
+      "valid": true
+    },
+    {
+      "id": "dun:city-gate",
+      "name": "Ironforge gate in Dun Morogh",
+      "mapId": 1426,
+      "x": 0.5361281238036454,
+      "y": 0.3536620191966109,
+      "sourceUrl": "https://utils.im/en/wowforever/quests/301",
+      "accessToken": "",
+      "position": {
+        "x": 0.5361281238036454,
+        "y": 0.3536620191966109,
+        "valid": true
+      },
+      "valid": true
+    },
+    {
+      "id": "dun:south-pass",
+      "name": "South Gate Pass, Dun Morogh side",
+      "mapId": 1426,
+      "x": 0.8786660875315355,
+      "y": 0.5365133522929231,
+      "sourceUrl": "https://utils.im/en/wowforever/quests/301",
+      "accessToken": "",
+      "position": {
+        "x": 0.8786660875315355,
+        "y": 0.5365133522929231,
+        "valid": true
+      },
+      "valid": true
+    },
+    {
+      "id": "loch:south-pass",
+      "name": "South Gate Pass, Loch Modan side",
+      "mapId": 1432,
+      "x": 0.20399326782593255,
+      "y": 0.6310780141843785,
+      "sourceUrl": "https://utils.im/en/wowforever/quests/301",
+      "accessToken": "",
+      "position": {
+        "x": 0.20399326782593255,
+        "y": 0.6310780141843785,
+        "valid": true
+      },
+      "valid": true
+    },
+    {
+      "id": "loch:town-road",
+      "name": "Thelsamar south road",
+      "mapId": 1432,
+      "x": 0.3727055604892995,
+      "y": 0.4688226950354593,
+      "sourceUrl": "https://utils.im/en/wowforever/quests/301",
+      "accessToken": "",
+      "position": {
+        "x": 0.3727055604892995,
+        "y": 0.4688226950354593,
+        "valid": true
+      },
+      "valid": true
+    },
+    {
+      "id": "loch:thelsamar",
+      "name": "Thelsamar",
+      "mapId": 1432,
+      "x": 0.35,
+      "y": 0.47,
+      "sourceUrl": "https://undying.app/zones/loch-modan",
+      "accessToken": "",
+      "position": {
+        "x": 0.35,
+        "y": 0.47,
+        "valid": true
+      },
+      "valid": true
+    },
+    {
+      "id": "loch:flight",
+      "name": "Thorgrum Borrelson",
+      "mapId": 1432,
+      "x": 0.339,
+      "y": 0.51,
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/8/",
+      "accessToken": "flight:8",
+      "position": {
+        "x": 0.339,
+        "y": 0.51,
+        "valid": true
+      },
+      "valid": true
+    },
+    {
+      "id": "loch:north-road",
+      "name": "Thelsamar northern road junction",
+      "mapId": 1432,
+      "x": 0.319,
+      "y": 0.414,
+      "sourceUrl": "https://undying.app/zones/loch-modan",
+      "accessToken": "",
+      "position": {
+        "x": 0.319,
+        "y": 0.414,
+        "valid": true
+      },
+      "valid": true
+    },
+    {
+      "id": "loch:shore-vendor",
+      "name": "Khara Deepwater",
+      "mapId": 1432,
+      "x": 0.40299999999999997,
+      "y": 0.39299999999999996,
+      "sourceUrl": "https://utils.im/en/wowforever/quests/86614",
+      "accessToken": "",
+      "position": {
+        "x": 0.40299999999999997,
+        "y": 0.39299999999999996,
+        "valid": true
+      },
+      "valid": true
+    },
+    {
+      "id": "sw:tram",
+      "name": "Dwarven District tram entrance",
+      "mapId": 1453,
+      "x": 0.696,
+      "y": 0.303,
+      "sourceUrl": "https://wowbocho.com/forever/travel/",
+      "accessToken": "",
+      "position": {
+        "x": 0.696,
+        "y": 0.303,
+        "valid": true
+      },
+      "valid": true
+    },
+    {
+      "mapId": 1453,
+      "id": "sw:flight",
+      "sourceUrl": "https://www.wowhead.com/forever/guide/flight-points-zeppelins-and-ships",
+      "accessToken": "flight:2",
+      "name": "Dungar Longdrink",
+      "x": 0.71,
+      "y": 0.726
+    },
+    {
+      "mapId": 1436,
+      "id": "westfall:flight",
+      "sourceUrl": "https://www.wowhead.com/forever/guide/flight-points-zeppelins-and-ships",
+      "accessToken": "flight:4",
+      "name": "Thor",
+      "x": 0.566,
+      "y": 0.526
+    },
+    {
+      "mapId": 1436,
+      "id": "westfall:tower",
+      "sourceUrl": "https://playermanual.com/games/world-of-warcraft/forever/npcs/gryan-stoutmantle/",
+      "accessToken": "",
+      "name": "Gryan Stoutmantle",
+      "x": 0.563,
+      "y": 0.475
+    },
+    {
+      "mapId": 1453,
+      "id": "sw:south-gate",
+      "sourceUrl": "https://undying.app/zones",
+      "accessToken": "",
+      "name": "Stormwind south gate",
+      "x": 0.741,
+      "y": 0.902
+    },
+    {
+      "mapId": 1429,
+      "id": "elwynn:city-road",
+      "sourceUrl": "https://undying.app/zones/elwynn-forest",
+      "accessToken": "",
+      "name": "Stormwind road, Elwynn side",
+      "x": 0.321,
+      "y": 0.492
+    },
+    {
+      "mapId": 1429,
+      "id": "elwynn:goldshire-road",
+      "sourceUrl": "https://undying.app/zones/elwynn-forest",
+      "accessToken": "",
+      "name": "Goldshire western road junction",
+      "x": 0.424,
+      "y": 0.666
+    },
+    {
+      "mapId": 1429,
+      "id": "elwynn:west-bridge",
+      "sourceUrl": "https://undying.app/zones/elwynn-forest",
+      "accessToken": "",
+      "name": "Westfall border bridge, Elwynn side",
+      "x": 0.202,
+      "y": 0.795
+    },
+    {
+      "mapId": 1436,
+      "id": "westfall:north-road",
+      "sourceUrl": "https://undying.app/zones/westfall",
+      "accessToken": "",
+      "name": "Westfall northern road by the border farm",
+      "x": 0.606,
+      "y": 0.14
+    },
+    {
+      "id": "elwynn:east-border",
+      "name": "Eastern Elwynn road at Redridge border",
+      "mapId": 1429,
+      "x": 0.966,
+      "y": 0.714,
+      "sourceUrl": "https://undying.app/zones/elwynn-forest",
+      "accessToken": ""
+    },
+    {
+      "id": "redridge:west-border",
+      "name": "Western road into Redridge",
+      "mapId": 1433,
+      "x": 0.015,
+      "y": 0.729,
+      "sourceUrl": "https://undying.app/zones/redridge-mountains",
+      "accessToken": ""
+    },
+    {
+      "id": "redridge:three-corners",
+      "name": "Three Corners northern road junction",
+      "mapId": 1433,
+      "x": 0.181,
+      "y": 0.72,
+      "sourceUrl": "https://undying.app/zones/redridge-mountains",
+      "accessToken": ""
+    },
+    {
+      "id": "redridge:bridge-south",
+      "name": "Lakeshire bridge south approach",
+      "mapId": 1433,
+      "x": 0.268,
+      "y": 0.585,
+      "sourceUrl": "https://undying.app/zones/redridge-mountains",
+      "accessToken": ""
+    },
+    {
+      "id": "redridge:bridge-north",
+      "name": "Lakeshire bridge north approach",
+      "mapId": 1433,
+      "x": 0.272,
+      "y": 0.505,
+      "sourceUrl": "https://undying.app/zones/redridge-mountains",
+      "accessToken": ""
+    },
+    {
+      "id": "redridge:inn-access",
+      "name": "Lakeshire inn entrance approach",
+      "mapId": 1433,
+      "x": 0.214,
+      "y": 0.466,
+      "sourceUrl": "https://bindonforever.com/map/redridge-mountains",
+      "accessToken": ""
+    },
+    {
+      "id": "redridge:smithy-access",
+      "name": "Lakeshire smithy approach",
+      "mapId": 1433,
+      "x": 0.259,
+      "y": 0.473,
+      "sourceUrl": "https://bindonforever.com/map/redridge-mountains",
+      "accessToken": ""
+    },
+    {
+      "id": "redridge:flight",
+      "name": "Ariena Stormfeather",
+      "mapId": 1433,
+      "x": 0.255,
+      "y": 0.594,
+      "sourceUrl": "https://bindonforever.com/map/redridge-mountains",
+      "accessToken": "flight:5"
+    },
+    {
+      "id": "westfall:heather",
+      "name": "Sentinel Hill inn",
+      "mapId": 1436,
+      "x": 0.529,
+      "y": 0.537,
+      "sourceUrl": "https://foreverquestlog.com/npcs/8931/",
+      "accessToken": ""
+    }
+  ],
+  "edges": [
+    {
+      "id": "if:north-east",
+      "from": "if:forge-north",
+      "to": "if:forge-east",
+      "mode": "Walk",
+      "seconds": 9,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.5,
+          "y": 0.315,
+          "valid": true
+        },
+        {
+          "x": 0.532,
+          "y": 0.329,
+          "valid": true
+        },
+        {
+          "x": 0.547,
+          "y": 0.352,
+          "valid": true
+        },
+        {
+          "x": 0.552,
+          "y": 0.385,
+          "valid": true
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones",
+      "notes": "Approximate reference centerline from the cited map/path source. Walking time is estimated at 7 yards/second; terrain and encounters are not live-verified.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "hasGroundGeometry": true
+    },
+    {
+      "id": "if:east-flight",
+      "from": "if:forge-east",
+      "to": "if:flight",
+      "mode": "Walk",
+      "seconds": 7,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.552,
+          "y": 0.385,
+          "valid": true
+        },
+        {
+          "x": 0.555,
+          "y": 0.477,
+          "valid": true
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones",
+      "notes": "Approximate reference centerline from the cited map/path source. Walking time is estimated at 7 yards/second; terrain and encounters are not live-verified.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "hasGroundGeometry": true
+    },
+    {
+      "id": "if:flight-south",
+      "from": "if:flight",
+      "to": "if:forge-south",
+      "mode": "Walk",
+      "seconds": 13,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.555,
+          "y": 0.477,
+          "valid": true
+        },
+        {
+          "x": 0.548,
+          "y": 0.524,
+          "valid": true
+        },
+        {
+          "x": 0.523,
+          "y": 0.557,
+          "valid": true
+        },
+        {
+          "x": 0.475,
+          "y": 0.575,
+          "valid": true
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones",
+      "notes": "Approximate reference centerline from the cited map/path source. Walking time is estimated at 7 yards/second; terrain and encounters are not live-verified.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "hasGroundGeometry": true
+    },
+    {
+      "id": "if:south-west",
+      "from": "if:forge-south",
+      "to": "if:forge-west",
+      "mode": "Walk",
+      "seconds": 13,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.475,
+          "y": 0.575,
+          "valid": true
+        },
+        {
+          "x": 0.435,
+          "y": 0.564,
+          "valid": true
+        },
+        {
+          "x": 0.41,
+          "y": 0.53,
+          "valid": true
+        },
+        {
+          "x": 0.408,
+          "y": 0.472,
+          "valid": true
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones",
+      "notes": "Approximate reference centerline from the cited map/path source. Walking time is estimated at 7 yards/second; terrain and encounters are not live-verified.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "hasGroundGeometry": true
+    },
+    {
+      "id": "if:west-north",
+      "from": "if:forge-west",
+      "to": "if:forge-north",
+      "mode": "Walk",
+      "seconds": 18,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.408,
+          "y": 0.472,
+          "valid": true
+        },
+        {
+          "x": 0.41,
+          "y": 0.41,
+          "valid": true
+        },
+        {
+          "x": 0.432,
+          "y": 0.355,
+          "valid": true
+        },
+        {
+          "x": 0.467,
+          "y": 0.324,
+          "valid": true
+        },
+        {
+          "x": 0.5,
+          "y": 0.315,
+          "valid": true
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones",
+      "notes": "Approximate reference centerline from the cited map/path source. Walking time is estimated at 7 yards/second; terrain and encounters are not live-verified.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "hasGroundGeometry": true
+    },
+    {
+      "id": "if:south-commons",
+      "from": "if:forge-south",
+      "to": "if:commons",
+      "mode": "Walk",
+      "seconds": 23,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.475,
+          "y": 0.575,
+          "valid": true
+        },
+        {
+          "x": 0.432,
+          "y": 0.586,
+          "valid": true
+        },
+        {
+          "x": 0.404,
+          "y": 0.65,
+          "valid": true
+        },
+        {
+          "x": 0.377,
+          "y": 0.715,
+          "valid": true
+        },
+        {
+          "x": 0.33,
+          "y": 0.755,
+          "valid": true
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones",
+      "notes": "Approximate reference centerline from the cited map/path source. Walking time is estimated at 7 yards/second; terrain and encounters are not live-verified.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "hasGroundGeometry": true
+    },
+    {
+      "id": "if:west-commons",
+      "from": "if:forge-west",
+      "to": "if:commons",
+      "mode": "Walk",
+      "seconds": 39,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.408,
+          "y": 0.472,
+          "valid": true
+        },
+        {
+          "x": 0.3,
+          "y": 0.512,
+          "valid": true
+        },
+        {
+          "x": 0.248,
+          "y": 0.535,
+          "valid": true
+        },
+        {
+          "x": 0.247,
+          "y": 0.627,
+          "valid": true
+        },
+        {
+          "x": 0.28,
+          "y": 0.702,
+          "valid": true
+        },
+        {
+          "x": 0.33,
+          "y": 0.755,
+          "valid": true
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones",
+      "notes": "Approximate reference centerline from the cited map/path source. Walking time is estimated at 7 yards/second; terrain and encounters are not live-verified.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "hasGroundGeometry": true
+    },
+    {
+      "id": "if:commons-gate",
+      "from": "if:commons",
+      "to": "if:gate",
+      "mode": "Walk",
+      "seconds": 18,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.33,
+          "y": 0.755,
+          "valid": true
+        },
+        {
+          "x": 0.298,
+          "y": 0.798,
+          "valid": true
+        },
+        {
+          "x": 0.25,
+          "y": 0.826,
+          "valid": true
+        },
+        {
+          "x": 0.212,
+          "y": 0.848,
+          "valid": true
+        },
+        {
+          "x": 0.184,
+          "y": 0.852,
+          "valid": true
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones",
+      "notes": "Approximate reference centerline from the cited map/path source. Walking time is estimated at 7 yards/second; terrain and encounters are not live-verified.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "hasGroundGeometry": true
+    },
+    {
+      "id": "if:flight-tinker",
+      "from": "if:flight",
+      "to": "if:tinker",
+      "mode": "Walk",
+      "seconds": 13,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.555,
+          "y": 0.477,
+          "valid": true
+        },
+        {
+          "x": 0.6,
+          "y": 0.463,
+          "valid": true
+        },
+        {
+          "x": 0.645,
+          "y": 0.462,
+          "valid": true
+        },
+        {
+          "x": 0.673,
+          "y": 0.469,
+          "valid": true
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones",
+      "notes": "Approximate reference centerline from the cited map/path source. Walking time is estimated at 7 yards/second; terrain and encounters are not live-verified.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "hasGroundGeometry": true
+    },
+    {
+      "id": "if:tinker-tram",
+      "from": "if:tinker",
+      "to": "if:tram",
+      "mode": "Walk",
+      "seconds": 11,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.673,
+          "y": 0.469,
+          "valid": true
+        },
+        {
+          "x": 0.704,
+          "y": 0.491,
+          "valid": true
+        },
+        {
+          "x": 0.74,
+          "y": 0.509,
+          "valid": true
+        },
+        {
+          "x": 0.762,
+          "y": 0.515,
+          "valid": true
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones",
+      "notes": "Approximate reference centerline from the cited map/path source. Walking time is estimated at 7 yards/second; terrain and encounters are not live-verified.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "hasGroundGeometry": true
+    },
+    {
+      "id": "if:exit",
+      "from": "if:gate",
+      "to": "dun:city-gate",
+      "mode": "Transition",
+      "seconds": 5,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [],
+      "sourceUrl": "https://utils.im/en/wowforever/quests/301",
+      "notes": "Sourced connection; estimated travel/cast/wait time. Flight discovery and readiness are separate requirements.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "None",
+      "hasGroundGeometry": false
+    },
+    {
+      "id": "dun:eastern-road",
+      "from": "dun:city-gate",
+      "to": "dun:south-pass",
+      "mode": "Walk",
+      "seconds": 413.6007307286069,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.5361281238036454,
+          "y": 0.3536620191966109,
+          "valid": true
+        },
+        {
+          "x": 0.53,
+          "y": 0.394,
+          "valid": true
+        },
+        {
+          "x": 0.507,
+          "y": 0.419,
+          "valid": true
+        },
+        {
+          "x": 0.47,
+          "y": 0.444,
+          "valid": true
+        },
+        {
+          "x": 0.47,
+          "y": 0.472,
+          "valid": true
+        },
+        {
+          "x": 0.507,
+          "y": 0.478,
+          "valid": true
+        },
+        {
+          "x": 0.541,
+          "y": 0.464,
+          "valid": true
+        },
+        {
+          "x": 0.56,
+          "y": 0.482,
+          "valid": true
+        },
+        {
+          "x": 0.574,
+          "y": 0.527,
+          "valid": true
+        },
+        {
+          "x": 0.602,
+          "y": 0.551,
+          "valid": true
+        },
+        {
+          "x": 0.627,
+          "y": 0.552,
+          "valid": true
+        },
+        {
+          "x": 0.655,
+          "y": 0.549,
+          "valid": true
+        },
+        {
+          "x": 0.674,
+          "y": 0.53,
+          "valid": true
+        },
+        {
+          "x": 0.684,
+          "y": 0.499,
+          "valid": true
+        },
+        {
+          "x": 0.721,
+          "y": 0.496,
+          "valid": true
+        },
+        {
+          "x": 0.759,
+          "y": 0.486,
+          "valid": true
+        },
+        {
+          "x": 0.786,
+          "y": 0.483,
+          "valid": true
+        },
+        {
+          "x": 0.802,
+          "y": 0.504,
+          "valid": true
+        },
+        {
+          "x": 0.823,
+          "y": 0.508,
+          "valid": true
+        },
+        {
+          "x": 0.848,
+          "y": 0.496,
+          "valid": true
+        },
+        {
+          "x": 0.868,
+          "y": 0.512,
+          "valid": true
+        },
+        {
+          "x": 0.8786660875315355,
+          "y": 0.5365133522929231,
+          "valid": true
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones/dun-morogh",
+      "notes": "Approximate centerline traced from the published Forever map road, staying north of Helm's Bed Lake. Gate endpoints also use the cited cross-zone guide. Time is an estimate, not live terrain validation.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "hasGroundGeometry": true
+    },
+    {
+      "id": "dun:pass",
+      "from": "dun:south-pass",
+      "to": "loch:south-pass",
+      "mode": "Transition",
+      "seconds": 8,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [],
+      "sourceUrl": "https://utils.im/en/wowforever/quests/301",
+      "notes": "Sourced connection; estimated travel/cast/wait time. Flight discovery and readiness are separate requirements.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "None",
+      "hasGroundGeometry": false
+    },
+    {
+      "id": "loch:pass-town",
+      "from": "loch:south-pass",
+      "to": "loch:town-road",
+      "mode": "Walk",
+      "seconds": 87,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.20399326782593255,
+          "y": 0.6310780141843785,
+          "valid": true
+        },
+        {
+          "x": 0.21303142636147007,
+          "y": 0.6130496453900541,
+          "valid": true
+        },
+        {
+          "x": 0.22327467270174592,
+          "y": 0.6130496453900541,
+          "valid": true
+        },
+        {
+          "x": 0.2311077434325451,
+          "y": 0.608542553191473,
+          "valid": true
+        },
+        {
+          "x": 0.24315862147992845,
+          "y": 0.6157539007092028,
+          "valid": true
+        },
+        {
+          "x": 0.2534018678202043,
+          "y": 0.604035460992892,
+          "valid": true
+        },
+        {
+          "x": 0.270273097086541,
+          "y": 0.604035460992892,
+          "valid": true
+        },
+        {
+          "x": 0.277503623914971,
+          "y": 0.5950212765957298,
+          "valid": true
+        },
+        {
+          "x": 0.33474529464004193,
+          "y": 0.5093865248226891,
+          "valid": true
+        },
+        {
+          "x": 0.3395656458589953,
+          "y": 0.4895553191489323,
+          "valid": true
+        },
+        {
+          "x": 0.34980889219927114,
+          "y": 0.4733297872340404,
+          "valid": true
+        },
+        {
+          "x": 0.3666801214656078,
+          "y": 0.4643156028368782,
+          "valid": true
+        },
+        {
+          "x": 0.3727055604892995,
+          "y": 0.4688226950354593,
+          "valid": true
+        }
+      ],
+      "sourceUrl": "https://utils.im/en/wowforever/quests/301",
+      "notes": "Approximate reference centerline from the cited map/path source. Walking time is estimated at 7 yards/second; terrain and encounters are not live-verified.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "hasGroundGeometry": true
+    },
+    {
+      "id": "loch:town-access",
+      "from": "loch:town-road",
+      "to": "loch:thelsamar",
+      "mode": "Walk",
+      "seconds": 9,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.3727055604892995,
+          "y": 0.4688226950354593,
+          "valid": true
+        },
+        {
+          "x": 0.361,
+          "y": 0.468,
+          "valid": true
+        },
+        {
+          "x": 0.35,
+          "y": 0.47,
+          "valid": true
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones/loch-modan",
+      "notes": "Approximate reference centerline from the cited map/path source. Walking time is estimated at 7 yards/second; terrain and encounters are not live-verified.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "hasGroundGeometry": true
+    },
+    {
+      "id": "loch:town-flight",
+      "from": "loch:thelsamar",
+      "to": "loch:flight",
+      "mode": "Walk",
+      "seconds": 12,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.35,
+          "y": 0.47,
+          "valid": true
+        },
+        {
+          "x": 0.342,
+          "y": 0.488,
+          "valid": true
+        },
+        {
+          "x": 0.339,
+          "y": 0.51,
+          "valid": true
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones/loch-modan",
+      "notes": "Approximate reference centerline from the cited map/path source. Walking time is estimated at 7 yards/second; terrain and encounters are not live-verified.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "hasGroundGeometry": true
+    },
+    {
+      "id": "loch:town-north",
+      "from": "loch:thelsamar",
+      "to": "loch:north-road",
+      "mode": "Walk",
+      "seconds": 23,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.35,
+          "y": 0.47,
+          "valid": true
+        },
+        {
+          "x": 0.327,
+          "y": 0.464,
+          "valid": true
+        },
+        {
+          "x": 0.32,
+          "y": 0.44,
+          "valid": true
+        },
+        {
+          "x": 0.319,
+          "y": 0.414,
+          "valid": true
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones/loch-modan",
+      "notes": "Approximate reference centerline from the cited map/path source. Walking time is estimated at 7 yards/second; terrain and encounters are not live-verified.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "hasGroundGeometry": true
+    },
+    {
+      "id": "loch:shore-path",
+      "from": "loch:north-road",
+      "to": "loch:shore-vendor",
+      "mode": "Walk",
+      "seconds": 34,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.319,
+          "y": 0.414,
+          "valid": true
+        },
+        {
+          "x": 0.34,
+          "y": 0.407,
+          "valid": true
+        },
+        {
+          "x": 0.365,
+          "y": 0.4,
+          "valid": true
+        },
+        {
+          "x": 0.388,
+          "y": 0.395,
+          "valid": true
+        },
+        {
+          "x": 0.40299999999999997,
+          "y": 0.39299999999999996,
+          "valid": true
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones/loch-modan",
+      "notes": "Approximate reference centerline from the cited map/path source. Walking time is estimated at 7 yards/second; terrain and encounters are not live-verified.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "hasGroundGeometry": true
+    },
+    {
+      "id": "flight:6-8",
+      "from": "if:flight",
+      "to": "loch:flight",
+      "mode": "Flight",
+      "seconds": 95,
+      "costCopper": 110,
+      "faction": "Alliance",
+      "requirements": [
+        "flight:6",
+        "flight:8"
+      ],
+      "shapePoints": [],
+      "sourceUrl": "https://foreverquestlog.com/flight-paths/6/",
+      "notes": "Sourced connection; estimated travel/cast/wait time. Flight discovery and readiness are separate requirements.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "None",
+      "hasGroundGeometry": false
+    },
+    {
+      "id": "tram:if-sw",
+      "from": "if:tram",
+      "to": "sw:tram",
+      "mode": "Tram",
+      "seconds": 150,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [],
+      "sourceUrl": "https://foreverwow.com/boats-and-zeppelins/",
+      "notes": "Sourced connection; estimated travel/cast/wait time. Flight discovery and readiness are separate requirements.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "None",
+      "hasGroundGeometry": false
+    },
+    {
+      "id": "flight:6-2",
+      "seconds": 300,
+      "shapePoints": [],
+      "sourceUrl": "https://azeroth.wiki/forever/flight-paths",
+      "costCopper": 50,
+      "from": "if:flight",
+      "to": "sw:flight",
+      "notes": "Published directional list fare cross-checked against current Forever travel references. Time is approximate; current game quotes override reference fares and learned access is required separately.",
+      "bidirectional": true,
+      "mode": "Flight",
+      "requirements": [
+        "flight:6",
+        "flight:2"
+      ],
+      "bindName": "",
+      "geometryKind": "None",
+      "timeEstimated": true,
+      "faction": "Alliance"
+    },
+    {
+      "id": "flight:2-4",
+      "seconds": 100,
+      "shapePoints": [],
+      "sourceUrl": "https://azeroth.wiki/forever/flight-paths",
+      "costCopper": 110,
+      "from": "sw:flight",
+      "to": "westfall:flight",
+      "notes": "Published directional list fare cross-checked against current Forever travel references. Time is approximate; current game quotes override reference fares and learned access is required separately.",
+      "bidirectional": true,
+      "mode": "Flight",
+      "requirements": [
+        "flight:2",
+        "flight:4"
+      ],
+      "bindName": "",
+      "geometryKind": "None",
+      "timeEstimated": true,
+      "faction": "Alliance"
+    },
+    {
+      "id": "westfall:flight-tower-access",
+      "seconds": 24,
+      "shapePoints": [
+        {
+          "x": 0.566,
+          "y": 0.526
+        },
+        {
+          "x": 0.562,
+          "y": 0.519
+        },
+        {
+          "x": 0.562,
+          "y": 0.508
+        },
+        {
+          "x": 0.564,
+          "y": 0.499
+        },
+        {
+          "x": 0.564,
+          "y": 0.486
+        },
+        {
+          "x": 0.563,
+          "y": 0.475
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones/westfall",
+      "costCopper": 0,
+      "from": "westfall:flight",
+      "to": "westfall:tower",
+      "notes": "Reviewed approximate centerline of the public map street/access corridor. Time estimated; tower/stair and terrain details require manual player movement. Not live terrain navigation.",
+      "bidirectional": true,
+      "mode": "Walk",
+      "requirements": [],
+      "bindName": "",
+      "geometryKind": "Access",
+      "timeEstimated": true,
+      "faction": "Alliance"
+    },
+    {
+      "id": "sw:tram-flight-streets",
+      "seconds": 210,
+      "shapePoints": [
+        {
+          "x": 0.696,
+          "y": 0.303
+        },
+        {
+          "x": 0.685,
+          "y": 0.322
+        },
+        {
+          "x": 0.681,
+          "y": 0.345
+        },
+        {
+          "x": 0.701,
+          "y": 0.389
+        },
+        {
+          "x": 0.687,
+          "y": 0.42
+        },
+        {
+          "x": 0.663,
+          "y": 0.446
+        },
+        {
+          "x": 0.649,
+          "y": 0.468
+        },
+        {
+          "x": 0.658,
+          "y": 0.493
+        },
+        {
+          "x": 0.679,
+          "y": 0.516
+        },
+        {
+          "x": 0.667,
+          "y": 0.538
+        },
+        {
+          "x": 0.637,
+          "y": 0.561
+        },
+        {
+          "x": 0.62,
+          "y": 0.587
+        },
+        {
+          "x": 0.601,
+          "y": 0.604
+        },
+        {
+          "x": 0.591,
+          "y": 0.626
+        },
+        {
+          "x": 0.604,
+          "y": 0.651
+        },
+        {
+          "x": 0.631,
+          "y": 0.675
+        },
+        {
+          "x": 0.656,
+          "y": 0.702
+        },
+        {
+          "x": 0.683,
+          "y": 0.72
+        },
+        {
+          "x": 0.71,
+          "y": 0.726
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones",
+      "costCopper": 0,
+      "from": "sw:tram",
+      "to": "sw:flight",
+      "notes": "Reviewed approximate centerline of the public map street/access corridor. Time estimated; tower/stair and terrain details require manual player movement. Not live terrain navigation.",
+      "bidirectional": true,
+      "mode": "Walk",
+      "requirements": [],
+      "bindName": "",
+      "geometryKind": "Road",
+      "timeEstimated": true,
+      "faction": "Alliance"
+    },
+    {
+      "id": "sw:flight-gate",
+      "seconds": 45,
+      "shapePoints": [
+        {
+          "x": 0.71,
+          "y": 0.726
+        },
+        {
+          "x": 0.703,
+          "y": 0.737
+        },
+        {
+          "x": 0.688,
+          "y": 0.747
+        },
+        {
+          "x": 0.675,
+          "y": 0.756
+        },
+        {
+          "x": 0.658,
+          "y": 0.774
+        },
+        {
+          "x": 0.65,
+          "y": 0.795
+        },
+        {
+          "x": 0.663,
+          "y": 0.823
+        },
+        {
+          "x": 0.68,
+          "y": 0.845
+        },
+        {
+          "x": 0.7,
+          "y": 0.863
+        },
+        {
+          "x": 0.722,
+          "y": 0.885
+        },
+        {
+          "x": 0.741,
+          "y": 0.902
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones",
+      "costCopper": 0,
+      "from": "sw:flight",
+      "to": "sw:south-gate",
+      "notes": "Reviewed approximate centerline of the public map street/access corridor. Time estimated; tower/stair and terrain details require manual player movement. Not live terrain navigation.",
+      "bidirectional": true,
+      "mode": "Walk",
+      "requirements": [],
+      "bindName": "",
+      "geometryKind": "Road",
+      "timeEstimated": true,
+      "faction": "Alliance"
+    },
+    {
+      "id": "elwynn:city-goldshire",
+      "seconds": 100,
+      "shapePoints": [
+        {
+          "x": 0.321,
+          "y": 0.492
+        },
+        {
+          "x": 0.33,
+          "y": 0.525
+        },
+        {
+          "x": 0.345,
+          "y": 0.539
+        },
+        {
+          "x": 0.365,
+          "y": 0.552
+        },
+        {
+          "x": 0.39,
+          "y": 0.575
+        },
+        {
+          "x": 0.402,
+          "y": 0.598
+        },
+        {
+          "x": 0.42,
+          "y": 0.632
+        },
+        {
+          "x": 0.424,
+          "y": 0.666
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones/elwynn-forest",
+      "costCopper": 0,
+      "from": "elwynn:city-road",
+      "to": "elwynn:goldshire-road",
+      "notes": "Reviewed approximate centerline of the public map street/access corridor. Time estimated; tower/stair and terrain details require manual player movement. Not live terrain navigation.",
+      "bidirectional": true,
+      "mode": "Walk",
+      "requirements": [],
+      "bindName": "",
+      "geometryKind": "Road",
+      "timeEstimated": true,
+      "faction": "Alliance"
+    },
+    {
+      "id": "elwynn:goldshire-bridge",
+      "seconds": 155,
+      "shapePoints": [
+        {
+          "x": 0.424,
+          "y": 0.666
+        },
+        {
+          "x": 0.412,
+          "y": 0.665
+        },
+        {
+          "x": 0.397,
+          "y": 0.668
+        },
+        {
+          "x": 0.383,
+          "y": 0.678
+        },
+        {
+          "x": 0.375,
+          "y": 0.693
+        },
+        {
+          "x": 0.371,
+          "y": 0.73
+        },
+        {
+          "x": 0.36,
+          "y": 0.76
+        },
+        {
+          "x": 0.339,
+          "y": 0.779
+        },
+        {
+          "x": 0.309,
+          "y": 0.787
+        },
+        {
+          "x": 0.28,
+          "y": 0.792
+        },
+        {
+          "x": 0.25,
+          "y": 0.793
+        },
+        {
+          "x": 0.22,
+          "y": 0.79
+        },
+        {
+          "x": 0.202,
+          "y": 0.795
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones/elwynn-forest",
+      "costCopper": 0,
+      "from": "elwynn:goldshire-road",
+      "to": "elwynn:west-bridge",
+      "notes": "Reviewed approximate centerline of the public map street/access corridor. Time estimated; tower/stair and terrain details require manual player movement. Not live terrain navigation.",
+      "bidirectional": true,
+      "mode": "Walk",
+      "requirements": [],
+      "bindName": "",
+      "geometryKind": "Road",
+      "timeEstimated": true,
+      "faction": "Alliance"
+    },
+    {
+      "id": "westfall:north-hill",
+      "seconds": 150,
+      "shapePoints": [
+        {
+          "x": 0.606,
+          "y": 0.14
+        },
+        {
+          "x": 0.602,
+          "y": 0.17
+        },
+        {
+          "x": 0.59,
+          "y": 0.205
+        },
+        {
+          "x": 0.585,
+          "y": 0.25
+        },
+        {
+          "x": 0.583,
+          "y": 0.3
+        },
+        {
+          "x": 0.583,
+          "y": 0.35
+        },
+        {
+          "x": 0.582,
+          "y": 0.4
+        },
+        {
+          "x": 0.58,
+          "y": 0.445
+        },
+        {
+          "x": 0.578,
+          "y": 0.462
+        },
+        {
+          "x": 0.568,
+          "y": 0.471
+        },
+        {
+          "x": 0.563,
+          "y": 0.475
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones/westfall",
+      "costCopper": 0,
+      "from": "westfall:north-road",
+      "to": "westfall:tower",
+      "notes": "Reviewed approximate centerline of the public map street/access corridor. Time estimated; tower/stair and terrain details require manual player movement. Not live terrain navigation.",
+      "bidirectional": true,
+      "mode": "Walk",
+      "requirements": [],
+      "bindName": "",
+      "geometryKind": "Road",
+      "timeEstimated": true,
+      "faction": "Alliance"
+    },
+    {
+      "id": "sw:exit",
+      "seconds": 5,
+      "shapePoints": [],
+      "sourceUrl": "https://gitm.gg/guides/wow-forever-westfall/",
+      "costCopper": 0,
+      "from": "sw:south-gate",
+      "to": "elwynn:city-road",
+      "notes": "Signed public road transition. Endpoints use their separate map coordinate frames; timing and reference boundary positions are approximate.",
+      "bidirectional": true,
+      "mode": "Transition",
+      "requirements": [],
+      "bindName": "",
+      "geometryKind": "None",
+      "timeEstimated": true,
+      "faction": "Alliance"
+    },
+    {
+      "id": "elwynn:westfall-border",
+      "seconds": 5,
+      "shapePoints": [],
+      "sourceUrl": "https://gitm.gg/guides/wow-forever-westfall/",
+      "costCopper": 0,
+      "from": "elwynn:west-bridge",
+      "to": "westfall:north-road",
+      "notes": "Signed public road transition. Endpoints use their separate map coordinate frames; timing and reference boundary positions are approximate.",
+      "bidirectional": true,
+      "mode": "Transition",
+      "requirements": [],
+      "bindName": "",
+      "geometryKind": "None",
+      "timeEstimated": true,
+      "faction": "Alliance"
+    },
+    {
+      "id": "elwynn:goldshire-east",
+      "from": "elwynn:goldshire-road",
+      "to": "elwynn:east-border",
+      "mode": "Walk",
+      "seconds": 510,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.424,
+          "y": 0.666
+        },
+        {
+          "x": 0.448,
+          "y": 0.686
+        },
+        {
+          "x": 0.468,
+          "y": 0.702
+        },
+        {
+          "x": 0.495,
+          "y": 0.718
+        },
+        {
+          "x": 0.519,
+          "y": 0.718
+        },
+        {
+          "x": 0.538,
+          "y": 0.727
+        },
+        {
+          "x": 0.563,
+          "y": 0.723
+        },
+        {
+          "x": 0.578,
+          "y": 0.714
+        },
+        {
+          "x": 0.59,
+          "y": 0.719
+        },
+        {
+          "x": 0.613,
+          "y": 0.731
+        },
+        {
+          "x": 0.633,
+          "y": 0.731
+        },
+        {
+          "x": 0.649,
+          "y": 0.743
+        },
+        {
+          "x": 0.669,
+          "y": 0.742
+        },
+        {
+          "x": 0.68,
+          "y": 0.729
+        },
+        {
+          "x": 0.687,
+          "y": 0.709
+        },
+        {
+          "x": 0.7,
+          "y": 0.703
+        },
+        {
+          "x": 0.713,
+          "y": 0.709
+        },
+        {
+          "x": 0.728,
+          "y": 0.727
+        },
+        {
+          "x": 0.742,
+          "y": 0.724
+        },
+        {
+          "x": 0.748,
+          "y": 0.723
+        },
+        {
+          "x": 0.766,
+          "y": 0.735
+        },
+        {
+          "x": 0.79,
+          "y": 0.736
+        },
+        {
+          "x": 0.81,
+          "y": 0.744
+        },
+        {
+          "x": 0.831,
+          "y": 0.737
+        },
+        {
+          "x": 0.854,
+          "y": 0.744
+        },
+        {
+          "x": 0.877,
+          "y": 0.744
+        },
+        {
+          "x": 0.898,
+          "y": 0.738
+        },
+        {
+          "x": 0.922,
+          "y": 0.732
+        },
+        {
+          "x": 0.942,
+          "y": 0.709
+        },
+        {
+          "x": 0.954,
+          "y": 0.714
+        },
+        {
+          "x": 0.966,
+          "y": 0.714
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones/elwynn-forest",
+      "notes": "Approximate centerline of the main eastern road through Eastvale, traced from current Forever map art; time estimated.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "bindName": ""
+    },
+    {
+      "id": "elwynn:redridge-border",
+      "from": "elwynn:east-border",
+      "to": "redridge:west-border",
+      "mode": "Transition",
+      "seconds": 8,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [],
+      "sourceUrl": "https://undying.app/zones/redridge-mountains",
+      "notes": "Signed Elwynn/Redridge road crossing; each endpoint uses its own map coordinates.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "None",
+      "bindName": ""
+    },
+    {
+      "id": "redridge:west-three-corners",
+      "from": "redridge:west-border",
+      "to": "redridge:three-corners",
+      "mode": "Walk",
+      "seconds": 100,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.015,
+          "y": 0.729
+        },
+        {
+          "x": 0.055,
+          "y": 0.719
+        },
+        {
+          "x": 0.09,
+          "y": 0.701
+        },
+        {
+          "x": 0.12,
+          "y": 0.689
+        },
+        {
+          "x": 0.148,
+          "y": 0.693
+        },
+        {
+          "x": 0.17,
+          "y": 0.7
+        },
+        {
+          "x": 0.181,
+          "y": 0.72
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones/redridge-mountains",
+      "notes": "Approximate western road centerline to Three Corners, traced from current Forever map art; time estimated.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "bindName": ""
+    },
+    {
+      "id": "redridge:three-corners-bridge",
+      "from": "redridge:three-corners",
+      "to": "redridge:bridge-south",
+      "mode": "Walk",
+      "seconds": 110,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.181,
+          "y": 0.72
+        },
+        {
+          "x": 0.195,
+          "y": 0.723
+        },
+        {
+          "x": 0.198,
+          "y": 0.706
+        },
+        {
+          "x": 0.207,
+          "y": 0.693
+        },
+        {
+          "x": 0.225,
+          "y": 0.681
+        },
+        {
+          "x": 0.24,
+          "y": 0.664
+        },
+        {
+          "x": 0.25,
+          "y": 0.64
+        },
+        {
+          "x": 0.26,
+          "y": 0.611
+        },
+        {
+          "x": 0.268,
+          "y": 0.585
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones/redridge-mountains",
+      "notes": "Approximate northern road centerline to the southern Lakeshire bridge approach; time estimated.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "bindName": ""
+    },
+    {
+      "id": "redridge:lakeshire-bridge",
+      "from": "redridge:bridge-south",
+      "to": "redridge:bridge-north",
+      "mode": "Walk",
+      "seconds": 35,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.268,
+          "y": 0.585
+        },
+        {
+          "x": 0.269,
+          "y": 0.558
+        },
+        {
+          "x": 0.27,
+          "y": 0.532
+        },
+        {
+          "x": 0.272,
+          "y": 0.505
+        }
+      ],
+      "sourceUrl": "https://undying.app/zones/redridge-mountains",
+      "notes": "Lakeshire bridge crossing on the reference map; approximate centerline and estimated time.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Road",
+      "bindName": ""
+    },
+    {
+      "id": "redridge:inn-access",
+      "from": "redridge:bridge-north",
+      "to": "redridge:inn-access",
+      "mode": "Walk",
+      "seconds": 45,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.272,
+          "y": 0.505
+        },
+        {
+          "x": 0.26,
+          "y": 0.491
+        },
+        {
+          "x": 0.241,
+          "y": 0.485
+        },
+        {
+          "x": 0.225,
+          "y": 0.478
+        },
+        {
+          "x": 0.214,
+          "y": 0.466
+        }
+      ],
+      "sourceUrl": "https://bindonforever.com/map/redridge-mountains",
+      "notes": "Approximate public settlement access to the Lakeshire inn entrance; interior stairs and final NPC approach are not plotted.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Access",
+      "bindName": ""
+    },
+    {
+      "id": "redridge:smithy-access",
+      "from": "redridge:bridge-north",
+      "to": "redridge:smithy-access",
+      "mode": "Walk",
+      "seconds": 15,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.272,
+          "y": 0.505
+        },
+        {
+          "x": 0.265,
+          "y": 0.49
+        },
+        {
+          "x": 0.259,
+          "y": 0.473
+        }
+      ],
+      "sourceUrl": "https://bindonforever.com/map/redridge-mountains",
+      "notes": "Approximate settlement access from the bridge to the smithy; estimated time.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Access",
+      "bindName": ""
+    },
+    {
+      "id": "redridge:flight-access",
+      "from": "redridge:bridge-south",
+      "to": "redridge:flight",
+      "mode": "Walk",
+      "seconds": 10,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.268,
+          "y": 0.585
+        },
+        {
+          "x": 0.261,
+          "y": 0.59
+        },
+        {
+          "x": 0.255,
+          "y": 0.594
+        }
+      ],
+      "sourceUrl": "https://bindonforever.com/map/redridge-mountains",
+      "notes": "Approximate short access to the flight landing on the south side of the bridge; this does not establish learned access.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Access",
+      "bindName": ""
+    },
+    {
+      "id": "westfall:inn-flight-access",
+      "from": "westfall:heather",
+      "to": "westfall:flight",
+      "mode": "Walk",
+      "seconds": 25,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [],
+      "shapePoints": [
+        {
+          "x": 0.529,
+          "y": 0.537
+        },
+        {
+          "x": 0.537,
+          "y": 0.537
+        },
+        {
+          "x": 0.544,
+          "y": 0.535
+        },
+        {
+          "x": 0.551,
+          "y": 0.53
+        },
+        {
+          "x": 0.558,
+          "y": 0.526
+        },
+        {
+          "x": 0.566,
+          "y": 0.526
+        }
+      ],
+      "sourceUrl": "https://guide.wow4ever.se/en/npc/523",
+      "notes": "Approximate settlement access east from the Sentinel Hill inn to the gryphon landing; estimated time, not measured terrain geometry.",
+      "bidirectional": true,
+      "timeEstimated": true,
+      "geometryKind": "Access",
+      "bindName": ""
+    },
+    {
+      "id": "reference:hearth-sentinel-hill",
+      "from": "if:flight",
+      "to": "westfall:heather",
+      "mode": "Hearthstone",
+      "seconds": 10,
+      "costCopper": 0,
+      "faction": "Alliance",
+      "requirements": [
+        "item:6948",
+        "ready:item:6948"
+      ],
+      "shapePoints": [],
+      "sourceUrl": "https://www.wowhead.com/forever/spell=8690/hearthstone",
+      "notes": "Reference bound-inn landing and cast; local planning must verify current ownership, binding and observed cooldown.",
+      "bidirectional": false,
+      "timeEstimated": true,
+      "geometryKind": "None",
+      "bindName": "Sentinel Hill"
+    }
+  ],
+  "stops": [],
+  "sources": [
+    {
+      "title": "Current Forever directional flight connections and list fares",
+      "url": "https://azeroth.wiki/forever/flight-paths"
+    },
+    {
+      "title": "Ironforge flight connections and list fare",
+      "url": "https://foreverquestlog.com/flight-paths/6/"
+    },
+    {
+      "title": "Thelsamar flight-point reference",
+      "url": "https://foreverquestlog.com/flight-paths/8/"
+    },
+    {
+      "title": "Forever transport connections",
+      "url": "https://foreverwow.com/boats-and-zeppelins/"
+    },
+    {
+      "title": "Current road journey from Stormwind through Elwynn into Westfall",
+      "url": "https://gitm.gg/guides/wow-forever-westfall/"
+    },
+    {
+      "title": "Gryan Stoutmantle reference location",
+      "url": "https://playermanual.com/games/world-of-warcraft/forever/npcs/gryan-stoutmantle/"
+    },
+    {
+      "title": "Forever reference city maps",
+      "url": "https://undying.app/zones"
+    },
+    {
+      "title": "Forever Dun Morogh road map",
+      "url": "https://undying.app/zones/dun-morogh"
+    },
+    {
+      "title": "Elwynn Forest reference roads",
+      "url": "https://undying.app/zones/elwynn-forest"
+    },
+    {
+      "title": "Forever Loch Modan reference map",
+      "url": "https://undying.app/zones/loch-modan"
+    },
+    {
+      "title": "Westfall reference map and settlement access",
+      "url": "https://undying.app/zones/westfall"
+    },
+    {
+      "title": "Published cross-zone walking route samples",
+      "url": "https://utils.im/en/wowforever/quests/301"
+    },
+    {
+      "title": "Published map-coordinate calibration references",
+      "url": "https://utils.im/en/wowforever/quests/384"
+    },
+    {
+      "title": "Published Loch shore destination reference",
+      "url": "https://utils.im/en/wowforever/quests/86614"
+    },
+    {
+      "title": "Forever tram entrance reference",
+      "url": "https://wowbocho.com/forever/travel/"
+    },
+    {
+      "title": "Current patch 1.60.1 flight masters and free tram",
+      "url": "https://www.wowhead.com/forever/guide/flight-points-zeppelins-and-ships"
+    },
+    {
+      "title": "Forever Redridge road map",
+      "url": "https://undying.app/zones/redridge-mountains"
+    },
+    {
+      "title": "Forever Lakeshire town reference map",
+      "url": "https://bindonforever.com/map/redridge-mountains"
+    },
+    {
+      "title": "Sentinel Hill innkeeper and home location",
+      "url": "https://foreverquestlog.com/npcs/8931/"
+    },
+    {
+      "title": "Observed Forever Sentinel Hill flight landing and settlement access",
+      "url": "https://guide.wow4ever.se/en/npc/523"
+    },
+    {
+      "title": "Forever Hearthstone cast and binding",
+      "url": "https://www.wowhead.com/forever/spell=8690/hearthstone"
+    }
+  ],
+  "reservedCopper": 0,
+  "adviceFingerprint": "",
+  "goalFingerprint": "",
+  "opportunities": [],
+  "maximumDetourSeconds": 0
+}

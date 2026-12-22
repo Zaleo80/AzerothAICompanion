@@ -1,0 +1,19 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <Deterministic>true</Deterministic>
+    <AIAssistWorkspaceId>$([MSBuild]::StableStringHash('$(MSBuildThisFileDirectory)'))</AIAssistWorkspaceId>
+    <AIAssistBuildRoot Condition="'$(AIAssistBuildRoot)' == ''">$(LOCALAPPDATA)/AIAssist/Build/$(AIAssistWorkspaceId)</AIAssistBuildRoot>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <!-- A source-only build must never reuse assembly resources from the official package. -->
+    <ArtifactsProjectName Condition="'$(IntelligencePath)' != ''">$(MSBuildProjectName).Official</ArtifactsProjectName>
+    <ArtifactsPath>$(AIAssistBuildRoot)/sdk</ArtifactsPath>
+    <AIAssistStorageLimitBytes>21474836480</AIAssistStorageLimitBytes>
+    <VSTestResultsDirectory>$(AIAssistBuildRoot)/results</VSTestResultsDirectory>
+    <!-- Old generated trees must stay excluded after changing the SDK output location. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);**/bin/**;**/bin-*/**;**/obj/**;**/obj-*/**;**/Data/**;**/TestResults/**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>

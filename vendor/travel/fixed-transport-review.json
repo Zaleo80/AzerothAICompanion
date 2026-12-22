@@ -1,0 +1,11 @@
+{
+  "clientKey": "Forever/1.60.1/71139",
+  "reviewedAt": "2026-12-05",
+  "sources": [
+    { "title": "Method: observed Forever public transport connections", "url": "https://www.method.gg/wow-forever/all-travel-routes-in-wow-forever-boats-zeppelins" },
+    { "title": "Method: current starting-zone travel", "url": "https://www.method.gg/wow-forever/how-to-get-to-all-starting-zones-in-wow-forever-and-best-starting-zones" }
+  ],
+  "excludedRoutes": [
+    { "id": 295, "reason": "The former two-stop Menethil–Auberdine sailing is replaced by the one-way Auberdine–Menethil–Southshore loop, route 11167. A residual client path does not prove that the old service still operates." }
+  ]
+}

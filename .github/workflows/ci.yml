@@ -1,0 +1,27 @@
+name: Portable Windows validation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - shell: pwsh
+        run: ./scripts/Test-IntelligenceProtocol.ps1
+      - shell: pwsh
+        run: ./scripts/Publish-Portable.ps1 -LocalOnly -OutputDirectory (Join-Path $env:RUNNER_TEMP 'AIAssist-portable')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AIAssistant-local-only-win-x64
+          path: |
+            ${{ runner.temp }}/AIAssist-portable/AIAssistant.exe
+            ${{ runner.temp }}/AIAssist-portable/AIAssistant.exe.sha256
+            ${{ runner.temp }}/AIAssist-portable/AIAssistant-*-source.zip
+            ${{ runner.temp }}/AIAssist-portable/LICENSE
+            ${{ runner.temp }}/AIAssist-portable/THIRD-PARTY-NOTICES.md

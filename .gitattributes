@@ -1,0 +1,7 @@
+* text=auto
+*.lua text eol=lf
+*.toc text eol=lf
+*.sh text eol=lf
+# Preserve upstream bytes and pinned digests on checkout.
+vendor/** -text
+vendor/public-references/bundle.zip filter=lfs diff=lfs merge=lfs -text

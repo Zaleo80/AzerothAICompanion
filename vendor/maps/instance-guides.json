@@ -1,0 +1,631 @@
+{
+  "observedOn": "2026-12-05",
+  "entries": [
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/alcaz-prison",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Alcaz Prison"
+      ],
+      "slug": "alcaz-prison"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/blackfathom-deeps",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Blackfathom Deeps"
+      ],
+      "slug": "blackfathom-deeps"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/blackmaw-hold",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Blackmaw Hold"
+      ],
+      "slug": "blackmaw-hold"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/blackrock-depths",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Blackrock Depths"
+      ],
+      "slug": "blackrock-depths"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/blackrock-spire",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Blackrock Spire"
+      ],
+      "slug": "blackrock-spire"
+    },
+    {
+      "guide": {
+        "url": "https://endgametools.com/en/wow-forever/raids/blackwing-lair",
+        "title": "Raid guide and boss overview"
+      },
+      "entranceNames": [
+        "Blackwing Lair"
+      ],
+      "slug": "blackwing-lair"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/city-of-dalaran",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "City of Dalaran"
+      ],
+      "slug": "city-of-dalaran"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/dire-maul",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Dire Maul",
+        "Dire Maul: East"
+      ],
+      "slug": "dire-maul-east"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/dire-maul",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Dire Maul",
+        "Dire Maul: North"
+      ],
+      "slug": "dire-maul-north"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/dire-maul",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Dire Maul",
+        "Dire Maul: West"
+      ],
+      "slug": "dire-maul-west"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/excavation-site",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Excavation Site: Wetlands"
+      ],
+      "slug": "excavation-site-wetlands"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/gnomeregan",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Gnomeregan"
+      ],
+      "slug": "gnomeregan"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/hall-of-thanes",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Hall of Thanes",
+        "The Hall of Thanes"
+      ],
+      "slug": "hall-of-thanes"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/kroldok-stronghold",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Krol'dok Stronghold"
+      ],
+      "slug": "kroldok-stronghold"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/maraudon",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Maraudon"
+      ],
+      "slug": "maraudon"
+    },
+    {
+      "guide": {
+        "url": "https://endgametools.com/en/wow-forever/raids/molten-core",
+        "title": "Raid guide and boss overview"
+      },
+      "entranceNames": [
+        "Molten Core"
+      ],
+      "slug": "molten-core"
+    },
+    {
+      "guide": {
+        "url": "https://endgametools.com/en/wow-forever/raids/naxxramas",
+        "title": "Raid guide and boss overview"
+      },
+      "entranceNames": [
+        "Naxxramas"
+      ],
+      "slug": "naxxramas"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/raids/onyxias-lair",
+        "title": "Raid guide and boss overview"
+      },
+      "entranceNames": [
+        "Onyxia's Lair"
+      ],
+      "slug": "onyxias-lair"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/ragefire-chasm",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Ragefire Chasm"
+      ],
+      "slug": "ragefire-chasm"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/razorfen-downs",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Razorfen Downs"
+      ],
+      "slug": "razorfen-downs"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/razorfen-kraul",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Razorfen Kraul"
+      ],
+      "slug": "razorfen-kraul"
+    },
+    {
+      "guide": {
+        "url": "https://endgametools.com/en/wow-forever/raids/ruins-of-ahnqiraj",
+        "title": "Raid guide and boss overview"
+      },
+      "entranceNames": [
+        "Ruins of Ahn'Qiraj"
+      ],
+      "slug": "ruins-of-ahnqiraj"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/ruins-of-lordaeron",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Ruins of Lordaeron"
+      ],
+      "slug": "ruins-of-lordaeron"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/scarlet-monastery",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Scarlet Monastery",
+        "Scarlet Monastery: Armory"
+      ],
+      "slug": "scarlet-monastery-armory"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/scarlet-monastery",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Scarlet Monastery",
+        "Scarlet Monastery: Cathedral"
+      ],
+      "slug": "scarlet-monastery-cathedral"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/scarlet-monastery",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Scarlet Monastery",
+        "Scarlet Monastery: Graveyard"
+      ],
+      "slug": "scarlet-monastery-graveyard"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/scarlet-monastery",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Scarlet Monastery",
+        "Scarlet Monastery: Library"
+      ],
+      "slug": "scarlet-monastery-library"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/scholomance",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Scholomance"
+      ],
+      "slug": "scholomance"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/shadowfang-keep",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Shadowfang Keep"
+      ],
+      "slug": "shadowfang-keep"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/shapers-terrace",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Shaper's Terrace",
+        "The Shaper's Terrace"
+      ],
+      "slug": "shapers-terrace"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/stratholme",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Stratholme",
+        "Stratholme: Living"
+      ],
+      "slug": "stratholme-living"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/stratholme",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Stratholme",
+        "Stratholme: Undead"
+      ],
+      "slug": "stratholme-undead"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/sunken-temple",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Sunken Temple"
+      ],
+      "slug": "sunken-temple"
+    },
+    {
+      "guide": {
+        "url": "https://endgametools.com/en/wow-forever/raids/ahnqiraj-temple",
+        "title": "Raid guide and boss overview"
+      },
+      "entranceNames": [
+        "Ahn'Qiraj Temple",
+        "Temple of Ahn'Qiraj"
+      ],
+      "slug": "temple-of-ahnqiraj"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/deadmines",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Deadmines",
+        "The Deadmines"
+      ],
+      "slug": "the-deadmines"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/the-drowned-city",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "The Drowned City"
+      ],
+      "slug": "the-drowned-city"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/stormwind-stockade",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Stormwind Stockade",
+        "The Stockade"
+      ],
+      "slug": "the-stockade"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/uldaman",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Uldaman"
+      ],
+      "slug": "uldaman"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/blackrock-spire",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Blackrock Spire",
+        "Upper Blackrock Spire"
+      ],
+      "slug": "upper-blackrock-spire"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/wailing-caverns",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Wailing Caverns"
+      ],
+      "slug": "wailing-caverns"
+    },
+    {
+      "guide": {
+        "url": "https://undying.app/dungeons/zulfarrak",
+        "title": "Dungeon guide and boss tactics"
+      },
+      "entranceNames": [
+        "Zul'Farrak"
+      ],
+      "slug": "zulfarrak"
+    },
+    {
+      "guide": {
+        "url": "https://endgametools.com/en/wow-forever/raids/zulgurub",
+        "title": "Raid guide and boss overview"
+      },
+      "entranceNames": [
+        "Zul'Gurub"
+      ],
+      "slug": "zulgurub"
+    }
+  ],
+  "sources": [
+    {
+      "sha256": "a079d6b2b823c056628988be4f3c38139c54d0119c3cfcf7d71bff843b60d142",
+      "url": "https://undying.app/dungeons"
+    },
+    {
+      "sha256": "4c9402cf75ba955d24bf08fe57172fc2ea230eb30401048f8614d7031a57811f",
+      "url": "https://undying.app/dungeons/alcaz-prison"
+    },
+    {
+      "sha256": "7f4649e61f093d91ae6b6fcbe7ac894da06161118b867630a3fe034a9faddbeb",
+      "url": "https://undying.app/dungeons/blackfathom-deeps"
+    },
+    {
+      "sha256": "61058c8e9a9cb56fa17da4dc0de05e1a61c95207875dcaf737b405b6d4e5aa5c",
+      "url": "https://undying.app/dungeons/blackmaw-hold"
+    },
+    {
+      "sha256": "e95ba3de95176a265d3459ca4d48835d1197f0e3b0c98ae28aeebccde3c98ee3",
+      "url": "https://undying.app/dungeons/blackrock-depths"
+    },
+    {
+      "sha256": "afa2b862669087cbd457ad542d4d986f4a061156c669aad5b37a111d54b09dfe",
+      "url": "https://undying.app/dungeons/blackrock-spire"
+    },
+    {
+      "sha256": "21b824cfc0f15a93655167c703a77eeb7e34b5baa84181eeb8b46804587550f7",
+      "url": "https://undying.app/dungeons/city-of-dalaran"
+    },
+    {
+      "sha256": "f5343273c96d7aa4e07835da08178c9173824ae9b0567b748401b567e15b302d",
+      "url": "https://undying.app/dungeons/deadmines"
+    },
+    {
+      "sha256": "61ebaa6a8e94e5d2f06f175ba6ca9e9966ab1508dc4db2184e661b933cc7165c",
+      "url": "https://undying.app/dungeons/dire-maul"
+    },
+    {
+      "sha256": "b33c17f8e74575e66992bece08201c64733282fe884548a40655397b63125c56",
+      "url": "https://undying.app/dungeons/entrances"
+    },
+    {
+      "sha256": "9d98f027bd037031abc4f2a0ea766cb9d0537148429e365f16378cfc08260155",
+      "url": "https://undying.app/dungeons/excavation-site"
+    },
+    {
+      "sha256": "82838831df4c703a85ed2b2e5edb6e8f7854a96143941bfd204f9e61ce31bf79",
+      "url": "https://undying.app/dungeons/gnomeregan"
+    },
+    {
+      "sha256": "84b9de1cd805448a515af239276ccc2fc902e586dee63d23f26be5614aaf78d1",
+      "url": "https://undying.app/dungeons/hall-of-thanes"
+    },
+    {
+      "sha256": "bd63211157ed72c877055d40c1c461b96320659d0316c9913988144eebf52551",
+      "url": "https://undying.app/dungeons/kroldok-stronghold"
+    },
+    {
+      "sha256": "e7ba8e1100fc58f766b2d97156e9631e1834e9261b96637917506ea39cac7b7f",
+      "url": "https://undying.app/dungeons/maps"
+    },
+    {
+      "sha256": "22c4ffc043e2a523b7c5f9a7297321de50e2d1bfec943c9dec2c0aa438bc5adc",
+      "url": "https://undying.app/dungeons/maraudon"
+    },
+    {
+      "sha256": "88c1cf373a0434f3e0a3afc22ec22e773f059848d90186cecbdc4a4761a12992",
+      "url": "https://undying.app/dungeons/ragefire-chasm"
+    },
+    {
+      "sha256": "840dc60a6ac718f1b88d554c98f600ec8e2b4e33b51fced0941b4cbbbc755ff5",
+      "url": "https://undying.app/dungeons/razorfen-downs"
+    },
+    {
+      "sha256": "02e2b9e411dc495defb3566235bd403afee748e3604bbe35e5740da06a31e6ce",
+      "url": "https://undying.app/dungeons/razorfen-kraul"
+    },
+    {
+      "sha256": "102ad5843695f7e7a4137ac5a26af66757efe87ab14daf91f058fbc32f126c3c",
+      "url": "https://undying.app/dungeons/ruins-of-lordaeron"
+    },
+    {
+      "sha256": "99fd0b096a19dacee164feb2a50a8c5284ad7bc95b91f4c25ac397a4e610fc83",
+      "url": "https://undying.app/dungeons/scarlet-monastery"
+    },
+    {
+      "sha256": "c5e75c1c569ed8b66b25a996e6c13c82dbd78a03c6480e2235c6d0094eeaa968",
+      "url": "https://undying.app/dungeons/scholomance"
+    },
+    {
+      "sha256": "7d613b1cdeb16290b40c589b5bb1dc7b78df9a30a1b8007d84f8c0cb4444f09d",
+      "url": "https://undying.app/dungeons/shadowfang-keep"
+    },
+    {
+      "sha256": "0a2d17984bccdb556221b96b29585c129355fb1c1926c33744f36bad0a49f707",
+      "url": "https://undying.app/dungeons/shapers-terrace"
+    },
+    {
+      "sha256": "fc2ef1ac88c437cc11864ffbbdd93904fe3141b82096aba7f0348f0742247c5e",
+      "url": "https://undying.app/dungeons/stormwind-stockade"
+    },
+    {
+      "sha256": "c2904b29e04386b170460acda4a74e2a0b6673303ead6815aac1b10b905adac5",
+      "url": "https://undying.app/dungeons/strategies"
+    },
+    {
+      "sha256": "8d6b3f3e53e53691bdf7b2bf8fbd92a0c68a5acc4fb159a36c99254ac0b5e823",
+      "url": "https://undying.app/dungeons/stratholme"
+    },
+    {
+      "sha256": "83c92c6cd2a5ac4b731739d3008cedddcfecf1b701b3333810ff9d85ee628568",
+      "url": "https://undying.app/dungeons/sunken-temple"
+    },
+    {
+      "sha256": "1daf289e655c1a88f982a124aa8a11d5f5b3c8b23eba85000fe073711d0ab287",
+      "url": "https://undying.app/dungeons/the-drowned-city"
+    },
+    {
+      "sha256": "121d0601847b1bc64a4c0b147ad4e54b2ec60c96c20c89003aecd64c64ee047d",
+      "url": "https://undying.app/dungeons/uldaman"
+    },
+    {
+      "sha256": "0af94aaef19c142b9c1dc1457dc938ee3df74e034768f3fb0eccc3228ff2f823",
+      "url": "https://undying.app/dungeons/wailing-caverns"
+    },
+    {
+      "sha256": "964609fd2fdbeb6307aa35123f8de8b7d53deb1538e728c52b0841213e2387b4",
+      "url": "https://undying.app/dungeons/zulfarrak"
+    },
+    {
+      "sha256": "2ef906118c3475b5973a61ed7b7545995cb0c1d1947552db9488c797acaa779f",
+      "url": "https://undying.app/raids"
+    },
+    {
+      "sha256": "ea54c52dfea57859faa73056fc074b9643500f402fa4c29bbe29381ed4f90155",
+      "url": "https://undying.app/raids/barrow-deeps"
+    },
+    {
+      "sha256": "42b9f154a8ab8de0bc6ecc87fc3e48cd2a74e5c3c5aed89c54e23205f7abbe8f",
+      "url": "https://undying.app/raids/hyjal-summit"
+    },
+    {
+      "sha256": "92c99578565aad753671b83aad480e8d164b46ac27bedf281d4fc42149bba5f4",
+      "url": "https://undying.app/raids/keys"
+    },
+    {
+      "sha256": "22941e0dfda97e0208f24ee860ed5e0388603b45b01be1daf312b39d48bb73d2",
+      "url": "https://undying.app/raids/onyxias-lair"
+    },
+    {
+      "sha256": "cf61cc4e3812ee704d4b1810d8a491f029a34ae56ff3c9ae48bb460257f85f70",
+      "url": "https://undying.app/raids/prep"
+    },
+    {
+      "sha256": "4f90554667a9f9d19e897d8f4710563e2905909f665daa993290b42798eceb30",
+      "url": "https://endgametools.com/en/wow-forever/raids"
+    },
+    {
+      "sha256": "d8747c12eb52f17c7ce08bd006af4d823600719db304b94cb8171f659483005d",
+      "url": "https://endgametools.com/en/wow-forever/raids/ahnqiraj-temple"
+    },
+    {
+      "sha256": "684ceafc836a32c19ee3a90c40d45dc91018c7aacbf6d17375f3770a562328a0",
+      "url": "https://endgametools.com/en/wow-forever/raids/blackwing-lair"
+    },
+    {
+      "sha256": "5dced4385bbce0e47a2b5752a160c6435f14efa6cb39e00ea1389fad3d4f54d2",
+      "url": "https://endgametools.com/en/wow-forever/raids/molten-core"
+    },
+    {
+      "sha256": "c2a1d27404f1952167f5fbbbf8533f74790eae4588b8de7a9514d90b1aa9421a",
+      "url": "https://endgametools.com/en/wow-forever/raids/naxxramas"
+    },
+    {
+      "sha256": "6bfa2e5303aa78e1c7528248bf18e20de6242c6106f3b2946d0067160de6d3cc",
+      "url": "https://endgametools.com/en/wow-forever/raids/onyxias-lair"
+    },
+    {
+      "sha256": "42fb898c100fd545c6d3bcce3c863d8fb4062dcc0d2811cecfeae610606f44d2",
+      "url": "https://endgametools.com/en/wow-forever/raids/ruins-of-ahnqiraj"
+    },
+    {
+      "sha256": "0bf75300e79ce641ebdbccf42262c54cdbc4db85e3075bbfa3b6b404d1ad0f6c",
+      "url": "https://endgametools.com/en/wow-forever/raids/zulgurub"
+    },
+    {
+      "sha256": "a4fa6474f5bba3dc815f0e78943b3a907840b8f44bba605d4ff0680048994908",
+      "url": "https://wago.tools/db2/Map/csv?build=1.60.1.71139"
+    }
+  ],
+  "clientKey": "Forever/1.60.1/71139"
+}

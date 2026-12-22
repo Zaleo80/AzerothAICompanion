@@ -1,0 +1,37 @@
+[
+  {
+    "file": "Caudex-Regular.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/81cca4bb77be599f64f80681a0274687ab41a967/ofl/caudex/Caudex-Regular.ttf",
+    "sha256": "dbb493e1adc50aaec52071535e6fccf4176793c79545f54d95a812cbfb85169b"
+  },
+  {
+    "file": "Caudex-Bold.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/81cca4bb77be599f64f80681a0274687ab41a967/ofl/caudex/Caudex-Bold.ttf",
+    "sha256": "880fb67901ce94573ed0262d152b87115a08f928c72fc6c1101375a1223d390a"
+  },
+  {
+    "file": "Caudex-Italic.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/81cca4bb77be599f64f80681a0274687ab41a967/ofl/caudex/Caudex-Italic.ttf",
+    "sha256": "ffa47f625d746e7b75c2306b7572f22561e1d73312a375772325c98213e0a4f9"
+  },
+  {
+    "file": "Caudex-BoldItalic.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/81cca4bb77be599f64f80681a0274687ab41a967/ofl/caudex/Caudex-BoldItalic.ttf",
+    "sha256": "78440e8ab6730581ac71fe780ad2fa15ba15d240313028678e404ace4e70eb20"
+  },
+  {
+    "file": "caudex-OFL.txt",
+    "source": "https://raw.githubusercontent.com/google/fonts/81cca4bb77be599f64f80681a0274687ab41a967/ofl/caudex/OFL.txt",
+    "sha256": "1e5bf8207a40678bc401e2e5456d0db1f2a183b550a30976b48dcdd6a4e4c46c"
+  },
+  {
+    "file": "Metamorphous-Regular.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/0af9bfd1aea00e2ae61081230659ebae3aa6ca11/ofl/metamorphous/Metamorphous-Regular.ttf",
+    "sha256": "55939a5664e06807e87fa4af64f52039ead12f002dda8317393fdce2f7ff57fe"
+  },
+  {
+    "file": "metamorphous-OFL.txt",
+    "source": "https://raw.githubusercontent.com/google/fonts/0af9bfd1aea00e2ae61081230659ebae3aa6ca11/ofl/metamorphous/OFL.txt",
+    "sha256": "4fece81b541808b40293b0cd3f5b1990274e1100e1c20455dc2987cd96639d3f"
+  }
+]

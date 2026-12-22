@@ -1,0 +1,5313 @@
+[
+  {
+    "id": 1119423008,
+    "name": "Dungeon · Alcaz Prison — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/alcaz-prison-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/alcaz-prison",
+    "artSha256": "d5eaa50ec1dbbe127744bb02c05e8df2a54eacdbc9b76c729c1853b2629e6ace",
+    "points": [
+      {
+        "id": "instance:alcaz-prison:boss:0",
+        "name": "Overseer Wrex",
+        "category": "Boss",
+        "x": 0.642512,
+        "y": 0.338681,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/alcaz-prison",
+        "notes": "Alcaz Prison · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1119423008
+      },
+      {
+        "id": "instance:alcaz-prison:boss:1",
+        "name": "The Questioner",
+        "category": "Boss",
+        "x": 0.247116,
+        "y": 0.173262,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/alcaz-prison",
+        "notes": "Alcaz Prison · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1119423008
+      },
+      {
+        "id": "instance:alcaz-prison:boss:2",
+        "name": "Tidemistress Ca'zass",
+        "category": "Boss",
+        "x": 0.355774,
+        "y": 0.714957,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/alcaz-prison",
+        "notes": "Alcaz Prison · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1119423008
+      }
+    ],
+    "instance": {
+      "slug": "alcaz-prison",
+      "name": "Alcaz Prison",
+      "kind": "Dungeon",
+      "gameMapId": 2994,
+      "parentMapId": 1445,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1141298511,
+    "name": "Dungeon · Alcaz Prison — Level 2",
+    "imageSource": "https://foreverjournal.pro/journal/maps/alcaz-prison-2.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/alcaz-prison",
+    "artSha256": "a89bd7a63ba7f5de95f5c508fb7f54f41b2dcaa8e14d2aaaad57972eb1f8c77f",
+    "points": [
+      {
+        "id": "instance:alcaz-prison:boss:3",
+        "name": "Katerina the Cleaner",
+        "category": "Boss",
+        "x": 0.390484,
+        "y": 0.715281,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/alcaz-prison",
+        "notes": "Alcaz Prison · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1141298511
+      },
+      {
+        "id": "instance:alcaz-prison:boss:4",
+        "name": "Blazeroar",
+        "category": "Boss",
+        "x": 0.661941,
+        "y": 0.714139,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/alcaz-prison",
+        "notes": "Alcaz Prison · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1141298511
+      }
+    ],
+    "instance": {
+      "slug": "alcaz-prison",
+      "name": "Alcaz Prison",
+      "kind": "Dungeon",
+      "gameMapId": 2994,
+      "parentMapId": 1445,
+      "floor": 2,
+      "floorName": "Level 2",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1579229134,
+    "name": "Dungeon · Blackfathom Deeps — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/blackfathom-deeps-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/blackfathom-deeps",
+    "artSha256": "c7bd0b05280c01387d56f7c2d0e9dd9b7e7bf46014e0518be76af96325d80020",
+    "points": [
+      {
+        "id": "instance:blackfathom-deeps:boss:0",
+        "name": "Ghamoo-ra",
+        "category": "Boss",
+        "x": 0.325102,
+        "y": 0.605119,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackfathom-deeps",
+        "notes": "Blackfathom Deeps · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1579229134
+      },
+      {
+        "id": "instance:blackfathom-deeps:boss:1",
+        "name": "Lady Sarevess",
+        "category": "Boss",
+        "x": 0.110337,
+        "y": 0.385565,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackfathom-deeps",
+        "notes": "Blackfathom Deeps · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1579229134
+      },
+      {
+        "id": "instance:blackfathom-deeps:boss:2",
+        "name": "Gelihast",
+        "category": "Boss",
+        "x": 0.540831,
+        "y": 0.575703,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackfathom-deeps",
+        "notes": "Blackfathom Deeps · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1579229134
+      }
+    ],
+    "instance": {
+      "slug": "blackfathom-deeps",
+      "name": "Blackfathom Deeps",
+      "kind": "Dungeon",
+      "gameMapId": 48,
+      "parentMapId": 1440,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1329459201,
+    "name": "Dungeon · Blackfathom Deeps — Level 2",
+    "imageSource": "https://foreverjournal.pro/journal/maps/blackfathom-deeps-2.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/blackfathom-deeps",
+    "artSha256": "b7bc9510144d8da0a96b60fbd81be30d419f1046426790dc84d110688bf9fd6e",
+    "points": [
+      {
+        "id": "instance:blackfathom-deeps:boss:3",
+        "name": "Lorgus Jett",
+        "category": "Boss",
+        "x": 0.325624,
+        "y": 0.700121,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackfathom-deeps",
+        "notes": "Blackfathom Deeps · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1329459201
+      },
+      {
+        "id": "instance:blackfathom-deeps:boss:4",
+        "name": "Lorgus Jett",
+        "category": "Boss",
+        "x": 0.385492,
+        "y": 0.194853,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackfathom-deeps",
+        "notes": "Blackfathom Deeps · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1329459201
+      },
+      {
+        "id": "instance:blackfathom-deeps:boss:5",
+        "name": "Lorgus Jett",
+        "category": "Boss",
+        "x": 0.442274,
+        "y": 0.231275,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackfathom-deeps",
+        "notes": "Blackfathom Deeps · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1329459201
+      },
+      {
+        "id": "instance:blackfathom-deeps:boss:6",
+        "name": "Baron Aquanis",
+        "category": "Boss",
+        "x": 0.420724,
+        "y": 0.720643,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackfathom-deeps",
+        "notes": "Blackfathom Deeps · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1329459201
+      },
+      {
+        "id": "instance:blackfathom-deeps:boss:7",
+        "name": "Twilight Lord Kelris",
+        "category": "Boss",
+        "x": 0.525281,
+        "y": 0.810465,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackfathom-deeps",
+        "notes": "Blackfathom Deeps · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1329459201
+      },
+      {
+        "id": "instance:blackfathom-deeps:boss:8",
+        "name": "Aku'mai",
+        "category": "Boss",
+        "x": 0.855929,
+        "y": 0.860185,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackfathom-deeps",
+        "notes": "Blackfathom Deeps · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1329459201
+      }
+    ],
+    "instance": {
+      "slug": "blackfathom-deeps",
+      "name": "Blackfathom Deeps",
+      "kind": "Dungeon",
+      "gameMapId": 48,
+      "parentMapId": 1440,
+      "floor": 2,
+      "floorName": "Level 2",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1512998356,
+    "name": "Dungeon · Blackfathom Deeps — Level 3",
+    "imageSource": "https://foreverjournal.pro/journal/maps/blackfathom-deeps-3.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/blackfathom-deeps",
+    "artSha256": "92e2c41a4ddcfa893d55837d846230fe062d63ef64fb668f146e0b4fb8aba0bd",
+    "points": [
+      {
+        "id": "instance:blackfathom-deeps:boss:9",
+        "name": "Old Serra'kis",
+        "category": "Boss",
+        "x": 0.585492,
+        "y": 0.290867,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackfathom-deeps",
+        "notes": "Blackfathom Deeps · Level 3. Published encounter position on this floor diagram.",
+        "mapId": 1512998356
+      }
+    ],
+    "instance": {
+      "slug": "blackfathom-deeps",
+      "name": "Blackfathom Deeps",
+      "kind": "Dungeon",
+      "gameMapId": 48,
+      "parentMapId": 1440,
+      "floor": 3,
+      "floorName": "Level 3",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1291085717,
+    "name": "Dungeon · Blackmaw Hold — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/blackmaw-hold-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/blackmaw-hold",
+    "artSha256": "434f2fd351dd852cefbe51c37c6a9108d86eff13132daf32c46f00096be74b3a",
+    "points": [
+      {
+        "id": "instance:blackmaw-hold:boss:0",
+        "name": "Impaan the Imprisoner",
+        "category": "Boss",
+        "x": 0.424176,
+        "y": 0.700679,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackmaw-hold",
+        "notes": "Blackmaw Hold · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1291085717
+      },
+      {
+        "id": "instance:blackmaw-hold:boss:1",
+        "name": "Moontouched Wanderer",
+        "category": "Boss",
+        "x": 0.589416,
+        "y": 0.842651,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackmaw-hold",
+        "notes": "Blackmaw Hold · Level 1. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1291085717
+      },
+      {
+        "id": "instance:blackmaw-hold:boss:2",
+        "name": "Bonesnout the Unbroken",
+        "category": "Boss",
+        "x": 0.711854,
+        "y": 0.773841,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackmaw-hold",
+        "notes": "Blackmaw Hold · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1291085717
+      }
+    ],
+    "instance": {
+      "slug": "blackmaw-hold",
+      "name": "Blackmaw Hold",
+      "kind": "Dungeon",
+      "gameMapId": 2974,
+      "parentMapId": 1447,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Mopes",
+        "Sabella No-Eyes",
+        "Tunnelweb Matriarch",
+        "Varrox Bleakhoof"
+      ]
+    }
+  },
+  {
+    "id": 1405448777,
+    "name": "Dungeon · Blackmaw Hold — Level 2",
+    "imageSource": "https://foreverjournal.pro/journal/maps/blackmaw-hold-2.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/blackmaw-hold",
+    "artSha256": "fd078b6e6575bf2c0bd4975a22777bb295557ae6b4e99f554bf6cb2d664f4139",
+    "points": [
+      {
+        "id": "instance:blackmaw-hold:boss:3",
+        "name": "Withermaw",
+        "category": "Boss",
+        "x": 0.715173,
+        "y": 0.269456,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackmaw-hold",
+        "notes": "Blackmaw Hold · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1405448777
+      }
+    ],
+    "instance": {
+      "slug": "blackmaw-hold",
+      "name": "Blackmaw Hold",
+      "kind": "Dungeon",
+      "gameMapId": 2974,
+      "parentMapId": 1447,
+      "floor": 2,
+      "floorName": "Level 2",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Mopes",
+        "Sabella No-Eyes",
+        "Tunnelweb Matriarch",
+        "Varrox Bleakhoof"
+      ]
+    }
+  },
+  {
+    "id": 1738579796,
+    "name": "Dungeon · Blackmaw Hold — Level 3",
+    "imageSource": "https://foreverjournal.pro/journal/maps/blackmaw-hold-3.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/blackmaw-hold",
+    "artSha256": "5d6c5b6f1f43fdbc1a6f1896f6309ff07b788745fd6904ed9f8d79a68d6a9610",
+    "points": [],
+    "instance": {
+      "slug": "blackmaw-hold",
+      "name": "Blackmaw Hold",
+      "kind": "Dungeon",
+      "gameMapId": 2974,
+      "parentMapId": 1447,
+      "floor": 3,
+      "floorName": "Level 3",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Mopes",
+        "Sabella No-Eyes",
+        "Tunnelweb Matriarch",
+        "Varrox Bleakhoof"
+      ]
+    }
+  },
+  {
+    "id": 1616108486,
+    "name": "Dungeon · Blackmaw Hold — Level 4",
+    "imageSource": "https://foreverjournal.pro/journal/maps/blackmaw-hold-4.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/blackmaw-hold",
+    "artSha256": "07db730eb09a17fd863f2452828ca8f07f6d55e06373e7a009b8c79e4c5f35df",
+    "points": [
+      {
+        "id": "instance:blackmaw-hold:boss:4",
+        "name": "Unbound Spirit",
+        "category": "Boss",
+        "x": 0.585684,
+        "y": 0.350858,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackmaw-hold",
+        "notes": "Blackmaw Hold · Level 4. Published encounter position on this floor diagram.",
+        "mapId": 1616108486
+      }
+    ],
+    "instance": {
+      "slug": "blackmaw-hold",
+      "name": "Blackmaw Hold",
+      "kind": "Dungeon",
+      "gameMapId": 2974,
+      "parentMapId": 1447,
+      "floor": 4,
+      "floorName": "Level 4",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Mopes",
+        "Sabella No-Eyes",
+        "Tunnelweb Matriarch",
+        "Varrox Bleakhoof"
+      ]
+    }
+  },
+  {
+    "id": 1037421953,
+    "name": "Dungeon · Blackmaw Hold — Level 5",
+    "imageSource": "https://foreverjournal.pro/journal/maps/blackmaw-hold-5.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/blackmaw-hold",
+    "artSha256": "e62ff26c6477baa43f59a40ee0e682fcbecbdb1e08a95d384529b5c676f31dea",
+    "points": [
+      {
+        "id": "instance:blackmaw-hold:boss:5",
+        "name": "Elder Shaman Bloodmane",
+        "category": "Boss",
+        "x": 0.447802,
+        "y": 0.363167,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackmaw-hold",
+        "notes": "Blackmaw Hold · Level 5. Published encounter position on this floor diagram.",
+        "mapId": 1037421953
+      }
+    ],
+    "instance": {
+      "slug": "blackmaw-hold",
+      "name": "Blackmaw Hold",
+      "kind": "Dungeon",
+      "gameMapId": 2974,
+      "parentMapId": 1447,
+      "floor": 5,
+      "floorName": "Level 5",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Mopes",
+        "Sabella No-Eyes",
+        "Tunnelweb Matriarch",
+        "Varrox Bleakhoof"
+      ]
+    }
+  },
+  {
+    "id": 1628087173,
+    "name": "Dungeon · Blackmaw Hold — Level 6",
+    "imageSource": "https://foreverjournal.pro/journal/maps/blackmaw-hold-6.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/blackmaw-hold",
+    "artSha256": "6febd9ebfb96e0d75284fd4bae4133d15191a087de1d70da37e13ac813813674",
+    "points": [
+      {
+        "id": "instance:blackmaw-hold:boss:6",
+        "name": "Blackmaw Behemoth",
+        "category": "Boss",
+        "x": 0.558661,
+        "y": 0.347525,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackmaw-hold",
+        "notes": "Blackmaw Hold · Level 6. Published encounter position on this floor diagram.",
+        "mapId": 1628087173
+      },
+      {
+        "id": "instance:blackmaw-hold:boss:7",
+        "name": "Gortek the Apprentice",
+        "category": "Boss",
+        "x": 0.545349,
+        "y": 0.547442,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackmaw-hold",
+        "notes": "Blackmaw Hold · Level 6. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1628087173
+      }
+    ],
+    "instance": {
+      "slug": "blackmaw-hold",
+      "name": "Blackmaw Hold",
+      "kind": "Dungeon",
+      "gameMapId": 2974,
+      "parentMapId": 1447,
+      "floor": 6,
+      "floorName": "Level 6",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Mopes",
+        "Sabella No-Eyes",
+        "Tunnelweb Matriarch",
+        "Varrox Bleakhoof"
+      ]
+    }
+  },
+  {
+    "id": 1113512431,
+    "name": "Dungeon · Blackrock Depths — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/blackrock-depths-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+    "artSha256": "461edec5666cedc537d49f9f83f2b35be807cfe218c7c667220b12855aff7968",
+    "points": [
+      {
+        "id": "instance:blackrock-depths:boss:0",
+        "name": "High Interrogator Gerstahn",
+        "category": "Boss",
+        "x": 0.474489,
+        "y": 0.922211,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1113512431
+      },
+      {
+        "id": "instance:blackrock-depths:boss:1",
+        "name": "Lord Roccor",
+        "category": "Boss",
+        "x": 0.556679,
+        "y": 0.670103,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1113512431
+      },
+      {
+        "id": "instance:blackrock-depths:boss:2",
+        "name": "Houndmaster Grebmar",
+        "category": "Boss",
+        "x": 0.535839,
+        "y": 0.573298,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1113512431
+      },
+      {
+        "id": "instance:blackrock-depths:boss:3",
+        "name": "Bael'Gar",
+        "category": "Boss",
+        "x": 0.251195,
+        "y": 0.534686,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1113512431
+      },
+      {
+        "id": "instance:blackrock-depths:boss:4",
+        "name": "Lord Incendius",
+        "category": "Boss",
+        "x": 0.564628,
+        "y": 0.311503,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1113512431
+      },
+      {
+        "id": "instance:blackrock-depths:boss:5",
+        "name": "Fineous Darkvire",
+        "category": "Boss",
+        "x": 0.635228,
+        "y": 0.211189,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1113512431
+      }
+    ],
+    "instance": {
+      "slug": "blackrock-depths",
+      "name": "Blackrock Depths",
+      "kind": "Dungeon",
+      "gameMapId": 230,
+      "parentMapId": 1427,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Panzor the Invincible",
+        "Theldren"
+      ]
+    }
+  },
+  {
+    "id": 1819916546,
+    "name": "Dungeon · Blackrock Depths — Level 2",
+    "imageSource": "https://foreverjournal.pro/journal/maps/blackrock-depths-2.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+    "artSha256": "b66225b9923e9b5f21896ba494a34c96cf1d7e99dcb6281e9cd9d87c2c1890d1",
+    "points": [
+      {
+        "id": "instance:blackrock-depths:boss:6",
+        "name": "Gorosh the Dervish",
+        "category": "Boss",
+        "x": 0.530231,
+        "y": 0.868932,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1819916546
+      },
+      {
+        "id": "instance:blackrock-depths:boss:7",
+        "name": "Grizzle",
+        "category": "Boss",
+        "x": 0.547442,
+        "y": 0.883224,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1819916546
+      },
+      {
+        "id": "instance:blackrock-depths:boss:8",
+        "name": "Eviscerator",
+        "category": "Boss",
+        "x": 0.547347,
+        "y": 0.913591,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1819916546
+      },
+      {
+        "id": "instance:blackrock-depths:boss:9",
+        "name": "Ok'thor the Breaker",
+        "category": "Boss",
+        "x": 0.530514,
+        "y": 0.928367,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1819916546
+      },
+      {
+        "id": "instance:blackrock-depths:boss:10",
+        "name": "Anub'shiah",
+        "category": "Boss",
+        "x": 0.513869,
+        "y": 0.913499,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1819916546
+      },
+      {
+        "id": "instance:blackrock-depths:boss:11",
+        "name": "Hedrum the Creeper",
+        "category": "Boss",
+        "x": 0.513398,
+        "y": 0.883864,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1819916546
+      },
+      {
+        "id": "instance:blackrock-depths:boss:12",
+        "name": "Pyromancer Loregrain",
+        "category": "Boss",
+        "x": 0.549868,
+        "y": 0.948451,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1819916546
+      },
+      {
+        "id": "instance:blackrock-depths:boss:13",
+        "name": "Warder Stilgiss",
+        "category": "Boss",
+        "x": 0.602454,
+        "y": 0.659797,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1819916546
+      },
+      {
+        "id": "instance:blackrock-depths:boss:14",
+        "name": "General Angerforge",
+        "category": "Boss",
+        "x": 0.363401,
+        "y": 0.823973,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1819916546
+      },
+      {
+        "id": "instance:blackrock-depths:boss:15",
+        "name": "Golem Lord Argelmach",
+        "category": "Boss",
+        "x": 0.364932,
+        "y": 0.651735,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1819916546
+      },
+      {
+        "id": "instance:blackrock-depths:boss:16",
+        "name": "Hurley Blackbreath",
+        "category": "Boss",
+        "x": 0.470067,
+        "y": 0.596843,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1819916546
+      },
+      {
+        "id": "instance:blackrock-depths:boss:17",
+        "name": "Ribbly Screwspigot",
+        "category": "Boss",
+        "x": 0.483411,
+        "y": 0.587388,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1819916546
+      },
+      {
+        "id": "instance:blackrock-depths:boss:18",
+        "name": "Plugger Spazzring",
+        "category": "Boss",
+        "x": 0.500171,
+        "y": 0.611161,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1819916546
+      },
+      {
+        "id": "instance:blackrock-depths:boss:19",
+        "name": "Phalanx",
+        "category": "Boss",
+        "x": 0.522278,
+        "y": 0.629437,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1819916546
+      },
+      {
+        "id": "instance:blackrock-depths:boss:20",
+        "name": "Ambassador Flamelash",
+        "category": "Boss",
+        "x": 0.538144,
+        "y": 0.485894,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1819916546
+      },
+      {
+        "id": "instance:blackrock-depths:boss:21",
+        "name": "The Seven",
+        "category": "Boss",
+        "x": 0.538551,
+        "y": 0.247795,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1819916546
+      },
+      {
+        "id": "instance:blackrock-depths:boss:22",
+        "name": "Magmus",
+        "category": "Boss",
+        "x": 0.796865,
+        "y": 0.118374,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1819916546
+      },
+      {
+        "id": "instance:blackrock-depths:boss:23",
+        "name": "Princess Moira Bronzebeard",
+        "category": "Boss",
+        "x": 0.948608,
+        "y": 0.118561,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1819916546
+      },
+      {
+        "id": "instance:blackrock-depths:boss:24",
+        "name": "Emperor Dagran Thaurissan",
+        "category": "Boss",
+        "x": 0.880547,
+        "y": 0.118561,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/blackrock-depths",
+        "notes": "Blackrock Depths · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1819916546
+      }
+    ],
+    "instance": {
+      "slug": "blackrock-depths",
+      "name": "Blackrock Depths",
+      "kind": "Dungeon",
+      "gameMapId": 230,
+      "parentMapId": 1427,
+      "floor": 2,
+      "floorName": "Level 2",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Panzor the Invincible",
+        "Theldren"
+      ]
+    }
+  },
+  {
+    "id": 1685776108,
+    "name": "Dungeon · Blackrock Spire — Chamber of Battle",
+    "imageSource": "https://foreverwowmap.com/instances/blackrock-spire.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=blackrock-spire",
+    "artSha256": "bc6f1847d4bdb8260d7e791f68f8b9c5a9fd05e0aa8444a81cc7439e304bb59f",
+    "points": [
+      {
+        "id": "instance:blackrock-spire:boss:8",
+        "name": "Overlord Wyrmthalak",
+        "category": "Boss",
+        "x": 0.575,
+        "y": 0.6,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=blackrock-spire",
+        "notes": "Chamber of Battle. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1685776108
+      }
+    ],
+    "instance": {
+      "slug": "blackrock-spire",
+      "name": "Blackrock Spire",
+      "kind": "Dungeon",
+      "gameMapId": 229,
+      "parentMapId": 1427,
+      "floor": 6,
+      "floorName": "Chamber of Battle",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": [
+        "General Drakkisath",
+        "Lord Valthalak",
+        "Pyroguard Emberseer",
+        "The Beast",
+        "Warchief Rend Blackhand"
+      ]
+    }
+  },
+  {
+    "id": 1705389178,
+    "name": "Dungeon · Blackrock Spire — Hall of Blackhand",
+    "imageSource": "https://foreverwowmap.com/instances/blackrock-spire.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=blackrock-spire",
+    "artSha256": "7afe5de94f0dd6b5933eda47639fbe3ab569857ec6a99a1b58c8af1f6a113be9",
+    "points": [
+      {
+        "id": "instance:blackrock-spire:boss:4",
+        "name": "Urok Doomhowl",
+        "category": "Boss",
+        "x": 0.455,
+        "y": 0.557,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=blackrock-spire",
+        "notes": "Hall of Blackhand. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1705389178
+      }
+    ],
+    "instance": {
+      "slug": "blackrock-spire",
+      "name": "Blackrock Spire",
+      "kind": "Dungeon",
+      "gameMapId": 229,
+      "parentMapId": 1427,
+      "floor": 4,
+      "floorName": "Hall of Blackhand",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": [
+        "General Drakkisath",
+        "Lord Valthalak",
+        "Pyroguard Emberseer",
+        "The Beast",
+        "Warchief Rend Blackhand"
+      ]
+    }
+  },
+  {
+    "id": 1732966574,
+    "name": "Dungeon · Blackrock Spire — Halycon's Lair",
+    "imageSource": "https://foreverwowmap.com/instances/blackrock-spire.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=blackrock-spire",
+    "artSha256": "c56796b8b7fb0200109e0d0c69f413b613b39c2c8384ce058dbcb6e0caa9638d",
+    "points": [
+      {
+        "id": "instance:blackrock-spire:boss:5",
+        "name": "Quartermaster Zigris",
+        "category": "Boss",
+        "x": 0.54,
+        "y": 0.8440000000000001,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=blackrock-spire",
+        "notes": "Halycon's Lair. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1732966574
+      },
+      {
+        "id": "instance:blackrock-spire:boss:6",
+        "name": "Halycon",
+        "category": "Boss",
+        "x": 0.38,
+        "y": 0.84,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=blackrock-spire",
+        "notes": "Halycon's Lair. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1732966574
+      },
+      {
+        "id": "instance:blackrock-spire:boss:7",
+        "name": "Gizrul the Slavener",
+        "category": "Boss",
+        "x": 0.395,
+        "y": 0.7929999999999999,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=blackrock-spire",
+        "notes": "Halycon's Lair. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1732966574
+      }
+    ],
+    "instance": {
+      "slug": "blackrock-spire",
+      "name": "Blackrock Spire",
+      "kind": "Dungeon",
+      "gameMapId": 229,
+      "parentMapId": 1427,
+      "floor": 5,
+      "floorName": "Halycon's Lair",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": [
+        "General Drakkisath",
+        "Lord Valthalak",
+        "Pyroguard Emberseer",
+        "The Beast",
+        "Warchief Rend Blackhand"
+      ]
+    }
+  },
+  {
+    "id": 1468554815,
+    "name": "Dungeon · Blackrock Spire — Hordemar City",
+    "imageSource": "https://foreverwowmap.com/instances/blackrock-spire.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=blackrock-spire",
+    "artSha256": "2af4188b5ee1f93401a4f7009991324a58ac1d7196ebb40f6b52d56d7534547c",
+    "points": [
+      {
+        "id": "instance:blackrock-spire:boss:0",
+        "name": "Highlord Omokk",
+        "category": "Boss",
+        "x": 0.387,
+        "y": 0.59,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=blackrock-spire",
+        "notes": "Hordemar City. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1468554815
+      }
+    ],
+    "instance": {
+      "slug": "blackrock-spire",
+      "name": "Blackrock Spire",
+      "kind": "Dungeon",
+      "gameMapId": 229,
+      "parentMapId": 1427,
+      "floor": 3,
+      "floorName": "Hordemar City",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": [
+        "General Drakkisath",
+        "Lord Valthalak",
+        "Pyroguard Emberseer",
+        "The Beast",
+        "Warchief Rend Blackhand"
+      ]
+    }
+  },
+  {
+    "id": 1370801648,
+    "name": "Dungeon · Blackrock Spire — Skitterweb Tunnels",
+    "imageSource": "https://foreverwowmap.com/instances/blackrock-spire.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=blackrock-spire",
+    "artSha256": "f8a413a2b9d8b67e4838bb4a837c69b2f4cec13067a728f48daca6e7c5c4208c",
+    "points": [
+      {
+        "id": "instance:blackrock-spire:boss:1",
+        "name": "Shadow Hunter Vosh'gajin",
+        "category": "Boss",
+        "x": 0.5529999999999999,
+        "y": 0.693,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=blackrock-spire",
+        "notes": "Skitterweb Tunnels. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1370801648
+      },
+      {
+        "id": "instance:blackrock-spire:boss:3",
+        "name": "Mother Smolderweb",
+        "category": "Boss",
+        "x": 0.621,
+        "y": 0.741,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=blackrock-spire",
+        "notes": "Skitterweb Tunnels. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1370801648
+      }
+    ],
+    "instance": {
+      "slug": "blackrock-spire",
+      "name": "Blackrock Spire",
+      "kind": "Dungeon",
+      "gameMapId": 229,
+      "parentMapId": 1427,
+      "floor": 2,
+      "floorName": "Skitterweb Tunnels",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": [
+        "General Drakkisath",
+        "Lord Valthalak",
+        "Pyroguard Emberseer",
+        "The Beast",
+        "Warchief Rend Blackhand"
+      ]
+    }
+  },
+  {
+    "id": 1653301213,
+    "name": "Dungeon · Blackrock Spire — Tazz'Alor",
+    "imageSource": "https://foreverwowmap.com/instances/blackrock-spire.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=blackrock-spire",
+    "artSha256": "22a236da1fc14ac4df4f6820d1131278a347b5d778f64fcedb00bc9c90ff246a",
+    "points": [
+      {
+        "id": "instance:blackrock-spire:boss:2",
+        "name": "War Master Voone",
+        "category": "Boss",
+        "x": 0.525,
+        "y": 0.545,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=blackrock-spire",
+        "notes": "Tazz'Alor. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1653301213
+      }
+    ],
+    "instance": {
+      "slug": "blackrock-spire",
+      "name": "Blackrock Spire",
+      "kind": "Dungeon",
+      "gameMapId": 229,
+      "parentMapId": 1427,
+      "floor": 1,
+      "floorName": "Tazz'Alor",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": [
+        "General Drakkisath",
+        "Lord Valthalak",
+        "Pyroguard Emberseer",
+        "The Beast",
+        "Warchief Rend Blackhand"
+      ]
+    }
+  },
+  {
+    "id": 1857627832,
+    "name": "Dungeon · City of Dalaran — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/city-of-dalaran-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/city-of-dalaran",
+    "artSha256": "2333c2950dc98debd0335c72716553e4060e5c8219bed30ca306ea18b6b6ebb2",
+    "points": [
+      {
+        "id": "instance:city-of-dalaran:boss:0",
+        "name": "Atrexis the Grave Knight",
+        "category": "Boss",
+        "x": 0.535689,
+        "y": 0.505915,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/city-of-dalaran",
+        "notes": "City of Dalaran · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1857627832
+      },
+      {
+        "id": "instance:city-of-dalaran:boss:1",
+        "name": "Lyn the Ignored",
+        "category": "Boss",
+        "x": 0.680595,
+        "y": 0.177479,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/city-of-dalaran",
+        "notes": "City of Dalaran · Level 1. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1857627832
+      }
+    ],
+    "instance": {
+      "slug": "city-of-dalaran",
+      "name": "City of Dalaran",
+      "kind": "Dungeon",
+      "gameMapId": 2959,
+      "parentMapId": 1416,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1174841457,
+    "name": "Dungeon · City of Dalaran — Level 2",
+    "imageSource": "https://foreverjournal.pro/journal/maps/city-of-dalaran-2.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/city-of-dalaran",
+    "artSha256": "e9954653e158ab55c9049dbf1c77ce558af43d8aad8e5f7f528e49460b8ffb48",
+    "points": [
+      {
+        "id": "instance:city-of-dalaran:boss:2",
+        "name": "Mana Devourer",
+        "category": "Boss",
+        "x": 0.416329,
+        "y": 0.730945,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/city-of-dalaran",
+        "notes": "City of Dalaran · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1174841457
+      },
+      {
+        "id": "instance:city-of-dalaran:boss:3",
+        "name": "Fel Ancient",
+        "category": "Boss",
+        "x": 0.513979,
+        "y": 0.549342,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/city-of-dalaran",
+        "notes": "City of Dalaran · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1174841457
+      },
+      {
+        "id": "instance:city-of-dalaran:boss:4",
+        "name": "Unstable Sentinel",
+        "category": "Boss",
+        "x": 0.614808,
+        "y": 0.413118,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/city-of-dalaran",
+        "notes": "City of Dalaran · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1174841457
+      },
+      {
+        "id": "instance:city-of-dalaran:boss:5",
+        "name": "Arcanic Enigma",
+        "category": "Boss",
+        "x": 0.669341,
+        "y": 0.503565,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/city-of-dalaran",
+        "notes": "City of Dalaran · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1174841457
+      },
+      {
+        "id": "instance:city-of-dalaran:boss:6",
+        "name": "Arcane Anomaly",
+        "category": "Boss",
+        "x": 0.527445,
+        "y": 0.843839,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/city-of-dalaran",
+        "notes": "City of Dalaran · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1174841457
+      },
+      {
+        "id": "instance:city-of-dalaran:boss:7",
+        "name": "Shade of the Archmage",
+        "category": "Boss",
+        "x": 0.520145,
+        "y": 0.240417,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/city-of-dalaran",
+        "notes": "City of Dalaran · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1174841457
+      }
+    ],
+    "instance": {
+      "slug": "city-of-dalaran",
+      "name": "City of Dalaran",
+      "kind": "Dungeon",
+      "gameMapId": 2959,
+      "parentMapId": 1416,
+      "floor": 2,
+      "floorName": "Level 2",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1635897952,
+    "name": "Dungeon · Dire Maul: East — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/dire-maul-east-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-east",
+    "artSha256": "e357a55fb0879482be89ea7138a72fe60a4521d202844083c1e61e6c68066016",
+    "points": [
+      {
+        "id": "instance:dire-maul-east:boss:0",
+        "name": "Pusillin",
+        "category": "Boss",
+        "x": 0.761415,
+        "y": 0.445408,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-east",
+        "notes": "Dire Maul: East · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1635897952
+      },
+      {
+        "id": "instance:dire-maul-east:boss:1",
+        "name": "Lethtendris",
+        "category": "Boss",
+        "x": 0.438635,
+        "y": 0.481692,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-east",
+        "notes": "Dire Maul: East · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1635897952
+      }
+    ],
+    "instance": {
+      "slug": "dire-maul-east",
+      "name": "Dire Maul: East",
+      "kind": "Dungeon",
+      "gameMapId": 429,
+      "parentMapId": 1444,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Isalien"
+      ]
+    }
+  },
+  {
+    "id": 1550457178,
+    "name": "Dungeon · Dire Maul: East — Level 2",
+    "imageSource": "https://foreverjournal.pro/journal/maps/dire-maul-east-2.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-east",
+    "artSha256": "b2fa3b9277328898397305ffceab4be4cef577d7b2ca16eb35ba67333d7198b6",
+    "points": [
+      {
+        "id": "instance:dire-maul-east:boss:2",
+        "name": "Zevrim Thornhoof",
+        "category": "Boss",
+        "x": 0.575703,
+        "y": 0.743943,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-east",
+        "notes": "Dire Maul: East · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1550457178
+      },
+      {
+        "id": "instance:dire-maul-east:boss:3",
+        "name": "Hydrospawn",
+        "category": "Boss",
+        "x": 0.536453,
+        "y": 0.715281,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-east",
+        "notes": "Dire Maul: East · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1550457178
+      },
+      {
+        "id": "instance:dire-maul-east:boss:4",
+        "name": "Alzzin the Wildshaper",
+        "category": "Boss",
+        "x": 0.566153,
+        "y": 0.288821,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-east",
+        "notes": "Dire Maul: East · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1550457178
+      }
+    ],
+    "instance": {
+      "slug": "dire-maul-east",
+      "name": "Dire Maul: East",
+      "kind": "Dungeon",
+      "gameMapId": 429,
+      "parentMapId": 1444,
+      "floor": 2,
+      "floorName": "Level 2",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Isalien"
+      ]
+    }
+  },
+  {
+    "id": 1366069562,
+    "name": "Dungeon · Dire Maul: North — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/dire-maul-north-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-north",
+    "artSha256": "78bb9f8b7b3e3e184cf517b3fddfe59f2f14eee7e030b86dc9426ed6ae8b230b",
+    "points": [
+      {
+        "id": "instance:dire-maul-north:boss:0",
+        "name": "Guard Mol'dar",
+        "category": "Boss",
+        "x": 0.695216,
+        "y": 0.760259,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-north",
+        "notes": "Dire Maul: North · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1366069562
+      },
+      {
+        "id": "instance:dire-maul-north:boss:1",
+        "name": "Stomper Kreeg",
+        "category": "Boss",
+        "x": 0.622367,
+        "y": 0.647825,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-north",
+        "notes": "Dire Maul: North · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1366069562
+      },
+      {
+        "id": "instance:dire-maul-north:boss:2",
+        "name": "Guard Fengus",
+        "category": "Boss",
+        "x": 0.494844,
+        "y": 0.780676,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-north",
+        "notes": "Dire Maul: North · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1366069562
+      },
+      {
+        "id": "instance:dire-maul-north:boss:3",
+        "name": "Guard Slip'kik",
+        "category": "Boss",
+        "x": 0.266592,
+        "y": 0.571574,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-north",
+        "notes": "Dire Maul: North · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1366069562
+      },
+      {
+        "id": "instance:dire-maul-north:boss:4",
+        "name": "Captain Kromcrush",
+        "category": "Boss",
+        "x": 0.318265,
+        "y": 0.506319,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-north",
+        "notes": "Dire Maul: North · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1366069562
+      },
+      {
+        "id": "instance:dire-maul-north:boss:5",
+        "name": "Cho'Rush the Observer",
+        "category": "Boss",
+        "x": 0.300704,
+        "y": 0.290674,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-north",
+        "notes": "Dire Maul: North · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1366069562
+      },
+      {
+        "id": "instance:dire-maul-north:boss:6",
+        "name": "King Gordok",
+        "category": "Boss",
+        "x": 0.319706,
+        "y": 0.229685,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-north",
+        "notes": "Dire Maul: North · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1366069562
+      }
+    ],
+    "instance": {
+      "slug": "dire-maul-north",
+      "name": "Dire Maul: North",
+      "kind": "Dungeon",
+      "gameMapId": 429,
+      "parentMapId": 1444,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1567901931,
+    "name": "Dungeon · Dire Maul: West — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/dire-maul-west-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-west",
+    "artSha256": "e807e39ced1371de3ded327247c7b3eaaefa3059180e03ef1395a7dbfb14b6de",
+    "points": [
+      {
+        "id": "instance:dire-maul-west:boss:0",
+        "name": "Tendris Warpwood",
+        "category": "Boss",
+        "x": 0.336935,
+        "y": 0.536683,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-west",
+        "notes": "Dire Maul: West · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1567901931
+      },
+      {
+        "id": "instance:dire-maul-west:boss:1",
+        "name": "Illyanna Ravenoak",
+        "category": "Boss",
+        "x": 0.203452,
+        "y": 0.776219,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-west",
+        "notes": "Dire Maul: West · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1567901931
+      }
+    ],
+    "instance": {
+      "slug": "dire-maul-west",
+      "name": "Dire Maul: West",
+      "kind": "Dungeon",
+      "gameMapId": 429,
+      "parentMapId": 1444,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Lord Hel'nurath"
+      ]
+    }
+  },
+  {
+    "id": 1789253695,
+    "name": "Dungeon · Dire Maul: West — Level 2",
+    "imageSource": "https://foreverjournal.pro/journal/maps/dire-maul-west-2.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-west",
+    "artSha256": "05809b9e5989ddd7db6a132361e71f61145d36fbae9107e4d9eb27614dc6b8b4",
+    "points": [
+      {
+        "id": "instance:dire-maul-west:boss:2",
+        "name": "Magister Kalendris",
+        "category": "Boss",
+        "x": 0.338681,
+        "y": 0.450331,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-west",
+        "notes": "Dire Maul: West · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1789253695
+      },
+      {
+        "id": "instance:dire-maul-west:boss:3",
+        "name": "Tsu'zee",
+        "category": "Boss",
+        "x": 0.322539,
+        "y": 0.143163,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-west",
+        "notes": "Dire Maul: West · Level 2. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1789253695
+      }
+    ],
+    "instance": {
+      "slug": "dire-maul-west",
+      "name": "Dire Maul: West",
+      "kind": "Dungeon",
+      "gameMapId": 429,
+      "parentMapId": 1444,
+      "floor": 2,
+      "floorName": "Level 2",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Lord Hel'nurath"
+      ]
+    }
+  },
+  {
+    "id": 1147465232,
+    "name": "Dungeon · Dire Maul: West — Level 3",
+    "imageSource": "https://foreverjournal.pro/journal/maps/dire-maul-west-3.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-west",
+    "artSha256": "779a8d2d1a65dfcc2ad0559c443c2cf372cdf7e5656e7f6966b41750cc5f23c0",
+    "points": [
+      {
+        "id": "instance:dire-maul-west:boss:4",
+        "name": "Immol'thar",
+        "category": "Boss",
+        "x": 0.349991,
+        "y": 0.575589,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-west",
+        "notes": "Dire Maul: West · Level 3. Published encounter position on this floor diagram.",
+        "mapId": 1147465232
+      },
+      {
+        "id": "instance:dire-maul-west:boss:5",
+        "name": "Prince Tortheldrin",
+        "category": "Boss",
+        "x": 0.622718,
+        "y": 0.231335,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/dire-maul-west",
+        "notes": "Dire Maul: West · Level 3. Published encounter position on this floor diagram.",
+        "mapId": 1147465232
+      }
+    ],
+    "instance": {
+      "slug": "dire-maul-west",
+      "name": "Dire Maul: West",
+      "kind": "Dungeon",
+      "gameMapId": 429,
+      "parentMapId": 1444,
+      "floor": 3,
+      "floorName": "Level 3",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Lord Hel'nurath"
+      ]
+    }
+  },
+  {
+    "id": 1547387185,
+    "name": "Dungeon · Excavation Site: Wetlands — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/excavation-site-wetlands-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/excavation-site-wetlands",
+    "artSha256": "358e6fbb3335338e1dc61181a91da20237eef12e111a124b2bcb6193a81a5e6e",
+    "points": [
+      {
+        "id": "instance:excavation-site-wetlands:boss:0",
+        "name": "Saltspine",
+        "category": "Boss",
+        "x": 0.550262,
+        "y": 0.361568,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/excavation-site-wetlands",
+        "notes": "Excavation Site: Wetlands · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1547387185
+      },
+      {
+        "id": "instance:excavation-site-wetlands:boss:1",
+        "name": "Shadetooth",
+        "category": "Boss",
+        "x": 0.298879,
+        "y": 0.494181,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/excavation-site-wetlands",
+        "notes": "Excavation Site: Wetlands · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1547387185
+      },
+      {
+        "id": "instance:excavation-site-wetlands:boss:2",
+        "name": "Relic Guardian",
+        "category": "Boss",
+        "x": 0.324493,
+        "y": 0.687495,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/excavation-site-wetlands",
+        "notes": "Excavation Site: Wetlands · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1547387185
+      },
+      {
+        "id": "instance:excavation-site-wetlands:boss:3",
+        "name": "Highland Horror",
+        "category": "Boss",
+        "x": 0.082416,
+        "y": 0.405895,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/excavation-site-wetlands",
+        "notes": "Excavation Site: Wetlands · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1547387185
+      }
+    ],
+    "instance": {
+      "slug": "excavation-site-wetlands",
+      "name": "Excavation Site: Wetlands",
+      "kind": "Dungeon",
+      "gameMapId": 2998,
+      "parentMapId": 1437,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1167869131,
+    "name": "Dungeon · Gnomeregan — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/gnomeregan-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/gnomeregan",
+    "artSha256": "874cd7d73d4ef247994edb46242eb7669ce813c69b41e8a3402f6a75bdad16b6",
+    "points": [
+      {
+        "id": "instance:gnomeregan:boss:0",
+        "name": "Grubbis",
+        "category": "Boss",
+        "x": 0.776448,
+        "y": 0.671127,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/gnomeregan",
+        "notes": "Gnomeregan · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1167869131
+      }
+    ],
+    "instance": {
+      "slug": "gnomeregan",
+      "name": "Gnomeregan",
+      "kind": "Dungeon",
+      "gameMapId": 90,
+      "parentMapId": 1426,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Dark Iron Ambassador"
+      ]
+    }
+  },
+  {
+    "id": 1383266261,
+    "name": "Dungeon · Gnomeregan — Level 2",
+    "imageSource": "https://foreverjournal.pro/journal/maps/gnomeregan-2.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/gnomeregan",
+    "artSha256": "3dae0e9627c8ff81bc0c110e530027121f9869a1c336116be94e511214420f12",
+    "points": [
+      {
+        "id": "instance:gnomeregan:boss:1",
+        "name": "Viscous Fallout",
+        "category": "Boss",
+        "x": 0.760165,
+        "y": 0.469604,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/gnomeregan",
+        "notes": "Gnomeregan · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1383266261
+      },
+      {
+        "id": "instance:gnomeregan:boss:2",
+        "name": "Electrocutioner 6000",
+        "category": "Boss",
+        "x": 0.245374,
+        "y": 0.684458,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/gnomeregan",
+        "notes": "Gnomeregan · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1383266261
+      }
+    ],
+    "instance": {
+      "slug": "gnomeregan",
+      "name": "Gnomeregan",
+      "kind": "Dungeon",
+      "gameMapId": 90,
+      "parentMapId": 1426,
+      "floor": 2,
+      "floorName": "Level 2",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Dark Iron Ambassador"
+      ]
+    }
+  },
+  {
+    "id": 1236525648,
+    "name": "Dungeon · Gnomeregan — Level 3",
+    "imageSource": "https://foreverjournal.pro/journal/maps/gnomeregan-3.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/gnomeregan",
+    "artSha256": "58bca4922f95be4b1fc4abb45f34e2f96b9830e656e2d04482aa12e4808c365d",
+    "points": [
+      {
+        "id": "instance:gnomeregan:boss:3",
+        "name": "Crowd Pummeler 9-60",
+        "category": "Boss",
+        "x": 0.434635,
+        "y": 0.883718,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/gnomeregan",
+        "notes": "Gnomeregan · Level 3. Published encounter position on this floor diagram.",
+        "mapId": 1236525648
+      }
+    ],
+    "instance": {
+      "slug": "gnomeregan",
+      "name": "Gnomeregan",
+      "kind": "Dungeon",
+      "gameMapId": 90,
+      "parentMapId": 1426,
+      "floor": 3,
+      "floorName": "Level 3",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Dark Iron Ambassador"
+      ]
+    }
+  },
+  {
+    "id": 1500092322,
+    "name": "Dungeon · Gnomeregan — Level 4",
+    "imageSource": "https://foreverjournal.pro/journal/maps/gnomeregan-4.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/gnomeregan",
+    "artSha256": "ecbffa78988753d7a6440e632d418ab81260b587c48e3d42bf0b52f222ee5921",
+    "points": [
+      {
+        "id": "instance:gnomeregan:boss:4",
+        "name": "Mekgineer Thermaplugg",
+        "category": "Boss",
+        "x": 0.315125,
+        "y": 0.299351,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/gnomeregan",
+        "notes": "Gnomeregan · Level 4. Published encounter position on this floor diagram.",
+        "mapId": 1500092322
+      }
+    ],
+    "instance": {
+      "slug": "gnomeregan",
+      "name": "Gnomeregan",
+      "kind": "Dungeon",
+      "gameMapId": 90,
+      "parentMapId": 1426,
+      "floor": 4,
+      "floorName": "Level 4",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Dark Iron Ambassador"
+      ]
+    }
+  },
+  {
+    "id": 1151863261,
+    "name": "Dungeon · Hall of Thanes — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/hall-of-thanes-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/hall-of-thanes",
+    "artSha256": "9d5f2b63d9513e4a10b1691c1fbce68c0c7539e38c4e770ae93dafd58527a60f",
+    "points": [
+      {
+        "id": "instance:hall-of-thanes:boss:0",
+        "name": "Faldrim Anvilmar",
+        "category": "Boss",
+        "x": 0.509938,
+        "y": 0.668222,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/hall-of-thanes",
+        "notes": "Hall of Thanes · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1151863261
+      },
+      {
+        "id": "instance:hall-of-thanes:boss:1",
+        "name": "Magmatus",
+        "category": "Boss",
+        "x": 0.748187,
+        "y": 0.478138,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/hall-of-thanes",
+        "notes": "Hall of Thanes · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1151863261
+      },
+      {
+        "id": "instance:hall-of-thanes:boss:2",
+        "name": "Plunder",
+        "category": "Boss",
+        "x": 0.510886,
+        "y": 0.515417,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/hall-of-thanes",
+        "notes": "Hall of Thanes · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1151863261
+      },
+      {
+        "id": "instance:hall-of-thanes:boss:3",
+        "name": "Durgen Dirgehammer",
+        "category": "Boss",
+        "x": 0.509285,
+        "y": 0.170268,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/hall-of-thanes",
+        "notes": "Hall of Thanes · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1151863261
+      }
+    ],
+    "instance": {
+      "slug": "hall-of-thanes",
+      "name": "Hall of Thanes",
+      "kind": "Dungeon",
+      "gameMapId": 3065,
+      "parentMapId": 1455,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1012970993,
+    "name": "Dungeon · Krol'dok Stronghold — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/kroldok-stronghold-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/kroldok-stronghold",
+    "artSha256": "5bffd74267e2d86127840aff9f5f638349d543a7bbd1f41a8984afddc654a151",
+    "points": [
+      {
+        "id": "instance:kroldok-stronghold:boss:0",
+        "name": "Slavecrusher Grox",
+        "category": "Boss",
+        "x": 0.259661,
+        "y": 0.769127,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/kroldok-stronghold",
+        "notes": "Krol'dok Stronghold · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1012970993
+      },
+      {
+        "id": "instance:kroldok-stronghold:boss:1",
+        "name": "Twilight Commander Zarmok",
+        "category": "Boss",
+        "x": 0.410507,
+        "y": 0.729288,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/kroldok-stronghold",
+        "notes": "Krol'dok Stronghold · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1012970993
+      },
+      {
+        "id": "instance:kroldok-stronghold:boss:2",
+        "name": "War Handler Ashka",
+        "category": "Boss",
+        "x": 0.621641,
+        "y": 0.527399,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/kroldok-stronghold",
+        "notes": "Krol'dok Stronghold · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1012970993
+      },
+      {
+        "id": "instance:kroldok-stronghold:boss:3",
+        "name": "Nar'gurk",
+        "category": "Boss",
+        "x": 0.375316,
+        "y": 0.571385,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/kroldok-stronghold",
+        "notes": "Krol'dok Stronghold · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1012970993
+      },
+      {
+        "id": "instance:kroldok-stronghold:boss:4",
+        "name": "Bossman Toof",
+        "category": "Boss",
+        "x": 0.617241,
+        "y": 0.432417,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/kroldok-stronghold",
+        "notes": "Krol'dok Stronghold · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1012970993
+      },
+      {
+        "id": "instance:kroldok-stronghold:boss:5",
+        "name": "Overlord Mugg",
+        "category": "Boss",
+        "x": 0.684507,
+        "y": 0.204428,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/kroldok-stronghold",
+        "notes": "Krol'dok Stronghold · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1012970993
+      },
+      {
+        "id": "instance:kroldok-stronghold:boss:6",
+        "name": "Tunk",
+        "category": "Boss",
+        "x": 0.691474,
+        "y": 0.493122,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/kroldok-stronghold",
+        "notes": "Krol'dok Stronghold · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1012970993
+      },
+      {
+        "id": "instance:kroldok-stronghold:boss:7",
+        "name": "Zalfan Moonshadow",
+        "category": "Boss",
+        "x": 0.430974,
+        "y": 0.495575,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/kroldok-stronghold",
+        "notes": "Krol'dok Stronghold · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1012970993
+      }
+    ],
+    "instance": {
+      "slug": "kroldok-stronghold",
+      "name": "Krol'dok Stronghold",
+      "kind": "Dungeon",
+      "gameMapId": 3039,
+      "parentMapId": 2548,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Kroog"
+      ]
+    }
+  },
+  {
+    "id": 1824417763,
+    "name": "Dungeon · Maraudon — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/maraudon-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/maraudon",
+    "artSha256": "16d90f8ed6029f42de57fb069a96bf171a22bba5276a15b2f7ec26896102392d",
+    "points": [
+      {
+        "id": "instance:maraudon:boss:0",
+        "name": "Noxxion",
+        "category": "Boss",
+        "x": 0.362527,
+        "y": 0.098353,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/maraudon",
+        "notes": "Maraudon · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1824417763
+      },
+      {
+        "id": "instance:maraudon:boss:1",
+        "name": "Razorlash",
+        "category": "Boss",
+        "x": 0.166149,
+        "y": 0.344534,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/maraudon",
+        "notes": "Maraudon · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1824417763
+      },
+      {
+        "id": "instance:maraudon:boss:2",
+        "name": "Lord Vyletongue",
+        "category": "Boss",
+        "x": 0.378711,
+        "y": 0.704661,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/maraudon",
+        "notes": "Maraudon · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1824417763
+      },
+      {
+        "id": "instance:maraudon:boss:3",
+        "name": "Meshlok the Harvester",
+        "category": "Boss",
+        "x": 0.246699,
+        "y": 0.874436,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/maraudon",
+        "notes": "Maraudon · Level 1. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1824417763
+      }
+    ],
+    "instance": {
+      "slug": "maraudon",
+      "name": "Maraudon",
+      "kind": "Dungeon",
+      "gameMapId": 349,
+      "parentMapId": 1443,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1748716903,
+    "name": "Dungeon · Maraudon — Level 2",
+    "imageSource": "https://foreverjournal.pro/journal/maps/maraudon-2.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/maraudon",
+    "artSha256": "8b9cdcaad77bea56c530cd818a3e44eae700c4df0938c922aca24a553eac1cf6",
+    "points": [
+      {
+        "id": "instance:maraudon:boss:4",
+        "name": "Celebras the Cursed",
+        "category": "Boss",
+        "x": 0.245905,
+        "y": 0.143276,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/maraudon",
+        "notes": "Maraudon · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1748716903
+      },
+      {
+        "id": "instance:maraudon:boss:5",
+        "name": "Landslide",
+        "category": "Boss",
+        "x": 0.408574,
+        "y": 0.487338,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/maraudon",
+        "notes": "Maraudon · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1748716903
+      },
+      {
+        "id": "instance:maraudon:boss:6",
+        "name": "Tinkerer Gizlock",
+        "category": "Boss",
+        "x": 0.484591,
+        "y": 0.686332,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/maraudon",
+        "notes": "Maraudon · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1748716903
+      },
+      {
+        "id": "instance:maraudon:boss:7",
+        "name": "Rotgrip",
+        "category": "Boss",
+        "x": 0.413631,
+        "y": 0.817353,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/maraudon",
+        "notes": "Maraudon · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1748716903
+      },
+      {
+        "id": "instance:maraudon:boss:8",
+        "name": "Princess Theradras",
+        "category": "Boss",
+        "x": 0.258893,
+        "y": 0.788317,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/maraudon",
+        "notes": "Maraudon · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1748716903
+      }
+    ],
+    "instance": {
+      "slug": "maraudon",
+      "name": "Maraudon",
+      "kind": "Dungeon",
+      "gameMapId": 349,
+      "parentMapId": 1443,
+      "floor": 2,
+      "floorName": "Level 2",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1620893881,
+    "name": "Dungeon · Ragefire Chasm — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/ragefire-chasm-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/ragefire-chasm",
+    "artSha256": "3de7f72e513e92a0ce9c034f7dd6ce022b3b2f0e3eac04d7212af8d91594de63",
+    "points": [
+      {
+        "id": "instance:ragefire-chasm:boss:0",
+        "name": "Oggleflint",
+        "category": "Boss",
+        "x": 0.561173,
+        "y": 0.378132,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/ragefire-chasm",
+        "notes": "Ragefire Chasm · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1620893881
+      },
+      {
+        "id": "instance:ragefire-chasm:boss:1",
+        "name": "Taragaman the Hungerer",
+        "category": "Boss",
+        "x": 0.405588,
+        "y": 0.570318,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/ragefire-chasm",
+        "notes": "Ragefire Chasm · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1620893881
+      },
+      {
+        "id": "instance:ragefire-chasm:boss:2",
+        "name": "Jergosh the Invoker",
+        "category": "Boss",
+        "x": 0.340125,
+        "y": 0.815564,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/ragefire-chasm",
+        "notes": "Ragefire Chasm · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1620893881
+      },
+      {
+        "id": "instance:ragefire-chasm:boss:3",
+        "name": "Bazzalan",
+        "category": "Boss",
+        "x": 0.422973,
+        "y": 0.842208,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/ragefire-chasm",
+        "notes": "Ragefire Chasm · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1620893881
+      }
+    ],
+    "instance": {
+      "slug": "ragefire-chasm",
+      "name": "Ragefire Chasm",
+      "kind": "Dungeon",
+      "gameMapId": 389,
+      "parentMapId": 1454,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1696454498,
+    "name": "Dungeon · Razorfen Downs — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/razorfen-downs-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/razorfen-downs",
+    "artSha256": "296f6a74f3f8d06e924d4abe88bc41c403b43b894678da45e0a2afc60c9a0e84",
+    "points": [
+      {
+        "id": "instance:razorfen-downs:boss:0",
+        "name": "Tuten'kash",
+        "category": "Boss",
+        "x": 0.589952,
+        "y": 0.342861,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/razorfen-downs",
+        "notes": "Razorfen Downs · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1696454498
+      },
+      {
+        "id": "instance:razorfen-downs:boss:1",
+        "name": "Mordresh Fire Eye",
+        "category": "Boss",
+        "x": 0.860997,
+        "y": 0.467439,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/razorfen-downs",
+        "notes": "Razorfen Downs · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1696454498
+      },
+      {
+        "id": "instance:razorfen-downs:boss:2",
+        "name": "Glutton",
+        "category": "Boss",
+        "x": 0.345374,
+        "y": 0.664475,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/razorfen-downs",
+        "notes": "Razorfen Downs · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1696454498
+      },
+      {
+        "id": "instance:razorfen-downs:boss:3",
+        "name": "Amnennar the Coldbringer",
+        "category": "Boss",
+        "x": 0.455229,
+        "y": 0.582558,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/razorfen-downs",
+        "notes": "Razorfen Downs · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1696454498
+      }
+    ],
+    "instance": {
+      "slug": "razorfen-downs",
+      "name": "Razorfen Downs",
+      "kind": "Dungeon",
+      "gameMapId": 129,
+      "parentMapId": 1413,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Plaguemaw the Rotting",
+        "Ragglesnout"
+      ]
+    }
+  },
+  {
+    "id": 1739833881,
+    "name": "Dungeon · Razorfen Kraul — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/razorfen-kraul-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/razorfen-kraul",
+    "artSha256": "8eb6105ef8295baaac6aef1b746e3493be18448d12e5a293e010d837b0e42bed",
+    "points": [
+      {
+        "id": "instance:razorfen-kraul:boss:0",
+        "name": "Roogug",
+        "category": "Boss",
+        "x": 0.646886,
+        "y": 0.430508,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/razorfen-kraul",
+        "notes": "Razorfen Kraul · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1739833881
+      },
+      {
+        "id": "instance:razorfen-kraul:boss:1",
+        "name": "Aggem Thorncurse",
+        "category": "Boss",
+        "x": 0.808941,
+        "y": 0.521645,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/razorfen-kraul",
+        "notes": "Razorfen Kraul · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1739833881
+      },
+      {
+        "id": "instance:razorfen-kraul:boss:2",
+        "name": "Death Speaker Jargba",
+        "category": "Boss",
+        "x": 0.876997,
+        "y": 0.419765,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/razorfen-kraul",
+        "notes": "Razorfen Kraul · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1739833881
+      },
+      {
+        "id": "instance:razorfen-kraul:boss:3",
+        "name": "Earthcaller Halmgar",
+        "category": "Boss",
+        "x": 0.498826,
+        "y": 0.473506,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/razorfen-kraul",
+        "notes": "Razorfen Kraul · Level 1. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1739833881
+      },
+      {
+        "id": "instance:razorfen-kraul:boss:4",
+        "name": "Overlord Ramtusk",
+        "category": "Boss",
+        "x": 0.576257,
+        "y": 0.313388,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/razorfen-kraul",
+        "notes": "Razorfen Kraul · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1739833881
+      },
+      {
+        "id": "instance:razorfen-kraul:boss:5",
+        "name": "Charlga Razorflank",
+        "category": "Boss",
+        "x": 0.221799,
+        "y": 0.313207,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/razorfen-kraul",
+        "notes": "Razorfen Kraul · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1739833881
+      },
+      {
+        "id": "instance:razorfen-kraul:boss:6",
+        "name": "Agathelos the Raging",
+        "category": "Boss",
+        "x": 0.082993,
+        "y": 0.686818,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/razorfen-kraul",
+        "notes": "Razorfen Kraul · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1739833881
+      }
+    ],
+    "instance": {
+      "slug": "razorfen-kraul",
+      "name": "Razorfen Kraul",
+      "kind": "Dungeon",
+      "gameMapId": 47,
+      "parentMapId": 1413,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Blind Hunter"
+      ]
+    }
+  },
+  {
+    "id": 1442409537,
+    "name": "Dungeon · Ruins of Lordaeron — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/ruins-of-lordaeron-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/ruins-of-lordaeron",
+    "artSha256": "99bd777fb018a5c2f66c155ea5f29962f60848696e57cb1046950e6871457b9b",
+    "points": [
+      {
+        "id": "instance:ruins-of-lordaeron:boss:0",
+        "name": "Witherfang",
+        "category": "Boss",
+        "x": 0.704829,
+        "y": 0.368982,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/ruins-of-lordaeron",
+        "notes": "Ruins of Lordaeron · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1442409537
+      },
+      {
+        "id": "instance:ruins-of-lordaeron:boss:1",
+        "name": "The Baron",
+        "category": "Boss",
+        "x": 0.615743,
+        "y": 0.650449,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/ruins-of-lordaeron",
+        "notes": "Ruins of Lordaeron · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1442409537
+      },
+      {
+        "id": "instance:ruins-of-lordaeron:boss:2",
+        "name": "Viktor the Vile",
+        "category": "Boss",
+        "x": 0.376783,
+        "y": 0.665202,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/ruins-of-lordaeron",
+        "notes": "Ruins of Lordaeron · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1442409537
+      },
+      {
+        "id": "instance:ruins-of-lordaeron:boss:3",
+        "name": "The Abandoned",
+        "category": "Boss",
+        "x": 0.419389,
+        "y": 0.524849,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/ruins-of-lordaeron",
+        "notes": "Ruins of Lordaeron · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1442409537
+      },
+      {
+        "id": "instance:ruins-of-lordaeron:boss:4",
+        "name": "Bjork",
+        "category": "Boss",
+        "x": 0.345808,
+        "y": 0.220173,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/ruins-of-lordaeron",
+        "notes": "Ruins of Lordaeron · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1442409537
+      },
+      {
+        "id": "instance:ruins-of-lordaeron:boss:5",
+        "name": "Rath'mael",
+        "category": "Boss",
+        "x": 0.460353,
+        "y": 0.621515,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/ruins-of-lordaeron",
+        "notes": "Ruins of Lordaeron · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1442409537
+      },
+      {
+        "id": "instance:ruins-of-lordaeron:boss:6",
+        "name": "Lordaeron Captain",
+        "category": "Boss",
+        "x": 0.500562,
+        "y": 0.300584,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/ruins-of-lordaeron",
+        "notes": "Ruins of Lordaeron · Level 1. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1442409537
+      }
+    ],
+    "instance": {
+      "slug": "ruins-of-lordaeron",
+      "name": "Ruins of Lordaeron",
+      "kind": "Dungeon",
+      "gameMapId": 2999,
+      "parentMapId": 1420,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1106796194,
+    "name": "Dungeon · Scarlet Monastery: Armory — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/scarlet-monastery-armory-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/scarlet-monastery-armory",
+    "artSha256": "aca36865301e2970eca5ded36f6b43e3cca2b615a9091d2eb2c49f2e1f7eaf92",
+    "points": [
+      {
+        "id": "instance:scarlet-monastery-armory:boss:0",
+        "name": "Herod",
+        "category": "Boss",
+        "x": 0.785154,
+        "y": 0.118561,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scarlet-monastery-armory",
+        "notes": "Scarlet Monastery: Armory · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1106796194
+      }
+    ],
+    "instance": {
+      "slug": "scarlet-monastery-armory",
+      "name": "Scarlet Monastery: Armory",
+      "kind": "Dungeon",
+      "gameMapId": 189,
+      "parentMapId": 1420,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1719043569,
+    "name": "Dungeon · Scarlet Monastery: Cathedral — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/scarlet-monastery-cathedral-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/scarlet-monastery-cathedral",
+    "artSha256": "cc5ffde7f2da39c32f2a575ca14272ff0a5640b10a357a46e2274c599b040761",
+    "points": [
+      {
+        "id": "instance:scarlet-monastery-cathedral:boss:0",
+        "name": "High Inquisitor Fairbanks",
+        "category": "Boss",
+        "x": 0.555432,
+        "y": 0.250616,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scarlet-monastery-cathedral",
+        "notes": "Scarlet Monastery: Cathedral · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1719043569
+      },
+      {
+        "id": "instance:scarlet-monastery-cathedral:boss:1",
+        "name": "Scarlet Commander Mograine",
+        "category": "Boss",
+        "x": 0.490489,
+        "y": 0.285123,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scarlet-monastery-cathedral",
+        "notes": "Scarlet Monastery: Cathedral · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1719043569
+      },
+      {
+        "id": "instance:scarlet-monastery-cathedral:boss:2",
+        "name": "High Inquisitor Whitemane",
+        "category": "Boss",
+        "x": 0.490624,
+        "y": 0.165649,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scarlet-monastery-cathedral",
+        "notes": "Scarlet Monastery: Cathedral · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1719043569
+      }
+    ],
+    "instance": {
+      "slug": "scarlet-monastery-cathedral",
+      "name": "Scarlet Monastery: Cathedral",
+      "kind": "Dungeon",
+      "gameMapId": 189,
+      "parentMapId": 1420,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1397573043,
+    "name": "Dungeon · Scarlet Monastery: Graveyard — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/scarlet-monastery-graveyard-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/scarlet-monastery-graveyard",
+    "artSha256": "1ade3a3c8c4b715e5cbebc766f2e7a74cee9e86922b79eb7c81abfb94e87845e",
+    "points": [
+      {
+        "id": "instance:scarlet-monastery-graveyard:boss:0",
+        "name": "Interrogator Vishas",
+        "category": "Boss",
+        "x": 0.724529,
+        "y": 0.600655,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scarlet-monastery-graveyard",
+        "notes": "Scarlet Monastery: Graveyard · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1397573043
+      },
+      {
+        "id": "instance:scarlet-monastery-graveyard:boss:1",
+        "name": "Bloodmage Thalnos",
+        "category": "Boss",
+        "x": 0.246923,
+        "y": 0.566975,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scarlet-monastery-graveyard",
+        "notes": "Scarlet Monastery: Graveyard · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1397573043
+      }
+    ],
+    "instance": {
+      "slug": "scarlet-monastery-graveyard",
+      "name": "Scarlet Monastery: Graveyard",
+      "kind": "Dungeon",
+      "gameMapId": 189,
+      "parentMapId": 1420,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Azshir the Sleepless",
+        "Fallen Champion",
+        "Ironspine"
+      ]
+    }
+  },
+  {
+    "id": 1178721713,
+    "name": "Dungeon · Scarlet Monastery: Library — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/scarlet-monastery-library-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/scarlet-monastery-library",
+    "artSha256": "cf8f8ea0b789c766c076b103bd7bd9d2aa0ca1c8c4f735f2eb3aa818abea473c",
+    "points": [
+      {
+        "id": "instance:scarlet-monastery-library:boss:0",
+        "name": "Houndmaster Loksey",
+        "category": "Boss",
+        "x": 0.302227,
+        "y": 0.846325,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scarlet-monastery-library",
+        "notes": "Scarlet Monastery: Library · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1178721713
+      },
+      {
+        "id": "instance:scarlet-monastery-library:boss:1",
+        "name": "Arcanist Doan",
+        "category": "Boss",
+        "x": 0.835886,
+        "y": 0.740838,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scarlet-monastery-library",
+        "notes": "Scarlet Monastery: Library · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1178721713
+      }
+    ],
+    "instance": {
+      "slug": "scarlet-monastery-library",
+      "name": "Scarlet Monastery: Library",
+      "kind": "Dungeon",
+      "gameMapId": 189,
+      "parentMapId": 1420,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1599942796,
+    "name": "Dungeon · Scholomance — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/scholomance-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/scholomance",
+    "artSha256": "0c7931874cc3af8547da27f017a19629024e432a9da194ff2c3af01e0a861109",
+    "points": [],
+    "instance": {
+      "slug": "scholomance",
+      "name": "Scholomance",
+      "kind": "Dungeon",
+      "gameMapId": 289,
+      "parentMapId": 1422,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Death Knight Darkreaver",
+        "Kormok"
+      ]
+    }
+  },
+  {
+    "id": 1006212053,
+    "name": "Dungeon · Scholomance — Level 2",
+    "imageSource": "https://foreverjournal.pro/journal/maps/scholomance-2.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/scholomance",
+    "artSha256": "370e542fb10a078670e64dab0696b2bc92c3abc7eccd851fee233d7467ec251f",
+    "points": [
+      {
+        "id": "instance:scholomance:boss:0",
+        "name": "Kirtonos the Herald",
+        "category": "Boss",
+        "x": 0.495287,
+        "y": 0.043744,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scholomance",
+        "notes": "Scholomance · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1006212053
+      },
+      {
+        "id": "instance:scholomance:boss:1",
+        "name": "Marduk Blackpool",
+        "category": "Boss",
+        "x": 0.444101,
+        "y": 0.639847,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scholomance",
+        "notes": "Scholomance · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1006212053
+      },
+      {
+        "id": "instance:scholomance:boss:2",
+        "name": "Vectus",
+        "category": "Boss",
+        "x": 0.482528,
+        "y": 0.662531,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scholomance",
+        "notes": "Scholomance · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1006212053
+      },
+      {
+        "id": "instance:scholomance:boss:5",
+        "name": "Instructor Malicia",
+        "category": "Boss",
+        "x": 0.707922,
+        "y": 0.739276,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scholomance",
+        "notes": "Scholomance · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1006212053
+      },
+      {
+        "id": "instance:scholomance:boss:6",
+        "name": "Doctor Theolen Krastinov",
+        "category": "Boss",
+        "x": 0.851299,
+        "y": 0.531931,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scholomance",
+        "notes": "Scholomance · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1006212053
+      },
+      {
+        "id": "instance:scholomance:boss:7",
+        "name": "Lorekeeper Polkelt",
+        "category": "Boss",
+        "x": 0.706996,
+        "y": 0.330375,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scholomance",
+        "notes": "Scholomance · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1006212053
+      }
+    ],
+    "instance": {
+      "slug": "scholomance",
+      "name": "Scholomance",
+      "kind": "Dungeon",
+      "gameMapId": 289,
+      "parentMapId": 1422,
+      "floor": 2,
+      "floorName": "Level 2",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Death Knight Darkreaver",
+        "Kormok"
+      ]
+    }
+  },
+  {
+    "id": 1351436318,
+    "name": "Dungeon · Scholomance — Level 3",
+    "imageSource": "https://foreverjournal.pro/journal/maps/scholomance-3.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/scholomance",
+    "artSha256": "db616bd083939899533f71e82afbaaa7c49d833582e1203fec0d6028f9c281fd",
+    "points": [
+      {
+        "id": "instance:scholomance:boss:3",
+        "name": "Jandice Barov",
+        "category": "Boss",
+        "x": 0.543035,
+        "y": 0.146426,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scholomance",
+        "notes": "Scholomance · Level 3. Published encounter position on this floor diagram.",
+        "mapId": 1351436318
+      },
+      {
+        "id": "instance:scholomance:boss:4",
+        "name": "Rattlegore",
+        "category": "Boss",
+        "x": 0.313388,
+        "y": 0.646471,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scholomance",
+        "notes": "Scholomance · Level 3. Published encounter position on this floor diagram.",
+        "mapId": 1351436318
+      }
+    ],
+    "instance": {
+      "slug": "scholomance",
+      "name": "Scholomance",
+      "kind": "Dungeon",
+      "gameMapId": 289,
+      "parentMapId": 1422,
+      "floor": 3,
+      "floorName": "Level 3",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Death Knight Darkreaver",
+        "Kormok"
+      ]
+    }
+  },
+  {
+    "id": 1238801106,
+    "name": "Dungeon · Scholomance — Level 4",
+    "imageSource": "https://foreverjournal.pro/journal/maps/scholomance-4.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/scholomance",
+    "artSha256": "06c865330a03a8321d5e13439552b0fbdbba389f06d4d8d184e346bf0c558ba2",
+    "points": [
+      {
+        "id": "instance:scholomance:boss:8",
+        "name": "Ras Frostwhisper",
+        "category": "Boss",
+        "x": 0.406937,
+        "y": 0.884401,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scholomance",
+        "notes": "Scholomance · Level 4. Published encounter position on this floor diagram.",
+        "mapId": 1238801106
+      },
+      {
+        "id": "instance:scholomance:boss:9",
+        "name": "The Ravenian",
+        "category": "Boss",
+        "x": 0.675541,
+        "y": 0.521205,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scholomance",
+        "notes": "Scholomance · Level 4. Published encounter position on this floor diagram.",
+        "mapId": 1238801106
+      },
+      {
+        "id": "instance:scholomance:boss:10",
+        "name": "Lord Alexei Barov",
+        "category": "Boss",
+        "x": 0.844816,
+        "y": 0.308943,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scholomance",
+        "notes": "Scholomance · Level 4. Published encounter position on this floor diagram.",
+        "mapId": 1238801106
+      },
+      {
+        "id": "instance:scholomance:boss:11",
+        "name": "Lady Illucia Barov",
+        "category": "Boss",
+        "x": 0.670937,
+        "y": 0.061587,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scholomance",
+        "notes": "Scholomance · Level 4. Published encounter position on this floor diagram.",
+        "mapId": 1238801106
+      },
+      {
+        "id": "instance:scholomance:boss:12",
+        "name": "Darkmaster Gandling",
+        "category": "Boss",
+        "x": 0.682908,
+        "y": 0.302712,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/scholomance",
+        "notes": "Scholomance · Level 4. Published encounter position on this floor diagram.",
+        "mapId": 1238801106
+      }
+    ],
+    "instance": {
+      "slug": "scholomance",
+      "name": "Scholomance",
+      "kind": "Dungeon",
+      "gameMapId": 289,
+      "parentMapId": 1422,
+      "floor": 4,
+      "floorName": "Level 4",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Death Knight Darkreaver",
+        "Kormok"
+      ]
+    }
+  },
+  {
+    "id": 1465900139,
+    "name": "Dungeon · Shadowfang Keep — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/shadowfang-keep-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/shadowfang-keep",
+    "artSha256": "109fde1aac11c94e1cae452ab04034303b3dc38cbd17e15a77795b8d716e7ef6",
+    "points": [
+      {
+        "id": "instance:shadowfang-keep:boss:0",
+        "name": "Rethilgore",
+        "category": "Boss",
+        "x": 0.670258,
+        "y": 0.715498,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/shadowfang-keep",
+        "notes": "Shadowfang Keep · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1465900139
+      },
+      {
+        "id": "instance:shadowfang-keep:boss:1",
+        "name": "Fel Steed / Shadow Charger",
+        "category": "Boss",
+        "x": 0.322328,
+        "y": 0.595242,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/shadowfang-keep",
+        "notes": "Shadowfang Keep · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1465900139
+      },
+      {
+        "id": "instance:shadowfang-keep:boss:2",
+        "name": "Commander Springvale",
+        "category": "Boss",
+        "x": 0.279853,
+        "y": 0.600776,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/shadowfang-keep",
+        "notes": "Shadowfang Keep · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1465900139
+      },
+      {
+        "id": "instance:shadowfang-keep:boss:3",
+        "name": "Razorclaw the Butcher",
+        "category": "Boss",
+        "x": 0.327571,
+        "y": 0.447566,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/shadowfang-keep",
+        "notes": "Shadowfang Keep · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1465900139
+      },
+      {
+        "id": "instance:shadowfang-keep:boss:4",
+        "name": "Baron Silverlaine",
+        "category": "Boss",
+        "x": 0.162205,
+        "y": 0.807306,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/shadowfang-keep",
+        "notes": "Shadowfang Keep · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1465900139
+      }
+    ],
+    "instance": {
+      "slug": "shadowfang-keep",
+      "name": "Shadowfang Keep",
+      "kind": "Dungeon",
+      "gameMapId": 33,
+      "parentMapId": 1421,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Archmage Arugal",
+        "Wolf Master Nandos"
+      ]
+    }
+  },
+  {
+    "id": 1014371385,
+    "name": "Dungeon · Shadowfang Keep — Level 2",
+    "imageSource": "https://foreverjournal.pro/journal/maps/shadowfang-keep-2.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/shadowfang-keep",
+    "artSha256": "e35b29ce70291efa0a8785848ce0f4b6716540100138880701d30f63d125bbde",
+    "points": [
+      {
+        "id": "instance:shadowfang-keep:boss:5",
+        "name": "Deathsworn Captain",
+        "category": "Boss",
+        "x": 0.630524,
+        "y": 0.525129,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/shadowfang-keep",
+        "notes": "Shadowfang Keep · Level 2. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1014371385
+      },
+      {
+        "id": "instance:shadowfang-keep:boss:6",
+        "name": "Odo the Blindwatcher",
+        "category": "Boss",
+        "x": 0.583902,
+        "y": 0.828232,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/shadowfang-keep",
+        "notes": "Shadowfang Keep · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1014371385
+      }
+    ],
+    "instance": {
+      "slug": "shadowfang-keep",
+      "name": "Shadowfang Keep",
+      "kind": "Dungeon",
+      "gameMapId": 33,
+      "parentMapId": 1421,
+      "floor": 2,
+      "floorName": "Level 2",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Archmage Arugal",
+        "Wolf Master Nandos"
+      ]
+    }
+  },
+  {
+    "id": 1231354601,
+    "name": "Dungeon · Shadowfang Keep — Level 3",
+    "imageSource": "https://foreverjournal.pro/journal/maps/shadowfang-keep-3.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/shadowfang-keep",
+    "artSha256": "2363c04dab47bf9d9f5eb4906170621a4f2f8f93005fc4139d2f8c7220652c3a",
+    "points": [
+      {
+        "id": "instance:shadowfang-keep:boss:7",
+        "name": "Fenrus the Devourer",
+        "category": "Boss",
+        "x": 0.543309,
+        "y": 0.538213,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/shadowfang-keep",
+        "notes": "Shadowfang Keep · Level 3. Published encounter position on this floor diagram.",
+        "mapId": 1231354601
+      },
+      {
+        "id": "instance:shadowfang-keep:boss:8",
+        "name": "Arugal's Voidwalker",
+        "category": "Boss",
+        "x": 0.593391,
+        "y": 0.538662,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/shadowfang-keep",
+        "notes": "Shadowfang Keep · Level 3. Published encounter position on this floor diagram.",
+        "mapId": 1231354601
+      }
+    ],
+    "instance": {
+      "slug": "shadowfang-keep",
+      "name": "Shadowfang Keep",
+      "kind": "Dungeon",
+      "gameMapId": 33,
+      "parentMapId": 1421,
+      "floor": 3,
+      "floorName": "Level 3",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Archmage Arugal",
+        "Wolf Master Nandos"
+      ]
+    }
+  },
+  {
+    "id": 1371134617,
+    "name": "Dungeon · Shaper's Terrace — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/shapers-terrace-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/shapers-terrace",
+    "artSha256": "17e5aee4c4e1db6f8301f18bf2eb1326aa3cecad322e29cf7727e27cf19bfc9f",
+    "points": [
+      {
+        "id": "instance:shapers-terrace:boss:0",
+        "name": "Titanosaur",
+        "category": "Boss",
+        "x": 0.083736,
+        "y": 0.404657,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/shapers-terrace",
+        "notes": "Shaper's Terrace · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1371134617
+      },
+      {
+        "id": "instance:shapers-terrace:boss:1",
+        "name": "Cinder",
+        "category": "Boss",
+        "x": 0.138986,
+        "y": 0.629501,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/shapers-terrace",
+        "notes": "Shaper's Terrace · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1371134617
+      },
+      {
+        "id": "instance:shapers-terrace:boss:2",
+        "name": "Vitrix",
+        "category": "Boss",
+        "x": 0.510561,
+        "y": 0.300649,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/shapers-terrace",
+        "notes": "Shaper's Terrace · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1371134617
+      },
+      {
+        "id": "instance:shapers-terrace:boss:3",
+        "name": "Izha'Rel and Tor'Rel",
+        "category": "Boss",
+        "x": 0.645565,
+        "y": 0.387238,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/shapers-terrace",
+        "notes": "Shaper's Terrace · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1371134617
+      },
+      {
+        "id": "instance:shapers-terrace:boss:4",
+        "name": "Direhorn Matriarch",
+        "category": "Boss",
+        "x": 0.846182,
+        "y": 0.602761,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/shapers-terrace",
+        "notes": "Shaper's Terrace · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1371134617
+      },
+      {
+        "id": "instance:shapers-terrace:boss:5",
+        "name": "Thunderhoof",
+        "category": "Boss",
+        "x": 0.628684,
+        "y": 0.736107,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/shapers-terrace",
+        "notes": "Shaper's Terrace · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1371134617
+      },
+      {
+        "id": "instance:shapers-terrace:boss:6",
+        "name": "Bolt",
+        "category": "Boss",
+        "x": 0.426473,
+        "y": 0.702538,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/shapers-terrace",
+        "notes": "Shaper's Terrace · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1371134617
+      },
+      {
+        "id": "instance:shapers-terrace:boss:7",
+        "name": "Venomridge",
+        "category": "Boss",
+        "x": 0.373596,
+        "y": 0.624946,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/shapers-terrace",
+        "notes": "Shaper's Terrace · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1371134617
+      },
+      {
+        "id": "instance:shapers-terrace:boss:8",
+        "name": "Snowtalon",
+        "category": "Boss",
+        "x": 0.107501,
+        "y": 0.140945,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/shapers-terrace",
+        "notes": "Shaper's Terrace · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1371134617
+      },
+      {
+        "id": "instance:shapers-terrace:boss:9",
+        "name": "Nanaya",
+        "category": "Boss",
+        "x": 0.734309,
+        "y": 0.590523,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/shapers-terrace",
+        "notes": "Shaper's Terrace · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1371134617
+      }
+    ],
+    "instance": {
+      "slug": "shapers-terrace",
+      "name": "Shaper's Terrace",
+      "kind": "Dungeon",
+      "gameMapId": 3001,
+      "parentMapId": 1449,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "King Op"
+      ]
+    }
+  },
+  {
+    "id": 1745354965,
+    "name": "Dungeon · Stratholme: Living — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/stratholme-living-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/stratholme-living",
+    "artSha256": "691292b6ccc3a6e9f337dcfe8fb4b9989e683e400922e22514d74380d5d80447",
+    "points": [
+      {
+        "id": "instance:stratholme-living:boss:0",
+        "name": "Skul",
+        "category": "Boss",
+        "x": 0.574555,
+        "y": 0.652491,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/stratholme-living",
+        "notes": "Stratholme: Living · Level 1. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1745354965
+      },
+      {
+        "id": "instance:stratholme-living:boss:1",
+        "name": "Hearthsinger Forresten",
+        "category": "Boss",
+        "x": 0.605811,
+        "y": 0.327688,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/stratholme-living",
+        "notes": "Stratholme: Living · Level 1. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1745354965
+      },
+      {
+        "id": "instance:stratholme-living:boss:2",
+        "name": "The Unforgiven",
+        "category": "Boss",
+        "x": 0.734656,
+        "y": 0.204513,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/stratholme-living",
+        "notes": "Stratholme: Living · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1745354965
+      },
+      {
+        "id": "instance:stratholme-living:boss:3",
+        "name": "Timmy the Cruel",
+        "category": "Boss",
+        "x": 0.386629,
+        "y": 0.359388,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/stratholme-living",
+        "notes": "Stratholme: Living · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1745354965
+      },
+      {
+        "id": "instance:stratholme-living:boss:4",
+        "name": "Ezra Grimm",
+        "category": "Boss",
+        "x": 0.558155,
+        "y": 0.684252,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/stratholme-living",
+        "notes": "Stratholme: Living · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1745354965
+      },
+      {
+        "id": "instance:stratholme-living:boss:5",
+        "name": "Malor the Zealous",
+        "category": "Boss",
+        "x": 0.297561,
+        "y": 0.408768,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/stratholme-living",
+        "notes": "Stratholme: Living · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1745354965
+      },
+      {
+        "id": "instance:stratholme-living:boss:6",
+        "name": "Crimson Hammersmith",
+        "category": "Boss",
+        "x": 0.127027,
+        "y": 0.483411,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/stratholme-living",
+        "notes": "Stratholme: Living · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1745354965
+      },
+      {
+        "id": "instance:stratholme-living:boss:7",
+        "name": "Cannon Master Willey",
+        "category": "Boss",
+        "x": 0.042712,
+        "y": 0.510561,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/stratholme-living",
+        "notes": "Stratholme: Living · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1745354965
+      },
+      {
+        "id": "instance:stratholme-living:boss:8",
+        "name": "Archivist Galford",
+        "category": "Boss",
+        "x": 0.272982,
+        "y": 0.750129,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/stratholme-living",
+        "notes": "Stratholme: Living · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1745354965
+      },
+      {
+        "id": "instance:stratholme-living:boss:9",
+        "name": "Balnazzar",
+        "category": "Boss",
+        "x": 0.204262,
+        "y": 0.818903,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/stratholme-living",
+        "notes": "Stratholme: Living · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1745354965
+      }
+    ],
+    "instance": {
+      "slug": "stratholme-living",
+      "name": "Stratholme: Living",
+      "kind": "Dungeon",
+      "gameMapId": 329,
+      "parentMapId": 1423,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Jarien and Sothos",
+        "Postmaster Malown"
+      ]
+    }
+  },
+  {
+    "id": 1880891470,
+    "name": "Dungeon · Stratholme: Undead — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/stratholme-undead-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/stratholme-undead",
+    "artSha256": "7f66a1556ccd6b389ea3250c5d5cc16dd5087aa3c2b674ab45ebe8271ca93963",
+    "points": [
+      {
+        "id": "instance:stratholme-undead:boss:0",
+        "name": "Magistrate Barthilas",
+        "category": "Boss",
+        "x": 0.566364,
+        "y": 0.161533,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/stratholme-undead",
+        "notes": "Stratholme: Undead · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1880891470
+      },
+      {
+        "id": "instance:stratholme-undead:boss:1",
+        "name": "Stonespine",
+        "category": "Boss",
+        "x": 0.649789,
+        "y": 0.489622,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/stratholme-undead",
+        "notes": "Stratholme: Undead · Level 1. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1880891470
+      },
+      {
+        "id": "instance:stratholme-undead:boss:2",
+        "name": "Nerub'enkan",
+        "category": "Boss",
+        "x": 0.572763,
+        "y": 0.461689,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/stratholme-undead",
+        "notes": "Stratholme: Undead · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1880891470
+      },
+      {
+        "id": "instance:stratholme-undead:boss:3",
+        "name": "Baroness Anastari",
+        "category": "Boss",
+        "x": 0.745571,
+        "y": 0.469158,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/stratholme-undead",
+        "notes": "Stratholme: Undead · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1880891470
+      },
+      {
+        "id": "instance:stratholme-undead:boss:4",
+        "name": "Maleki the Pallid",
+        "category": "Boss",
+        "x": 0.674264,
+        "y": 0.227796,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/stratholme-undead",
+        "notes": "Stratholme: Undead · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1880891470
+      },
+      {
+        "id": "instance:stratholme-undead:boss:5",
+        "name": "Ramstein the Gorger",
+        "category": "Boss",
+        "x": 0.456102,
+        "y": 0.198334,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/stratholme-undead",
+        "notes": "Stratholme: Undead · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1880891470
+      },
+      {
+        "id": "instance:stratholme-undead:boss:6",
+        "name": "Baron Rivendare",
+        "category": "Boss",
+        "x": 0.372307,
+        "y": 0.199161,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/stratholme-undead",
+        "notes": "Stratholme: Undead · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1880891470
+      }
+    ],
+    "instance": {
+      "slug": "stratholme-undead",
+      "name": "Stratholme: Undead",
+      "kind": "Dungeon",
+      "gameMapId": 329,
+      "parentMapId": 1423,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Black Guard Swordsmith"
+      ]
+    }
+  },
+  {
+    "id": 1889412092,
+    "name": "Dungeon · Sunken Temple — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/sunken-temple-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/sunken-temple",
+    "artSha256": "97df750f1592bd470f72ac86cdbd15b9cbe4b2a4ca14c959ab755f3221747ca9",
+    "points": [
+      {
+        "id": "instance:sunken-temple:boss:0",
+        "name": "Atal'alarion",
+        "category": "Boss",
+        "x": 0.499465,
+        "y": 0.455483,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/sunken-temple",
+        "notes": "Sunken Temple · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1889412092
+      },
+      {
+        "id": "instance:sunken-temple:boss:1",
+        "name": "Avatar of Hakkar",
+        "category": "Boss",
+        "x": 0.240896,
+        "y": 0.453127,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/sunken-temple",
+        "notes": "Sunken Temple · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1889412092
+      },
+      {
+        "id": "instance:sunken-temple:boss:2",
+        "name": "Jammal'an the Prophet",
+        "category": "Boss",
+        "x": 0.760963,
+        "y": 0.454354,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/sunken-temple",
+        "notes": "Sunken Temple · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1889412092
+      },
+      {
+        "id": "instance:sunken-temple:boss:3",
+        "name": "Ogom the Wretched",
+        "category": "Boss",
+        "x": 0.790427,
+        "y": 0.395504,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/sunken-temple",
+        "notes": "Sunken Temple · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1889412092
+      },
+      {
+        "id": "instance:sunken-temple:boss:4",
+        "name": "Dreamscythe & Weaver",
+        "category": "Boss",
+        "x": 0.500916,
+        "y": 0.383169,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/sunken-temple",
+        "notes": "Sunken Temple · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1889412092
+      },
+      {
+        "id": "instance:sunken-temple:boss:5",
+        "name": "Morphaz & Hazzas",
+        "category": "Boss",
+        "x": 0.498692,
+        "y": 0.865869,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/sunken-temple",
+        "notes": "Sunken Temple · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1889412092
+      },
+      {
+        "id": "instance:sunken-temple:boss:6",
+        "name": "Shade of Eranikus",
+        "category": "Boss",
+        "x": 0.666939,
+        "y": 0.873421,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/sunken-temple",
+        "notes": "Sunken Temple · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1889412092
+      }
+    ],
+    "instance": {
+      "slug": "sunken-temple",
+      "name": "Sunken Temple",
+      "kind": "Dungeon",
+      "gameMapId": 109,
+      "parentMapId": 1435,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Altar Bosses",
+        "Gasher",
+        "Hukku",
+        "Loro",
+        "Mijan",
+        "Zolo",
+        "Zul'Lor"
+      ]
+    }
+  },
+  {
+    "id": 1737073593,
+    "name": "Dungeon · The Deadmines — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/the-deadmines-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/the-deadmines",
+    "artSha256": "51430def8fcc1b72883e121fb5a6b1ecea21fb8775a172b63670d9ec78a2ef38",
+    "points": [
+      {
+        "id": "instance:the-deadmines:boss:0",
+        "name": "Rhahk'Zor",
+        "category": "Boss",
+        "x": 0.365989,
+        "y": 0.610182,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-deadmines",
+        "notes": "The Deadmines · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1737073593
+      },
+      {
+        "id": "instance:the-deadmines:boss:1",
+        "name": "Miner Johnson",
+        "category": "Boss",
+        "x": 0.523742,
+        "y": 0.502311,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-deadmines",
+        "notes": "The Deadmines · Level 1. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1737073593
+      },
+      {
+        "id": "instance:the-deadmines:boss:2",
+        "name": "Sneed's Shredder",
+        "category": "Boss",
+        "x": 0.475559,
+        "y": 0.865646,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-deadmines",
+        "notes": "The Deadmines · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1737073593
+      },
+      {
+        "id": "instance:the-deadmines:boss:3",
+        "name": "Sneed",
+        "category": "Boss",
+        "x": 0.535716,
+        "y": 0.865869,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-deadmines",
+        "notes": "The Deadmines · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1737073593
+      }
+    ],
+    "instance": {
+      "slug": "the-deadmines",
+      "name": "The Deadmines",
+      "kind": "Dungeon",
+      "gameMapId": 36,
+      "parentMapId": 1436,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1500654156,
+    "name": "Dungeon · The Deadmines — Level 2",
+    "imageSource": "https://foreverjournal.pro/journal/maps/the-deadmines-2.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/the-deadmines",
+    "artSha256": "65fcbe9baf3fb1386624e5cf0db9e798ab0ab242acbf758d764820d536bc3bfa",
+    "points": [
+      {
+        "id": "instance:the-deadmines:boss:4",
+        "name": "Gilnid",
+        "category": "Boss",
+        "x": 0.122334,
+        "y": 0.755835,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-deadmines",
+        "notes": "The Deadmines · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1500654156
+      },
+      {
+        "id": "instance:the-deadmines:boss:5",
+        "name": "Mr. Smite",
+        "category": "Boss",
+        "x": 0.515981,
+        "y": 0.170755,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-deadmines",
+        "notes": "The Deadmines · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1500654156
+      },
+      {
+        "id": "instance:the-deadmines:boss:6",
+        "name": "Captain Greenskin",
+        "category": "Boss",
+        "x": 0.575205,
+        "y": 0.350486,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-deadmines",
+        "notes": "The Deadmines · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1500654156
+      },
+      {
+        "id": "instance:the-deadmines:boss:7",
+        "name": "Edwin VanCleef",
+        "category": "Boss",
+        "x": 0.605984,
+        "y": 0.452755,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-deadmines",
+        "notes": "The Deadmines · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1500654156
+      },
+      {
+        "id": "instance:the-deadmines:boss:8",
+        "name": "Cookie",
+        "category": "Boss",
+        "x": 0.665792,
+        "y": 0.430508,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-deadmines",
+        "notes": "The Deadmines · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1500654156
+      }
+    ],
+    "instance": {
+      "slug": "the-deadmines",
+      "name": "The Deadmines",
+      "kind": "Dungeon",
+      "gameMapId": 36,
+      "parentMapId": 1436,
+      "floor": 2,
+      "floorName": "Level 2",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1025198017,
+    "name": "Dungeon · The Drowned City — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/the-drowned-city-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/the-drowned-city",
+    "artSha256": "2e22aafe84198df83354c919bd8f7c8835cba01266c83574e6087d223e96f3d3",
+    "points": [
+      {
+        "id": "instance:the-drowned-city:boss:0",
+        "name": "Zul'Alai",
+        "category": "Boss",
+        "x": 0.697819,
+        "y": 0.572627,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-drowned-city",
+        "notes": "The Drowned City · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1025198017
+      },
+      {
+        "id": "instance:the-drowned-city:boss:2",
+        "name": "Umbra",
+        "category": "Boss",
+        "x": 0.545655,
+        "y": 0.829822,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-drowned-city",
+        "notes": "The Drowned City · Level 1. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1025198017
+      },
+      {
+        "id": "instance:the-drowned-city:boss:3",
+        "name": "\"Pyromancer\" Braxton",
+        "category": "Boss",
+        "x": 0.495953,
+        "y": 0.368626,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-drowned-city",
+        "notes": "The Drowned City · Level 1. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1025198017
+      },
+      {
+        "id": "instance:the-drowned-city:boss:4",
+        "name": "Var'Taka",
+        "category": "Boss",
+        "x": 0.514797,
+        "y": 0.689692,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-drowned-city",
+        "notes": "The Drowned City · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1025198017
+      },
+      {
+        "id": "instance:the-drowned-city:boss:5",
+        "name": "Captain Dreadrise",
+        "category": "Boss",
+        "x": 0.546106,
+        "y": 0.344133,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-drowned-city",
+        "notes": "The Drowned City · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1025198017
+      },
+      {
+        "id": "instance:the-drowned-city:boss:6",
+        "name": "Deathless Marrow",
+        "category": "Boss",
+        "x": 0.349434,
+        "y": 0.536683,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-drowned-city",
+        "notes": "The Drowned City · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1025198017
+      },
+      {
+        "id": "instance:the-drowned-city:boss:7",
+        "name": "Min'loth the Serpent",
+        "category": "Boss",
+        "x": 0.196965,
+        "y": 0.539502,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-drowned-city",
+        "notes": "The Drowned City · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1025198017
+      },
+      {
+        "id": "instance:the-drowned-city:boss:8",
+        "name": "Gill",
+        "category": "Boss",
+        "x": 0.446545,
+        "y": 0.513436,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-drowned-city",
+        "notes": "The Drowned City · Level 1. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1025198017
+      }
+    ],
+    "instance": {
+      "slug": "the-drowned-city",
+      "name": "The Drowned City",
+      "kind": "Dungeon",
+      "gameMapId": 2970,
+      "parentMapId": 1434,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1644168078,
+    "name": "Dungeon · The Drowned City — Level 2",
+    "imageSource": "https://foreverjournal.pro/journal/maps/the-drowned-city-2.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/the-drowned-city",
+    "artSha256": "99e9b4599f8b425f33a7e7b3812f79641e008a265a6ef281a411c0e72c8ba8a2",
+    "points": [
+      {
+        "id": "instance:the-drowned-city:boss:1",
+        "name": "Primeval Elemental",
+        "category": "Boss",
+        "x": 0.667745,
+        "y": 0.550262,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-drowned-city",
+        "notes": "The Drowned City · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1644168078
+      }
+    ],
+    "instance": {
+      "slug": "the-drowned-city",
+      "name": "The Drowned City",
+      "kind": "Dungeon",
+      "gameMapId": 2970,
+      "parentMapId": 1434,
+      "floor": 2,
+      "floorName": "Level 2",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1587198285,
+    "name": "Dungeon · The Stockade — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/the-stockade-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/the-stockade",
+    "artSha256": "b4f60f4b302410f9e8c9b199009e8be4cb1701a28aa54f9230952eccd466f25a",
+    "points": [
+      {
+        "id": "instance:the-stockade:boss:0",
+        "name": "Targorr the Dread",
+        "category": "Boss",
+        "x": 0.440389,
+        "y": 0.445737,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-stockade",
+        "notes": "The Stockade · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1587198285
+      },
+      {
+        "id": "instance:the-stockade:boss:1",
+        "name": "Targorr the Dread",
+        "category": "Boss",
+        "x": 0.499519,
+        "y": 0.205694,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-stockade",
+        "notes": "The Stockade · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1587198285
+      },
+      {
+        "id": "instance:the-stockade:boss:2",
+        "name": "Targorr the Dread",
+        "category": "Boss",
+        "x": 0.310598,
+        "y": 0.413986,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-stockade",
+        "notes": "The Stockade · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1587198285
+      },
+      {
+        "id": "instance:the-stockade:boss:3",
+        "name": "Targorr the Dread",
+        "category": "Boss",
+        "x": 0.569147,
+        "y": 0.544988,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-stockade",
+        "notes": "The Stockade · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1587198285
+      },
+      {
+        "id": "instance:the-stockade:boss:4",
+        "name": "Kam Deepfury",
+        "category": "Boss",
+        "x": 0.692154,
+        "y": 0.288371,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-stockade",
+        "notes": "The Stockade · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1587198285
+      },
+      {
+        "id": "instance:the-stockade:boss:5",
+        "name": "Hamhock",
+        "category": "Boss",
+        "x": 0.780567,
+        "y": 0.457596,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-stockade",
+        "notes": "The Stockade · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1587198285
+      },
+      {
+        "id": "instance:the-stockade:boss:6",
+        "name": "Bazil Thredd",
+        "category": "Boss",
+        "x": 0.864106,
+        "y": 0.527215,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-stockade",
+        "notes": "The Stockade · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1587198285
+      },
+      {
+        "id": "instance:the-stockade:boss:7",
+        "name": "Dextren Ward",
+        "category": "Boss",
+        "x": 0.215896,
+        "y": 0.261966,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-stockade",
+        "notes": "The Stockade · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1587198285
+      },
+      {
+        "id": "instance:the-stockade:boss:8",
+        "name": "Bruegal Ironknuckle",
+        "category": "Boss",
+        "x": 0.291765,
+        "y": 0.444101,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/the-stockade",
+        "notes": "The Stockade · Level 1. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1587198285
+      }
+    ],
+    "instance": {
+      "slug": "the-stockade",
+      "name": "The Stockade",
+      "kind": "Dungeon",
+      "gameMapId": 34,
+      "parentMapId": 1453,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1531724481,
+    "name": "Dungeon · Uldaman — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/uldaman-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/uldaman",
+    "artSha256": "065636c4c4bc74384c057576b6cda7a3839db16a0d729efc11f91de21c104ab9",
+    "points": [
+      {
+        "id": "instance:uldaman:boss:0",
+        "name": "The Lost Dwarves",
+        "category": "Boss",
+        "x": 0.584111,
+        "y": 0.920181,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/uldaman",
+        "notes": "Uldaman · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1531724481
+      },
+      {
+        "id": "instance:uldaman:boss:1",
+        "name": "Revelosh",
+        "category": "Boss",
+        "x": 0.534141,
+        "y": 0.725727,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/uldaman",
+        "notes": "Uldaman · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1531724481
+      },
+      {
+        "id": "instance:uldaman:boss:2",
+        "name": "Ironaya",
+        "category": "Boss",
+        "x": 0.372217,
+        "y": 0.739302,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/uldaman",
+        "notes": "Uldaman · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1531724481
+      },
+      {
+        "id": "instance:uldaman:boss:3",
+        "name": "Obsidian Sentinel",
+        "category": "Boss",
+        "x": 0.287132,
+        "y": 0.601696,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/uldaman",
+        "notes": "Uldaman · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1531724481
+      },
+      {
+        "id": "instance:uldaman:boss:4",
+        "name": "Ancient Stone Keeper",
+        "category": "Boss",
+        "x": 0.475257,
+        "y": 0.440148,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/uldaman",
+        "notes": "Uldaman · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1531724481
+      },
+      {
+        "id": "instance:uldaman:boss:5",
+        "name": "Galgann Firehammer",
+        "category": "Boss",
+        "x": 0.267743,
+        "y": 0.327688,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/uldaman",
+        "notes": "Uldaman · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1531724481
+      },
+      {
+        "id": "instance:uldaman:boss:6",
+        "name": "Grimlok",
+        "category": "Boss",
+        "x": 0.219479,
+        "y": 0.256984,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/uldaman",
+        "notes": "Uldaman · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1531724481
+      }
+    ],
+    "instance": {
+      "slug": "uldaman",
+      "name": "Uldaman",
+      "kind": "Dungeon",
+      "gameMapId": 70,
+      "parentMapId": 1418,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1566060323,
+    "name": "Dungeon · Uldaman — Level 2",
+    "imageSource": "https://foreverjournal.pro/journal/maps/uldaman-2.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/uldaman",
+    "artSha256": "eaf662de54c5c6164b82c04acd568cb89991112e253e139fb801ce74b526735d",
+    "points": [
+      {
+        "id": "instance:uldaman:boss:7",
+        "name": "Archaedas",
+        "category": "Boss",
+        "x": 0.553397,
+        "y": 0.504216,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/uldaman",
+        "notes": "Uldaman · Level 2. Published encounter position on this floor diagram.",
+        "mapId": 1566060323
+      }
+    ],
+    "instance": {
+      "slug": "uldaman",
+      "name": "Uldaman",
+      "kind": "Dungeon",
+      "gameMapId": 70,
+      "parentMapId": 1418,
+      "floor": 2,
+      "floorName": "Level 2",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1682105274,
+    "name": "Dungeon · Upper Blackrock Spire — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/upper-blackrock-spire-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/upper-blackrock-spire",
+    "artSha256": "a3cefcf5487314d9d6c0861671ad06e4a57edb1788dcf18bbc757acb9586b96d",
+    "points": [
+      {
+        "id": "instance:upper-blackrock-spire:boss:0",
+        "name": "Pyroguard Emberseer",
+        "category": "Boss",
+        "x": 0.131193,
+        "y": 0.289621,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/upper-blackrock-spire",
+        "notes": "Upper Blackrock Spire · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1682105274
+      },
+      {
+        "id": "instance:upper-blackrock-spire:boss:1",
+        "name": "Solakar Flamewreath",
+        "category": "Boss",
+        "x": 0.226704,
+        "y": 0.416644,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/upper-blackrock-spire",
+        "notes": "Upper Blackrock Spire · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1682105274
+      },
+      {
+        "id": "instance:upper-blackrock-spire:boss:2",
+        "name": "Jed Runewatcher",
+        "category": "Boss",
+        "x": 0.479862,
+        "y": 0.438287,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/upper-blackrock-spire",
+        "notes": "Upper Blackrock Spire · Level 1. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1682105274
+      },
+      {
+        "id": "instance:upper-blackrock-spire:boss:3",
+        "name": "Goraluk Anvilcrack",
+        "category": "Boss",
+        "x": 0.430861,
+        "y": 0.438426,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/upper-blackrock-spire",
+        "notes": "Upper Blackrock Spire · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1682105274
+      },
+      {
+        "id": "instance:upper-blackrock-spire:boss:4",
+        "name": "Gyth",
+        "category": "Boss",
+        "x": 0.615955,
+        "y": 0.394491,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/upper-blackrock-spire",
+        "notes": "Upper Blackrock Spire · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1682105274
+      },
+      {
+        "id": "instance:upper-blackrock-spire:boss:5",
+        "name": "Warchief Rend Blackhand",
+        "category": "Boss",
+        "x": 0.615629,
+        "y": 0.433996,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/upper-blackrock-spire",
+        "notes": "Upper Blackrock Spire · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1682105274
+      },
+      {
+        "id": "instance:upper-blackrock-spire:boss:6",
+        "name": "The Beast",
+        "category": "Boss",
+        "x": 0.794356,
+        "y": 0.506141,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/upper-blackrock-spire",
+        "notes": "Upper Blackrock Spire · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1682105274
+      },
+      {
+        "id": "instance:upper-blackrock-spire:boss:7",
+        "name": "Lord Valthalak",
+        "category": "Boss",
+        "x": 0.807926,
+        "y": 0.564933,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/upper-blackrock-spire",
+        "notes": "Upper Blackrock Spire · Level 1. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1682105274
+      },
+      {
+        "id": "instance:upper-blackrock-spire:boss:8",
+        "name": "General Drakkisath",
+        "category": "Boss",
+        "x": 0.459642,
+        "y": 0.730397,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/upper-blackrock-spire",
+        "notes": "Upper Blackrock Spire · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1682105274
+      }
+    ],
+    "instance": {
+      "slug": "upper-blackrock-spire",
+      "name": "Upper Blackrock Spire",
+      "kind": "Dungeon",
+      "gameMapId": 229,
+      "parentMapId": 1427,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1042523327,
+    "name": "Dungeon · Wailing Caverns — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/wailing-caverns-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/wailing-caverns",
+    "artSha256": "6b384d547350460080bf8254b972cf9b9b9af582656df59be2828906bcf3e1f2",
+    "points": [
+      {
+        "id": "instance:wailing-caverns:boss:0",
+        "name": "Lady Anacondra",
+        "category": "Boss",
+        "x": 0.310598,
+        "y": 0.430248,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/wailing-caverns",
+        "notes": "Wailing Caverns · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1042523327
+      },
+      {
+        "id": "instance:wailing-caverns:boss:1",
+        "name": "Kresh",
+        "category": "Boss",
+        "x": 0.385647,
+        "y": 0.350486,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/wailing-caverns",
+        "notes": "Wailing Caverns · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1042523327
+      },
+      {
+        "id": "instance:wailing-caverns:boss:2",
+        "name": "Lord Cobrahn",
+        "category": "Boss",
+        "x": 0.155649,
+        "y": 0.570975,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/wailing-caverns",
+        "notes": "Wailing Caverns · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1042523327
+      },
+      {
+        "id": "instance:wailing-caverns:boss:3",
+        "name": "Lord Pythas",
+        "category": "Boss",
+        "x": 0.856895,
+        "y": 0.289102,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/wailing-caverns",
+        "notes": "Wailing Caverns · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1042523327
+      },
+      {
+        "id": "instance:wailing-caverns:boss:4",
+        "name": "Skum",
+        "category": "Boss",
+        "x": 0.927766,
+        "y": 0.792928,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/wailing-caverns",
+        "notes": "Wailing Caverns · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1042523327
+      },
+      {
+        "id": "instance:wailing-caverns:boss:5",
+        "name": "Deviate Faerie Dragon",
+        "category": "Boss",
+        "x": 0.580326,
+        "y": 0.600776,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/wailing-caverns",
+        "notes": "Wailing Caverns · Level 1. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1042523327
+      },
+      {
+        "id": "instance:wailing-caverns:boss:6",
+        "name": "Lord Serpentis",
+        "category": "Boss",
+        "x": 0.615832,
+        "y": 0.535412,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/wailing-caverns",
+        "notes": "Wailing Caverns · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1042523327
+      },
+      {
+        "id": "instance:wailing-caverns:boss:7",
+        "name": "Verdan the Everliving",
+        "category": "Boss",
+        "x": 0.545507,
+        "y": 0.460105,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/wailing-caverns",
+        "notes": "Wailing Caverns · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1042523327
+      },
+      {
+        "id": "instance:wailing-caverns:boss:8",
+        "name": "Mutanus the Devourer",
+        "category": "Boss",
+        "x": 0.345464,
+        "y": 0.130951,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/wailing-caverns",
+        "notes": "Wailing Caverns · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1042523327
+      }
+    ],
+    "instance": {
+      "slug": "wailing-caverns",
+      "name": "Wailing Caverns",
+      "kind": "Dungeon",
+      "gameMapId": 43,
+      "parentMapId": 1413,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1254759893,
+    "name": "Dungeon · Zul'Farrak — Level 1",
+    "imageSource": "https://foreverjournal.pro/journal/maps/zulfarrak-1.webp",
+    "sourceUrl": "https://foreverjournal.pro/dungeon/zulfarrak",
+    "artSha256": "9fd44a98cdae43cdbc14b0888db2f6cb2623d9efa9a8545ac46511b1f0ff3118",
+    "points": [
+      {
+        "id": "instance:zulfarrak:boss:0",
+        "name": "Antu'sul",
+        "category": "Boss",
+        "x": 0.646172,
+        "y": 0.276388,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/zulfarrak",
+        "notes": "Zul'Farrak · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1254759893
+      },
+      {
+        "id": "instance:zulfarrak:boss:1",
+        "name": "Witch Doctor Zum'rah",
+        "category": "Boss",
+        "x": 0.442557,
+        "y": 0.176148,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/zulfarrak",
+        "notes": "Zul'Farrak · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1254759893
+      },
+      {
+        "id": "instance:zulfarrak:boss:2",
+        "name": "Shadowpriest Sezz'ziz",
+        "category": "Boss",
+        "x": 0.296794,
+        "y": 0.174182,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/zulfarrak",
+        "notes": "Zul'Farrak · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1254759893
+      },
+      {
+        "id": "instance:zulfarrak:boss:3",
+        "name": "Sergeant Bly",
+        "category": "Boss",
+        "x": 0.310181,
+        "y": 0.160318,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/zulfarrak",
+        "notes": "Zul'Farrak · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1254759893
+      },
+      {
+        "id": "instance:zulfarrak:boss:4",
+        "name": "Theka the Martyr",
+        "category": "Boss",
+        "x": 0.528395,
+        "y": 0.269456,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/zulfarrak",
+        "notes": "Zul'Farrak · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1254759893
+      },
+      {
+        "id": "instance:zulfarrak:boss:5",
+        "name": "Hydromancer Velratha",
+        "category": "Boss",
+        "x": 0.289212,
+        "y": 0.366304,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/zulfarrak",
+        "notes": "Zul'Farrak · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1254759893
+      },
+      {
+        "id": "instance:zulfarrak:boss:6",
+        "name": "Gahz'rilla",
+        "category": "Boss",
+        "x": 0.312247,
+        "y": 0.414725,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/zulfarrak",
+        "notes": "Zul'Farrak · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1254759893
+      },
+      {
+        "id": "instance:zulfarrak:boss:7",
+        "name": "Zerillis",
+        "category": "Boss",
+        "x": 0.548908,
+        "y": 0.401235,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/zulfarrak",
+        "notes": "Zul'Farrak · Level 1. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1254759893
+      },
+      {
+        "id": "instance:zulfarrak:boss:8",
+        "name": "Sandarr Dunereaver",
+        "category": "Boss",
+        "x": 0.524371,
+        "y": 0.428604,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/zulfarrak",
+        "notes": "Zul'Farrak · Level 1. Published encounter position on this floor diagram. Rare encounter; presence is not guaranteed.",
+        "mapId": 1254759893
+      },
+      {
+        "id": "instance:zulfarrak:boss:9",
+        "name": "Chief Ukorz Sandscalp",
+        "category": "Boss",
+        "x": 0.422246,
+        "y": 0.329916,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/zulfarrak",
+        "notes": "Zul'Farrak · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1254759893
+      },
+      {
+        "id": "instance:zulfarrak:boss:10",
+        "name": "Ruuzlu",
+        "category": "Boss",
+        "x": 0.423419,
+        "y": 0.329748,
+        "source": "Forever Dungeon Journal · Exehn",
+        "sourceUrl": "https://foreverjournal.pro/dungeon/zulfarrak",
+        "notes": "Zul'Farrak · Level 1. Published encounter position on this floor diagram.",
+        "mapId": 1254759893
+      }
+    ],
+    "instance": {
+      "slug": "zulfarrak",
+      "name": "Zul'Farrak",
+      "kind": "Dungeon",
+      "gameMapId": 209,
+      "parentMapId": 1446,
+      "floor": 1,
+      "floorName": "Level 1",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": null,
+      "unplacedBosses": [
+        "Dustwraith",
+        "Nekrum Gutchewer"
+      ]
+    }
+  },
+  {
+    "id": 1351334511,
+    "name": "Raid · Blackwing Lair — Crimson Laboratories",
+    "imageSource": "https://foreverwowmap.com/instances/blackwing-lair.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=blackwing-lair",
+    "artSha256": "d5b1062a1e69a496d50b69bd3776220b611a989d626de6da34a18132bef6957a",
+    "points": [
+      {
+        "id": "instance:blackwing-lair:boss:2",
+        "name": "Broodlord Lashlayer",
+        "category": "Boss",
+        "x": 0.506,
+        "y": 0.617,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=blackwing-lair",
+        "notes": "Crimson Laboratories. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1351334511
+      },
+      {
+        "id": "instance:blackwing-lair:boss:3",
+        "name": "Firemaw",
+        "category": "Boss",
+        "x": 0.46399999999999997,
+        "y": 0.43,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=blackwing-lair",
+        "notes": "Crimson Laboratories. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1351334511
+      },
+      {
+        "id": "instance:blackwing-lair:boss:4",
+        "name": "Ebonroc",
+        "category": "Boss",
+        "x": 0.349,
+        "y": 0.21,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=blackwing-lair",
+        "notes": "Crimson Laboratories. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1351334511
+      }
+    ],
+    "instance": {
+      "slug": "blackwing-lair",
+      "name": "Blackwing Lair",
+      "kind": "Raid",
+      "gameMapId": 469,
+      "parentMapId": 1427,
+      "floor": 3,
+      "floorName": "Crimson Laboratories",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1000274780,
+    "name": "Raid · Blackwing Lair — Dragonmaw Garrison",
+    "imageSource": "https://foreverwowmap.com/instances/blackwing-lair.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=blackwing-lair",
+    "artSha256": "f960d8a464d80dc12d7c97bc76b1c5e3611150a853100af41abc8f9ad11c38df",
+    "points": [
+      {
+        "id": "instance:blackwing-lair:boss:0",
+        "name": "Razorgore the Untamed",
+        "category": "Boss",
+        "x": 0.419,
+        "y": 0.602,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=blackwing-lair",
+        "notes": "Dragonmaw Garrison. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1000274780
+      },
+      {
+        "id": "instance:blackwing-lair:boss:1",
+        "name": "Vaelastrasz the Corrupt",
+        "category": "Boss",
+        "x": 0.33299999999999996,
+        "y": 0.275,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=blackwing-lair",
+        "notes": "Dragonmaw Garrison. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1000274780
+      }
+    ],
+    "instance": {
+      "slug": "blackwing-lair",
+      "name": "Blackwing Lair",
+      "kind": "Raid",
+      "gameMapId": 469,
+      "parentMapId": 1427,
+      "floor": 1,
+      "floorName": "Dragonmaw Garrison",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1188421852,
+    "name": "Raid · Blackwing Lair — Halls of Strife",
+    "imageSource": "https://foreverwowmap.com/instances/blackwing-lair.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=blackwing-lair",
+    "artSha256": "dc046bf794ce20f85ea073332b23c4644b6e7bed5dd87b2769a6fe3fd48b7fd7",
+    "points": [],
+    "instance": {
+      "slug": "blackwing-lair",
+      "name": "Blackwing Lair",
+      "kind": "Raid",
+      "gameMapId": 469,
+      "parentMapId": 1427,
+      "floor": 2,
+      "floorName": "Halls of Strife",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1769146195,
+    "name": "Raid · Blackwing Lair — Nefarian's Lair",
+    "imageSource": "https://foreverwowmap.com/instances/blackwing-lair.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=blackwing-lair",
+    "artSha256": "b0e0ebad624b978d058f16e7c2107acc8f014ea995650e673b5397ededf8116e",
+    "points": [
+      {
+        "id": "instance:blackwing-lair:boss:5",
+        "name": "Flamegor",
+        "category": "Boss",
+        "x": 0.355,
+        "y": 0.371,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=blackwing-lair",
+        "notes": "Nefarian's Lair. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1769146195
+      },
+      {
+        "id": "instance:blackwing-lair:boss:6",
+        "name": "Chromaggus",
+        "category": "Boss",
+        "x": 0.39399999999999996,
+        "y": 0.726,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=blackwing-lair",
+        "notes": "Nefarian's Lair. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1769146195
+      },
+      {
+        "id": "instance:blackwing-lair:boss:7",
+        "name": "Nefarian",
+        "category": "Boss",
+        "x": 0.7040000000000001,
+        "y": 0.725,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=blackwing-lair",
+        "notes": "Nefarian's Lair. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1769146195
+      }
+    ],
+    "instance": {
+      "slug": "blackwing-lair",
+      "name": "Blackwing Lair",
+      "kind": "Raid",
+      "gameMapId": 469,
+      "parentMapId": 1427,
+      "floor": 4,
+      "floorName": "Nefarian's Lair",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1770203818,
+    "name": "Raid · Molten Core — Molten Core",
+    "imageSource": "https://foreverwowmap.com/instances/molten-core.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=molten-core",
+    "artSha256": "1d32261789bb3103323f10fea99bd0b18d740eb8a232364450f45ae70712a1cd",
+    "points": [
+      {
+        "id": "instance:molten-core:boss:0",
+        "name": "Lucifron",
+        "category": "Boss",
+        "x": 0.659,
+        "y": 0.375,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=molten-core",
+        "notes": "Molten Core. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1770203818
+      },
+      {
+        "id": "instance:molten-core:boss:1",
+        "name": "Magmadar",
+        "category": "Boss",
+        "x": 0.6940000000000001,
+        "y": 0.237,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=molten-core",
+        "notes": "Molten Core. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1770203818
+      },
+      {
+        "id": "instance:molten-core:boss:2",
+        "name": "Gehennas",
+        "category": "Boss",
+        "x": 0.331,
+        "y": 0.485,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=molten-core",
+        "notes": "Molten Core. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1770203818
+      },
+      {
+        "id": "instance:molten-core:boss:3",
+        "name": "Garr",
+        "category": "Boss",
+        "x": 0.315,
+        "y": 0.69,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=molten-core",
+        "notes": "Molten Core. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1770203818
+      },
+      {
+        "id": "instance:molten-core:boss:4",
+        "name": "Shazzrah",
+        "category": "Boss",
+        "x": 0.5579999999999999,
+        "y": 0.853,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=molten-core",
+        "notes": "Molten Core. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1770203818
+      },
+      {
+        "id": "instance:molten-core:boss:5",
+        "name": "Baron Geddon",
+        "category": "Boss",
+        "x": 0.524,
+        "y": 0.7759999999999999,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=molten-core",
+        "notes": "Molten Core. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1770203818
+      },
+      {
+        "id": "instance:molten-core:boss:6",
+        "name": "Sulfuron Harbinger",
+        "category": "Boss",
+        "x": 0.828,
+        "y": 0.825,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=molten-core",
+        "notes": "Molten Core. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1770203818
+      },
+      {
+        "id": "instance:molten-core:boss:7",
+        "name": "Golemagg the Incinerator",
+        "category": "Boss",
+        "x": 0.6890000000000001,
+        "y": 0.5760000000000001,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=molten-core",
+        "notes": "Molten Core. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1770203818
+      },
+      {
+        "id": "instance:molten-core:boss:8",
+        "name": "Majordomo Executus",
+        "category": "Boss",
+        "x": 0.8420000000000001,
+        "y": 0.653,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=molten-core",
+        "notes": "Molten Core. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1770203818
+      },
+      {
+        "id": "instance:molten-core:boss:9",
+        "name": "Ragnaros",
+        "category": "Boss",
+        "x": 0.562,
+        "y": 0.534,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=molten-core",
+        "notes": "Molten Core. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1770203818
+      }
+    ],
+    "instance": {
+      "slug": "molten-core",
+      "name": "Molten Core",
+      "kind": "Raid",
+      "gameMapId": 409,
+      "parentMapId": 1427,
+      "floor": 1,
+      "floorName": "Molten Core",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": [
+        "The Molten Core"
+      ]
+    }
+  },
+  {
+    "id": 1558197657,
+    "name": "Raid · Naxxramas — The Arachnid Quarter",
+    "imageSource": "https://foreverwowmap.com/instances/naxxramas.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+    "artSha256": "980abc8c4ce594fe6fc1a2da273d201653beba8f40ecfaef482e6aac41201898",
+    "points": [
+      {
+        "id": "instance:naxxramas:boss:0",
+        "name": "Anub'Rekhan",
+        "category": "Boss",
+        "x": 0.307,
+        "y": 0.47,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+        "notes": "The Arachnid Quarter. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1558197657
+      },
+      {
+        "id": "instance:naxxramas:boss:1",
+        "name": "Grand Widow Faerlina",
+        "category": "Boss",
+        "x": 0.442,
+        "y": 0.361,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+        "notes": "The Arachnid Quarter. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1558197657
+      },
+      {
+        "id": "instance:naxxramas:boss:2",
+        "name": "Maexxna",
+        "category": "Boss",
+        "x": 0.6859999999999999,
+        "y": 0.153,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+        "notes": "The Arachnid Quarter. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1558197657
+      }
+    ],
+    "instance": {
+      "slug": "naxxramas",
+      "name": "Naxxramas",
+      "kind": "Raid",
+      "gameMapId": 533,
+      "parentMapId": 1423,
+      "floor": 2,
+      "floorName": "The Arachnid Quarter",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1277203584,
+    "name": "Raid · Naxxramas — The Construct Quarter",
+    "imageSource": "https://foreverwowmap.com/instances/naxxramas.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+    "artSha256": "e32a30f83c2dfe25fe49acb19e0d064847537b572957eae938ab50d342c6241a",
+    "points": [
+      {
+        "id": "instance:naxxramas:boss:9",
+        "name": "Patchwerk",
+        "category": "Boss",
+        "x": 0.541,
+        "y": 0.41700000000000004,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+        "notes": "The Construct Quarter. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1277203584
+      },
+      {
+        "id": "instance:naxxramas:boss:10",
+        "name": "Grobbulus",
+        "category": "Boss",
+        "x": 0.616,
+        "y": 0.532,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+        "notes": "The Construct Quarter. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1277203584
+      },
+      {
+        "id": "instance:naxxramas:boss:11",
+        "name": "Gluth",
+        "category": "Boss",
+        "x": 0.46299999999999997,
+        "y": 0.43799999999999994,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+        "notes": "The Construct Quarter. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1277203584
+      },
+      {
+        "id": "instance:naxxramas:boss:12",
+        "name": "Thaddius",
+        "category": "Boss",
+        "x": 0.266,
+        "y": 0.146,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+        "notes": "The Construct Quarter. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1277203584
+      }
+    ],
+    "instance": {
+      "slug": "naxxramas",
+      "name": "Naxxramas",
+      "kind": "Raid",
+      "gameMapId": 533,
+      "parentMapId": 1423,
+      "floor": 1,
+      "floorName": "The Construct Quarter",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1866675239,
+    "name": "Raid · Naxxramas — The Lower Necropolis",
+    "imageSource": "https://foreverwowmap.com/instances/naxxramas.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+    "artSha256": "f7fc9bcd7b6620fa2aaf7b09a50f5efc8666d6386ad7ef5182be643f628bf3f1",
+    "points": [],
+    "instance": {
+      "slug": "naxxramas",
+      "name": "Naxxramas",
+      "kind": "Raid",
+      "gameMapId": 533,
+      "parentMapId": 1423,
+      "floor": 5,
+      "floorName": "The Lower Necropolis",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1567399355,
+    "name": "Raid · Naxxramas — The Military Quarter",
+    "imageSource": "https://foreverwowmap.com/instances/naxxramas.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+    "artSha256": "ccb3d18d345c5c8667bb05543464aff15441185fc703f5b9e9653adae5f1aab5",
+    "points": [
+      {
+        "id": "instance:naxxramas:boss:6",
+        "name": "Instructor Razuvious",
+        "category": "Boss",
+        "x": 0.42700000000000005,
+        "y": 0.46,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+        "notes": "The Military Quarter. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1567399355
+      },
+      {
+        "id": "instance:naxxramas:boss:7",
+        "name": "Gothik the Harvester",
+        "category": "Boss",
+        "x": 0.675,
+        "y": 0.596,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+        "notes": "The Military Quarter. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1567399355
+      },
+      {
+        "id": "instance:naxxramas:boss:8",
+        "name": "The Four Horsemen",
+        "category": "Boss",
+        "x": 0.301,
+        "y": 0.768,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+        "notes": "The Military Quarter. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1567399355
+      }
+    ],
+    "instance": {
+      "slug": "naxxramas",
+      "name": "Naxxramas",
+      "kind": "Raid",
+      "gameMapId": 533,
+      "parentMapId": 1423,
+      "floor": 3,
+      "floorName": "The Military Quarter",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1591489747,
+    "name": "Raid · Naxxramas — The Plague Quarter",
+    "imageSource": "https://foreverwowmap.com/instances/naxxramas.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+    "artSha256": "3c13f42d9e71830f37e9da31a47f60b4fac1411831babddf3c0191d8ae2c6052",
+    "points": [
+      {
+        "id": "instance:naxxramas:boss:3",
+        "name": "Noth the Plaguebringer",
+        "category": "Boss",
+        "x": 0.34600000000000003,
+        "y": 0.565,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+        "notes": "The Plague Quarter. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1591489747
+      },
+      {
+        "id": "instance:naxxramas:boss:4",
+        "name": "Heigan the Unclean",
+        "category": "Boss",
+        "x": 0.498,
+        "y": 0.457,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+        "notes": "The Plague Quarter. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1591489747
+      },
+      {
+        "id": "instance:naxxramas:boss:5",
+        "name": "Loatheb",
+        "category": "Boss",
+        "x": 0.76,
+        "y": 0.284,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+        "notes": "The Plague Quarter. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1591489747
+      }
+    ],
+    "instance": {
+      "slug": "naxxramas",
+      "name": "Naxxramas",
+      "kind": "Raid",
+      "gameMapId": 533,
+      "parentMapId": 1423,
+      "floor": 4,
+      "floorName": "The Plague Quarter",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1255926528,
+    "name": "Raid · Naxxramas — The Upper Necropolis",
+    "imageSource": "https://foreverwowmap.com/instances/naxxramas.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+    "artSha256": "4b545c3a82944ce4e906e44f230217e65579d18d9efbcd199728cf0f04ba5ecd",
+    "points": [
+      {
+        "id": "instance:naxxramas:boss:13",
+        "name": "Sapphiron",
+        "category": "Boss",
+        "x": 0.565,
+        "y": 0.675,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+        "notes": "The Upper Necropolis. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1255926528
+      },
+      {
+        "id": "instance:naxxramas:boss:14",
+        "name": "Kel'Thuzad",
+        "category": "Boss",
+        "x": 0.365,
+        "y": 0.223,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=naxxramas",
+        "notes": "The Upper Necropolis. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1255926528
+      }
+    ],
+    "instance": {
+      "slug": "naxxramas",
+      "name": "Naxxramas",
+      "kind": "Raid",
+      "gameMapId": 533,
+      "parentMapId": 1423,
+      "floor": 6,
+      "floorName": "The Upper Necropolis",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1050282106,
+    "name": "Raid · Onyxia's Lair — Onyxia's Lair",
+    "imageSource": "https://foreverwowmap.com/instances/onyxias-lair.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=onyxias-lair",
+    "artSha256": "1b7ecaa7aa3ec35ae04cd0496d8d0a83e34cd74d89ea565c39d5bf52e9745d65",
+    "points": [
+      {
+        "id": "instance:onyxias-lair:boss:0",
+        "name": "Onyxia",
+        "category": "Boss",
+        "x": 0.672,
+        "y": 0.31,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=onyxias-lair",
+        "notes": "Onyxia's Lair. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1050282106
+      }
+    ],
+    "instance": {
+      "slug": "onyxias-lair",
+      "name": "Onyxia's Lair",
+      "kind": "Raid",
+      "gameMapId": 249,
+      "parentMapId": 1445,
+      "floor": 1,
+      "floorName": "Onyxia's Lair",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1676012210,
+    "name": "Raid · Ruins of Ahn'Qiraj — Ruins of Ahn'Qiraj",
+    "imageSource": "https://foreverwowmap.com/instances/ruins-of-ahnqiraj.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=ruins-of-ahnqiraj",
+    "artSha256": "63bc7946cd806aedf3d8eaac61fb7e251886201922b32cc3392304be6e0b6508",
+    "points": [
+      {
+        "id": "instance:ruins-of-ahnqiraj:boss:0",
+        "name": "Kurinnaxx",
+        "category": "Boss",
+        "x": 0.564,
+        "y": 0.35700000000000004,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=ruins-of-ahnqiraj",
+        "notes": "Ruins of Ahn'Qiraj. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1676012210
+      },
+      {
+        "id": "instance:ruins-of-ahnqiraj:boss:1",
+        "name": "General Rajaxx",
+        "category": "Boss",
+        "x": 0.584,
+        "y": 0.491,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=ruins-of-ahnqiraj",
+        "notes": "Ruins of Ahn'Qiraj. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1676012210
+      },
+      {
+        "id": "instance:ruins-of-ahnqiraj:boss:2",
+        "name": "Moam",
+        "category": "Boss",
+        "x": 0.32899999999999996,
+        "y": 0.361,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=ruins-of-ahnqiraj",
+        "notes": "Ruins of Ahn'Qiraj. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1676012210
+      },
+      {
+        "id": "instance:ruins-of-ahnqiraj:boss:3",
+        "name": "Buru the Gorger",
+        "category": "Boss",
+        "x": 0.698,
+        "y": 0.621,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=ruins-of-ahnqiraj",
+        "notes": "Ruins of Ahn'Qiraj. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1676012210
+      },
+      {
+        "id": "instance:ruins-of-ahnqiraj:boss:4",
+        "name": "Ayamiss the Hunter",
+        "category": "Boss",
+        "x": 0.617,
+        "y": 0.905,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=ruins-of-ahnqiraj",
+        "notes": "Ruins of Ahn'Qiraj. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1676012210
+      },
+      {
+        "id": "instance:ruins-of-ahnqiraj:boss:5",
+        "name": "Ossirian the Unscarred",
+        "category": "Boss",
+        "x": 0.429,
+        "y": 0.696,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=ruins-of-ahnqiraj",
+        "notes": "Ruins of Ahn'Qiraj. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1676012210
+      }
+    ],
+    "instance": {
+      "slug": "ruins-of-ahnqiraj",
+      "name": "Ruins of Ahn'Qiraj",
+      "kind": "Raid",
+      "gameMapId": 509,
+      "parentMapId": 1451,
+      "floor": 1,
+      "floorName": "Ruins of Ahn'Qiraj",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": []
+    }
+  },
+  {
+    "id": 1079722108,
+    "name": "Raid · Temple of Ahn'Qiraj — The Hive Undergrounds",
+    "imageSource": "https://foreverwowmap.com/instances/temple-of-ahnqiraj.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=temple-of-ahnqiraj",
+    "artSha256": "f10682fcf906095f8e4c82d943266e785e9fd32afadf15d1def95cbe691e2311",
+    "points": [
+      {
+        "id": "instance:temple-of-ahnqiraj:boss:1",
+        "name": "Silithid Royalty",
+        "category": "Boss",
+        "x": 0.285,
+        "y": 0.49700000000000005,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=temple-of-ahnqiraj",
+        "notes": "The Hive Undergrounds. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1079722108
+      },
+      {
+        "id": "instance:temple-of-ahnqiraj:boss:2",
+        "name": "Battleguard Sartura",
+        "category": "Boss",
+        "x": 0.446,
+        "y": 0.336,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=temple-of-ahnqiraj",
+        "notes": "The Hive Undergrounds. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1079722108
+      },
+      {
+        "id": "instance:temple-of-ahnqiraj:boss:3",
+        "name": "Fankriss the Unyielding",
+        "category": "Boss",
+        "x": 0.623,
+        "y": 0.21899999999999997,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=temple-of-ahnqiraj",
+        "notes": "The Hive Undergrounds. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1079722108
+      },
+      {
+        "id": "instance:temple-of-ahnqiraj:boss:4",
+        "name": "Viscidus",
+        "category": "Boss",
+        "x": 0.721,
+        "y": 0.179,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=temple-of-ahnqiraj",
+        "notes": "The Hive Undergrounds. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1079722108
+      },
+      {
+        "id": "instance:temple-of-ahnqiraj:boss:5",
+        "name": "Princess Huhuran",
+        "category": "Boss",
+        "x": 0.435,
+        "y": 0.504,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=temple-of-ahnqiraj",
+        "notes": "The Hive Undergrounds. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1079722108
+      },
+      {
+        "id": "instance:temple-of-ahnqiraj:boss:6",
+        "name": "The Twin Emperors",
+        "category": "Boss",
+        "x": 0.607,
+        "y": 0.6970000000000001,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=temple-of-ahnqiraj",
+        "notes": "The Hive Undergrounds. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1079722108
+      },
+      {
+        "id": "instance:temple-of-ahnqiraj:boss:7",
+        "name": "Ouro",
+        "category": "Boss",
+        "x": 0.302,
+        "y": 0.8190000000000001,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=temple-of-ahnqiraj",
+        "notes": "The Hive Undergrounds. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1079722108
+      }
+    ],
+    "instance": {
+      "slug": "temple-of-ahnqiraj",
+      "name": "Temple of Ahn'Qiraj",
+      "kind": "Raid",
+      "gameMapId": 531,
+      "parentMapId": 1451,
+      "floor": 1,
+      "floorName": "The Hive Undergrounds",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": [
+        "C'thun",
+        "Twin Emperors"
+      ]
+    }
+  },
+  {
+    "id": 1120337087,
+    "name": "Raid · Temple of Ahn'Qiraj — The Temple Gates",
+    "imageSource": "https://foreverwowmap.com/instances/temple-of-ahnqiraj.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=temple-of-ahnqiraj",
+    "artSha256": "bf893a06eff6848047d075f7a91f1831cb6b22b0da8d38b1588bc1b78f89d5c4",
+    "points": [
+      {
+        "id": "instance:temple-of-ahnqiraj:boss:0",
+        "name": "The Prophet Skeram",
+        "category": "Boss",
+        "x": 0.45799999999999996,
+        "y": 0.522,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=temple-of-ahnqiraj",
+        "notes": "The Temple Gates. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1120337087
+      }
+    ],
+    "instance": {
+      "slug": "temple-of-ahnqiraj",
+      "name": "Temple of Ahn'Qiraj",
+      "kind": "Raid",
+      "gameMapId": 531,
+      "parentMapId": 1451,
+      "floor": 2,
+      "floorName": "The Temple Gates",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": [
+        "C'thun",
+        "Twin Emperors"
+      ]
+    }
+  },
+  {
+    "id": 1774926142,
+    "name": "Raid · Temple of Ahn'Qiraj — Vault of C'Thun",
+    "imageSource": "https://foreverwowmap.com/instances/temple-of-ahnqiraj.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=temple-of-ahnqiraj",
+    "artSha256": "355c832d8272b61dceefd4337dc6de9b6a018254e76dbf2528ec0ed8472f3d0a",
+    "points": [
+      {
+        "id": "instance:temple-of-ahnqiraj:boss:8",
+        "name": "C'Thun",
+        "category": "Boss",
+        "x": 0.5710000000000001,
+        "y": 0.625,
+        "source": "Forever Map · build 1.60.1.70938",
+        "sourceUrl": "https://foreverwowmap.com/#d=temple-of-ahnqiraj",
+        "notes": "Vault of C'Thun. Reference position from Forever build 1.60.1.70938; current layout and encounter availability are unverified.",
+        "mapId": 1774926142
+      }
+    ],
+    "instance": {
+      "slug": "temple-of-ahnqiraj",
+      "name": "Temple of Ahn'Qiraj",
+      "kind": "Raid",
+      "gameMapId": 531,
+      "parentMapId": 1451,
+      "floor": 3,
+      "floorName": "Vault of C'Thun",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": [
+        "C'thun",
+        "Twin Emperors"
+      ]
+    }
+  },
+  {
+    "id": 1658970109,
+    "name": "Raid · Zul'Gurub — Zul'Gurub",
+    "imageSource": "https://foreverwowmap.com/instances/zulgurub.webp",
+    "sourceUrl": "https://foreverwowmap.com/#d=zulgurub",
+    "artSha256": "1f4f810e0c4063eae3e6c2ac3d1267286021207b0e2751b8f5d2c507491af1ab",
+    "points": [],
+    "instance": {
+      "slug": "zulgurub",
+      "name": "Zul'Gurub",
+      "kind": "Raid",
+      "gameMapId": 309,
+      "parentMapId": 1434,
+      "floor": 1,
+      "floorName": "Zul'Gurub",
+      "clientKey": "Forever/1.60.1/71139",
+      "sourceBuild": "1.60.1.70938",
+      "unplacedBosses": [
+        "Bloodlord Mandokir",
+        "Edge of Madness",
+        "Gahz'ranka",
+        "Hakkar",
+        "High Priest Thekal",
+        "High Priest Venoxis",
+        "High Priestess Arlokk",
+        "High Priestess Jeklik",
+        "High Priestess Mar'li",
+        "Jin'do the Hexxer"
+      ]
+    }
+  }
+]

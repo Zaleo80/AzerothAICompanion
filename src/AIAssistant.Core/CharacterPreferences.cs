@@ -1,0 +1,57 @@
+using System.Text.Json.Serialization;
+
+namespace AIAssistant.Core;
+
+public sealed record BankAltPreference(bool HasBankAlt, string Name = "")
+{
+    public const int NameLimit = 100;
+    public void Validate()
+    {
+        if (Name is null || Name.Length > NameLimit || Name.Any(char.IsControl) || Name != Name.Trim()
+            || HasBankAlt != (Name.Length > 0))
+            throw new ProtocolException("Choose a bank alt or enter its character name.");
+    }
+}
+
+public sealed record CharacterPreferences(string SoloRole="Unspecified",string GroupRole="Unspecified",
+    string GroupMode="Observed",bool AllowChallenging=false,
+    int MaximumNextSteps=5)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsBankAlt { get; init; }
+    public bool LlmRequestsEnabled { get; init; } = true;
+    public CharacterPlaystyle? Playstyle { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BankAltPreference? BankAlt { get; init; }
+    public bool NeedsOnboarding { get; init; }
+    public GoalPreferenceProfile GoalPreferences { get; init; } = new();
+
+    // Read the former shared role without writing an ambiguous role back to storage or providers.
+    [JsonPropertyName("role")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LegacyRole
+    {
+        get => null;
+        init
+        {
+            if (value is null) return;
+            if (SoloRole == "Unspecified") SoloRole = value;
+            if (GroupRole == "Unspecified") GroupRole = value;
+        }
+    }
+
+    public void Validate()
+    {
+        if(SoloRole is not ("Unspecified" or "Healer" or "Tank" or "Damage")
+            || GroupRole is not ("Unspecified" or "Healer" or "Tank" or "Damage")
+            || GroupMode is not ("Solo" or "Group" or "Observed")
+            || MaximumNextSteps is <1 or >10)
+            throw new ProtocolException("Invalid character preferences.");
+        Playstyle?.Validate();
+        BankAlt?.Validate();
+        if (IsBankAlt && BankAlt?.HasBankAlt == true)
+            throw new ProtocolException("A bank alt cannot also use a bank alt.");
+        AIAssistant.Core.GoalPreferences.Validate(GoalPreferences);
+        if (GoalPreferences.HardConstraints.Count > 32) throw new ProtocolException("A character profile supports at most 32 hard constraints.");
+    }
+}

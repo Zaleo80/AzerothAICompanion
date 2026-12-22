@@ -1,0 +1,11 @@
+{
+  "twemojiVersion": "17.0.3",
+  "unicodeVersion": "17.0",
+  "source": "https://github.com/jdecked/twemoji/archive/refs/tags/v17.0.3.zip",
+  "sourceSha256": "D8A269885D95C78123CC0981C8C76A4C55466CDCB6C7C939434323533E6CD754",
+  "unicodeSource": "https://www.unicode.org/Public/17.0.0/emoji/emoji-test.txt",
+  "sequences": 5225,
+  "images": 4009,
+  "assetsSha256": "8B198A299C92C1F97736D80372E9734FCF4BA3816389BF15905F139D3456E48E",
+  "catalogSha256": "BD37B4F9089CB682DB3ADE0C099577C9E9801FDC1EAA06F02D3CBB90AF5C7211"
+}

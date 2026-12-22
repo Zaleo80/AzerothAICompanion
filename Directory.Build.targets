@@ -1,0 +1,11 @@
+<Project>
+  <Target Name="CheckBuildStorageBefore" BeforeTargets="Restore;PrepareForBuild;Publish;VSTest" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildThisFileDirectory)scripts/Manage-BuildStorage.ps1&quot; -BuildRoot &quot;$(AIAssistBuildRoot)&quot; -Workspace &quot;$(MSBuildThisFileDirectory).&quot; -LimitBytes $(AIAssistStorageLimitBytes) -OutputPaths &quot;$(OutputPath)|$(IntermediateOutputPath)|$(MSBuildProjectExtensionsPath)|$(PublishDir)|$(VSTestResultsDirectory)&quot; -ProjectDirectory &quot;$(MSBuildProjectDirectory)&quot;" />
+  </Target>
+  <Target Name="CheckBuildStorageAfter" AfterTargets="Build;Publish" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildThisFileDirectory)scripts/Manage-BuildStorage.ps1&quot; -BuildRoot &quot;$(AIAssistBuildRoot)&quot; -Workspace &quot;$(MSBuildThisFileDirectory).&quot; -LimitBytes $(AIAssistStorageLimitBytes)" />
+  </Target>
+  <Target Name="CheckTestStorageAfter" AfterTargets="VSTest" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildThisFileDirectory)scripts/Manage-BuildStorage.ps1&quot; -BuildRoot &quot;$(AIAssistBuildRoot)&quot; -Workspace &quot;$(MSBuildThisFileDirectory).&quot; -LimitBytes $(AIAssistStorageLimitBytes)" />
+  </Target>
+</Project>

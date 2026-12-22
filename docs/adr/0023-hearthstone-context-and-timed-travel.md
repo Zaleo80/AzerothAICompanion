@@ -1,0 +1,23 @@
+# ADR 0023: Hearthstone binding, cooldown context and timed travel
+
+The Product Owner clarified that "souldstone" meant the Hearthstone and requested its bound location, cooldown remaining, current time and a major update when the binding changes. Hearthstone must participate in the fastest affordable journey, including when a short cooldown wait is faster than walking or flying.
+
+## Supported observations
+
+The collector reuses GetBindLocation and reads C_Container.PlayerHasHearthstone to identify the actual carried item rather than assume a fixed item number. ADR 0024 adds supported current bag observations using the client's own public Hearthstone constant when the convenience query returns no identity; a missing return no longer means not owned. C_Item.GetItemSpell supplies the observed spell identity; C_Container.GetContainerItemCooldown or GetItemCooldown supplies public cooldown values independently. The bounded observation records server/observation time, remaining seconds and ready-at Unix time. Restricted/unavailable observations fail closed. A two-second tolerance stabilizes insignificant server/uptime rounding differences; it does not alter a real cooldown change.
+
+The bound map is captured only from the actual HEARTHSTONE_BOUND event and public current map/zone at that interaction. Startup location cannot establish the bound inn's map. The cached map requires the same client key and observed bind name; otherwise only the observed name is supplied for research. No bind/player coordinates enter strategic context. A changed bind name/map records hearthstone_bind_changed once. The player's UNIT_SPELLCAST_SUCCEEDED is matched only to the observed Hearthstone spell and records hearthstone_used without retaining cast GUIDs or unrelated casts. Both use existing complete import, pending-event persistence, 60/300-second batching and automatic cooldown. Normal countdown ticks never cause inference.
+
+Windows keeps the immutable captured observation and projects remaining cooldown against request time. Missing/stale evidence is explicit and cannot establish usability. The separate Navigation tab has a local clock/countdown footer; updating that footer neither redraws the journey nor requests AI. All use remains manual; no item, spell, binding, window or movement is activated.
+
+## Routing and evidence boundaries
+
+A Hearthstone edge names its researched destination and copies the observed raw bindName. Runtime eligibility requires fresh observed ownership/cooldown, that exact current binding, a matching item token and the observed bound map when available. A bind change therefore invalidates an older destination even before another assessment completes. A named inn is not sufficient evidence for unsourced coordinates; destination geometry still requires current research/citations.
+
+Eligible Hearthstone edges receive local-only availability and shared-cooldown metadata. The generic solver can wait until an observed ready-at time, adding wait plus cast/transition time and destination-side walking to the complete ordered journey. Earlier arrival can wait and therefore remains a valid dominance relation. Cast-from-anywhere abilities are expanded at the current search node; private source coordinates and runtime availability/resource metadata never enter the public network cache or provider payload. An off-road origin can use a supported Hearthstone without manufacturing a walking connection. A transport ending exactly at the primary destination gets a destination-only painted X even when no final walking segment exists.
+
+The cooldown remains consumable once per planned journey; the app does not assume an unobserved post-use reset/recharge. The full search can reserve this one use for a later leg that saves more time. Unknown cooldowns do not become free or immediately ready. Geometry remains approximate source coverage rather than a globally verified world/terrain database.
+
+## Validation and deployment
+
+Generated API/state tests cover actual item identity, current/remaining/ready times, no startup bind-map inference, bind-event map capture, one major bind/use event, no countdown event storms, immutable observations, source binding invalidation, stale evidence, off-road casting, cooldown waits, saving the one use for a later action, and destination-only X without a walking segment. Automated tests use no credentials, provider requests or real game input/capture. Full Release checks, published dependency smoke, real executable handoff, approved addon update and any in-game/authenticated checks are reported separately. Existing installation consent for this collector update persists; loading the new Lua still requires a manual UI reload/login.

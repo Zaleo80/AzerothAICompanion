@@ -1,0 +1,18 @@
+## Interface: 16001
+## AllowLoadGameType: camelot
+## Title: AzerothAICompanion — Collector
+## Notes: Your journey. Your goals. Your AI companion. Lightweight context collector for the portable Windows AzerothAICompanion.
+## Version: 0.6.47
+## SavedVariables: AIAssistantDB, AIAssistantExport
+## IconTexture: Interface\Icons\INV_Misc_Book_09
+
+Bootstrap.lua
+Lib/Json.lua
+Lib/LibDeflate.lua
+Collectors.lua
+ProgressionCollectors.lua
+ContextCollectors.lua
+MapCollector.lua
+VisualContext.lua
+VisualLocation.lua
+CollectorCore.lua

@@ -1,0 +1,29 @@
+{
+  "clientKey": "Forever/1.60.1/71139",
+  "reviewedAt": 1796126400,
+  "sources": [
+    { "title": "Forever reference city maps", "url": "https://undying.app/zones" },
+    { "title": "Forever tram entrance reference", "url": "https://wowbocho.com/forever/travel/" },
+    { "title": "Patch 1.60.1 transport guide", "url": "https://www.wowhead.com/forever/guide/flight-points-zeppelins-and-ships" }
+  ],
+  "points": [
+    {
+      "id": "transport-reference:if:tram", "mapId": 1455,
+      "name": "Deeprun Tram · Ironforge entrance", "category": "Tram",
+      "faction": "Alliance",
+      "x": 0.762, "y": 0.515,
+      "source": "Forever reference · transport landmarks",
+      "sourceUrl": "https://undying.app/zones",
+      "notes": "Deeprun Tram entrance in Tinker Town. Free connection to Stormwind."
+    },
+    {
+      "id": "transport-reference:sw:tram", "mapId": 1453,
+      "name": "Deeprun Tram · Stormwind entrance", "category": "Tram",
+      "faction": "Alliance",
+      "x": 0.696, "y": 0.303,
+      "source": "Forever reference · transport landmarks",
+      "sourceUrl": "https://wowbocho.com/forever/travel/",
+      "notes": "Deeprun Tram entrance in the Dwarven District. Free connection to Ironforge."
+    }
+  ]
+}

@@ -1,0 +1,628 @@
+[
+  {
+    "clientKey": "Forever/1.60.1/71309",
+    "referenceClientKey": "Forever/1.60.1/71139",
+    "reviewedAt": 1796466808,
+    "unchangedDisplayFrames": true,
+    "terrainVerified": false,
+    "sources": [
+      {
+        "title": "UiMap · Forever 71139",
+        "url": "https://wago.tools/db2/UiMap/csv?build=1.60.1.71139",
+        "sha256": "1f4aac70eaac015b1d2d0ea0faf6e3d7fb2cf7afdf45e5bb6772d9b80a72346b",
+        "file": "vendor/travel/build-71309/UiMap-71139.csv"
+      },
+      {
+        "title": "UiMap · Forever 71309",
+        "url": "https://wago.tools/db2/UiMap/csv?build=1.60.1.71309",
+        "sha256": "1f4aac70eaac015b1d2d0ea0faf6e3d7fb2cf7afdf45e5bb6772d9b80a72346b",
+        "file": "vendor/travel/build-71309/UiMap-71309.csv"
+      },
+      {
+        "title": "UiMapAssignment · Forever 71139",
+        "url": "https://wago.tools/db2/UiMapAssignment/csv?build=1.60.1.71139",
+        "sha256": "79267e8be8034e47daab14350411b3acc0b1f64e86efc9d821a217497254ca0a",
+        "file": "vendor/travel/build-71309/UiMapAssignment-71139.csv"
+      },
+      {
+        "title": "UiMapAssignment · Forever 71309",
+        "url": "https://wago.tools/db2/UiMapAssignment/csv?build=1.60.1.71309",
+        "sha256": "79267e8be8034e47daab14350411b3acc0b1f64e86efc9d821a217497254ca0a",
+        "file": "vendor/travel/build-71309/UiMapAssignment-71309.csv"
+      },
+      {
+        "title": "TaxiPathNode · Forever 71139",
+        "url": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71139",
+        "sha256": "b0c6a777dbd934bf299c41feda0ed0a3f4845bbf58b373115724e6c6abb585c8",
+        "file": "vendor/travel/build-71309/TaxiPathNode-71139.csv"
+      },
+      {
+        "title": "TaxiPathNode · Forever 71309",
+        "url": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "sha256": "b0c6a777dbd934bf299c41feda0ed0a3f4845bbf58b373115724e6c6abb585c8",
+        "file": "vendor/travel/build-71309/TaxiPathNode-71309.csv"
+      },
+      {
+        "title": "AreaTrigger · Forever 71139",
+        "url": "https://wago.tools/db2/AreaTrigger/csv?build=1.60.1.71139",
+        "sha256": "c42305d819d250a0003159458f458c17f0720ae1561194fdc1283d7e530f8a8e",
+        "file": "vendor/travel/build-71309/AreaTrigger-71139.csv"
+      },
+      {
+        "title": "AreaTrigger · Forever 71309",
+        "url": "https://wago.tools/db2/AreaTrigger/csv?build=1.60.1.71309",
+        "sha256": "c42305d819d250a0003159458f458c17f0720ae1561194fdc1283d7e530f8a8e",
+        "file": "vendor/travel/build-71309/AreaTrigger-71309.csv"
+      }
+    ],
+    "verifiedFiles": {
+      "vendor/travel/build-71309/UiMap-71139.csv": "1f4aac70eaac015b1d2d0ea0faf6e3d7fb2cf7afdf45e5bb6772d9b80a72346b",
+      "vendor/travel/build-71309/UiMap-71309.csv": "1f4aac70eaac015b1d2d0ea0faf6e3d7fb2cf7afdf45e5bb6772d9b80a72346b",
+      "vendor/travel/build-71309/UiMapAssignment-71139.csv": "79267e8be8034e47daab14350411b3acc0b1f64e86efc9d821a217497254ca0a",
+      "vendor/travel/build-71309/UiMapAssignment-71309.csv": "79267e8be8034e47daab14350411b3acc0b1f64e86efc9d821a217497254ca0a",
+      "vendor/travel/build-71309/TaxiPathNode-71139.csv": "b0c6a777dbd934bf299c41feda0ed0a3f4845bbf58b373115724e6c6abb585c8",
+      "vendor/travel/build-71309/TaxiPathNode-71309.csv": "b0c6a777dbd934bf299c41feda0ed0a3f4845bbf58b373115724e6c6abb585c8",
+      "vendor/travel/build-71309/AreaTrigger-71139.csv": "c42305d819d250a0003159458f458c17f0720ae1561194fdc1283d7e530f8a8e",
+      "vendor/travel/build-71309/AreaTrigger-71309.csv": "c42305d819d250a0003159458f458c17f0720ae1561194fdc1283d7e530f8a8e",
+      "vendor/local-navigation/travel.json": "4f2f46cd93aa00585a353f031498a2194d105a8b3dec3a241d86654cc1729a6e",
+      "vendor/local-navigation/frames.json": "bd00f6f064b49dbeacae45e0428caba7ee3e4e7e3d1cc83c521e48dcec3c4b64",
+      "vendor/travel/map-points.json": "8399fcaee39ee3937c96e0daebec289008ecee41f6d826f301de8117d25ce842",
+      "vendor/maps/hierarchy.json": "44e406f0ca176bc1d62d3c7edb139adf59527c8774b67b1b0c65e8a26ce4eaac"
+    },
+    "points": [
+      {
+        "id": "spf:dock:1",
+        "mapId": 1413,
+        "name": "Ratchet, The Barrens boarding dock",
+        "category": "Boat",
+        "x": 0.63795043585367,
+        "y": 0.38750983586359916,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Any",
+        "notes": "**Destinations from here:**\n\n- **Booty Bay, Stranglethorn**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:2",
+        "mapId": 1434,
+        "name": "Booty Bay, Stranglethorn boarding dock",
+        "category": "Boat",
+        "x": 0.25668437449055637,
+        "y": 0.7308118925704978,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Any",
+        "notes": "**Destinations from here:**\n\n- **Ratchet, The Barrens**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:3",
+        "mapId": 1434,
+        "name": "Grom'gol, Stranglethorn boarding tower",
+        "category": "Zeppelin",
+        "x": 0.3117365021745109,
+        "y": 0.30446832218222847,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Horde",
+        "notes": "**Destinations from here:**\n\n- **Orgrimmar, Durotar**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:4",
+        "mapId": 1454,
+        "name": "Orgrimmar, Durotar boarding tower",
+        "category": "Zeppelin",
+        "x": 0.6778179126861636,
+        "y": 0.9760607328813262,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Horde",
+        "notes": "**Destinations from here:**\n\n- **Grom'gol, Stranglethorn**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:5",
+        "mapId": 1437,
+        "name": "Menethil Harbor, Wetlands boarding dock",
+        "category": "Boat",
+        "x": 0.047449912195717245,
+        "y": 0.6375721903344762,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Alliance",
+        "notes": "**Destinations from here:**\n\n- **Theramore, Dustwallow Marsh**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:6",
+        "mapId": 1445,
+        "name": "Theramore, Dustwallow Marsh boarding dock",
+        "category": "Boat",
+        "x": 0.7172549326025887,
+        "y": 0.5665876511291569,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Alliance",
+        "notes": "**Destinations from here:**\n\n- **Menethil Harbor, Wetlands**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:7",
+        "mapId": 1438,
+        "name": "Rut'theran Village, Teldrassil boarding dock",
+        "category": "Boat",
+        "x": 0.5481261123582643,
+        "y": 0.9721509553406998,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Alliance",
+        "notes": "**Destinations from here:**\n\n- **Auberdine, Darkshore**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:8",
+        "mapId": 1439,
+        "name": "Auberdine, Darkshore boarding dock",
+        "category": "Boat",
+        "x": 0.33310535070913483,
+        "y": 0.39823512040176967,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Alliance",
+        "notes": "**Destinations from here:**\n\n- **Rut'theran Village, Teldrassil**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:9",
+        "mapId": 1437,
+        "name": "Menethil Harbor, Wetlands boarding dock",
+        "category": "Boat",
+        "x": 0.04486015701324277,
+        "y": 0.5665517821712109,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Alliance",
+        "notes": "**Destinations from here:**\n\n- **Southshore, Hillsbrad**\n- **Auberdine, Darkshore (stay aboard via Southshore, Hillsbrad)**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:10",
+        "mapId": 1439,
+        "name": "Auberdine, Darkshore boarding dock",
+        "category": "Boat",
+        "x": 0.3234481908787599,
+        "y": 0.44132456320537733,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Alliance",
+        "notes": "**Destinations from here:**\n\n- **Menethil Harbor, Wetlands**\n- **Southshore, Hillsbrad (stay aboard via Menethil Harbor, Wetlands)**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:11",
+        "mapId": 1434,
+        "name": "Grom'gol, Stranglethorn boarding tower",
+        "category": "Zeppelin",
+        "x": 0.31482791801190335,
+        "y": 0.2910419152549454,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Horde",
+        "notes": "**Destinations from here:**\n\n- **Undercity, Tirisfal**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:12",
+        "mapId": 1420,
+        "name": "Undercity, Tirisfal boarding tower",
+        "category": "Zeppelin",
+        "x": 0.6192130329684472,
+        "y": 0.5891787508010405,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Horde",
+        "notes": "**Destinations from here:**\n\n- **Grom'gol, Stranglethorn**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:13",
+        "mapId": 1411,
+        "name": "Orgrimmar, Durotar boarding tower",
+        "category": "Zeppelin",
+        "x": 0.5097961576857134,
+        "y": 0.1390713354343772,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Horde",
+        "notes": "**Destinations from here:**\n\n- **Undercity, Tirisfal**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:14",
+        "mapId": 1420,
+        "name": "Undercity, Tirisfal boarding tower",
+        "category": "Zeppelin",
+        "x": 0.6064365762890168,
+        "y": 0.5892527426364425,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Horde",
+        "notes": "**Destinations from here:**\n\n- **Orgrimmar, Durotar**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:15",
+        "mapId": 1444,
+        "name": "Feathermoon, Feralas boarding dock",
+        "category": "Boat",
+        "x": 0.31007704691986004,
+        "y": 0.3951027424616837,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Alliance",
+        "notes": "**Destinations from here:**\n\n- **Feralas**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:16",
+        "mapId": 1444,
+        "name": "Feralas boarding dock",
+        "category": "Boat",
+        "x": 0.4312656120470343,
+        "y": 0.4275857075922978,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Alliance",
+        "notes": "**Destinations from here:**\n\n- **Feathermoon, Feralas**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:17",
+        "mapId": 1424,
+        "name": "Southshore, Hillsbrad boarding dock",
+        "category": "Boat",
+        "x": 0.5066872980761564,
+        "y": 0.7043505174389106,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Alliance",
+        "notes": "**Destinations from here:**\n\n- **Auberdine, Darkshore**\n- **Menethil Harbor, Wetlands (stay aboard via Auberdine, Darkshore)**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:18",
+        "mapId": 1446,
+        "name": "Tanaris boarding dock",
+        "category": "Boat",
+        "x": 0.6858011843027998,
+        "y": 0.22991317085597826,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Any",
+        "notes": "**Destinations from here:**\n\n- **Riverglades**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:19",
+        "mapId": 2548,
+        "name": "Riverglades boarding dock",
+        "category": "Boat",
+        "x": 0.806004550579897,
+        "y": 0.5460718939127147,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Any",
+        "notes": "**Destinations from here:**\n\n- **Tanaris**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:20",
+        "mapId": 1421,
+        "name": "Silverpine Forest boarding tower",
+        "category": "Zeppelin",
+        "x": 0.7204261544611579,
+        "y": 0.40066654317220535,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Alliance",
+        "notes": "**Destinations from here:**\n\n- **Zephras Isle**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:21",
+        "mapId": 2521,
+        "name": "Zephras Isle boarding tower",
+        "category": "Zeppelin",
+        "x": 0.6583551834620781,
+        "y": 0.8381030515364235,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Alliance",
+        "notes": "**Destinations from here:**\n\n- **Silverpine Forest**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:22",
+        "mapId": 1412,
+        "name": "Thunder Bluff, Mulgore boarding tower",
+        "category": "Zeppelin",
+        "x": 0.34328681881099726,
+        "y": 0.26052515490895084,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Horde",
+        "notes": "**Destinations from here:**\n\n- **Zephras Isle**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:23",
+        "mapId": 2521,
+        "name": "Zephras Isle boarding tower",
+        "category": "Zeppelin",
+        "x": 0.577822561885537,
+        "y": 0.8101070870002609,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Horde",
+        "notes": "**Destinations from here:**\n\n- **Thunder Bluff, Mulgore**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:24",
+        "mapId": 1439,
+        "name": "Auberdine, Darkshore boarding dock",
+        "category": "Boat",
+        "x": 0.30525606084714785,
+        "y": 0.408791053226034,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Alliance",
+        "notes": "**Destinations from here:**\n\n- **Stormwind City**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:dock:25",
+        "mapId": 1453,
+        "name": "Stormwind City boarding dock",
+        "category": "Boat",
+        "x": 0.2178316648160777,
+        "y": 0.5685972988011533,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309",
+        "faction": "Alliance",
+        "notes": "**Destinations from here:**\n\n- **Auberdine, Darkshore**\n\nFare: **free**."
+      },
+      {
+        "id": "spf:portal:1",
+        "mapId": 1457,
+        "name": "Portal to Rut'theran Village",
+        "category": "Portal",
+        "x": 0.29132860876975847,
+        "y": 0.41210682098393864,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/AreaTrigger/csv?build=1.60.1.71309",
+        "faction": "Alliance",
+        "notes": "**Destination:** Rut'theran Village."
+      },
+      {
+        "id": "spf:portal:2",
+        "mapId": 1438,
+        "name": "Portal to Darnassus",
+        "category": "Portal",
+        "x": 0.5587161418498154,
+        "y": 0.8933598066298343,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/AreaTrigger/csv?build=1.60.1.71309",
+        "faction": "Alliance",
+        "notes": "**Destination:** Darnassus."
+      },
+      {
+        "id": "transport-reference:if:tram",
+        "mapId": 1455,
+        "name": "Deeprun Tram · Ironforge entrance",
+        "category": "Tram",
+        "faction": "Alliance",
+        "x": 0.7802289880628179,
+        "y": 0.5136774964971024,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/AreaTrigger/csv?build=1.60.1.71309",
+        "notes": "Deeprun Tram entrance in Tinker Town. Free connection to Stormwind."
+      },
+      {
+        "id": "transport-reference:sw:tram",
+        "mapId": 1453,
+        "name": "Deeprun Tram · Stormwind entrance",
+        "category": "Tram",
+        "faction": "Alliance",
+        "x": 0.6957618559527066,
+        "y": 0.30270035577587806,
+        "source": "Forever reference · reviewed transport landmarks",
+        "sourceUrl": "https://wago.tools/db2/AreaTrigger/csv?build=1.60.1.71309",
+        "notes": "Deeprun Tram entrance in the Dwarven District. Free connection to Ironforge."
+      }
+    ],
+    "evidence": [
+      {
+        "poiId": "spf:dock:1",
+        "table": "TaxiPathNode",
+        "recordId": "5047",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:2",
+        "table": "TaxiPathNode",
+        "recordId": "5065",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:3",
+        "table": "TaxiPathNode",
+        "recordId": "6267",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:4",
+        "table": "TaxiPathNode",
+        "recordId": "6283",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:5",
+        "table": "TaxiPathNode",
+        "recordId": "6492",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:6",
+        "table": "TaxiPathNode",
+        "recordId": "6505",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:7",
+        "table": "TaxiPathNode",
+        "recordId": "6517",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:8",
+        "table": "TaxiPathNode",
+        "recordId": "6529",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:9",
+        "table": "TaxiPathNode",
+        "recordId": "170116",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:10",
+        "table": "TaxiPathNode",
+        "recordId": "170133",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:11",
+        "table": "TaxiPathNode",
+        "recordId": "6709",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:12",
+        "table": "TaxiPathNode",
+        "recordId": "6725",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:13",
+        "table": "TaxiPathNode",
+        "recordId": "6747",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:14",
+        "table": "TaxiPathNode",
+        "recordId": "6768",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:15",
+        "table": "TaxiPathNode",
+        "recordId": "12892",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:16",
+        "table": "TaxiPathNode",
+        "recordId": "6822",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:17",
+        "table": "TaxiPathNode",
+        "recordId": "170148",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:18",
+        "table": "TaxiPathNode",
+        "recordId": "174070",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:19",
+        "table": "TaxiPathNode",
+        "recordId": "174059",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:20",
+        "table": "TaxiPathNode",
+        "recordId": "175848",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:21",
+        "table": "TaxiPathNode",
+        "recordId": "175202",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:22",
+        "table": "TaxiPathNode",
+        "recordId": "174802",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:23",
+        "table": "TaxiPathNode",
+        "recordId": "174752",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:24",
+        "table": "TaxiPathNode",
+        "recordId": "177206",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:dock:25",
+        "table": "TaxiPathNode",
+        "recordId": "177218",
+        "role": "Current passenger stop / mooring point; dry boarding surface is not certified",
+        "sourceUrl": "https://wago.tools/db2/TaxiPathNode/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:portal:1",
+        "table": "AreaTrigger",
+        "recordId": "527",
+        "role": "Current public entrance threshold",
+        "sourceUrl": "https://wago.tools/db2/AreaTrigger/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "spf:portal:2",
+        "table": "AreaTrigger",
+        "recordId": "542",
+        "role": "Current public entrance threshold",
+        "sourceUrl": "https://wago.tools/db2/AreaTrigger/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "transport-reference:if:tram",
+        "table": "AreaTrigger",
+        "recordId": "2175",
+        "role": "Current public entrance threshold",
+        "sourceUrl": "https://wago.tools/db2/AreaTrigger/csv?build=1.60.1.71309"
+      },
+      {
+        "poiId": "transport-reference:sw:tram",
+        "table": "AreaTrigger",
+        "recordId": "2173",
+        "role": "Current public entrance threshold",
+        "sourceUrl": "https://wago.tools/db2/AreaTrigger/csv?build=1.60.1.71309"
+      }
+    ]
+  }
+]

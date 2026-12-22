@@ -1,0 +1,301 @@
+using AIAssistant.Core;
+using System.Net;
+using System.Text.Json;
+
+namespace AIAssistant.Bridge;
+
+internal static class RetailMapImage
+{
+    internal sealed record Receipt(int Id,string Url,string Hash,string? Tag,long At,string Revision,byte[] Bytes);
+    private static string PathFor(string root,int id) => Path.Combine(root,"RetailArtwork",id+".json");
+    internal static Receipt? Read(string root,int id)
+    {
+        var path = PathFor(root,id);
+        return ReadFile(path,id) ?? ReadFile(path+".previous",id);
+    }
+    private static Receipt? ReadFile(string path,int id)
+    {
+        var file=new FileInfo(path);
+        try
+        {
+            if(!file.Exists || file.Length>3*1024*1024 || file.Attributes.HasFlag(FileAttributes.ReparsePoint))return null;
+            var r=JsonSerializer.Deserialize<Receipt>(File.ReadAllBytes(file.FullName),Protocol.Json);
+            return r is {Bytes.Length:>0 and <=2097152,At:>0} && r.Id==id && r.Revision==RetailAtlas.For(null).Build
+                && r.Url==RetailAtlas.For(null).Artwork(id) && r.Hash==PublicMapUpdates.Hash(r.Bytes) ? r : null;
+        }
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException or FormatException){return null;}
+    }
+    internal static List<MapLink> Targets(MapHierarchy hierarchy, int id)
+    {
+        var overview = hierarchy.Find(id)?.Kind == "Continent";
+        return hierarchy.Children(id)
+            .Where(t => t.Kind == "Continent" || t.Kind == "Region" && (overview || t.Bounds is { Valid: true }))
+            .OrderBy(t => t.Bounds is null).ThenBy(t => t.Name).ToList();
+    }
+
+    internal static Bitmap? Create(MapDefinition? map,string root)
+    {
+        if(map is null)return null;
+        var atlas=RetailAtlas.For(null);
+        if(Read(root,map.Id) is {} source && PublicMapImageCodec.RetailFrame(source.Bytes) is { } frame)
+        {
+            using var input=new MemoryStream(frame);
+            using var decoded=Image.FromStream(input);
+            return new Bitmap(decoded);
+        }
+        // A neutral surface preserves the normalized frame without inventing walkable geography.
+        var bitmap=new Bitmap(1002,668);
+        using var g=Graphics.FromImage(bitmap);
+        using var wash=new System.Drawing.Drawing2D.LinearGradientBrush(new Rectangle(0,0,1002,668),
+            Color.FromArgb(30,46,53),Color.FromArgb(12,21,30),55f);
+        g.FillRectangle(wash,0,0,1002,668);
+        var targets = Targets(atlas.Hierarchy,map.Id);
+        int drawn = 0;
+        // Paint larger frames first, matching the canvas's smallest-first hit test.
+        // Missing and ambiguous placements stay off the geographic layer.
+        using var outline = new Pen(Color.FromArgb(150,221,184,113));
+        foreach (var target in targets.Where(t => t.Bounds is { Valid: true })
+            .OrderByDescending(t => t.Bounds!.Width * t.Bounds.Height).Take(64))
+        {
+            var b=target.Bounds!;
+            var rect=new RectangleF((float)b.Left*1002,(float)b.Top*668,(float)b.Width*1002,(float)b.Height*668);
+            if (atlas.Artwork(target.MapId) != null && Read(root,target.MapId) is {} child &&
+                PublicMapImageCodec.RetailFrame(child.Bytes) is {} bytes)
+            {
+                using var input=new MemoryStream(bytes);
+                using var image=Image.FromStream(input);
+                g.DrawImage(image,rect);
+                drawn++;
+            }
+            g.DrawRectangle(outline,rect);
+        }
+        using var title=new Font("Georgia",17f,FontStyle.Bold);
+        using var brush=new SolidBrush(Color.FromArgb(205,190,154));
+        using var border=new Pen(Color.FromArgb(100,185,158,103),2);
+        g.DrawRectangle(border,9,9,983,649);
+        if (drawn == 0)
+            g.DrawString(map.Name,title,brush,new RectangleF(28,24,940,65));
+        return bitmap;
+    }
+
+    internal static async Task<(int Available, int Total)> PrepareMissing(HttpClient http, string root, CancellationToken token)
+    {
+        var atlas = RetailAtlas.For(null);
+        var groups = atlas.Maps.Select(m => (m.Id, Url: atlas.Artwork(m.Id)))
+            .Where(m => m.Url != null).GroupBy(m => m.Url).Take(400).ToArray();
+        int available = 0, total = groups.Sum(g => g.Count());
+        long size = 0;
+        foreach (var group in groups)
+        {
+            token.ThrowIfCancellationRequested();
+            if (size >= 96 * 1024 * 1024 || !ReferenceEquals(atlas, RetailAtlas.For(null))) break;
+            var first = group.First().Id;
+            var receipt = group.Select(m => Read(root, m.Id)).FirstOrDefault(r => r != null);
+            if (receipt == null)
+            {
+                try
+                {
+                    await Fetch(http, root, first, token);
+                    receipt = Read(root, first);
+                }
+                catch (Exception e) when (!token.IsCancellationRequested &&
+                    e is InvalidDataException or HttpRequestException or OperationCanceledException)
+                { continue; }
+            }
+            if (receipt == null) continue;
+            foreach (var map in group)
+            {
+                if (map.Id != receipt.Id && Read(root, map.Id) == null)
+                    await Save(root, receipt with { Id = map.Id }, token);
+                size += receipt.Bytes.Length;
+                available++;
+            }
+        }
+        return (available, total);
+    }
+
+    internal static async Task Fetch(HttpClient http,string root,int id,CancellationToken token)
+    {
+        var atlas=RetailAtlas.For(null);
+        var url=atlas.Artwork(id) ?? throw new InvalidDataException("No unique Retail artwork reference.");
+        using var response=await http.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,token);
+        if(response.StatusCode!=HttpStatusCode.OK || (response.RequestMessage?.RequestUri is {} actual && actual.AbsoluteUri!=url)
+            || response.Content.Headers.ContentType?.MediaType!="image/jpeg"
+            || response.Content.Headers.ContentLength>2097152)throw new InvalidDataException("Retail map unavailable.");
+        await response.Content.LoadIntoBufferAsync(2097152,token);
+        var bytes=await response.Content.ReadAsByteArrayAsync(token);
+        if(await Task.Run(()=>PublicMapImageCodec.RetailFrame(bytes),token) is null)throw new InvalidDataException("Unsupported Retail map dimensions.");
+        var receipt=new Receipt(id,url,PublicMapUpdates.Hash(bytes),response.Headers.ETag?.ToString(),
+            DateTimeOffset.UtcNow.ToUnixTimeSeconds(),atlas.Build,bytes);
+        await Save(root,receipt,token);
+    }
+
+    private static async Task Save(string root, Receipt receipt, CancellationToken token)
+    {
+        var id = receipt.Id;
+        var file=PathFor(root,id);
+        var directory=Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        if(directory.Attributes.HasFlag(FileAttributes.ReparsePoint))throw new InvalidDataException("Invalid artwork folder.");
+        if(Read(root,id)?.Hash==receipt.Hash)return;
+        var temp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try
+        {
+            await File.WriteAllBytesAsync(temp,JsonSerializer.SerializeToUtf8Bytes(receipt,Protocol.Json),token);
+            token.ThrowIfCancellationRequested();
+            if(File.Exists(file))File.Replace(temp,file,file+".previous");
+            else File.Move(temp,file);
+        }
+        finally { File.Delete(temp); }
+    }
+}
+
+internal sealed partial class MapForm
+{
+    private string retailDiagnostic="No Retail artwork check yet.";
+    private async Task RetailUpdates(bool fetch)
+    {
+        if(character is null || maps.SelectedItem is not MapDefinition map || !updatePublicPois.Enabled)return;
+        var atlas=RetailAtlas.For(character);
+        var url=atlas.Artwork(map.Id);
+        if(fetch && url!=null){await FetchRetailMaps([map.Id]);return;}
+        var key=SqliteKnowledgeStore.ClientKey(character);
+        if(key is null)return;
+        using var form=new Form { Text="Retail · External updates",ClientSize=new Size(650,410),Padding=new Padding(16) };
+        var detail=new TextBox { ReadOnly=true,Multiline=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill };
+        var actions=new FlowLayoutPanel { Dock=DockStyle.Bottom,Height=88,AutoSize=false };
+        var check=new Button { Text="Check revisions",AutoSize=true };
+        var collect=new Button { Text="Fetch updates",AutoSize=true,Enabled=false };
+        var picture=new Button { Text="Fetch this map",AutoSize=true,Enabled=url!=null };
+        var offline=new Button { Text="Fetch missing maps",AutoSize=true };
+        var fish=new Button { Text="Fetch catch samples",AutoSize=true };
+        var close=new Button { Text="Close",AutoSize=true };
+        actions.Controls.AddRange([check,collect,picture,offline,fish,close]);
+        form.Controls.AddRange([detail,actions]);
+        WowTheme.Apply(form);
+        RetailAtlas.Changes? pending=null;
+        void Describe(string message)
+        {
+            detail.Text=($"Game {key}\nReference build {atlas.Build} · {atlas.World.Count} outdoor maps · {atlas.Floors.Count} journal floors\n"
+                +$"Wago Tools · https://wago.tools/db2/UiMap\n{atlas.TravelUrl}\n"
+                +$"Fishing · {atlas.Fishing?.Total.ToString()??"no verified"} catches · {RetailAtlas.FishingUrl}\n"
+                +"Transport endpoints are public references. Walking terrain is unavailable.\n\n"
+                +map.Name+"\n"+(url??"No unique unphased artwork. Schematic view available.")+"\n\n"+message).ReplaceLineEndings();
+        }
+        Describe(retailDiagnostic);
+        check.Click+=async (_,_)=>{
+            check.Enabled=false;
+            try
+            {
+                using var http=PublicRevisionChecks.CreateClient();
+                pending=await atlas.CheckAsync(http,key,publicPoiCancellation.Token);
+                if(!form.IsDisposed){Describe(retailDiagnostic=pending.Status);collect.Enabled=pending.Available;}
+            }
+            catch(Exception e) when(e is IOException or HttpRequestException or OperationCanceledException or InvalidDataException)
+            { if(!form.IsDisposed)Describe(e.Message); }
+            finally { if(!form.IsDisposed)check.Enabled=true; }
+        };
+        close.Click+=(_,_)=>form.Close();
+        var artwork=false;
+        var allMaps=false;
+        offline.Click+=(_,_)=>{allMaps=true;form.AcceptInside();};
+        picture.Click+=(_,_)=>{artwork=true;form.AcceptInside();};
+        fish.Click+=(_,_)=>{pending=new(null,null,true,"");form.AcceptInside();};
+        collect.Click+=(_,_)=>form.AcceptInside();
+        if(await form.ShowInsideAsync(this)!=DialogResult.OK || character is null || SqliteKnowledgeStore.ClientKey(character)!=key)return;
+        if(allMaps)await FetchRetailMaps([],prepareMissing:true);
+        else if(artwork)await FetchRetailMaps([map.Id]);
+        else if(pending?.Available==true)await FetchRetailMaps([],pending);
+    }
+
+    private async Task CheckRetailStartup()
+    {
+        if(startupPublicResources is null || IsDisposed || !updatePublicPois.Enabled || character is null ||
+            !startupPublicResources.StartRetail(character))return;
+        var folder=Path.Combine(publicPoiDirectory,"RetailArtwork");
+        var key=SqliteKnowledgeStore.ClientKey(character)!;
+        RetailAtlas.Changes? updates=null;
+        updatePublicPois.Enabled=false;
+        var changed=new List<int>();
+        try
+        {
+            using var http=PublicRevisionChecks.CreateClient();
+            using var timeout=CancellationTokenSource.CreateLinkedTokenSource(publicPoiCancellation.Token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(60));
+            updates=await RetailAtlas.For(character).CheckAsync(http,key,timeout.Token);
+            retailDiagnostic=updates.Status;
+            foreach(var file in Directory.Exists(folder) ? Directory.EnumerateFiles(folder,"*.json").Take(70) : [])
+            {
+                if(!GameProduct.Retail(character) || IsDisposed)return;
+                if(!int.TryParse(Path.GetFileNameWithoutExtension(file),out var id)
+                    || RetailMapImage.Read(publicPoiDirectory,id) is not {Tag:not null} saved)continue;
+                using var head=new HttpRequestMessage(HttpMethod.Head,saved.Url);
+                using var response=await http.SendAsync(head,HttpCompletionOption.ResponseHeadersRead,timeout.Token);
+                if(response.IsSuccessStatusCode && response.Headers.ETag is {} tag && tag.ToString()!=saved.Tag)changed.Add(id);
+            }
+            retailDiagnostic+=$"\nRetail artwork revisions changed: {changed.Count}.";
+        }
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or HttpRequestException or OperationCanceledException)
+        { retailDiagnostic="Retail revision check incomplete. Cached maps retained."; }
+        finally { if(!IsDisposed)updatePublicPois.Enabled=true; }
+        if(!IsDisposed && character is not null && SqliteKnowledgeStore.ClientKey(character)==key &&
+            (changed.Count>0 || updates?.Available==true))await FetchRetailMaps(changed,updates);
+    }
+
+    private async Task FetchRetailMaps(List<int> ids,RetailAtlas.Changes? updates=null,bool prepareMissing=false)
+    {
+        if(character is null || !GameProduct.Retail(character) || !updatePublicPois.Enabled)return;
+        var key=SqliteKnowledgeStore.ClientKey(character);
+        bool SameClient()=>!IsDisposed && character is not null && SqliteKnowledgeStore.ClientKey(character)==key;
+        updatePublicPois.Enabled=false;
+        try
+        {
+            using var http=PublicRevisionChecks.CreateClient();
+            var pending=new List<PublicComponentInfo>();
+            void Add(PublicResourceComponent c,string name)=>pending.Add(new(c,name,"","",[],""));
+            if(updates?.Build!=null)Add(PublicResourceComponent.MapTables,"Retail maps, encounters and flights");
+            if(updates?.Commit!=null)Add(PublicResourceComponent.TerrainTransport,"Retail transport endpoints");
+            if(updates?.Fishing==true)Add(PublicResourceComponent.FishingCatalogue,"Retail catch samples");
+            if(prepareMissing || ids.Count>0)Add(PublicResourceComponent.WorldArtwork,"Retail world artwork");
+            if(pending.Count==0)return;
+            string? coverage = null;
+            using var dialog=new StartupUpdatesForm(pending,async (component,token)=>
+            {
+                if(component!=PublicResourceComponent.WorldArtwork)
+                {
+                    var selection=new RetailAtlas.Changes(component==PublicResourceComponent.MapTables?updates?.Build:null,
+                        component==PublicResourceComponent.TerrainTransport?updates?.Commit:null,
+                        component==PublicResourceComponent.FishingCatalogue,"");
+                    try
+                    {
+                        var atlas=RetailAtlas.For(character);
+                        await Task.Run(()=>atlas.RefreshAsync(http,publicPoiDirectory,selection,token),token);
+                        if(SameClient()){RefreshAssetCatalogues();RefreshMap();}
+                    }
+                    catch(Exception error){retailDiagnostic=error.Message;throw;}
+                    return;
+                }
+                if (prepareMissing)
+                {
+                    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+                    timeout.CancelAfter(TimeSpan.FromMinutes(10));
+                    var result = await Task.Run(() => RetailMapImage.PrepareMissing(http,publicPoiDirectory,timeout.Token),token);
+                    coverage = $"Retail artwork available for {result.Available} of {result.Total} candidate maps.";
+                    if (SameClient()) ChangeMap();
+                    return;
+                }
+                foreach(var id in ids)
+                {
+                    if(!SameClient())return;
+                    await RetailMapImage.Fetch(http,publicPoiDirectory,id,token);
+                    if(SameClient() && maps.SelectedItem is MapDefinition selected && selected.Id==id)ChangeMap();
+                }
+            },SameClient);
+            await dialog.ShowInsideAsync(this,modal:false);
+            await dialog.Work;
+            retailDiagnostic=dialog.Failed?"Previous valid data retained. "+retailDiagnostic:
+                dialog.Skipped?"Update skipped.":coverage ?? "Retail references checked and updated.";
+            if(SameClient())publicResourceStatus.Text=retailDiagnostic;
+        }
+        finally { if(!IsDisposed)updatePublicPois.Enabled=true; }
+    }
+}

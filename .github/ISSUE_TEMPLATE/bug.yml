@@ -1,0 +1,52 @@
+name: Report a bug
+description: Tell us what went wrong so we can reproduce it.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Search existing reports](https://github.com/Zaleo80/AzerothAICompanion/issues?q=is%3Aissue) before submitting. This report is public. Omit account and character names, chats, coordinates, file paths and sign-in information. Never attach logs, databases or SavedVariables. Crop or blur screenshots.
+  - type: input
+    id: version
+    attributes:
+      label: Companion version
+      description: Check Help → About. Enter unknown if the app will not open.
+    validations:
+      required: true
+  - type: dropdown
+    id: game
+    attributes:
+      label: Game
+      options:
+        - "WoW:Forever"
+        - World of Warcraft Retail
+        - Both
+        - Not applicable or unsure
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Game build, collector version and Windows version
+      description: Include the versions you know.
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce this?
+      placeholder: "1. Open the map…"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Describe what you saw and how often it happens.
+    validations:
+      required: true

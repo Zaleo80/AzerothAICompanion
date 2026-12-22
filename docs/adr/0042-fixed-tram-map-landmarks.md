@@ -1,0 +1,7 @@
+# ADR 0042: Fixed Deeprun Tram map landmarks
+
+The Product Owner requested a fixed Deeprun Tram icon because the local route start ring did not identify the entrance. Version 0.6.41 gives both city entrances the existing native tram artwork as bundled public reference landmarks, independent of selected advice, navigation research, route completion and the pathfinding toggle.
+
+The positions reuse the sourced navigation reference for Forever 1.60.1.71139: Ironforge 76.2, 51.5 and Stormwind 69.6, 30.3. The separate map-reference catalogue retains the exact client key, review time and sources, including the current [Wowhead Forever transport guide](https://www.wowhead.com/forever/guide/flight-points-zeppelins-and-ships), [city maps](https://undying.app/zones) and [tram entrance reference](https://wowbocho.com/forever/travel/). A different or unknown client key does not receive these fixed markers. These static map landmarks do not renew or bypass the navigation graph's research expiry and cannot establish usable routes, travel times or character access.
+
+Only exact bundled records receive unconditional landmark visibility. Other transport/service pins retain the selected-stop and sourced Chat annotation rules. The Tram category and Reference POIs source filters still apply. Map refreshes and movement remain local and cannot request inference, research or game input. No provider, observation, consent or deployment boundary changes.

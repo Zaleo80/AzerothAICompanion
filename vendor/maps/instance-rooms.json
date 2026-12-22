@@ -1,0 +1,358 @@
+[
+  {"gameMapId":109,"slug":"sunken-temple","floor":"The Temple of Atal'Hakkar","artSha256":"624e30b21546af85e2f6ffa6d36104a30c725cd77947e27a3c73b4c6e70c86ce","fallbackSha256":"97df750f1592bd470f72ac86cdbd15b9cbe4b2a4ca14c959ab755f3221747ca9","rooms":["Sanctum of the Fallen God","The Pit of Sacrifice","Lair of the Chosen","Chamber of the Dreamer"],
+   "outlines": {
+     "Sanctum of the Fallen God": [79,109,91,101,110,101,122,110,122,145,111,151,90,151,79,145],
+     "The Pit of Sacrifice": [167,112,178,97,197,86,220,86,240,96,253,113,253,142,239,160,219,171,199,171,179,161,167,142],
+     "Lair of the Chosen": [298,110,310,101,331,101,341,110,341,145,330,150,310,150,298,145],
+     "Chamber of the Dreamer": [250,235,260,235,265,223,299,223,303,229,303,262,298,267,263,267,260,255,250,255]
+   }},
+  {"gameMapId":3065,"slug":"hall-of-thanes","floor":"The Hall of Thanes","artSha256":"1e20b0af08b5137e6701422aff412422d3d2031d405dded4fdc277d98b284843","fallbackSha256":"9d5f2b63d9513e4a10b1691c1fbce68c0c7539e38c4e770ae93dafd58527a60f","rooms":["Reliquary of Kings","Dark Iron Ingress","Anvilmar's Rest"],
+   "outlines": {
+     "Reliquary of Kings": [195,35,229,35,233,54,222,64,200,64,192,50],
+     "Dark Iron Ingress": [233,135,270,120,299,108,322,114,328,135,315,151,285,159,260,149,233,151],
+     "Anvilmar's Rest": [173,169,252,169,252,220,173,220]
+   }},
+  {"gameMapId":2999,"slug":"ruins-of-lordaeron","floor":"Ruins of Lordaeron","artSha256":"4c467f6cba8cff998a6fad36d7ca0327080f207569debd7b84c03d65a87731a1","fallbackSha256":"99bd777fb018a5c2f66c155ea5f29962f60848696e57cb1046950e6871457b9b","rooms":["Market Street","King's Alley","Lordaeron Graveyard","Lordamere Overlook"],
+   "outlines": {
+     "Market Street": [134,75,165,73,170,174,139,184,128,136],
+     "King's Alley": [270,56,308,54,306,160,283,208,251,225,249,210,270,181],
+     "Lordaeron Graveyard": [143,188,183,191,211,219,205,246,170,231],
+     "Lordamere Overlook": [191,115,223,96,247,130,243,173,224,190,197,161]
+   }},
+  {"gameMapId":2998,"slug":"excavation-site-wetlands","floor":"Excavation Site: Wetlands","artSha256":"c311c1a7e9ceea14ac9f77b5bf83e354abb8cb67a8e4305c1eab0d3d9f4d9d2a","fallbackSha256":"358e6fbb3335338e1dc61181a91da20237eef12e111a124b2bcb6193a81a5e6e","rooms":["Lost Dig Site","Stalker's Thicket","Lost Marsh","Site of the Guardian"],
+   "outlines": {
+     "Lost Dig Site": [17,115,46,109,76,133,48,175,25,175],
+     "Stalker's Thicket": [94,113,146,91,173,108,176,145,128,159,104,144],
+     "Lost Marsh": [179,86,223,65,278,70,287,125,344,126,342,166,277,135,237,137,190,164],
+     "Site of the Guardian": [113,170,166,165,172,212,137,221,107,202]
+   }},
+  {"gameMapId":3001,"slug":"shapers-terrace","floor":"The Shaper's Terrace","artSha256":"4489bef4aea43941957057e150621463300bb2bb37408d1c5f7f22d63dcc34fc","fallbackSha256":"17e5aee4c4e1db6f8301f18bf2eb1326aa3cecad322e29cf7727e27cf19bfc9f","rooms":["Tribunal of Ages","The Path of the Shaper","Regrowth Vestibule","Loris' Tar Pits","Pillar of Assimilation","Prismatic Talus"],
+   "outlines": {
+     "Tribunal of Ages": [24,53,48,36,82,42,78,66,59,80,31,76],
+     "The Path of the Shaper": [8,103,92,104,149,133,147,157,94,124,10,122],
+     "Regrowth Vestibule": [182,78,206,62,240,72,251,97,231,112,189,102],
+     "Loris' Tar Pits": [152,133,204,115,232,138,220,174,154,166],
+     "Pillar of Assimilation": [283,158,304,137,327,145,335,174,319,194,292,188],
+     "Prismatic Talus": [308,219,338,212,393,211,390,243,335,246]
+   }},
+  {"gameMapId":409,"slug":"molten-core","floor":"Molten Core","artSha256":"36cf68b69c6d9111ff7fdbe514434e9fe83f4b0c78fe572af2ce2317df050cfa","fallbackSha256":"1d32261789bb3103323f10fea99bd0b18d740eb8a232364450f45ae70712a1cd","rooms":["Magmadar Cavern","Ragnaros' Lair"],
+   "outlines": {
+     "Magmadar Cavern": [259,125,270,91,276,65,295,46,304,60,296,80,283,110,267,131],
+     "Ragnaros' Lair": [192,138,219,122,254,123,267,146,260,173,228,184,202,170]
+   }},
+  {"gameMapId":309,"slug":"zulgurub","floor":"Zul'Gurub","artSha256":"d887109766dc64626b1689d83e30b5ad02ffafc1538a5cf13d890eb4890135c7","fallbackSha256":"1f4f810e0c4063eae3e6c2ac3d1267286021207b0e2751b8f5d2c507491af1ab","rooms":["The Devil's Terrace","Temple of Bethekk","The Cache of Madness","The Coil","Mandokir's Domain"],
+   "outlines": {
+     "The Devil's Terrace": [117,59,131,50,151,70,147,82,118,78],
+     "Temple of Bethekk": [181,49,218,49,218,75,181,75],
+     "The Cache of Madness": [246,78,268,94,260,109,246,109],
+     "The Coil": [193,140,215,137,223,153,216,165,201,163],
+     "Mandokir's Domain": [234,202,249,205,269,217,270,231,250,237,234,235]
+   }},
+  {"gameMapId":509,"slug":"ruins-of-ahnqiraj","floor":"Ruins of Ahn'Qiraj","artSha256":"5473c68a422563796e699208c304a7145de16f7c70a40f88c1b4b7a01bbb8256","fallbackSha256":"63bc7946cd806aedf3d8eaac61fb7e251886201922b32cc3392304be6e0b6508","rooms":["Scarab Terrace","The Reservoir","Generals' Terrace","The Hatchery","Watchers' Terrace","The Comb"],
+   "outlines": {
+     "Scarab Terrace": [213,81,247,27,296,56,276,89,259,82,246,117,214,106,223,88],
+     "The Reservoir": [115,104,136,84,191,87,236,117,216,151,181,131,157,131,134,157,123,148,138,129],
+     "Generals' Terrace": [220,144,238,120,255,118,265,138,254,159,231,156],
+     "The Hatchery": [260,194,291,143,324,163,296,209,272,201],
+     "Watchers' Terrace": [147,187,190,145,232,188,192,228],
+     "The Comb": [216,245,245,215,265,225,288,204,294,212,274,236,261,236,282,249,281,271,251,274,242,252]
+   }},
+  {"gameMapId":33,"slug":"shadowfang-keep","floor":"The Courtyard","artSha256":"9b6000b5f63549f59dd945181236b97dbccf9f09604c74a193fef6aee1112219","fallbackSha256":"109fde1aac11c94e1cae452ab04034303b3dc38cbd17e15a77795b8d716e7ef6","rooms":[]},
+  {"gameMapId":33,"slug":"shadowfang-keep","floor":"Dining Hall","artSha256":"0a51b85cd5c764b42a6b51ccb7bf3d1fe2391bc836315fb1af27a17d15fa8edd","fallbackSha256":"e35b29ce70291efa0a8785848ce0f4b6716540100138880701d30f63d125bbde","rooms":[]},
+  {"gameMapId":33,"slug":"shadowfang-keep","floor":"The Vacant Den","artSha256":"915f4547fedcb295fdf5d79e01ca68e80029e4d666207113a258bb1ab9ea61b1","fallbackSha256":null,"rooms":[]},
+  {"gameMapId":33,"slug":"shadowfang-keep","floor":"Lower Observatory","artSha256":"fdc1037b03d8c2e600f9950722d173bce562d1d64ab0f1f70098be6a2f775d52","fallbackSha256":null,"rooms":[]},
+  {"gameMapId":33,"slug":"shadowfang-keep","floor":"Upper Observatory","artSha256":"4def38294c7d3e6e3c6853400dae12d83812b73b2f0e34e02f2729ab56b809e0","fallbackSha256":null,"rooms":[]},
+  {"gameMapId":33,"slug":"shadowfang-keep","floor":"Lord Godfrey's Chamber","artSha256":"a206cdf1e4aadb827f3ea01cb1c4f6aa68cbd70b67fb4e519d7ab69864bc9f8c","fallbackSha256":"2363c04dab47bf9d9f5eb4906170621a4f2f8f93005fc4139d2f8c7220652c3a","rooms":[]},
+  {"gameMapId":33,"slug":"shadowfang-keep","floor":"The Wall Walk","artSha256":"e1ff85d0cbea282c93f862f8b8b6dd0e4ae15dcd8614244249aa49d09b4e2ab4","fallbackSha256":null,"rooms":[]},
+  {"gameMapId":36,"slug":"deadmines","floor":"The Deadmines","artSha256":"fd41bcc789cc768724ba91d1547eeddc46dc7bc24c24bf500eb9440e4a729bce","fallbackSha256":"51430def8fcc1b72883e121fb5a6b1ecea21fb8775a172b63670d9ec78a2ef38","rooms":["Goblin Foundry","Mast Room"],
+   "outlines": {
+     "Goblin Foundry": [229,180,236,161,257,153,277,160,286,181,279,198,257,209,236,199],
+     "Mast Room": [179,225,201,230,215,224,231,238,230,252,217,260,178,259]
+   }},
+  {"gameMapId":36,"slug":"deadmines","floor":"Ironclad Cove","artSha256":"24a8fb991a73676b5c6d03e705bd3244568922e4d36f9a2cdcae6d06fd481280","fallbackSha256":"65fcbe9baf3fb1386624e5cf0db9e798ab0ab242acbf758d764820d536bc3bfa","rooms":["Goblin Foundry"],
+   "outlines": {
+     "Goblin Foundry": [21,229,29,208,52,196,74,204,84,228,75,250,52,260,30,251]
+   }},
+  {"gameMapId":48,"slug":"blackfathom-deeps","floor":"The Pool of Ask'Ar","artSha256":"c57887518f3105288b38408e19c11c7e60bfaf90aa39194db8e63b5c70dd5182","fallbackSha256":"c7bd0b05280c01387d56f7c2d0e9dd9b7e7bf46014e0518be76af96325d80020","rooms":["The Drowned Sacellum","The Pool of Ask'Ar"],
+   "outlines": {
+     "The Drowned Sacellum": [194,100,203,84,225,83,252,98,258,124,215,134,199,123],
+     "The Pool of Ask'Ar": [75,150,108,124,145,115,192,140,196,195,139,230,92,209]
+   }},
+  {"gameMapId":48,"slug":"blackfathom-deeps","floor":"Moonshrine Sanctum","artSha256":"23c699f1082bdde1cbe316f16e6cff368e40cbc55e836f2e79f882e7e3a93e76","fallbackSha256":"b7bc9510144d8da0a96b60fbd81be30d419f1046426790dc84d110688bf9fd6e","rooms":["Moonshrine Ruins","Aku'mai's Lair","Moonshrine Sanctum"],
+   "outlines": {
+     "Moonshrine Ruins": [140,166,181,159,205,178,200,199,195,217,198,248,171,244,152,218,144,204],
+     "Aku'mai's Lair": [289,234,327,229,344,218,355,228,374,223,384,240,377,259,351,262,326,249,291,245],
+     "Moonshrine Sanctum": [197,213,213,207,230,207,239,222,230,252,205,252,197,239]
+   }},
+  {"gameMapId":48,"slug":"blackfathom-deeps","floor":"The Forgotten Pool","artSha256":"313ffc5eaaccee022b6eed24a4ea861a67e35bc45b7112a985c48024eb019fb1","fallbackSha256":"92e2c41a4ddcfa893d55837d846230fe062d63ef64fb668f146e0b4fb8aba0bd","rooms":[]},
+  {"gameMapId":70,"slug":"uldaman","floor":"Hall of the Keepers","artSha256":"74edc03f802bb2f8c80703165d47ad03ba2fa4df2a062744f7c28a53109e1ca3","fallbackSha256":"065636c4c4bc74384c057576b6cda7a3839db16a0d729efc11f91de21c104ab9","rooms":["The Stone Vault","Dig Three","Dig Two","Hall of the Crafters","Temple Hall","Echomok Cavern","Map Chamber","Hall of the Keepers"],
+   "outlines": {
+     "The Stone Vault": [85,67,96,54,105,60,117,51,126,61,103,81,89,80],
+     "Dig Three": [104,88,112,80,121,88,135,91,128,103,105,101],
+     "Dig Two": [231,251,246,245,264,250,259,267,237,267],
+     "Hall of the Crafters": [156,37,178,24,197,43,203,78,180,92,174,65,160,57],
+     "Temple Hall": [188,113,211,113,211,143,191,140],
+     "Echomok Cavern": [112,164,122,152,136,162,124,179,114,180],
+     "Map Chamber": [147,197,169,197,169,215,147,215],
+     "Hall of the Keepers": [232,175,261,175,261,227,233,227]
+   }},
+  {"gameMapId":70,"slug":"uldaman","floor":"Khaz'Goroth's Seat","artSha256":"a01f998416d0399551eea18e73de0f810622cfdba832c97488640e7470086ffe","fallbackSha256":"eaf662de54c5c6164b82c04acd568cb89991112e253e139fb801ce74b526735d","rooms":["Khaz'Goroth's Seat"],
+   "outlines": {
+     "Khaz'Goroth's Seat": [203,133,216,111,249,117,263,134,255,164,237,172,209,164]
+   }},
+  {"gameMapId":90,"slug":"gnomeregan","floor":"The Hall of Gears","artSha256":"a4fe2e591a40b0fc3eb564f2179bd6a840f2047e66bbb6c01301c687ec64aa04","fallbackSha256":"874cd7d73d4ef247994edb46242eb7669ce813c69b41e8a3402f6a75bdad16b6","rooms":["The Clean Zone","The Dormitory","The Hall of Gears"],
+   "outlines": {
+     "The Clean Zone": [311,187,328,179,341,187,348,201,333,222,314,215],
+     "The Dormitory": [178,238,211,234,214,249,233,244,233,265,181,258],
+     "The Hall of Gears": [165,125,190,96,226,96,251,119,251,159,230,183,187,183,165,159]
+   }},
+  {"gameMapId":90,"slug":"gnomeregan","floor":"The Dormitory","artSha256":"c4471ad7a80a9f2991e887a323784d3f69e6d13611678f0fb90467c7fb9e73cd","fallbackSha256":"3dae0e9627c8ff81bc0c110e530027121f9869a1c336116be94e511214420f12","rooms":["Launch Bay","The Hall of Gears","The Dormitory"],
+   "outlines": {
+     "Launch Bay": [41,190,51,158,80,135,115,132,142,143,163,170,164,210,140,244,98,252,61,239,43,213],
+     "The Hall of Gears": [274,119,289,96,307,85,339,84,361,111,361,143,341,165,317,177,291,170,275,151],
+     "The Dormitory": [290,189,304,179,353,179,364,194,364,232,293,232]
+   }},
+  {"gameMapId":90,"slug":"gnomeregan","floor":"Launch Bay","artSha256":"2c136378e706ccb666c10b69027896ed456baa96493dcea813768b7f5d2918b3","fallbackSha256":"58bca4922f95be4b1fc4abb45f34e2f96b9830e656e2d04482aa12e4808c365d","rooms":["Engineering Labs","Launch Bay"],
+   "outlines": {
+     "Engineering Labs": [150,204,158,177,222,183,216,247,203,253,153,245],
+     "Launch Bay": [76,81,85,56,112,41,143,54,154,83,142,107,114,118,87,104]
+   }},
+  {"gameMapId":90,"slug":"gnomeregan","floor":"Tinkers' Court","artSha256":"15a74421c43a23ed4858e84ec2dcd63962fd77f6a96a942e48e48f419bd779e5","fallbackSha256":"ecbffa78988753d7a6440e632d418ab81260b587c48e3d42bf0b52f222ee5921","rooms":["Engineering Labs","Tinkers' Court"],
+   "outlines": {
+     "Engineering Labs": [258,217,276,201,297,203,313,222,308,243,289,256,266,252,257,238],
+     "Tinkers' Court": [89,82,99,57,127,42,158,50,175,79,164,108,134,126,102,115]
+   }},
+  {"gameMapId":189,"slug":"scarlet-monastery","floor":"Graveyard","artSha256":"b3e05155d8439a6e89b24ed0164e6c8f387456e7519dadc6a561b619faa7628a","fallbackSha256":"1ade3a3c8c4b715e5cbebc766f2e7a74cee9e86922b79eb7c81abfb94e87845e","rooms":["Honor's Tomb","Forlorn Cloister","Chamber of Atonement"],
+   "outlines": {
+     "Honor's Tomb": [86,141,120,141,120,176,86,176],
+     "Forlorn Cloister": [98,114,186,114,186,121,226,121,238,138,238,177,224,194,186,194,186,201,98,201,98,179,122,179,122,139,98,139],
+     "Chamber of Atonement": [278,159,308,159,313,184,306,191,277,189]
+   }},
+  {"gameMapId":189,"slug":"scarlet-monastery","floor":"Library","artSha256":"e9a1a562e44c938c7f7ef3d537ee2d73e6350bb4a1844cb43decb3d7aaea74cb","fallbackSha256":"cf8f8ea0b789c766c076b103bd7bd9d2aa0ca1c8c4f735f2eb3aa818abea473c","rooms":["Huntsman's Cloister","Gallery of Treasures","Athenaeum"],
+   "outlines": {
+     "Huntsman's Cloister": [101,135,168,135,168,202,101,202],
+     "Gallery of Treasures": [181,45,201,45,201,36,235,36,235,129,203,129,203,97,181,97],
+     "Athenaeum": [334,39,367,39,367,126,334,126]
+   }},
+  {"gameMapId":189,"slug":"scarlet-monastery","floor":"Armory","artSha256":"0eb41f16ab12f55db0e2362135028958e7c4213ea288a893a73d50ead6c8da5b","fallbackSha256":"aca36865301e2970eca5ded36f6b43e3cca2b615a9091d2eb2c49f2e1f7eaf92","rooms":["Training Grounds","Footman's Armory","Crusader's Armory","Hall of Champions"],
+   "outlines": {
+     "Training Grounds": [263,201,300,201,300,254,263,254],
+     "Footman's Armory": [290,134,321,134,321,183,290,183],
+     "Crusader's Armory": [292,67,321,67,321,115,292,115],
+     "Hall of Champions": [314,28,319,16,334,13,346,24,344,38,330,46,318,42]
+   }},
+  {"gameMapId":189,"slug":"scarlet-monastery","floor":"Cathedral","artSha256":"c2391024b6d197f746a32aa9e7ac9b4cf6a3af618458f32b95383ce7ea83d7ec","fallbackSha256":"cc5ffde7f2da39c32f2a575ca14272ff0a5640b10a357a46e2274c599b040761","rooms":["Chapel Gardens","Crusader's Chapel"],
+   "outlines": {
+     "Chapel Gardens": [171,136,195,136,195,129,218,129,218,136,242,136,242,189,230,189,230,236,180,236,180,189,171,189],
+     "Crusader's Chapel": [166,68,199,68,199,43,214,43,214,68,245,68,245,91,225,91,225,127,187,127,187,91,166,91]
+   }},
+  {"gameMapId":229,"slug":"blackrock-spire","floor":"Tazz'Alor","artSha256":"e0854640a1848a34d6ef1aa5e09d990614a64dd177d3ebaef7d29c8b6d942576","fallbackSha256":"22a236da1fc14ac4df4f6820d1131278a347b5d778f64fcedb00bc9c90ff246a","rooms":["Hordemar City","Skitterweb Tunnels","Tazz'Alor"],
+   "outlines": {
+     "Hordemar City": [195,138,213,125,285,124,285,185,229,185,229,144,195,166],
+     "Skitterweb Tunnels": [204,181,228,181,228,189,277,189,277,204,247,204,247,220,237,220,237,201,204,201],
+     "Tazz'Alor": [229,143,282,143,282,183,229,183]
+   }},
+  {"gameMapId":229,"slug":"blackrock-spire","floor":"Skitterweb Tunnels","artSha256":"6b8f63713859fd2594f0aafa3cb69c57a32e05026385ba75235ee42bc47b35aa","fallbackSha256":"f8a413a2b9d8b67e4838bb4a837c69b2f4cec13067a728f48daca6e7c5c4208c","rooms":["Hordemar City","Skitterweb Tunnels"],
+   "outlines": {
+     "Hordemar City": [203,148,219,138,280,138,281,184,204,184],
+     "Skitterweb Tunnels": [215,204,230,204,230,184,239,184,239,203,278,203,278,220,239,220,239,213,215,213]
+   }},
+  {"gameMapId":229,"slug":"blackrock-spire","floor":"Hordemar City","artSha256":"271eae273d907fe116c1e8aac38c5042bbeb46cb8352ab51b5ad351e466e3aa5","fallbackSha256":"2af4188b5ee1f93401a4f7009991324a58ac1d7196ebb40f6b52d56d7534547c","rooms":["Mok'Doom","Hordemar City"],
+   "outlines": {
+     "Mok'Doom": [145,152,183,152,186,157,200,157,200,166,177,166,174,181,145,181],
+     "Hordemar City": [195,126,227,102,283,103,283,182,239,182,239,147,195,147]
+   }},
+  {"gameMapId":229,"slug":"blackrock-spire","floor":"Hall of Blackhand","artSha256":"1742e8c66fcb3d41ead2de2212c3144ae2105ddd9820462876b4be9294b292ba","fallbackSha256":"7afe5de94f0dd6b5933eda47639fbe3ab569857ec6a99a1b58c8af1f6a113be9","rooms":["Hordemar City","Skitterweb Tunnels"],
+   "outlines": {
+     "Hordemar City": [176,119,194,119,194,89,226,89,226,109,204,131,176,131],
+     "Skitterweb Tunnels": [176,147,196,147,196,188,186,188,183,207,176,207]
+   }},
+  {"gameMapId":229,"slug":"blackrock-spire","floor":"Halycon's Lair","artSha256":"ffb7c36558757e2fa53ecc21e69fac9f584eede8730a064e569e5901b1143451","fallbackSha256":"c56796b8b7fb0200109e0d0c69f413b613b39c2c8384ce058dbcb6e0caa9638d","rooms":["The Storehouse","Halycon's Lair"],
+   "outlines": {
+     "The Storehouse": [215,229,238,229,238,246,215,246],
+     "Halycon's Lair": [150,220,175,220,175,237,166,244,149,244]
+   }},
+  {"gameMapId":229,"slug":"blackrock-spire","floor":"Chamber of Battle","artSha256":"a29460f86277644e6dea5d276db799e7c74c7675458cd756422812cff2a75e4b","fallbackSha256":"bc6f1847d4bdb8260d7e791f68f8b9c5a9fd05e0aa8444a81cc7439e304bb59f","rooms":["Chamber of Battle"],
+   "outlines": {
+     "Chamber of Battle": [227,153,257,153,257,186,227,186]
+   }},
+  {"gameMapId":230,"slug":"blackrock-depths","floor":"Detention Block","artSha256":"4c0b5e290141189672cd78ebe0eed13929b66f4f424410b0a653885097f6c870","fallbackSha256":"461edec5666cedc537d49f9f83f2b35be807cfe218c7c667220b12855aff7968","rooms":["Hall of Crafting","Shadowforge City","Dark Iron Highway"],
+   "outlines": {
+     "Hall of Crafting": [246,61,266,48,291,68,281,91,258,75],
+     "Shadowforge City": [141,101,173,48,207,30,221,45,200,80,205,102,180,136,154,122],
+     "Dark Iron Highway": [79,143,98,126,116,131,148,161,178,124,232,85,245,94,209,134,150,183,118,165]
+   }},
+  {"gameMapId":230,"slug":"blackrock-depths","floor":"Shadowforge City","artSha256":"258f790094636d602b6770f709887078ffadcd738a7f9ac1c8ab7b6cb0c021b2","fallbackSha256":"b66225b9923e9b5f21896ba494a34c96cf1d7e99dcb6281e9cd9d87c2c1890d1","rooms":["The Lyceum","The Imperial Seat","Summoners' Tomb","Molten Core","Mold Foundry","Chamber of Enchantment","The Grim Guzzler","The Domicile","West Garrison","East Garrison","Ring of the Law","Shrine of Thaurissan"],
+   "outlines": {
+     "The Lyceum": [245,24,253,12,270,11,274,4,285,4,290,12,309,12,314,23,314,44,307,54,288,54,285,61,271,61,267,54,253,54,245,44],
+     "The Imperial Seat": [356,28,363,21,389,21,395,33,389,45,363,45,356,39],
+     "Summoners' Tomb": [203,69,210,54,231,50,248,63,241,78,220,89],
+     "Molten Core": [265,84,279,75,295,93,280,109,271,97],
+     "Mold Foundry": [191,98,202,81,218,95,217,105,204,116,193,107],
+     "Chamber of Enchantment": [217,135,226,120,242,135,229,150,219,146],
+     "The Grim Guzzler": [192,165,213,157,225,180,206,192],
+     "The Domicile": [220,197,232,182,248,188,244,207,234,209],
+     "West Garrison": [141,215,164,215,164,228,158,237,147,237,141,228],
+     "East Garrison": [169,247,178,240,194,240,194,252,188,253,188,264,176,264],
+     "Ring of the Law": [195,251,200,240,211,235,223,238,229,250,225,262,213,269,200,264],
+     "Shrine of Thaurissan": [233,244,242,244,242,264,228,273,225,268,235,257]
+   }},
+  {"gameMapId":289,"slug":"scholomance","floor":"The Reliquary","artSha256":"08fd47f7dcdd7ce9aaf66efb2d11b956048cbf2744b1a98f37aa4cfbd3a55ad1","fallbackSha256":null,"rooms":["The Reliquary"],
+   "outlines": {
+     "The Reliquary": [254,92,338,92,338,119,363,119,363,185,338,185,338,211,255,211]
+   }},
+  {"gameMapId":289,"slug":"scholomance","floor":"Chamber of Summoning","artSha256":"75ceb37437a38c7d309c01a245bc6ab78747251eccfbf39d0222d87641938eed","fallbackSha256":null,"rooms":["The Great Ossuary","The Viewing Room","Chamber of Summoning"],
+   "outlines": {
+     "The Great Ossuary": [102,164,173,164,173,232,102,232],
+     "The Viewing Room": [176,171,224,171,224,156,239,156,239,196,264,196,264,238,179,238],
+     "Chamber of Summoning": [167,48,234,48,234,95,167,95]
+   }},
+  {"gameMapId":289,"slug":"scholomance","floor":"The Upper Study","artSha256":"14f930af74084b9c763bc7f023cdbb18c61ed175ff84af01cfc0f8ead99e20f4","fallbackSha256":null,"rooms":["The Great Ossuary","The Headmaster's Study","Hall of Secrets","Hall of the Damned","The Coven"],
+   "outlines": {
+     "The Great Ossuary": [94,145,171,145,171,218,94,218],
+     "The Headmaster's Study": [275,101,333,101,333,159,275,159],
+     "Hall of Secrets": [280,42,301,27,323,42,323,82,308,101,296,101,280,83],
+     "Hall of the Damned": [335,119,351,108,398,108,406,130,398,150,351,150,335,141],
+     "The Coven": [292,166,317,166,317,224,309,224,309,233,301,233,292,223]
+   }},
+  {"gameMapId":289,"slug":"scholomance","floor":"Headmaster's Study","artSha256":"479daa96135d307a5d13fb3b5efa1035f7561f4f7b0de336fb1f1a44882dbb8d","fallbackSha256":null,"rooms":["The Shadow Vault","Barov Family Vault","Vault of the Ravenian","The Laboratory","Headmaster's Study"],
+   "outlines": {
+     "The Shadow Vault": [270,26,277,26,277,13,287,13,287,26,296,26,296,43,292,43,292,62,270,62],
+     "Barov Family Vault": [308,71,357,71,357,97,308,97],
+     "Vault of the Ravenian": [268,107,299,107,304,142,293,156,277,156,263,143],
+     "The Laboratory": [151,183,189,183,189,271,151,271],
+     "Headmaster's Study": [261,63,306,63,306,108,261,108]
+   }},
+  {"gameMapId":329,"slug":"stratholme","floor":"Crusader's Square","artSha256":"ec0ee3fcf571061200fa620881961921d20dff82df635e3d47a21a2c84354fe9","fallbackSha256":"691292b6ccc3a6e9f337dcfe8fb4b9989e683e400922e22514d74380d5d80447","rooms":["The Hoard","The Crimson Throne","Market Row","Festival Lane","King's Square"],
+   "outlines": {
+     "The Hoard": [10,142,20,133,29,142,45,132,58,147,33,172,17,165],
+     "The Crimson Throne": [72,225,82,217,98,219,101,234,88,244,74,239],
+     "Market Row": [222,66,254,84,302,54,311,65,263,103,242,101],
+     "Festival Lane": [305,54,342,39,381,83,369,113,333,138,321,126,346,98,333,61,311,67],
+     "King's Square": [241,132,256,132,276,150,305,151,318,164,293,177,271,168,250,162,240,181,228,173]
+   }},
+  {"gameMapId":329,"slug":"stratholme","floor":"The Gauntlet","artSha256":"cd685b5e5be235f07f19d82b3c92ad3e1b1615a8fc435ed517773d3bc16b52f6","fallbackSha256":"7f66a1556ccd6b389ea3250c5d5cc16dd5087aa3c2b674ab45ebe8271ca93963","rooms":["Slaughter Square","Elders' Square"],
+   "outlines": {
+     "Slaughter Square": [143,55,175,21,203,23,220,58,181,86,154,75],
+     "Elders' Square": [244,214,260,190,282,193,295,214,284,237,263,226]
+   }},
+  {"gameMapId":349,"slug":"maraudon","floor":"Caverns of Maraudon","artSha256":"33b80f5097e419a8e8486eab9a089b1134d14de90cbf1365e515d197925afe3c","fallbackSha256":"16d90f8ed6029f42de57fb069a96bf171a22bba5276a15b2f7ec26896102392d","rooms":["Foulspore Cavern","The Noxious Hollow","Poison Falls","Vyletongue Seat","The Wicked Grotto"],
+   "outlines": {
+     "Foulspore Cavern": [52,95,68,79,105,90,136,84,145,100,133,117,96,105,68,112],
+     "The Noxious Hollow": [134,25,175,13,180,40,204,52,177,72,146,94,152,58],
+     "Poison Falls": [64,164,115,140,146,144,170,175,135,181,119,202,114,258,97,259,94,215,78,189],
+     "Vyletongue Seat": [126,215,151,208,151,193,166,193,166,209,184,216,175,233,153,232,156,258,133,256],
+     "The Wicked Grotto": [232,196,266,181,300,171,322,160,332,187,311,210,268,215]
+   }},
+  {"gameMapId":349,"slug":"maraudon","floor":"Zaetar's Grave","artSha256":"39f6bbbb99423ad863ab431330d5b6f88f49bf74f4ad3385d50d043e4f2ed155","fallbackSha256":"8b9cdcaad77bea56c530cd818a3e44eae700c4df0938c922aca24a553eac1cf6","rooms":["Earth Song Falls"],
+   "outlines": {
+     "Earth Song Falls": [85,79,114,59,138,94,155,139,138,175,98,158,80,129]
+   }},
+  {"gameMapId":429,"slug":"dire-maul-north","floor":"Gordok Commons","artSha256":"8ed2cf481035b76b1eee42554fd62ca4e570c55c063358e60e83632dc1876357","fallbackSha256":"78bb9f8b7b3e3e184cf517b3fddfe59f2f14eee7e030b86dc9426ed6ae8b230b","rooms":["Gordok's Seat","Halls of Destruction"],
+   "outlines": {
+     "Gordok's Seat": [95,72,104,46,132,34,157,42,173,67,162,97,151,113,113,113,104,96],
+     "Halls of Destruction": [87,146,119,146,119,170,135,170,135,195,87,195]
+   }},
+  {"gameMapId":429,"slug":"dire-maul-west","floor":"Capital Gardens","artSha256":"13fbc4e965bfaf2763fd3dfab5b155e2dd3e57947ea8cd7b6b9809dc8aaef722","fallbackSha256":"e807e39ced1371de3ded327247c7b3eaaefa3059180e03ef1395a7dbfb14b6de","rooms":["Court of the Highborne"],
+   "outlines": {
+     "Court of the Highborne": [53,39,219,39,219,259,53,259]
+   }},
+  {"gameMapId":429,"slug":"dire-maul-west","floor":"Court of the Highborne","artSha256":"ced0a40b4fbedca14bd457549d4bb53721083794daccec235180895b14f9a6d3","fallbackSha256":"05809b9e5989ddd7db6a132361e71f61145d36fbae9107e4d9eb27614dc6b8b4","rooms":[]},
+  {"gameMapId":429,"slug":"dire-maul-west","floor":"Prison of Immol'Thar","artSha256":"6fab06768666228b398b96e41ef1884b49573e47ec739007919752f64a913f6c","fallbackSha256":"779a8d2d1a65dfcc2ad0559c443c2cf372cdf7e5656e7f6966b41750cc5f23c0","rooms":["The Athenaeum","Prison of Immol'Thar"],
+   "outlines": {
+     "The Athenaeum": [237,22,364,22,364,85,237,85],
+     "Prison of Immol'Thar": [49,157,72,97,128,64,192,64,243,95,261,159,245,219,195,247,114,247,72,222]
+   }},
+  {"gameMapId":429,"slug":"dire-maul-east","floor":"The Shrine of Eldretharr","artSha256":"eef3be49640f7c970caeb3b0ca3d1660a29830b65387835da1ffff0598031ede","fallbackSha256":"e357a55fb0879482be89ea7138a72fe60a4521d202844083c1e61e6c68066016","rooms":["The Conservatory"],
+   "outlines": {
+     "The Conservatory": [123,133,210,133,210,263,123,263]
+   }},
+  {"gameMapId":429,"slug":"dire-maul-east","floor":"Warpwood Quarter","artSha256":"c72e9cb489d42b0fa04b3c86f8e83970ce6b4747cc14c7467020807ba367096a","fallbackSha256":"b2fa3b9277328898397305ffceab4be4cef577d7b2ca16eb35ba67333d7198b6","rooms":["The Hidden Reach"],
+   "outlines": {
+     "The Hidden Reach": [249,93,367,93,367,122,327,122,327,136,295,136,295,122,249,122]
+   }},
+  {"gameMapId":469,"slug":"blackwing-lair","floor":"Dragonmaw Garrison","artSha256":"4357a29cd24d43a6649e3506f16ce7ccc9e73619b4a85639a07dcab7b17a6c4b","fallbackSha256":"f960d8a464d80dc12d7c97bc76b1c5e3611150a853100af41abc8f9ad11c38df","rooms":["Shadow Wing Lair","Dragonmaw Garrison"],
+   "outlines": {
+     "Shadow Wing Lair": [85,73,151,33,179,82,127,126],
+     "Dragonmaw Garrison": [117,153,179,109,230,181,169,224]
+   }},
+  {"gameMapId":469,"slug":"blackwing-lair","floor":"Halls of Strife","artSha256":"a70f9c4bd3d370e670c0b26a4419206545cafade23e873bbde576372b6d43b06","fallbackSha256":"dc046bf794ce20f85ea073332b23c4644b6e7bed5dd87b2769a6fe3fd48b7fd7","rooms":["Hall of Strife"],
+   "outlines": {
+     "Hall of Strife": [95,130,134,99,161,147,181,160,209,207,174,247,130,185,107,154]
+   }},
+  {"gameMapId":469,"slug":"blackwing-lair","floor":"Crimson Laboratories","artSha256":"f06560e17631c614a40b0bfd54c9c990ff7d6410dd11a0968b83ab0b3ff1e457","fallbackSha256":"d5b1062a1e69a496d50b69bd3776220b611a989d626de6da34a18132bef6957a","rooms":[]},
+  {"gameMapId":469,"slug":"blackwing-lair","floor":"Nefarian's Lair","artSha256":"02ace96c6082c68d32be13679ca313da714712e0699c412bd60e773eb1306ffa","fallbackSha256":"b0e0ebad624b978d058f16e7c2107acc8f014ea995650e673b5397ededf8116e","rooms":["Nefarian's Lair"],
+   "outlines": {
+     "Nefarian's Lair": [240,186,300,149,346,218,285,256]
+   }},
+  {"gameMapId":531,"slug":"temple-of-ahnqiraj","floor":"The Hive Undergrounds","artSha256":"cf476342d1959ba324f46eeadd789022b98ba5357a96bf165df728d66add18bc","fallbackSha256":"f10682fcf906095f8e4c82d943266e785e9fd32afadf15d1def95cbe691e2311","rooms":[]},
+  {"gameMapId":531,"slug":"temple-of-ahnqiraj","floor":"The Temple Gates","artSha256":"d6b7ec372708c50216a600e742cdb25d20e374a96b7d08d355ac65187f6ef5d3","fallbackSha256":"bf893a06eff6848047d075f7a91f1831cb6b22b0da8d38b1588bc1b78f89d5c4","rooms":[]},
+  {"gameMapId":531,"slug":"temple-of-ahnqiraj","floor":"Vault of C'Thun","artSha256":"dbe3853841dd29d428b992dda5749831d51276e682c7148971141f04fc1cc768","fallbackSha256":"355c832d8272b61dceefd4337dc6de9b6a018254e76dbf2528ec0ed8472f3d0a","rooms":[]},
+  {"gameMapId":533,"slug":"naxxramas","floor":"The Construct Quarter","artSha256":"a7ce86ee601b7b880ddb1e9229b2bbfbb7219094b474c94d4dc0ef60c2f77c50","fallbackSha256":"e32a30f83c2dfe25fe49acb19e0d064847537b572957eae938ab50d342c6241a","rooms":["The Halls of Reanimation","The Outer Ring"],
+   "outlines": {
+     "The Halls of Reanimation": [93,49,114,21,137,27,161,53,132,86,107,74],
+     "The Outer Ring": [113,115,130,96,148,108,171,77,177,47,201,45,250,48,285,42,306,61,276,81,187,78,148,129,149,213,132,232,114,208]
+   }},
+  {"gameMapId":533,"slug":"naxxramas","floor":"The Arachnid Quarter","artSha256":"428ef62287c1e08e632541323f584745fcea6e721ee29e90db0fa9ce6359d0ae","fallbackSha256":"980abc8c4ce594fe6fc1a2da273d201653beba8f40ecfaef482e6aac41201898","rooms":["Maexxna's Nest","The Outer Ring"],
+   "outlines": {
+     "Maexxna's Nest": [264,43,275,25,293,23,307,36,303,56,269,76],
+     "The Outer Ring": [116,57,145,43,237,43,255,65,270,87,300,103,302,200,283,218,263,200,270,123,231,81,144,79]
+   }},
+  {"gameMapId":533,"slug":"naxxramas","floor":"The Military Quarter","artSha256":"10ff964f74523ef8e3995fca66754ebba649c02994538452c71be4fb40faa9cd","fallbackSha256":"ccb3d18d345c5c8667bb05543464aff15441185fc703f5b9e9653adae5f1aab5","rooms":["The Horsemen's Assembly","The Outer Ring"],
+   "outlines": {
+     "The Horsemen's Assembly": [99,210,124,186,156,208,140,237,112,237],
+     "The Outer Ring": [118,79,134,51,158,79,153,156,175,183,262,184,286,203,268,221,181,222,147,188,119,168]
+   }},
+  {"gameMapId":533,"slug":"naxxramas","floor":"The Plague Quarter","artSha256":"b5fc2926f918e049244dbf931b8b37d5aa48f75cba1ef6b574a4555091600e1a","fallbackSha256":"3c13f42d9e71830f37e9da31a47f60b4fac1411831babddf3c0191d8ae2c6052","rooms":["The Necrotic Vault","The Outer Ring"],
+   "outlines": {
+     "The Necrotic Vault": [302,77,316,60,334,74,332,91,316,99,303,92],
+     "The Outer Ring": [124,199,148,180,229,183,261,145,262,81,280,61,295,86,294,162,244,218,148,220]
+   }},
+  {"gameMapId":533,"slug":"naxxramas","floor":"The Lower Necropolis","artSha256":"290fc8f5bc5f375577f889145b0b8da607ed3372c720cd1b75035b1bc7077f34","fallbackSha256":"f7fc9bcd7b6620fa2aaf7b09a50f5efc8666d6386ad7ef5182be643f628bf3f1","rooms":[]},
+  {"gameMapId":533,"slug":"naxxramas","floor":"The Upper Necropolis","artSha256":"4aaaebfa54a2f5e8761cbd89e35e4b279f90eaa47b952ff55799884103d16110","fallbackSha256":"4b545c3a82944ce4e906e44f230217e65579d18d9efbcd199728cf0f04ba5ecd","rooms":["Kel'Thuzad's Chamber","Sapphiron's Lair"],
+   "outlines": {
+     "Kel'Thuzad's Chamber": [98,62,120,40,125,23,154,33,194,25,212,50,207,79,181,87,170,111,137,113,123,92,106,91],
+     "Sapphiron's Lair": [181,172,202,139,248,127,282,152,303,196,276,227,232,248,191,222]
+   }},
+  {"gameMapId":2959,"slug":"city-of-dalaran","floor":"The Underbelly","artSha256":"73f9cfd803b6e3501cfd9cca770394eb89d99fa144da777f48ca989c1547bd67","fallbackSha256":"2333c2950dc98debd0335c72716553e4060e5c8219bed30ca306ea18b6b6ebb2","rooms":["Cantrips & Crows"],
+   "outlines": {
+     "Cantrips & Crows": [127,180,154,150,179,164,195,179,158,199]
+   }},
+  {"gameMapId":2959,"slug":"city-of-dalaran","floor":"Dalaran","artSha256":"6612ea792f12159f8da5b3f8247a25459322d55c8437ddefed32d554a83bd22a","fallbackSha256":"e9954653e158ab55c9049dbf1c77ce558af43d8aad8e5f7f528e49460b8ffb48","rooms":["The Violet Citadel","The Eventide","Runeweaver Square","The Violet Hold","Krasus' Landing"],
+   "outlines": {
+     "The Violet Citadel": [168,57,197,26,233,23,255,51,247,87,214,104,190,88],
+     "The Eventide": [141,136,174,117,194,141,167,173,145,168],
+     "Runeweaver Square": [205,132,231,114,267,127,255,156,225,178,200,166],
+     "The Violet Hold": [125,221,144,198,179,206,189,235,174,253,137,255],
+     "Krasus' Landing": [200,233,219,213,239,232,230,250,210,256]
+   }},
+  {"gameMapId":2970,"slug":"drowned-city","floor":"The Drowned City","artSha256":"bf3539302fc4f17f27ec5f0833f1381cb127347d3357c0bf8271223589fde570","fallbackSha256":"2e22aafe84198df83354c919bd8f7c8835cba01266c83574e6087d223e96f3d3","rooms":["Altar of the Serpent","Eternal Amphitheater","Abyssal Dais","Sunken Hollow","Deep Archives"],
+   "outlines": {
+     "Altar of the Serpent": [214,61,247,58,256,84,242,101,217,94],
+     "Eternal Amphitheater": [108,140,137,141,137,112,175,112,179,164,135,164,135,151,108,151],
+     "Abyssal Dais": [55,146,74,123,103,133,103,169,76,176],
+     "Sunken Hollow": [298,149,316,119,351,123,377,141,362,158,330,153,309,167],
+     "Deep Archives": [202,185,247,186,263,227,229,242,199,223]
+   }},
+  {"gameMapId":2970,"slug":"drowned-city","floor":"Atal'Byzal","artSha256":"c26b7bcd52468bbf165371259e8d5ddb708667d96438598484da7562ea89412f","fallbackSha256":"99e9b4599f8b425f33a7e7b3812f79641e008a265a6ef281a411c0e72c8ba8a2","rooms":[]},
+  {"gameMapId":2974,"slug":"blackmaw-hold","floor":"Blackmaw Grove","artSha256":"0138e1eb6d4db7fd5b95aa7e552e121bccad39e9b864def3a48b3c4bb5c5919c","fallbackSha256":"434f2fd351dd852cefbe51c37c6a9108d86eff13132daf32c46f00096be74b3a","rooms":["Blackmaw Stillwater","Bonesnout's Thicket","Festering Grotto"],
+   "outlines": {
+     "Blackmaw Stillwater": [87,111,111,79,96,33,138,58,161,91,157,129,103,140],
+     "Bonesnout's Thicket": [236,169,296,160,348,144,332,207,322,246,254,257,232,215],
+     "Festering Grotto": [155,77,181,69,218,78,188,99,173,133,161,116]
+   }},
+  {"gameMapId":2974,"slug":"blackmaw-hold","floor":"Festering Grotto","artSha256":"0cd2aea27954108525beaeb63c02a1b054b7f2d540fded5b0e3c55ce0841047b","fallbackSha256":"fd078b6e6575bf2c0bd4975a22777bb295557ae6b4e99f554bf6cb2d664f4139","rooms":[]},
+  {"gameMapId":2974,"slug":"blackmaw-hold","floor":"Depths of the Fallen Grove","artSha256":"6d86ffd7ee44c6ec256f7af2bc2cd78e210153ecfb72568e846694c6abe5d2ed","fallbackSha256":"5d6c5b6f1f43fdbc1a6f1896f6309ff07b788745fd6904ed9f8d79a68d6a9610","rooms":[]},
+  {"gameMapId":2974,"slug":"blackmaw-hold","floor":"Depths of the Elders","artSha256":"ffd65eb2105fc2fc8a40eab2e0ce1c83c7473653d12f865a6bd9f7442171e33c","fallbackSha256":"07db730eb09a17fd863f2452828ca8f07f6d55e06373e7a009b8c79e4c5f35df","rooms":[]},
+  {"gameMapId":2974,"slug":"blackmaw-hold","floor":"Depths of the Burrow","artSha256":"0844bc0ba97944a52ad3bdb97573d07ac2818526cbdf469129fcb94a5f8cc650","fallbackSha256":"e62ff26c6477baa43f59a40ee0e682fcbecbdb1e08a95d384529b5c676f31dea","rooms":[]},
+  {"gameMapId":2974,"slug":"blackmaw-hold","floor":"Depths of Forbidden Magic","artSha256":"72270b83c1df4ecdff10995054e9152e6b2ebf9c2304a86d517b93da4758bd1d","fallbackSha256":"6febd9ebfb96e0d75284fd4bae4133d15191a087de1d70da37e13ac813813674","rooms":[]},
+  {"gameMapId":2994,"slug":"alcaz-prison","floor":"Main Unit","artSha256":"1302d57bdea60c53b52040fecec5b1f82bde3f9c72a8be971b3dc0e50ca15028","fallbackSha256":"d5eaa50ec1dbbe127744bb02c05e8df2a54eacdbc9b76c729c1853b2629e6ace","rooms":[]},
+  {"gameMapId":2994,"slug":"alcaz-prison","floor":"Maximum Security Unit","artSha256":"bebccf453c5332142823659784a1a4c48b67d75dcc97082f32730a87cfb8f1d4","fallbackSha256":"a89bd7a63ba7f5de95f5c508fb7f54f41b2dcaa8e14d2aaaad57972eb1f8c77f","rooms":[]},
+  {"gameMapId":129,"slug":"razorfen-downs","floor":"Razorfen Downs","artSha256":"473d1f56eab6abe93d18de72234b83fca8d2e060bf221f25b9d7c9c72b8c53a2","fallbackSha256":"296f6a74f3f8d06e924d4abe88bc41c403b43b894678da45e0a2afc60c9a0e84","rooms":["The Caller's Chamber","The Murder Pens","The Bone Pile","Spiral of Thorns"],
+   "outlines": {
+     "The Caller's Chamber": [229,86,241,74,263,80,267,99,251,115,232,104],
+     "The Murder Pens": [280,88,295,49,342,36,356,71,311,97],
+     "The Bone Pile": [321,100,371,109,385,132,371,153,345,151,332,136],
+     "Spiral of Thorns": [129,148,150,115,199,124,231,157,224,195,187,220,146,209,129,182]
+   }}
+]

@@ -1,0 +1,280 @@
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using AIAssistant.Bridge;
+using AIAssistant.Core;
+
+namespace AIAssistant.Tests;
+
+public sealed class GameDataToolTests
+{
+    private const string Client = "Forever/1.60.1/71139";
+    private static readonly long Now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+    private static GameDataRecord Record(string id, object? data = null) => new("pois", id, "Named " + id,
+        data ?? new { x = .2, y = .4, faction = "Horde", classToken = "MAGE" },
+        new("Public reference", "Forever/1.60.1/70938", "original-revision", 100, 200,
+            Sources: [new("https://example.com/reference", new string('a', 64), 200)]), 321);
+    private static JsonNode Read(JsonObject response)
+    {
+        Assert.True(response["success"]!.GetValue<bool>(), response.ToJsonString());
+        return JsonNode.Parse(response["contentItems"]![0]!["text"]!.GetValue<string>())!;
+    }
+    private static JsonNode Query(GameDataToolSession tools, string dataset, string? text = null, string? instance = null)
+        => Read(tools.Invoke("game_data_query", new() { ["dataset"] = dataset,
+            [text is null ? "limit" : "text"] = text is null ? JsonValue.Create(50) : JsonValue.Create(text),
+            [instance is null ? "offset" : "instance"] = instance is null ? JsonValue.Create(0) : JsonValue.Create(instance) }));
+
+    [Fact]
+    public void LiteralFiltersPagingAndProvenancePreserveSourceIdentityWithoutRenewal()
+    {
+        var mutable = new JsonObject { ["note"] = "original" };
+        var snapshot = new GameDataSnapshot(Enumerable.Range(0, 60).Select(i => Record(i.ToString("D3"), mutable)), Client, Now);
+        mutable["note"] = "changed after request";
+        var tools = new GameDataToolSession(snapshot);
+        var first = Read(tools.Invoke("game_data_query", new() { ["dataset"] = "pois", ["mapId"] = 321, ["limit"] = 3 }));
+        Assert.Equal(60, first["total"]!.GetValue<int>()); Assert.Equal(3, first["nextOffset"]!.GetValue<int>());
+        var row = first["records"]![0]!;
+        Assert.Equal("original", row["data"]!["note"]!.GetValue<string>());
+        Assert.Equal("Forever/1.60.1/70938", row["provenance"]!["sourceClientKey"]!.GetValue<string>());
+        Assert.Equal(100, row["provenance"]!["observedAt"]!.GetValue<long>());
+        Assert.Equal(200, row["provenance"]!["retrievedAt"]!.GetValue<long>());
+        Assert.True(row["provenance"]!["requiresCurrentBuildVerification"]!.GetValue<bool>());
+        Assert.Equal(new string('a', 64), row["provenance"]!["sources"]![0]!["sha256"]!.GetValue<string>());
+        Assert.Equal(0, first["records"]![1]!["provenanceFrom"]!.GetValue<int>());
+        Assert.Null(first["records"]![1]!["provenance"]);
+        var next = Read(tools.Invoke("game_data_query", new() { ["dataset"] = "pois", ["offset"] = 3, ["limit"] = 3 }));
+        Assert.Equal("003", next["records"]![0]!["id"]!.GetValue<string>());
+        Assert.NotNull(next["records"]![0]!["provenance"]);
+        Assert.Equal(0, Query(tools, "pois", "'; DELETE FROM anything; --")["total"]!.GetValue<int>());
+        Assert.Equal(1, Read(tools.Invoke("game_data_query", new() { ["dataset"] = "pois", ["id"] = "059" }))["total"]!.GetValue<int>());
+    }
+
+    [Theory]
+    [InlineData("{\"dataset\":\"../../secret\"}")]
+    [InlineData("{\"dataset\":\"pois\",\"path\":\"C:/secret\"}")]
+    [InlineData("{\"dataset\":\"pois\",\"url\":\"https://example.com\"}")]
+    [InlineData("{\"dataset\":\"pois\",\"characterId\":\"another-character\"}")]
+    [InlineData("{\"dataset\":\"pois\",\"limit\":51}")]
+    [InlineData("{\"dataset\":\"pois\",\"offset\":-1}")]
+    [InlineData("{\"dataset\":\"pois\",\"mapId\":null}")]
+    [InlineData("{\"dataset\":\"pois\",\"text\":{}}")]
+    public void UnsafeOrMalformedArgumentsAreRejectedAsData(string json)
+    {
+        var tools = new GameDataToolSession(new([Record("one")], Client, Now));
+        Assert.False(tools.Invoke("game_data_query", JsonNode.Parse(json)!.AsObject())["success"]!.GetValue<bool>());
+        Assert.False(tools.Invoke("shell", new())["success"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void Utf8ResponseAndRequestBudgetsBoundLargeAndRepeatedLookups()
+    {
+        var tools = new GameDataToolSession(new(Enumerable.Range(0, 80).Select(i => Record(i.ToString("D3"), new string('魚', 1100))), Client, Now));
+        var result = tools.Invoke("game_data_query", new() { ["dataset"] = "pois", ["limit"] = 50 });
+        var page = Read(result);
+        Assert.InRange(page["records"]!.AsArray().Count, 1, 49);
+        Assert.True(Encoding.UTF8.GetByteCount(result["contentItems"]![0]!["text"]!.GetValue<string>()) <= GameDataToolSession.MaximumResultBytes);
+        Assert.NotNull(page["nextOffset"]);
+        for (var i = 0; i < GameDataToolSession.MaximumCalls; i++)
+            result = tools.Invoke("game_data_query", new() { ["dataset"] = "pois", ["limit"] = 50 });
+        Assert.False(result["success"]!.GetValue<bool>());
+        var huge = new GameDataToolSession(new([Record("huge", new string('a', 60_000))], Client, Now));
+        Assert.False(huge.Invoke("game_data_query", new() { ["dataset"] = "pois" })["success"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void CharacterQueriesRetainStaleEvidenceAndExcludeOtherCharactersExpiredResearchAndPlayerCoordinates()
+    {
+        var update = ContextTests.Update();
+        update.Sections["bank"] = new("stale", 250, JsonNode.Parse("""
+            {"items":[{"id":42,"name":"Retained bank item","quantity":2,"x":0.123456789}],"position":{"x":0.987654321}}
+            """)!.AsObject());
+        var pin = new MapPoi("owned", 321, "Owned location", "Landmark", .22, .44, "Observed web research", "https://example.com/owned");
+        var state = ContextMerger.Apply(null, update) with { Research = [
+            new(Client, Now - 10, Now + 100, pin, OwnerCharacterId: update.CharacterId),
+            new(Client, Now - 10, Now + 100, pin with { Name = "Other character secret" }, OwnerCharacterId: "another"),
+            new(Client, Now - 100, Now - 1, pin with { Name = "Expired secret" }, OwnerCharacterId: update.CharacterId)],
+            Telemetry = new("available", Now, new() { ["x"] = .999888777, ["y"] = .888777666, ["mapId"] = 321 }) };
+        var original = JsonSerializer.Serialize(state, Protocol.Json);
+        var tools = new GameDataToolSession(new(GameDataSnapshot.CharacterRecords(state, Now), Client, Now));
+        var bank = Query(tools, "observations", "Retained bank item")["records"]![0]!;
+        Assert.Equal("stale", bank["data"]!["status"]!.GetValue<string>());
+        Assert.Equal(250, bank["provenance"]!["observedAt"]!.GetValue<long>());
+        var text = Query(tools, "observations").ToJsonString();
+        foreach (var coordinate in new[] { "0.123456789", "0.987654321", "0.999888777", "0.888777666" }) Assert.DoesNotContain(coordinate, text);
+        var research = Query(tools, "research");
+        Assert.Single(research["records"]!.AsArray()); Assert.Contains("Owned location", research.ToJsonString());
+        Assert.DoesNotContain("Other character secret", research.ToJsonString()); Assert.DoesNotContain("Expired secret", research.ToJsonString());
+        Assert.Equal(original, JsonSerializer.Serialize(state, Protocol.Json));
+    }
+
+    [Fact]
+    public void QuestingRangesMatchMapTooltipsAndFilterBothEndpointsInclusively()
+    {
+        using var assets = PublicReferenceAssets.Isolate();
+        var state = ContextMerger.Apply(null, ContextTests.Update());
+        var records = GameDataReferenceCatalog.Capture(state, Path.GetTempPath())
+            .Where(record => record.Dataset == "zoneLevels").ToList();
+        Assert.Equal(42, records.Count);
+        var tools = new GameDataToolSession(new(records, Client, Now));
+        foreach (var level in new[] { 47, 48, 55, 56 })
+        {
+            var matches = Query(tools, "zoneLevels", level.ToString())["records"]!.AsArray();
+            Assert.Equal(level is 48 or 55, matches.Any(row => row!["mapId"]!.GetValue<int>() == 1449));
+        }
+        var result = Read(tools.Invoke("game_data_query", new() { ["dataset"] = "zoneLevels", ["mapId"] = 1449 }));
+        var row = Assert.Single(result["records"]!.AsArray())!;
+        Assert.Equal(ZoneLevelRange.For(1449), row["data"]!.Deserialize<ZoneLevelRange>(Protocol.Json));
+        Assert.True(row["provenance"]!["requiresCurrentBuildVerification"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void BundledAtlasPoisFlightsTransportAndTerrainAreQueryableWithOriginalBossBuilds()
+    {
+        using var assets = PublicReferenceAssets.Isolate(); using var navigation = PublicNavigationData.Use(null);
+        var state = ContextMerger.Apply(null, ContextTests.Update());
+        var records = GameDataReferences.Capture(state).Concat(GameDataReferenceCatalog.Capture(state, Path.GetTempPath())).ToList();
+        var tools = new GameDataToolSession(new(records, Client, Now));
+        foreach (var dataset in new[] { "maps", "pois", "instances", "bosses", "flights", "transport", "terrain", "mapHierarchy", "resources", "sources", "assets" })
+            Assert.True(Query(new GameDataToolSession(new(records, Client, Now)), dataset)["total"]!.GetValue<int>() > 0, dataset);
+        var floor = InstanceMapCatalog.Maps.First(map => map.Instance?.SourceBuild is not null && map.Points.Count > 0);
+        var bosses = Query(tools, "bosses", floor.Points[0].Name, instance: floor.Instance!.Slug);
+        Assert.Contains(bosses["records"]!.AsArray(), row => row!["name"]!.GetValue<string>() == floor.Points[0].Name);
+        var boss = bosses["records"]!.AsArray().First(row => row!["name"]!.GetValue<string>() == floor.Points[0].Name)!;
+        Assert.Equal("Forever/1.60.1/70938", boss["provenance"]!["sourceClientKey"]!.GetValue<string>());
+        Assert.True(boss["provenance"]!["requiresCurrentBuildVerification"]!.GetValue<bool>());
+        Assert.True(boss["mapId"]!.GetValue<int>() >= 1_000_000_000);
+        Assert.Contains("floor-relative", Query(tools, "maps", instance: floor.Instance.Slug).ToJsonString());
+        Assert.Contains(records, record => record.Dataset == "bosses" && record.Category == "Boss" && JsonSerializer.Serialize(record.Data, Protocol.Json).Contains("\"positionAvailable\":false"));
+        var unplaced = records.First(record => record.Dataset == "bosses" && JsonSerializer.Serialize(record.Data, Protocol.Json).Contains("\"positionAvailable\":false"));
+        Assert.Null(unplaced.MapId); Assert.Contains("\"floor\":null", JsonSerializer.Serialize(unplaced.Data, Protocol.Json));
+        var sourceRecord = records.First(record => record.Dataset == "sources" && record.Id.StartsWith("InstanceAtlas:bundled:", StringComparison.Ordinal));
+        Assert.Equal(64, JsonSerializer.SerializeToNode(sourceRecord.Data, Protocol.Json)!["sha256"]!.GetValue<string>().Length);
+    }
+
+    private sealed class FishingSource : HttpMessageHandler
+    {
+        internal int Calls;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            Calls++;
+            Assert.Equal(FishingReferences.SourceUrl, request.RequestUri!.AbsoluteUri);
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { RequestMessage = request,
+                Content = new StringContent("""
+                {"updated":"2026-12-03","total":2,"zones":[{"zone":"Unmapped distant zone","total":2,"spots":[{"spot":"Named distant lake","total":2,"fish":[{"id":42,"name":"Sample fish","count":2}]}]}]}
+                """) });
+        }
+    }
+
+    [Fact]
+    public async Task FishingQueriesIncludeUnmappedOffPlanSpotsWithoutFetchingOrInventingCoordinates()
+    {
+        using var assets = PublicReferenceAssets.Isolate(); using var navigation = PublicNavigationData.Use(null);
+        var directory = Path.Combine(Path.GetTempPath(), "game-data-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var state = ContextMerger.Apply(null, ContextTests.Update());
+            var source = new FishingSource(); using var http = new HttpClient(source);
+            await new ReferenceAssetUpdater(http).Fetch(directory, state, PublicResourceComponent.FishingCatalogue, null, default);
+            var set = PublicReferenceAssets.Current(PublicResourceComponent.FishingCatalogue)!;
+            var tools = new GameDataToolSession(new(GameDataReferences.Capture(state), Client, Now));
+            var fish = Query(tools, "fishing", "Sample fish")["records"]![0]!;
+            Assert.Equal("Named distant lake", fish["data"]!["name"]!.GetValue<string>());
+            Assert.Null(fish["mapId"]); Assert.Null(fish["data"]!["x"]); Assert.Null(fish["provenance"]!["sourceClientKey"]);
+            Assert.Equal(set.Manifest.RetrievedAt, fish["provenance"]!["retrievedAt"]!.GetValue<long>());
+            Assert.Equal(set.Manifest.Sources.Single().Sha256, fish["provenance"]!["sources"]![0]!["sha256"]!.GetValue<string>());
+            Assert.Contains("not probabilities", fish.ToJsonString()); Assert.Equal(1, source.Calls);
+        }
+        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+    }
+
+    private static JsonObject Call(string thread, string turn, string tool = "game_data_query", string id = "one") => new()
+    {
+        ["id"] = id, ["method"] = "item/tool/call", ["params"] = new JsonObject
+        { ["threadId"] = thread, ["turnId"] = turn, ["callId"] = "call-" + id, ["tool"] = tool,
+            ["arguments"] = new JsonObject { ["dataset"] = "pois" } }
+    };
+
+    [Fact]
+    public async Task RouterSeparatesConcurrentTurnsRejectsOtherCapabilitiesAndCleansUpScopes()
+    {
+        var router = new CodexToolRouter();
+        using var a = router.Register("thread-a", new(new([Record("A")], Client, Now)), default);
+        using var b = router.Register("thread-b", new(new([Record("B")], Client, Now)), default);
+        // Simulate a tool arriving before the turn/start response, while the other turn remains usable.
+        var early = router.RespondAsync(Call("thread-a", "turn-a"));
+        Assert.False(early.IsCompleted); b.BindTurn("turn-b");
+        var replyB = await router.RespondAsync(Call("thread-b", "turn-b"));
+        Assert.Contains("Named B", Read(replyB["result"]!.AsObject()).ToJsonString());
+        a.BindTurn("turn-a");
+        var replyA = await early.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal("one", replyA["id"]!.GetValue<string>());
+        Assert.Contains("Named A", Read(replyA["result"]!.AsObject()).ToJsonString());
+        Assert.False((await router.RespondAsync(Call("thread-a", "turn-b")))["result"]!["success"]!.GetValue<bool>());
+        Assert.False((await router.RespondAsync(Call("thread-x", "turn-a")))["result"]!["success"]!.GetValue<bool>());
+        Assert.False((await router.RespondAsync(Call("thread-a", "turn-a", "shell")))["result"]!["success"]!.GetValue<bool>());
+        var approval = Call("thread-a", "turn-a"); approval["method"] = "item/commandExecution/requestApproval";
+        Assert.Equal(-32601, (await router.RespondAsync(approval))["error"]!["code"]!.GetValue<int>());
+        a.Dispose();
+        Assert.False((await router.RespondAsync(Call("thread-a", "turn-a")))["result"]!["success"]!.GetValue<bool>());
+        using var cancelled = new CancellationTokenSource();
+        using var c = router.Register("thread-c", new(new([Record("C")], Client, Now)), cancelled.Token);
+        var waiting = router.RespondAsync(Call("thread-c", "turn-c")); cancelled.Cancel();
+        Assert.False((await waiting.WaitAsync(TimeSpan.FromSeconds(2)))["result"]!["success"]!.GetValue<bool>());
+    }
+
+    private sealed class ToolRpc : ICodexRpc
+    {
+        internal readonly ChatGptAdvisorTests.FakeRpc Inner = new();
+        internal readonly CodexToolRouter Router = new();
+        internal JsonNode? Result;
+        private string thread = "", turn = "";
+        public async Task<JsonObject> RequestAsync(string method, object parameters, CancellationToken token)
+        {
+            var result = await Inner.RequestAsync(method, parameters, token);
+            if (method == "thread/start") thread = result["thread"]!["id"]!.GetValue<string>();
+            if (method == "turn/start") turn = result["turn"]!["id"]!.GetValue<string>();
+            return result;
+        }
+        public CodexToolScope RegisterTools(string threadId, GameDataToolSession tools, CancellationToken token) => Router.Register(threadId, tools, token);
+        public async IAsyncEnumerable<JsonObject> Notifications([EnumeratorCancellation] CancellationToken token)
+        {
+            Result = Read((await Router.RespondAsync(Call(thread, turn)))["result"]!.AsObject());
+            await foreach (var notification in Inner.Notifications(token)) yield return notification;
+        }
+    }
+
+    [Fact]
+    public async Task AdvisorExecutesLookupsOnSnapshotAndDeltaWhileKeepingLargeCataloguesOutOfPromptsAndResearchUnchanged()
+    {
+        var rpc = new ToolRpc(); var trace = new List<LlmCommunication>();
+        var records = new List<GameDataRecord> { Record("first") };
+        var advisor = new ChatGptAdvisor(rpc, "fixture", "fixture", [new(321, "Map name should be queried")],
+            reportCommunication: trace.Add, referenceData: _ => records);
+        var update = ContextTests.Update(); var state = ContextMerger.Apply(null, update) with
+        { ItemReferences = Enumerable.Range(1, 256).Select(id => new ItemReference(Client, id,
+            "Cached reference " + id + " " + new string('x', 100), "https://example.com/item/" + id, Now - 10, Now + 100)).ToList() };
+        var answer = await advisor.RecommendAsync(state, update, default);
+        Assert.False(answer.WebResearchPerformed); Assert.Null(answer.MapPins);
+        Assert.Contains("Named first", rpc.Result!.ToJsonString());
+        records.Clear(); records.Add(Record("second"));
+        var delta = ContextTests.Update("delta", 1, 2, "new") with { Sections = [] };
+        state = ContextMerger.Apply(state with { ProviderResponseId = answer.ProviderResponseId, RequestsSinceRefresh = 1 }, delta);
+        await advisor.RecommendAsync(state, delta, default);
+        Assert.Contains("Named second", rpc.Result!.ToJsonString()); Assert.DoesNotContain("Named first", rpc.Result.ToJsonString());
+        foreach (var input in rpc.Inner.Calls.Where(call => call.Method == "turn/start").Select(call => JsonNode.Parse(call.Parameters["input"]![0]!["text"]!.GetValue<string>())!))
+        {
+            Assert.NotNull(input["gameData"]!["datasets"]);
+            foreach (var field in new[] { "cachedResearch", "cachedItems", "cachedNavigation", "flightReferences", "publicFishingSamples" }) Assert.Null(input[field]);
+            Assert.DoesNotContain("Named first", input.ToJsonString()); Assert.DoesNotContain("Named second", input.ToJsonString());
+            Assert.DoesNotContain("Cached reference", input.ToJsonString());
+            Assert.True(Encoding.UTF8.GetByteCount(input.ToJsonString()) < JsonSerializer.SerializeToUtf8Bytes(state.ItemReferences, Protocol.Json).Length);
+        }
+        var start = rpc.Inner.Calls.Single(call => call.Method == "thread/start").Parameters;
+        Assert.Equal(new[] { "game_data_catalog", "game_data_query", "strategy_read", "strategy_propose_objective", "strategy_propose_preferences", "strategy_propose_development" }, start["dynamicTools"]!.AsArray().Select(tool => tool!["name"]!.GetValue<string>()));
+        Assert.All(start["dynamicTools"]!.AsArray(), tool => Assert.Equal("function", tool!["type"]!.GetValue<string>()));
+        Assert.DoesNotContain("Map name should be queried", start["baseInstructions"]!.GetValue<string>());
+        Assert.Contains(trace, entry => entry.Stage == "Local data lookup");
+        Assert.False((await rpc.Router.RespondAsync(Call("thread-1", "turn-2")))["result"]!["success"]!.GetValue<bool>());
+    }
+}

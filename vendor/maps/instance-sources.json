@@ -1,0 +1,440 @@
+{
+  "clientKey": "Forever/1.60.1/71139",
+  "observedOn": "2026-12-04",
+  "sources": [
+    {
+      "url": "https://wago.tools/db2/Map/csv?build=1.60.1.71139",
+      "sha256": "a4fa6474f5bba3dc815f0e78943b3a907840b8f44bba605d4ff0680048994908"
+    },
+    {
+      "url": "https://foreverwowmap.com/data/instances.js",
+      "sha256": "55ae5666504055f3576a4a1edabf416c400807e167a5f03cd36a1b2da9ce8749"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/alcaz-prison",
+      "sha256": "0d5a4597629e496fc38b9c5b76fda37eb5305a5a58eec5a461e9f28b9691ed48"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/alcaz-prison-1.webp",
+      "sha256": "a4e2e9f46eeed0941ef9bc41409f2981e61b70e365786f889211417aef2d9426"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/alcaz-prison-2.webp",
+      "sha256": "3418d85913f550e9daeb838056d133e9a9d312de520914540c904dfa466bbf83"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/blackfathom-deeps",
+      "sha256": "7b0b3c74efc4bf9cd724b46b3b6826c4b2b9f5307e1a202f34841824cfe00e24"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/blackfathom-deeps-1.webp",
+      "sha256": "e5e3be85dc3ea7cf7f82cb4dd6863a438f1c738dae5984b3e58f4a86ad76693d"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/blackfathom-deeps-2.webp",
+      "sha256": "69a161bb572c5e1831738894f6b1701a515092162a6c15a785eb6e3d67d81ab9"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/blackfathom-deeps-3.webp",
+      "sha256": "baa98b8be01c381ed821ffe1de48d7388fd297932b8c6efc40f3467b03d43cf8"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/blackmaw-hold",
+      "sha256": "055423945d5121a03dbaace05d8e93595c8dc66fc9bf17d83d61ce0fd523e73f"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/blackmaw-hold-1.webp",
+      "sha256": "4ac9185495f98e4da893c8777956787e796458e6e3053117b8ce40afd4b4c73f"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/blackmaw-hold-2.webp",
+      "sha256": "9aaa1037f89b66761a3037cf0c04386542753a81cfed79f6c0c804cee1aec883"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/blackmaw-hold-3.webp",
+      "sha256": "45910cda040daefcf3b195fe57c48ac7ecaee163ce0c6f0085cc5ed8b071fcf8"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/blackmaw-hold-4.webp",
+      "sha256": "fc69137e42edcf8a790b6eb42a4dd4421af8005eb802ff1bf0aa7288bb18b69f"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/blackmaw-hold-5.webp",
+      "sha256": "31c4fbf8f20ee2802d403c4747bdb2ecd33011688aeb120840f0e6a0a818d4b5"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/blackmaw-hold-6.webp",
+      "sha256": "7f2f7bed6523fc93fa20daaa5fbb2e8e02ec5d377f66fcd5dc1cd6ea2421f161"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/blackrock-depths",
+      "sha256": "476cd6d40a04bc7c515c52d8d8e683fbaf26fcacb898b2e340222b8e38eedf2e"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/blackrock-depths-1.webp",
+      "sha256": "9579d3c20e3783d5787aee064a80b2d3b812ca55258afa472066a5c626418e87"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/blackrock-depths-2.webp",
+      "sha256": "0da7bd63b8a33e380bcadd7509944d9a0dff53890303bf65ef6ca2bb2c8fb225"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/city-of-dalaran",
+      "sha256": "4080397d858edb6285559ba78bc418886124bd5986bcaded19916d654b2e0743"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/city-of-dalaran-1.webp",
+      "sha256": "c5f6188302aa10d962d79e62bdd672c08739a2eeacde455ad86e9a63bf8434d9"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/city-of-dalaran-2.webp",
+      "sha256": "d68fd1f154c02a14f01a95e998bfc6f5e489e6d87b45feb564fa12f1932efd2e"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/dire-maul-east",
+      "sha256": "30027825525ac809f3ffc036cf2455e57dda328034af35586d6860dcf6c7cd1b"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/dire-maul-east-1.webp",
+      "sha256": "a0bf821442e38b4247764554d7f1f0502ac0625f8ef22548236893b217d849d9"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/dire-maul-east-2.webp",
+      "sha256": "515e50cd1e2f8cb326ddcfa6ce36768bd5da05ddb0299a78a42fa177bda8854f"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/dire-maul-north",
+      "sha256": "9b0c9aafff6d4cf9474a1db577cc0137073f6364f3ea3bbae8c16d576b8b3acb"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/dire-maul-north-1.webp",
+      "sha256": "ac3e84100eeb02187675dea6b4dc4bb732332b3a3e0163394827a4597a8ce31f"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/dire-maul-west",
+      "sha256": "39f762c152d1015054efa5bcfe0eba5308b39577a090197671ec2d2ab1340ab0"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/dire-maul-west-1.webp",
+      "sha256": "c879dcb10e7de8638f8d8bebca27cb96aec86d68a1c10839a1f45612e9e1b410"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/dire-maul-west-2.webp",
+      "sha256": "35ce286109c59e7fbb0ce339889d4834b14ddd75a905c38b61597605fb06a462"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/dire-maul-west-3.webp",
+      "sha256": "2a84a05d9877c94472b5781285b1b3cbc311247e91b8f46dd8a475eaa05507ce"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/excavation-site-wetlands",
+      "sha256": "cb1b6b4069b71dd63e3c088e83fb766a76e30474d67dc1922654562f43252f4c"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/excavation-site-wetlands-1.webp",
+      "sha256": "a6104cc67b8530c2703e75cf5aa89f6d68635c4102ee7df95dba08987852a79a"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/gnomeregan",
+      "sha256": "b3ab5d8729025f3a86d6102343373be7ef8abceed7325eecf952d78cdd919e99"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/gnomeregan-1.webp",
+      "sha256": "b579edca2fb77aae7c11092f389132be2461368d7982ff4ef882d42acfa7a5cd"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/gnomeregan-2.webp",
+      "sha256": "116d5b903e28682218c22e8025861a3639a9eeddd58059d5f17bce0571ba920f"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/gnomeregan-3.webp",
+      "sha256": "9f96460ed1a603bd5348393b8ff8288774790d2023c8487ecf358e89e8e30847"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/gnomeregan-4.webp",
+      "sha256": "0e6189e7c922aaf2b7126c1247ccd79e91a20b1523a8c4acadc7c6a092d397cb"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/hall-of-thanes",
+      "sha256": "f6a4022644f63b090fc3d8630e76cc0b381bcd3749000865c304c8d586e006e5"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/hall-of-thanes-1.webp",
+      "sha256": "867399b7b4b0273faa112f34f239c93579bb7372784fe00bd5f124c4024ab8c1"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/kroldok-stronghold",
+      "sha256": "0a5df960f5322f4a82d3d7d41cca16d9a484ff835bda25a03b73ef0dcecab089"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/kroldok-stronghold-1.webp",
+      "sha256": "93e894e120d7f1886ea93c3706cebb3e0aa6c5a6e92312b9a02d99393bf06279"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/lower-blackrock-spire",
+      "sha256": "e266b02fa655032978d6aab2e54a0721788aaa97cb70923bbf854e42e56ea8d4"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/maraudon",
+      "sha256": "f366e68f1044b892c1872aa592a2b6532d6351e5a758d2c6f56074619612ed88"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/maraudon-1.webp",
+      "sha256": "2d2e29ebf1c6f73e640025020361ab7688b3a84317f31471b9a59f466b7ca60d"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/maraudon-2.webp",
+      "sha256": "b51a462bff21b11bb99a1c2f927e6cbde0296ac10bd7d8cb283772e125d12082"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/ragefire-chasm",
+      "sha256": "bde8c04db2484fa5fe4687fb8f7c7f31ea54f0899c9b8fe230d4d7f6e7c77ab0"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/ragefire-chasm-1.webp",
+      "sha256": "a60253459a3aabe433adc549bc6e0b17f4731023582d0a33445f7ed73bede700"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/razorfen-downs",
+      "sha256": "53f64abe1d10a89c76699a1a85222e13041c0738898f037f6071797711b99e5a"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/razorfen-downs-1.webp",
+      "sha256": "d0a9330a91885f58cfc41011d22f871b23fe836775242147b5530c031e24b08d"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/razorfen-kraul",
+      "sha256": "7c625ad140ed56ad2a3ed655f745172d95f282fc0aa97d7440a2a2a825db18aa"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/razorfen-kraul-1.webp",
+      "sha256": "d69f8bf17a6346d93ee348bb79b957bcb1762cc5d5aa1fdc6128221468ac2395"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/ruins-of-lordaeron",
+      "sha256": "c6d91318818e8fd06c80791a27943693ad9f4b0349a6594a770ef64c9b38c715"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/ruins-of-lordaeron-1.webp",
+      "sha256": "56ef6cdc6f5ab3eceafb2ac67fc912f1f127c42f72914b752ea29563a459b6ee"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/scarlet-monastery-armory",
+      "sha256": "f203a4b10535be79ca9775baaa95c44912bd0f1f952d48f5ab36f01eec164b10"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/scarlet-monastery-armory-1.webp",
+      "sha256": "6e4dc8e196c16ecff66d429dd17936a97a23dc740b83cdce671d02b39ed5b534"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/scarlet-monastery-cathedral",
+      "sha256": "e53764f5138c090eb1e7500791d3cafd822046978d4ef88ea65589ce5207bdc7"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/scarlet-monastery-cathedral-1.webp",
+      "sha256": "736199fac909680525e974c9e0c3191ebfc31e5307f15a4690f16f7bdf189421"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/scarlet-monastery-graveyard",
+      "sha256": "b987f3bdea8ccee736b213f6d5b34ad52d0d1f4ae8109cc97b7ab5246222d015"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/scarlet-monastery-graveyard-1.webp",
+      "sha256": "e9e6030a7a6cc927735d6a480af48d08159ad024ab8af6c64e1eedd0158dcf58"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/scarlet-monastery-library",
+      "sha256": "020a33d475adf00fa391305aac9f3d27f960e46a7f02133a8e58c3302508307b"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/scarlet-monastery-library-1.webp",
+      "sha256": "2f0beedbe84afa2e2b87c094aa790c291210d3e0bf38edca2653638bba347a71"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/scholomance",
+      "sha256": "30418e5ae85708c98e9e3e09c31000cb51929fff8cc8978b7d1605c0803f030b"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/scholomance-1.webp",
+      "sha256": "fb0246114c3ca9eeb81ecaf65831e9a1f582e8755ea115d28e06c0870ccbbc1c"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/scholomance-2.webp",
+      "sha256": "2170e1a594a7fc3e07b7f4563bef829f0cf3eae4957ee1ecf00f43b825015cd2"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/scholomance-3.webp",
+      "sha256": "678f9bf15fd85d410739df4269685a294d37ede0b3b7860cfbb8bbaaba9d5026"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/scholomance-4.webp",
+      "sha256": "de48f407df3e86ec6b78da776689dc3d71c590402dae388124de165f2eecfc87"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/shadowfang-keep",
+      "sha256": "4afe83facbc8962f39751ebbb10d7a63a320c8127398dd6b03b4e2f03853acfd"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/shadowfang-keep-1.webp",
+      "sha256": "81ef0cbdc1e7173e5c7cdbcabfb0d3b093fb797cedb1a72c0b0f4e0fe5cfb621"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/shadowfang-keep-2.webp",
+      "sha256": "cc6b7a7674e2981d5f40b46e697234f4fee610111b4f34923bb3357eb9f39c6c"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/shadowfang-keep-3.webp",
+      "sha256": "6676bf147e50fa8d543fb3a92c3ce3c69d400159b0bc7a407d4a188e9203bfc0"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/shapers-terrace",
+      "sha256": "37754432a4292640c46e312dfc02f83b61527fe5fe1b75d703c99c90f80a1ca8"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/shapers-terrace-1.webp",
+      "sha256": "e0d70f63d65e4807be75b77ebbc3a1bbc6463bffb1a5d9eb87e12a11b9d72bea"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/stratholme-living",
+      "sha256": "3875ccf8ce0dd85873264c1a34bff84b6898e2395ab3f591f8a5f7b37441f376"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/stratholme-living-1.webp",
+      "sha256": "b7845d455082501dfe20094ac1e34cf0f295e9e30cf9c34e194a9cca8e43ccd4"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/stratholme-undead",
+      "sha256": "40434cc5cdf82fd1a5ba1f5ad02cd6e94f7dc7b2aa20263442ca766636bc96e9"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/stratholme-undead-1.webp",
+      "sha256": "a462f2b5690ee328fe20e3b7d073c1c8c487824cfdd9afbf1a3845d52bf21ea2"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/sunken-temple",
+      "sha256": "273d28fee17fe1ba09a6e48ba4d72341ae4f27f44444253563ff564f00e2f3a8"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/sunken-temple-1.webp",
+      "sha256": "c5da99c72623bb204e03786a9fc36e648b2ed9b181eca61a1e4e6967fd85b502"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/the-deadmines",
+      "sha256": "5df8c7471938491afb7c48af6f256ec41fc543bb1bef27226ea0078e85eaf514"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/the-deadmines-1.webp",
+      "sha256": "c58215a1d2a156673e56122586c3ca90fc8c58ede3339882a04d585ce3e2fea4"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/the-deadmines-2.webp",
+      "sha256": "2a9d3634606ca9566f5f55466bee5d2f548979acf495110de2f606530f2f56f7"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/the-drowned-city",
+      "sha256": "48e07638e81c2f0157b76dd02b0c913eed3ce059ba40b0fd7de5d1f4455d2441"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/the-drowned-city-1.webp",
+      "sha256": "59c52c0dd577fe94e487b5d3cda07a06c02a160422272aaa885f63fe384db2a9"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/the-drowned-city-2.webp",
+      "sha256": "e11178ea90910ca8007ce8a3c143f2cbe9aea1b74ccf64c5e7ef9f43877bf0f7"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/the-stockade",
+      "sha256": "e187c91a303ea8857f2da3096b1af416cbb5e1476feef0c7853f9334b8904eb9"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/the-stockade-1.webp",
+      "sha256": "f21147169a156f45119c34aad9c053648970d6742ae2ac2c2f92b2714270920f"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/uldaman",
+      "sha256": "a37ae55f815364409c508970087fe3474de372c1975937f2499adb5b2b936081"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/uldaman-1.webp",
+      "sha256": "c44c043ea0fc8a95040af2fdaad059ac20cc91b67bfb2b58dcd9502bcc30607b"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/uldaman-2.webp",
+      "sha256": "f34005f98345056996bf9f127cc0d68d718b111ee1cb55997dc97ded73326dcf"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/upper-blackrock-spire",
+      "sha256": "cab68313e5e3c1d0c7375e0e3c167155f43a27ea6fb505b83d857369f7d55182"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/upper-blackrock-spire-1.webp",
+      "sha256": "5e5478976272fcb2bbb930993b3dc3f8fc546bfcf20fc15a0710dff4d000b8a0"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/wailing-caverns",
+      "sha256": "d67f48443735e111b7fa52bfdd3884bd8782c89def0154735d8b8fb34d8f8e80"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/wailing-caverns-1.webp",
+      "sha256": "e029b3517006660cce6d50c493f46dbf1e2944e4fa4fb24e8836373381093552"
+    },
+    {
+      "url": "https://foreverjournal.pro/dungeon/zulfarrak",
+      "sha256": "5f26db7f62481aa7d15f3983a017960bb570d36f0045f84cb3259aa6a7249fcd"
+    },
+    {
+      "url": "https://foreverjournal.pro/journal/maps/zulfarrak-1.webp",
+      "sha256": "a73208a0b111392e1d229d8267957e3d79db6fb93770d3d3e9161dd24b0f5cdb"
+    },
+    {
+      "url": "https://foreverwowmap.com/instances/blackrock-spire.webp",
+      "sha256": "b4d801b68b9b1a54b31770c84ee9352541fe0c6f6f9db1802f8a976dc899935a"
+    },
+    {
+      "url": "https://foreverwowmap.com/instances/molten-core.webp",
+      "sha256": "f52b25766b6e9996b7eedb2b1aaf4bb1e99ac7a8e7274718e1c3c3bd58946d2e"
+    },
+    {
+      "url": "https://foreverwowmap.com/instances/blackwing-lair.webp",
+      "sha256": "b6fc4443984de728153c7c0d93c61a4bfd646f50d2798b89ac7333b9a52a57fe"
+    },
+    {
+      "url": "https://foreverwowmap.com/instances/onyxias-lair.webp",
+      "sha256": "880bb7baf0d84ac22ec6b449843b7fa5e6709710899df27b574df1ad6d47176d"
+    },
+    {
+      "url": "https://foreverwowmap.com/instances/zulgurub.webp",
+      "sha256": "e0510929505bd75e5022bb7d335e500d67676a9fa59851f7237108036ce3a477"
+    },
+    {
+      "url": "https://foreverwowmap.com/instances/ruins-of-ahnqiraj.webp",
+      "sha256": "4bf30a62fce5498d6494a2c3f268e378422a981759262a7ea33ebcce62997409"
+    },
+    {
+      "url": "https://foreverwowmap.com/instances/temple-of-ahnqiraj.webp",
+      "sha256": "82315e3f590d611de85f280116ef0350c469aac07ba88e78eb614de78d2703b7"
+    },
+    {
+      "url": "https://foreverwowmap.com/instances/naxxramas.webp",
+      "sha256": "9cbce37559a557864a072f532f98ce1f3ccabe3f7a6743d0e3e017e090b27916"
+    }
+  ],
+  "gaps": [
+    {
+      "instance": "Blackmaw Hold",
+      "floor": 7,
+      "reason": "Published artwork URL is unavailable.",
+      "url": "https://foreverjournal.pro/journal/maps/blackmaw-hold-7.webp"
+    },
+    {
+      "instance": "Lower Blackrock Spire",
+      "reason": "Source publishes no floor diagram."
+    },
+    {
+      "instance": "Shadowfang Keep",
+      "floor": 4,
+      "reason": "Published artwork URL is unavailable.",
+      "url": "https://foreverjournal.pro/journal/maps/shadowfang-keep-4.webp"
+    }
+  ]
+}
