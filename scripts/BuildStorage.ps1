@@ -127,7 +127,15 @@ function Remove-ManagedBuildTree([string]$Path, [string]$BuildRoot, [switch]$Smo
     try {
         foreach ($file in $files) {
             # Retain probes until the whole candidate is verified. Windows blocks deletion of active executables.
-            $probes.Add([IO.File]::Open($file.FullName,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::None))
+            try {
+                $probes.Add([IO.File]::Open($file.FullName,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::None))
+            } catch [IO.IOException] {
+                # ERROR_SHARING_VIOLATION can persist after the smoke process exits.
+                # Leave the whole marked stage intact and counted against the budget.
+                if (!$SmokeStage -or ($_.Exception.GetBaseException().HResult -band 0xffff) -ne 32) { throw }
+                Write-Warning "Preserved busy smoke stage for later cleanup: $Path"
+                return
+            }
         }
     } finally { foreach ($probe in $probes) { $probe.Dispose() } }
     # The absolute boundary and complete link/process checks above precede every recursive removal.

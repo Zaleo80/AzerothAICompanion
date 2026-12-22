@@ -37,8 +37,16 @@ try {
     Reject { Remove-ManagedBuildTree $stage $root -SmokeStage } 'Unmarked stage was removed.'
     @{schema=1;purpose='generated-smoke-only';workspace=$workspace} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stage 'managed-stage.json')
     $lease=[IO.File]::Open((Join-Path $stage '.stage.lock'),[IO.FileMode]::CreateNew,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
-    try { Reject { Invoke-BuildStoragePolicy $root $workspace -LimitBytes 2048 } 'Over-budget active stage did not block the build.' } finally { $lease.Dispose() }
+    try { Reject { Invoke-BuildStoragePolicy $root $workspace -LimitBytes 2048 3>$null } 'Over-budget active stage did not block the build.' } finally { $lease.Dispose() }
     Check (Test-Path -LiteralPath (Join-Path $stage 'payload.dll')) 'Active stage was removed.'
+    $stagedExe=Join-Path $stage 'AIAssistant.exe'
+    Write-FixtureFile $stagedExe
+    $lease=[IO.File]::OpenRead($stagedExe)
+    try {
+        Remove-ManagedBuildTree $stage $root -SmokeStage 3>$null
+        Check (Test-Path -LiteralPath $stagedExe) 'Busy smoke executable disappeared.'
+        Check (Test-Path -LiteralPath (Join-Path $stage 'managed-stage.json')) 'Busy stage lost its marker.'
+    } finally { $lease.Dispose() }
     $null=Invoke-BuildStoragePolicy $root $workspace -LimitBytes 2048
     Check (!(Test-Path -LiteralPath $stage)) 'Inactive over-budget stage was not reclaimed.'
     $outside=Join-Path $fixture 'outside'; Write-FixtureFile (Join-Path $outside 'keep.txt')
