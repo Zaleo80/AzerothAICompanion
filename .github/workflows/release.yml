@@ -2,6 +2,8 @@ name: Build and release Windows
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'website/**'
   workflow_dispatch:
 
 permissions:
