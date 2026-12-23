@@ -2,7 +2,7 @@
 
 *Your journey. Your goals. Your AI companion.*
 
-[Report a bug](https://github.com/Zaleo80/AzerothAICompanion/issues/new?template=bug.yml) · [Share feedback](https://github.com/Zaleo80/AzerothAICompanion/issues/new?template=feedback.yml) · [Follow progress](https://github.com/users/Zaleo80/projects/2)
+**[Website](https://azerothaicompanion.com/)** · [Report a bug](https://github.com/Zaleo80/AzerothAICompanion/issues/new?template=bug.yml) · [Share feedback](https://github.com/Zaleo80/AzerothAICompanion/issues/new?template=feedback.yml) · [Follow progress](https://github.com/users/Zaleo80/projects/2)
 
 GitHub issues are public. Keep personal details, game files, logs and chat history private.
 
