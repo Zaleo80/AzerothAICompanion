@@ -6,8 +6,24 @@ The embedded `vendor/retail/references.zip` contains World of Warcraft DB2 expor
 12.1.7.71586 from [Wago Tools](https://wago.tools/db2/UiMap?build=12.1.7.71586).
 World of Warcraft game data and artwork belong to their respective rights holders.
 The archive manifest records each source URL, retrieval time and SHA-256 digest.
-Review redistribution permissions before external distribution. Optional artwork from
-Wowhead's image host and catch samples from The Salty Bobber are separate downloads.
+Review redistribution permissions before external distribution. Retail flight maps use
+Blizzard Entertainment artwork from [Wago Tools](https://wago.tools/db2/UiMapArtTile?build=12.1.7.71586)
+and [Wowhead](https://www.wowhead.com/). Each image in `vendor/retail/flight-maps` has
+a source manifest. The community JPEG publisher build is unknown. The manifest build
+identifies the matching Retail coordinate and art tables. Additional world map artwork
+and catch samples from The Salty Bobber are separate downloads.
+
+Additional Retail journal artwork in `vendor/retail/instance-maps` uses Wago Tools
+base tiles for the same Blizzard build. Local road candidates in `vendor/retail/roads-37.json`
+derive from Mainline terrain files supplied by Wago Tools, identified using the
+[WoW community listfile](https://github.com/wowdev/wow-listfile/releases/tag/202612230304).
+The derived grid in `vendor/retail/terrain.zip` uses static Mainline 12.1.7.71586
+terrain, layer and placement records from a local installation. The same filename index
+identifies road-like textures. Original game assets and CascLib are excluded from this archive.
+Review rights to the derived data before distribution.
+See [Retail data and isolation checks](docs/retail-isolation.md) for provenance and restrictions.
+The optional [MatFinder archive](https://www.curseforge.com/wow/addons/matfinder/files/10215943)
+is supplied by the user. No MatFinder archive or extracted data is distributed here.
 
 The archive also contains original [Mapzeroth Modern data](https://github.com/tr0tsky0/Mapzeroth/tree/ac3786e076f24b30cb0216fbc79935124c3a2fc2/Data/Modern)
 and its LICENSE. The following license applies to Mapzeroth.
@@ -170,7 +186,7 @@ unlocks or older-build observations are promoted.
 
 `vendor/travel/flight-points.json` contains factual names, identities, coordinates and list fares compiled from [Forever Quest Log](https://foreverquestlog.com/flight-paths/), [Forever WoW Map](https://foreverwowmap.com/flight-paths/) and the already attributed Undying map catalogue, reviewed 30 November 2026. The [Wowhead patch 1.60.1 travel guide](https://www.wowhead.com/forever/guide/flight-points-zeppelins-and-ships), updated 29 November, supplies current-version context. Each record retains its source URLs; the flight-table source build is explicitly 70938 and newer builds require verification. Article prose and third-party artwork are not included in this data file. Game content and trademarks belong to Blizzard Entertainment and their respective owners. Public references never identify which flight points a character has learned.
 
-`addon/AIAssistant/Lib/Json.lua` derives from [rxi/json.lua](https://github.com/rxi/json.lua), commit `dbf4b2dd2eb7c23be2773c89eb059dadd6436f94`, copyright (c) 2020 rxi, MIT license. The complete license is preserved in the source. Local changes attach the codec to the addon namespace, support explicit empty objects and sort object keys for stable signatures.
+`addon/AzerothAICompanion_Collector/Lib/Json.lua` derives from [rxi/json.lua](https://github.com/rxi/json.lua), commit `dbf4b2dd2eb7c23be2773c89eb059dadd6436f94`, copyright (c) 2020 rxi, MIT license. The complete license is preserved in the source. Local changes attach the codec to the addon namespace, support explicit empty objects and sort object keys for stable signatures.
 
 .NET dependencies and transitive dependencies retain their respective NuGet package licenses. MoonSharp is used only in automated tests; its package includes BSD-3-Clause license information.
 The portable build embeds the unmodified official OpenAI Codex app-server v0.172.0, Apache-2.0. Its upstream LICENSE and NOTICE are embedded and extracted alongside the helper. Source: https://github.com/openai/codex/releases/tag/rust-v0.172.0. The pinned SHA-256 is verified by scripts/Prepare-BundledAssets.ps1. Microsoft .NET, Windows Forms and Microsoft.Extensions.Hosting provide the application runtime/UI/hosting. SQLite and its native runtime are bundled through Microsoft.Data.Sqlite and SQLitePCLRaw under their package licenses.
@@ -181,7 +197,7 @@ The unmodified Caudex font family (Hjort Nidudsson) and Metamorphous (Sorkin Typ
 
 The parchment texture was generated for this project using the built-in image generation tool. Its generation prompt and integration notes are retained in `vendor/quest-style/README.md`.
 The application icon was also generated and edited using OpenAI image generation; its
-prompts and preparation notes are retained in `src/AIAssistant.Bridge/Assets/README.md`.
+prompts and preparation notes are retained in `src/AzerothAICompanion.Bridge/Assets/README.md`.
 
 # Reference map artwork and facts
 

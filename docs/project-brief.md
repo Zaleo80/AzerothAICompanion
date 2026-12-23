@@ -17,8 +17,9 @@ second screen beside the game. The player remains free to follow the guidance, t
 change their priorities or do something else.
 
 The application is **AzerothAICompanion** and the add-on is **AzerothAICompanion — Collector**.
-The tagline confirmed on 2026-12-08 remains unchanged. The rename preserves the executable,
-add-on folder, SavedVariables, authentication and local storage identities.
+The tagline confirmed on 2026-12-08 remains unchanged. New installations use the product name for
+the executable, collector, SavedVariables and database. Upgrades retain access to existing
+authentication profiles, collector data and local history.
 
 The player describes their playstyle, goals and preferences in ordinary human language during
 character initialization, or later in Chat. Clear stated preferences and goals can acquire scoped
@@ -306,7 +307,7 @@ Missing facts or route geometry must not be invented to make the output appear c
 
 AzerothAICompanion is a personal, version-aware World of Warcraft companion. A lightweight Lua addon observes context, major events and coordinates. A portable native Windows application owns conversation, preferences, persistence, synchronization, research and advice. GPT provides strategic help with quest order, professions, gear, lore, travel and future preparation according to player goals.
 
-The final deployment is one self-contained .NET 10 WinForms AIAssistant.exe and its embedded optional addon. The official subscription OAuth helper extracts automatically and runs privately; users install no development tools or separate runtime. ChatGPT subscription sign-in is the only supported AI connection. The Product Owner removed all other provider options and their implementation on 2026-12-04; see [ADR 0061](adr/0061-chatgpt-subscription-only.md). There is no API billing fallback.
+The final deployment is one self-contained .NET 10 WinForms AzerothAICompanion.exe and its embedded optional addon. The official subscription OAuth helper extracts automatically and runs privately; users install no development tools or separate runtime. ChatGPT subscription sign-in is the only supported AI connection. The Product Owner removed all other provider options and their implementation on 2026-12-04; see [ADR 0061](adr/0061-chatgpt-subscription-only.md). There is no API billing fallback.
 
 Every release also embeds the validated public reference snapshots required for its supported
 features. A fresh installation needs no initial resource fetch. Later public-data updates remain

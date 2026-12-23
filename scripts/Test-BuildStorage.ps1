@@ -3,7 +3,7 @@ param([switch]$VerifySdkEviction)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'BuildStorage.ps1')
 . (Join-Path $PSScriptRoot 'Assert-PortableOutputClosed.ps1')
-$fixture=[IO.Path]::GetFullPath((Join-Path ([IO.Path]::GetTempPath()) ('AIAssistStorageTests-'+[Guid]::NewGuid().ToString('N'))))
+$fixture=[IO.Path]::GetFullPath((Join-Path ([IO.Path]::GetTempPath()) ('AzerothAICompanionStorageTests-'+[Guid]::NewGuid().ToString('N'))))
 New-Item -ItemType Directory -Path $fixture -Force | Out-Null
 $workspace=Join-Path $fixture 'source'; New-Item -ItemType Directory -Path $workspace | Out-Null
 $root=Initialize-BuildStorage (Join-Path $fixture 'build') $workspace
@@ -39,7 +39,7 @@ try {
     $lease=[IO.File]::Open((Join-Path $stage '.stage.lock'),[IO.FileMode]::CreateNew,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
     try { Reject { Invoke-BuildStoragePolicy $root $workspace -LimitBytes 2048 3>$null } 'Over-budget active stage did not block the build.' } finally { $lease.Dispose() }
     Check (Test-Path -LiteralPath (Join-Path $stage 'payload.dll')) 'Active stage was removed.'
-    $stagedExe=Join-Path $stage 'AIAssistant.exe'
+    $stagedExe=Join-Path $stage 'AzerothAICompanion.exe'
     Write-FixtureFile $stagedExe
     $lease=[IO.File]::OpenRead($stagedExe)
     try {
@@ -58,8 +58,8 @@ try {
         Check (Test-Path -LiteralPath (Join-Path $outside 'keep.txt')) 'Junction target was modified.'
     } finally { [IO.Directory]::Delete($linked) }
     $portable=Join-Path $fixture 'portable'; $evidence=Join-Path $fixture 'evidence'
-    Write-FixtureFile (Join-Path $portable 'AIAssistant.exe')
-    Write-FixtureFile (Join-Path $portable 'AIAssistant-1-source.zip')
+    Write-FixtureFile (Join-Path $portable 'AzerothAICompanion.exe')
+    Write-FixtureFile (Join-Path $portable 'AzerothAICompanion-1-source.zip')
     Write-FixtureFile (Join-Path $portable 'Data/character.db')
     Save-PreviousPortablePackage $portable $workspace $evidence
     Write-FixtureFile (Join-Path $portable 'previous/Data/keep.db')
@@ -67,10 +67,19 @@ try {
     Check (Test-Path -LiteralPath (Join-Path $portable 'Data/character.db')) 'Current player data changed during retention.'
     Check (Test-Path -LiteralPath (Join-Path $portable 'previous/Data/keep.db')) 'Previous player data changed during retention.'
     Check (@(Get-ChildItem -LiteralPath $evidence -File).Count -eq 1) 'Identical source evidence was duplicated.'
-    Check (Test-Path -LiteralPath (Join-Path $portable 'previous/AIAssistant.exe')) 'Rollback executable missing.'
-    $previousExe=Join-Path $portable 'previous/AIAssistant.exe'
+    Check (Test-Path -LiteralPath (Join-Path $portable 'previous/AzerothAICompanion.exe')) 'Rollback executable missing.'
+    $previousExe=Join-Path $portable 'previous/AzerothAICompanion.exe'
     $lease=[IO.File]::Open($previousExe,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
     try { Reject { Save-PreviousPortablePackage $portable $workspace $evidence } 'Leased rollback executable was replaced.' } finally { $lease.Dispose() }
+    $legacyPortable=Join-Path $fixture 'legacy-portable'
+    Write-FixtureFile (Join-Path $legacyPortable 'AIAssistant.exe')
+    Write-FixtureFile (Join-Path $legacyPortable 'Data/AIAssistant.db')
+    Save-PreviousPortablePackage $legacyPortable $workspace $evidence
+    $legacyPrevious=Join-Path $legacyPortable 'previous/AIAssistant.exe'
+    Check (Test-Path -LiteralPath $legacyPrevious) 'Legacy rollback executable missing.'
+    $lease=[IO.File]::Open($legacyPrevious,'Open','Read','Read')
+    try { Reject { Save-PreviousPortablePackage $legacyPortable $workspace $evidence } 'Leased legacy executable was replaced.' } finally { $lease.Dispose() }
+    Check (Test-Path -LiteralPath (Join-Path $legacyPortable 'Data/AIAssistant.db')) 'Legacy player data changed.'
     # Exercise the actual publish failure/finally path with a fake compiler and isolated paths.
     $fakeRepo=Join-Path $fixture 'publish-source'; $fakeScripts=Join-Path $fakeRepo 'scripts'
     New-Item -ItemType Directory -Path $fakeScripts -Force | Out-Null
@@ -103,7 +112,7 @@ try {
 } finally {
     # The fixture has a fixed checked prefix, contains no remaining junctions, and is never the workspace.
     if (!$fixture.StartsWith([IO.Path]::GetFullPath([IO.Path]::GetTempPath()),[StringComparison]::OrdinalIgnoreCase) -or
-        [IO.Path]::GetFileName($fixture) -notmatch '^AIAssistStorageTests-[a-f0-9]{32}$') { throw 'Unexpected fixture cleanup path.' }
+        [IO.Path]::GetFileName($fixture) -notmatch '^AzerothAICompanionStorageTests-[a-f0-9]{32}$') { throw 'Unexpected fixture cleanup path.' }
     Assert-NoStorageLinks $fixture
     Remove-Item -LiteralPath $fixture -Recurse -Force
 }

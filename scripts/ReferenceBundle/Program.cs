@@ -2,16 +2,17 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using AIAssistant.Bridge;
-using AIAssistant.Core;
+using AzerothAICompanion.Bridge;
+using AzerothAICompanion.Core;
 
+GameFiles.UseFixtures(Path.GetFullPath("vendor"));
 string Required(string option)
 {var index=Array.IndexOf(args,option);return index>=0&&index+1<args.Length?args[index+1]:throw new ArgumentException("Supply "+option);}
 if (args.Contains("--retail-artwork"))
 {
     using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(10));
     using var http = PublicRevisionChecks.CreateClient();
-    http.DefaultRequestHeaders.UserAgent.ParseAdd("AIAssistant-PublicReferences/1.0");
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("AzerothAICompanion-PublicReferences/1.0");
     var directory = Path.GetFullPath(Required("--output"));
     RetailAtlas.Restore(directory);
     var result = await RetailMapImage.PrepareMissing(http, directory, timeout.Token);
@@ -41,7 +42,7 @@ try
     else using(var http=PublicResourceDownloads.CreateClient(working))
     using(var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(15)))
     {
-        http.Timeout=TimeSpan.FromSeconds(90);http.DefaultRequestHeaders.UserAgent.ParseAdd("AIAssistant-ReleaseReferences/1.0");
+        http.Timeout=TimeSpan.FromSeconds(90);http.DefaultRequestHeaders.UserAgent.ParseAdd("AzerothAICompanion-ReleaseReferences/1.0");
         var pages=MapCatalog.WorldMaps.Select(map=>new PublicPoiPage(map.Id,map.Points.Select(pin=>pin.SourceUrl)
             .FirstOrDefault(url=>url?.StartsWith("https://undying.app/zones/",StringComparison.Ordinal)==true)??""))
             .Where(page=>page.Url.Length>0).ToList();

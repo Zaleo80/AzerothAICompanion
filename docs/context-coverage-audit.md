@@ -53,8 +53,8 @@ for this audit. Existing saved recommendations were not rewritten as if newly as
 
 Pinned official helper assets passed `scripts/Prepare-BundledAssets.ps1`. The default Release build
 encountered the running executable's file lease and failed to replace it. Validation was moved to
-the separate `bin-context-audit/` output directory: `dotnet build AIAssistant.sln -c Release
--p:BaseOutputPath=bin-context-audit/` passed without warnings/errors; `dotnet test AIAssistant.sln
+the separate `bin-context-audit/` output directory: `dotnet build AzerothAICompanion.sln -c Release
+-p:BaseOutputPath=bin-context-audit/` passed without warnings/errors; `dotnet test AzerothAICompanion.sln
 -c Release -p:BaseOutputPath=bin-context-audit/` passed all 262 tests. Four new fake-provider cases
 check the constructive guidance contract and preservation of partial inventory or absent capacity.
 The initial test run exposed two incomplete fake response fixtures; these were corrected before

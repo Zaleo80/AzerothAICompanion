@@ -15,5 +15,6 @@ TestResults/
 vendor/codex/*.exe
 vendor/codex/*.zip
 **/Intelligence.exe
+**/AzerothAICompanion-Intelligence.exe
 **/Intelligence.pdb
 **/Data/

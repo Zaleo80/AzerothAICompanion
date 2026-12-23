@@ -15,10 +15,16 @@ that character context includes class. This narrowly supersedes ADRs 0013/0014's
 boundary for explicit Chat; it does not authorize location-triggered requests, extra capture or
 coordinate-bearing strategic assessments/navigation research.
 
-Windows retains two request lanes: one Chat request and one advice/navigation request. Advice and
-navigation remain serialized because navigation depends on the selected action sequence. Same-lane
-duplicate requests are rejected. Local imports, display updates and map navigation remain independent
-of AI. Existing 60s sliding/300s maximum batching, automatic consent and 120s cooldown are unchanged.
+The Product Owner subsequently authorized independent Chat tabs and concurrent advice and
+navigation research. Each tab owns one pending request per character. Selecting, creating or
+renaming a tab keeps running requests attached to their original IDs. Close and Clear wait for
+the affected tab. Advice and navigation each allow one request at a time. A request receives
+the kinds of other requests running for its character at capture time. This summary excludes
+other tabs' messages, names and attachments. In-flight inputs remain immutable.
+
+Navigation uses the captured steps and rejects superseded results. Automatic route research
+still needs its existing ticket and applicable evidence checks. New major events can qualify
+for advice while an older route is being researched. Preserve pacing, budgets and recovery.
 
 Chat reuses the selected provider and existing general context/evidence logic. Each Chat request
 starts an independent full-context provider conversation, including recent conversation, character
@@ -34,7 +40,7 @@ The observation engine captures immutable request context under its existing per
 performs provider work outside that gate and merges into the latest stored character under the gate.
 Chat and advice have separate persistent uncertainty markers and active-request tracking. Recovery
 requires the existing reviewed action and refuses to clear an active request. A completed request
-cannot clear the other lane's failure marker, even after restart. Shutdown cancels and drains both
+cannot clear the other lane's failure marker, even after restart. Shutdown cancels and drains all
 lanes before instance ownership can pass to another process.
 
 Chat records its own question/answer pair and receipt. It never writes shared advice, objective order,

@@ -16,7 +16,7 @@ managed DLL would keep those dependencies and expose readily inspectable IL.
 
 Maintain two GitHub repositories and two independently buildable programs.
 Stay on .NET 10 LTS. Starting with the first public release, distribute one
-portable, self-contained AIAssistant.exe containing the separately built engine.
+portable, self-contained AzerothAICompanion.exe containing the separately built engine.
 Extract and launch it locally as a child process alongside the existing helpers.
 
 | Responsibility | Owner |
@@ -76,6 +76,22 @@ Record evidence for the independent-program assessment and any contrary findings
 The decision accepts uncertainty without requiring a separate legal opinion.
 It cannot waive third-party rights. If the programs constitute a single covered
 work, the corresponding source obligation could extend to the engine.
+
+## Optional contributor binary
+
+The Product Owner authorized an explicit contributor download from the public
+companion repository's GitHub Releases. Contributions use forks, Git LFS clones
+and pull requests. The private engine repository remains separate. Only the
+Windows x64 binary is eligible for this optional release asset, subject to
+the distribution and privacy checks above.
+
+`scripts/Get-Intelligence.ps1` selects `v<Bridge version>` and the asset
+`AzerothAICompanion-Intelligence.exe`. The trusted checkout supplies the digest
+in `scripts/Intelligence.sha256`. Verify before promotion and on cache reuse.
+Keep the cache outside source control. No automatic download, execution,
+fallback to another version or runtime update is authorized. Public CI uses
+synthetic download fixtures and source-only builds. See [the contributor
+guide](../../CONTRIBUTING.md#optional-intelligence-binary).
 
 ## Consequences
 

@@ -1,0 +1,220 @@
+using System.Diagnostics;
+using AzerothAICompanion.Core;
+
+namespace AzerothAICompanion.Bridge;
+
+internal sealed class InstallationWizard : Form
+{
+    private enum Stage { Welcome, Account, Addon, Launch, Waiting }
+    private Stage stage;
+    private readonly SubscriptionSignIn signIn;
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly System.Windows.Forms.Timer poll = new() { Interval = 500 };
+    private readonly Label heading = new() { Name = "SetupHeading", AutoSize = true, Font = QuestTypography.Heading(19) };
+    private readonly Label body = new() { Name = "SetupInstructions", AutoSize = true, MaximumSize = new(580, 0), Margin = new(4, 15, 4, 12) };
+    private readonly Label status = new() { Name = "SetupStatus", AutoSize = true, MaximumSize = new(580, 0), Margin = new(4, 12, 4, 8), UseMnemonic = false };
+    private readonly Label command = new() { Name = "SetupReload", Text = "/reload", AutoSize = true, Font = new("Consolas", 21, FontStyle.Bold) };
+    private readonly QuestSetupButton next = new() { Name = "SetupNext", AutoSize = true, Padding = new(12, 5, 12, 5) };
+    private readonly QuestSetupButton alternate = new() { Name = "SetupAlternate", AutoSize = true, Padding = new(6, 5, 6, 5) };
+    private readonly QuestSetupButton back = new() { Name = "SetupBack", Text = "Back", AutoSize = true, Padding = new(6, 5, 6, 5) };
+    private readonly QuestSetupButton later = new() { Name = "SetupLater", Text = "Set up later", DialogResult = DialogResult.Cancel, AutoSize = true, Padding = new(6, 5, 6, 5) };
+    private readonly QuestSetupProgress trail = new() { Dock = DockStyle.Top, Height = 68, Margin = new(0, 0, 0, 12) };
+    private readonly Func<string?> imported;
+    private readonly Action<BridgeSettings> save;
+    private readonly Action launch;
+    private BridgeSettings settings;
+    private bool signedIn;
+    private string? installed;
+    internal string? CharacterId { get; private set; }
+
+    internal InstallationWizard(BridgeSettings initial, Action<BridgeSettings> save, Func<string?> imported,
+        Func<ICodexRpc>? authentication = null, Action<Uri>? browser = null, Action? launch = null)
+    {
+        settings = initial;
+        this.save = save;
+        this.imported = imported;
+        this.launch = launch ?? OpenBattleNet;
+        signIn = new(initial, authentication, browser);
+        Name = "InstallationWizard";
+        Text = "AzerothAICompanion — Getting started";
+        Font = new("Segoe UI", 11);
+        StartPosition = FormStartPosition.CenterParent;
+        ClientSize = new(720, 560);
+        MinimumSize = new(675, 500);
+        MaximizeBox = false;
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new(20, 14, 20, 16) };
+        layout.RowStyles.Add(new(SizeType.AutoSize));
+        layout.RowStyles.Add(new(SizeType.Percent, 100));
+        layout.RowStyles.Add(new(SizeType.AutoSize));
+        var paper = new QuestBriefingPage { Dock = DockStyle.Fill, Padding = new(28, 22, 28, 18), Margin = new(0, 0, 0, 14) };
+        var page = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
+        page.Controls.AddRange([heading, body, command, status]);
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true };
+        actions.Controls.AddRange([next, alternate, back, later]);
+        paper.Controls.Add(page);
+        layout.Controls.Add(trail); layout.Controls.Add(paper); layout.Controls.Add(actions);
+        Controls.Add(layout);
+        WowTheme.Apply(this);
+        page.BackColor = Color.Transparent;
+        foreach (var label in new[] { heading, body, command, status })
+        {
+            label.BackColor = Color.Transparent;
+            label.UseCompatibleTextRendering = true;
+        }
+        heading.ForeColor = command.ForeColor = Color.FromArgb(109, 32, 19);
+        body.ForeColor = Color.FromArgb(48, 31, 16);
+        body.Font = QuestTypography.Body(13);
+        status.Font = QuestTypography.Body(12, FontStyle.Bold);
+        CancelButton = later;
+        next.Click += async (_, _) => await AdvanceAsync();
+        alternate.Click += async (_, _) =>
+        {
+            if (stage == Stage.Launch) { ShowStage(Stage.Waiting); return; }
+            using var picker = new GamePathDialog(settings.GameDirectory);
+            if (await picker.ShowInsideAsync(this) != DialogResult.OK) return;
+            if (!BundledAssets.Supported(picker.SelectedPath)) { status.Text = "Choose the _forever_ or _retail_ folder inside World of Warcraft."; return; }
+            settings = settings.WithGame(picker.SelectedPath, BundledAssets.FindExports(picker.SelectedPath).FirstOrDefault() ?? "");
+            ShowStage(Stage.Welcome);
+        };
+        back.Click += (_, _) => ShowStage(stage - 1);
+        poll.Tick += (_, _) => CheckImport();
+        ShowStage(Stage.Welcome);
+    }
+
+    private void ShowStage(Stage value)
+    {
+        stage = value;
+        poll.Stop();
+        trail.SelectStage((int)stage);
+        alternate.Visible = stage is Stage.Welcome or Stage.Launch;
+        alternate.Text = stage == Stage.Welcome ? "Choose another folder" : "I'll open WoW myself";
+        back.Visible = stage != Stage.Welcome;
+        command.Visible = stage == Stage.Waiting;
+        next.Visible = stage != Stage.Waiting;
+        next.Enabled = true;
+        status.ForeColor = Color.FromArgb(76, 46, 22);
+        status.Text = "";
+        switch (stage)
+        {
+            case Stage.Welcome:
+                heading.Text = "Welcome, adventurer";
+                body.Text = "Let’s connect World of Warcraft and ChatGPT. Then we’ll help you set up your first character.";
+                next.Enabled = BundledAssets.Supported(settings.GameDirectory);
+                status.Text = next.Enabled ? $"WoW {BundledAssets.Product(settings.GameDirectory)} found\r\n" + settings.GameDirectory
+                    : "We couldn’t find WoW. Choose your _forever_ or _retail_ folder to continue.";
+                if (!next.Enabled) alternate.Text = "Choose WoW folder";
+                next.Text = "Continue";
+                break;
+            case Stage.Account:
+                heading.Text = "Connect ChatGPT";
+                body.Text = "Use your ChatGPT subscription for character goals and advice. If you’re signed out, your browser will open. Return here after signing in.";
+                next.Text = signedIn ? "Continue" : "Sign in with ChatGPT";
+                if (signedIn) status.Text = "Signed in with ChatGPT.";
+                break;
+            case Stage.Addon:
+                heading.Text = "Install the addon";
+                body.Text = "Install the bundled collector in this WoW folder? It shares your character’s observations with the Windows app. New characters start with a visible strip at 2 FPS.";
+                status.Text = settings.GameDirectory + "\r\nExisting addon files will be backed up. Saved characters stay intact.";
+                next.Text = installed == settings.GameDirectory ? "Continue" : "Install / update addon";
+                break;
+            case Stage.Launch:
+                heading.Text = "Start World of Warcraft";
+                body.Text = "The addon is installed. Open Battle.net, select the configured game and click Play. If WoW was already open, restart it to load the addon.";
+                status.Text = "Keep the companion open for updates while you play. If it’s closed, the addon still collects data. WoW saves it on /reload or logout.";
+                next.Text = "Start World of Warcraft";
+                break;
+            case Stage.Waiting:
+                heading.Text = "Waiting for your character…";
+                body.Text = "Enter the world. For better advice, open what you can:\r\n"
+                    + "1.   Each profession’s recipe list, with filters cleared.\r\n"
+                    + "2.   Your character’s bank at a banker.\r\n"
+                    + "3.   The Flight Map at a flight master.\r\n"
+                    + "Let each window load, then close it. You can skip any step.\r\n\r\n"
+                    + "In WoW, press Enter, type the command and press Enter again.";
+                status.Text = "First character only. For others, use Character → Add new character.";
+                poll.Start();
+                break;
+        }
+        AcceptButton = stage is Stage.Addon or Stage.Waiting ? null : next;
+        next.BackColor = next.Enabled ? WowTheme.Gold : WowTheme.Surface;
+        alternate.BackColor = next.Enabled ? WowTheme.Surface : WowTheme.Gold;
+    }
+
+    private async Task AdvanceAsync()
+    {
+        next.Enabled = back.Enabled = alternate.Enabled = false;
+        var token = lifetime.Token;
+        try
+        {
+            switch (stage)
+            {
+                case Stage.Welcome:
+                    save(settings);
+                    ShowStage(Stage.Account);
+                    break;
+                case Stage.Account:
+                    if (!signedIn) signedIn = await signIn.ConnectAsync(AccountAction.SignIn, text => status.Text = text, token);
+                    if (signedIn && !token.IsCancellationRequested) ShowStage(Stage.Addon);
+                    break;
+                case Stage.Addon:
+                    if (installed != settings.GameDirectory)
+                    {
+                        BundledAssets.InstallAddon(settings.GameDirectory, settings.StateDirectory);
+                        installed = settings.GameDirectory;
+                    }
+                    ShowStage(Stage.Launch);
+                    break;
+                case Stage.Launch:
+                    launch();
+                    ShowStage(Stage.Waiting);
+                    break;
+            }
+        }
+        catch (Exception error) when (!token.IsCancellationRequested)
+        {
+            status.ForeColor = Color.DarkRed;
+            status.Text = stage switch
+            {
+                Stage.Account => "Sign-in failed. Check your connection and try again.",
+                Stage.Launch => "Couldn’t open Battle.net. Start it yourself and choose “I'll open WoW myself”.",
+                _ => error.Message
+            };
+        }
+        catch (Exception) when (token.IsCancellationRequested) { }
+        finally { if (!IsDisposed) next.Enabled = back.Enabled = alternate.Enabled = true; }
+    }
+
+    private void CheckImport()
+    {
+        if (stage != Stage.Waiting || imported() is not { Length: > 0 } id) return;
+        poll.Stop();
+        CharacterId = id;
+        this.AcceptInside();
+    }
+
+    private static void OpenBattleNet()
+    {
+        foreach (var folder in new[] { Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.ProgramFiles })
+        {
+            var root = Environment.GetFolderPath(folder);
+            if (root.Length == 0) continue;
+            var path = Path.Combine(root, "Battle.net", "Battle.net Launcher.exe");
+            if (!File.Exists(path)) continue;
+            using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(path)! });
+            return;
+        }
+        throw new FileNotFoundException("Battle.net launcher not found.");
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && !lifetime.IsCancellationRequested)
+        {
+            poll.Dispose();
+            lifetime.Cancel();
+            signIn.Dispose();
+            lifetime.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+}

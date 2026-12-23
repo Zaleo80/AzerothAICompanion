@@ -1,0 +1,101 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace AzerothAICompanion.Core;
+
+// Soft targets apply to the variable text input. Static contracts are measured separately.
+// No truncation of player text, decisions, evidence or required response fields.
+internal readonly record struct RequestContextBudget(int TargetTokens)
+{
+    private const int EstimatedBytesPerToken = 3;
+
+    internal static RequestContextBudget For(string task) => new(task switch
+    {
+        "chat" or "bankChat" or "setup" => 4000,
+        "navigation" => 6000,
+        _ => 10000
+    });
+
+    internal string Project(string input, CharacterState state,
+        IReadOnlyDictionary<string, ObservedSection>? changed, Plan plan)
+    {
+        if (plan.Task is "navigation" or "setup") return input;
+        var root = JsonNode.Parse(input)!.AsObject();
+        // In a reused thread a null can explicitly clear a prior value.
+        if (changed is null)
+            foreach (var key in root.Where(pair => pair.Value is null).Select(pair => pair.Key).ToArray())
+                root.Remove(key);
+
+        if (root["strategicContext"] is JsonObject strategy)
+        {
+            if (strategy["resources"] is JsonObject resources && root["carriedBags"]?["items"] is JsonArray items)
+                ShareCounts(resources, items);
+            if (root["characterPreferences"]?["goalPreferences"] is JsonObject profile &&
+                strategy["preferences"] is JsonObject effective)
+            {
+                foreach (var name in new[] { "version", "scope", "hardConstraints", "companion", "adaptation", "focus" })
+                    if (effective.ContainsKey(name) && JsonNode.DeepEquals(profile[name], effective[name]))
+                        profile.Remove(name);
+                profile["sharedFieldsFrom"] = "strategicContext.preferences";
+            }
+        }
+
+        var result = root.ToJsonString(Protocol.Json);
+        if (Encoding.UTF8.GetByteCount(result) <= TargetTokens * EstimatedBytesPerToken) return result;
+        // Only move optional observation detail to the existing immutable lookup snapshot.
+        // Never expand a section or replace an earlier, more restrictive engine limit.
+        var smaller = CompactAdviceContext.Sections(state, changed, Math.Min(plan.SectionLimit, 256),
+            Math.Min(plan.ScalarLimit, 120));
+        if (root["sections"] is JsonObject sections)
+            foreach (var (key, value) in smaller)
+            {
+                if (value.Data?["detailAvailable"] is not JsonValue flag || !flag.TryGetValue<bool>(out var lookup)
+                    || !lookup || sections[key] is not JsonObject previous) continue;
+                var candidate = JsonSerializer.SerializeToNode(value, Protocol.Json)!;
+                if (Size(candidate) < Size(previous)) sections[key] = candidate;
+            }
+        return root.ToJsonString(Protocol.Json);
+    }
+
+    private static void ShareCounts(JsonObject resources, JsonArray items)
+    {
+        if (resources["carriedItems"] is not JsonObject carried || carried.Count == 0 ||
+            resources["availableItems"] is not JsonObject available) return;
+        // Legacy bags, missing counts and incomplete scans can disagree. Only alias exact matches.
+        var counts = new JsonObject();
+        foreach (var item in items)
+        {
+            if (item?["itemId"] is not JsonValue id || item["count"] is not JsonValue count) return;
+            counts[id.ToString()] = count.DeepClone();
+        }
+        if (!JsonNode.DeepEquals(carried, counts)) return;
+        if (JsonNode.DeepEquals(available, carried))
+        {
+            resources.Remove("availableItems");
+            resources["availableItemsFrom"] = "carriedBags.items (itemId, count)";
+        }
+        resources.Remove("carriedItems");
+        resources["carriedItemsFrom"] = "carriedBags.items (itemId, count)";
+    }
+
+    private static int Size(JsonNode? node) => JsonSerializer.SerializeToUtf8Bytes(node, Protocol.Json).Length;
+
+    internal object Measure(string input, Plan plan, JsonObject schema, int toolBytes)
+    {
+        var root = JsonNode.Parse(input)!.AsObject();
+        static int Estimate(int bytes) => (bytes + EstimatedBytesPerToken - 1) / EstimatedBytesPerToken;
+        var inputBytes = Encoding.UTF8.GetByteCount(input);
+        var instructionBytes = Encoding.UTF8.GetByteCount(plan.Instructions);
+        var schemaBytes = Size(schema);
+        return new
+        {
+            plan.Task, targetInputTokens = TargetTokens, inputBytes, overSoftTarget = inputBytes > TargetTokens * EstimatedBytesPerToken,
+            estimateBytesPerToken = EstimatedBytesPerToken, instructionBytes,
+            estimatedInputTokens = Estimate(inputBytes),
+            estimatedTextTokens = Estimate(inputBytes + instructionBytes + toolBytes + schemaBytes),
+            toolDefinitionBytes = toolBytes, schemaBytes,
+            fieldBytes = root.ToDictionary(field => field.Key, field => Size(field.Value))
+        };
+    }
+}

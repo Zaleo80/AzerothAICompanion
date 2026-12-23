@@ -15,7 +15,7 @@ if(!(Test-Path -LiteralPath (Join-Path $vendor 'LICENSE.txt'))) {
     Invoke-WebRequest -Uri "https://raw.githubusercontent.com/SafeteeWoW/LibDeflate/$pin/LICENSE.txt" -OutFile (Join-Path $vendor 'LICENSE.txt')
 }
 $lines=[Collections.Generic.List[string]]::new()
-$lines.Add('-- Modified private copy for AIAssistant. Upstream license and source are retained below.')
+$lines.Add('-- Modified private copy for AzerothAICompanion. Upstream license and source are retained below.')
 $lines.Add("-- Pinned upstream commit: $pin")
 $lines.Add('-- Local changes: private library instance and cooperative compression-loop checkpoints.')
 $lines.Add('local _, Assistant = ...')
@@ -40,6 +40,6 @@ foreach($line in ([IO.File]::ReadAllText($source) -split '\r?\n')) {
 }
 $lines.Add('end')
 $lines.Add('Assistant.Deflate = privateLibrary()')
-$target=Join-Path $root 'addon/AIAssistant/Lib/LibDeflate.lua'
+$target=Join-Path $root 'addon/AzerothAICompanion_Collector/Lib/LibDeflate.lua'
 [IO.File]::WriteAllText($target,($lines -join "`n"),[Text.UTF8Encoding]::new($false))
 Write-Output "Verified pinned LibDeflate; generated private addon compressor with $checkpoints cooperative checkpoints."

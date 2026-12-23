@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "applicationVersion": "0.9.2",
+  "applicationVersion": "0.9.4",
   "targetClientKey": "Forever/1.60.1/71542",
-  "preparedAt": 1797950660,
+  "preparedAt": 1798051034,
   "archiveSha256": "35206e7c0bb0e161483a48850953db08389ff797a5a5fedb46afd98bf1c5f5ea",
   "files": {
     "PublicMapReferences/current.json": "5d3b9a80d8a6a67745303cb15c25f4ea36b5259c1fa618819ff07a00121cff5a",

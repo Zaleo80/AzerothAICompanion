@@ -9,10 +9,10 @@ Push-Location $paths.Workspace
 try {
     & (Join-Path $PSScriptRoot 'Prepare-BundledAssets.ps1')
     & (Join-Path $PSScriptRoot 'Test-BuildStorage.ps1')
-    dotnet build AIAssistant.sln -c Release
+    dotnet build AzerothAICompanion.sln -c Release
     if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
     if (!$SkipTests) {
-        dotnet test AIAssistant.sln -c Release --no-build --logger "trx;LogFileName=$testLog"
+        dotnet test AzerothAICompanion.sln -c Release --no-build --logger "trx;LogFileName=$testLog"
         if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
     }
 } catch {

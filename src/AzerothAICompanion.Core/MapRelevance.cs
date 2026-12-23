@@ -1,0 +1,111 @@
+using System.Text.Json.Nodes;
+
+namespace AzerothAICompanion.Core;
+
+public static class MapRelevance
+{
+    public enum GatheringState { Hidden, SkillUpsPossible, NoSkillUps }
+    public static GatheringState Gathering(MapPoi pin, CharacterState? character)
+    {
+        var skill = pin.Category == "Mining" ? 186 : pin.Category == "Herbalism" ? 182 : 0;
+        if (skill == 0 || pin.GatheringRequiredSkill is null or <= 0 || pin.GatheringNoSkillUpAt is null
+            || pin.GatheringNoSkillUpAt <= pin.GatheringRequiredSkill) return GatheringState.Hidden;
+        var section = character?.Sections.GetValueOrDefault("professions");
+        if (section?.Status is not ("available" or "partial") || section.Data?["observedSkillLines"] is not JsonArray rows) return GatheringState.Hidden;
+        var row = rows.FirstOrDefault(r => Integer(r?["skillId"]) == skill && Integer(r?["rank"]) > 0);
+        var rank = Integer(row?["rank"]); var cap = Integer(row?["maximumRank"]);
+        if (rank is null || cap is null or <= 0 || rank < pin.GatheringRequiredSkill) return GatheringState.Hidden;
+        return rank >= cap || rank >= pin.GatheringNoSkillUpAt ? GatheringState.NoSkillUps : GatheringState.SkillUpsPossible;
+    }
+    public static bool HasProfession(CharacterState? character, int skillId)
+    {
+        var section = character?.Sections.GetValueOrDefault("professions");
+        if (section?.Status is not ("available" or "partial") || section.Data?["observedSkillLines"] is not JsonArray skills) return false;
+        return skills.Any(row => Integer(row?["skillId"]) == skillId && Integer(row?["rank"]) > 0);
+    }
+    public static bool Includes(MapPoi pin, CharacterState? character) => Includes(pin, character, false);
+    public static bool Includes(MapPoi pin, CharacterState? character, bool explicitSearch)
+    {
+        if (pin.CharacterId is not null && pin.CharacterId != character?.CharacterId) return false;
+        bool ServiceVisible() => explicitSearch || ServiceStopNeeded(pin, character) || character is not null
+            && ChatMapAnnotations.Read(character, DateTimeOffset.UtcNow.ToUnixTimeSeconds()).Any(entry => entry.Location.Id == pin.Id
+                && entry.Location.MapId == pin.MapId && entry.Location.Category == pin.Category && entry.Location.SourceUrl == pin.SourceUrl);
+        if (pin.Category is "Mailbox" or "Trainer" or "Boat" or "Zeppelin" or "Tram" or "Portal"
+            && !TransportMapReferences.IsFixedMapPoint(pin, character) && !ServiceVisible()) return false;
+        if ((pin.Geometry == "Path" || pin.Category == "Flight") && pin.Source.StartsWith("AI research", StringComparison.Ordinal)
+            && !ServiceVisible()) return false;
+        if (pin.Category == "Trainer" && pin.RequiredSkillId is not > 0
+            && (string.IsNullOrWhiteSpace(pin.ClassToken) || pin.ClassToken.Equals("Any", StringComparison.OrdinalIgnoreCase)
+                || pin.ClassToken.Equals("Neutral", StringComparison.OrdinalIgnoreCase))) return false;
+        var pickup = pin.QuestPhase == "Pickup" || pin.QuestStart && pin.QuestPhase != "TurnIn";
+        if (pin.QuestId is { } pickupId && pickup && character is not null)
+        {
+            if (character.Sections.GetValueOrDefault("quests") is { Status: "available" or "partial", Data: { } log }
+                && log["active"] is JsonArray accepted && accepted.Any(row => Integer(row?["id"]) == pickupId)) return false;
+            if (PickupAlreadyCompleted(character, pickupId)) return false;
+        }
+        if (pin.QuestId is { } questId && !pickup)
+        {
+            var quests = character?.Sections.GetValueOrDefault("quests");
+            if (quests?.Status is not ("available" or "partial") || quests.Data?["active"] is not JsonArray active
+                || !active.Any(row => Integer(row?["id"]) == questId)) return false;
+            var row=active.First(q=>Integer(q?["id"])==questId);
+            if (QuestActions.Failed(row)) return false;
+            var complete = QuestActions.Ready(row);
+            if(complete && pin.QuestPhase=="Objective" || !complete && pin.QuestPhase=="TurnIn") return false;
+        }
+        // Only a locally projected taxi observation can supply missing Retail eligibility.
+        if (pin.Category == "Flight" && !pin.Personal && string.IsNullOrWhiteSpace(pin.Faction)
+            && !(pin.LearnedRetailFlight && GameProduct.Retail(character) && pin.CharacterId == character?.CharacterId
+                && pin.FlightUndiscovered == false)) return false;
+        var required = pin.Category == "Mining" ? 186 : pin.Category == "Herbalism" ? 182 : pin.RequiredSkillId;
+        if (required is > 0 && !HasProfession(character, required.Value)) return false;
+        if (pin.Category is "Mining" or "Herbalism" && Gathering(pin, character) == GatheringState.Hidden) return false;
+        var section = character?.Sections.GetValueOrDefault("character");
+        var data = section?.Status is "available" or "partial" ? section.Data : null;
+        bool Matches(string? restriction, string field) => string.IsNullOrWhiteSpace(restriction)
+            || restriction.Equals("Any", StringComparison.OrdinalIgnoreCase) || restriction.Equals("Neutral", StringComparison.OrdinalIgnoreCase)
+            || restriction.Equals(Text(data?[field]), StringComparison.OrdinalIgnoreCase);
+        if (!Matches(pin.Faction, "faction") || !Matches(pin.ClassToken, "classToken")) return false;
+        var level = Integer(data?["level"]);
+        if (pin.MinimumLevel is > 0 && (level is null || level < pin.MinimumLevel)) return false;
+        if (pin.MaximumLevel is > 0 && (level is null || level > pin.MaximumLevel)) return false;
+        return true;
+    }
+    internal static bool PickupAlreadyCompleted(CharacterState character, int questId)
+    {
+        var completed = character.Sections.GetValueOrDefault("completedQuests");
+        var at = completed is { Status: "available" or "partial", Data: { } data }
+            && data["historicalCompletedIds"] is JsonArray ids && ids.Any(id => Integer(id) == questId)
+            ? completed.ObservedAt : 0;
+        at = Math.Max(at, character.History.Where(entry => entry.Event.Kind == "quest_turned_in"
+            && entry.Event.Key == questId.ToString()).Select(entry => entry.Event.ObservedAt).DefaultIfEmpty().Max());
+        if (at <= 0) return false;
+        // Historical flags can suppress an obsolete offer, but cannot complete a checklist.
+        // A newly observed offer can establish availability again (for example a repeatable quest).
+        return !(character.MapObservation?.ObservedAt >= at && PlayerMapSnapshot.From(character).Points.Any(pin =>
+            pin.Category == "Quest" && pin.QuestId == questId && pin.QuestPhase == "Pickup"));
+    }
+    internal static bool ServiceStopNeeded(MapPoi pin, CharacterState? character)
+    {
+        // Only a selected, current stop can expose a conditional service; cached locations alone cannot.
+        if (!pin.NextStep || character is null || !character.AdviceMapPins.Any(p => p.Id == pin.Id && p.Category == pin.Category && p.NextStep)
+            || string.IsNullOrWhiteSpace(BriefingPresentation.From(character.Advice, character).Advice.NextSteps)) return false;
+        if (character.AssessedSections.Count == 0) return true;
+        // Recheck need after inventory changes or a training purchase/rank/spell observation.
+        string[] relevant = pin.Category switch
+        {
+            "Mailbox" => ["inventory"],
+            "Trainer" => ["character", "professions", "spells", "recipes"],
+            _ => []
+        };
+        return relevant.All(name =>
+        {
+            var assessed = character.AssessedSections.GetValueOrDefault(name);
+            var current = character.Sections.GetValueOrDefault(name);
+            return assessed?.Status == current?.Status && JsonNode.DeepEquals(assessed?.Data, current?.Data);
+        });
+    }
+    private static int? Integer(JsonNode? node) => node is JsonValue value && value.TryGetValue<int>(out var number) ? number : null;
+    private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+}

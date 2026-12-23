@@ -1,4 +1,41 @@
-# AI Assistant development
+# AzerothAICompanion development
+
+## Start here for source contributions
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and check the existing diff before editing.
+Default to a branch in a contributor's fork and a pull request to upstream main.
+Use PowerShell 7 on Windows and run `./scripts/Test-Contributor.ps1` from the root.
+The public companion builds independently under ADR 0129. Leave IntelligencePath and
+IntelligenceSha256 unset for normal checks. Only on explicit request, use scripts/Get-Intelligence.ps1
+for the pinned public release binary. Never request private engine source or credentials for tests.
+Keep synthetic policy in tests and the protocol harness only. Do not publish or install as
+part of a contribution. Report checks run and any unverified behavior.
+
+## Shared logic and game-specific inputs
+
+Follow [ADR 0134](docs/adr/0134-shared-logic-edition-data.md) across the entire
+companion, collector and Intelligence.exe. Implement each workflow once in its
+owning component. Resolve game edition, version and build at the boundary.
+Isolate sources, artifacts, API adapters, caches and capability descriptions.
+Never substitute one game's data for the other. Preserve local user data.
+Test both editions, switches and missing or mismatched inputs.
+
+## Product and engineering rules
+
+Apply explicit supersessions first. In particular, ADR 0061 retires API keys, ADRs 0088–0089
+replace earlier onboarding and Windows opt-in rules, and ADR 0124 governs public updates.
+
+Never add a status line to the advice panel ("Your next adventure"). This applies
+in every state, including waiting for context, updating, errors, recovery and disabled
+AI requests. Do not reserve space for it or recreate it with different wording,
+styling, graphics, banners or inline messages. Keep Sources, Last update, sound
+and refresh controls. Preserve regression tests that verify the status row is absent.
+
+Before publishing code, packages, website changes, screenshots or reports, check for
+personal names, contact details, account identifiers, local paths and game characters.
+Use scripts/Test-PublicationPrivacy.ps1 on the outgoing files and visually review images.
+Keep private matching terms outside the workspace. Use the public Git handle and
+no-reply address for publication. See docs/publication-privacy.md.
 
 Stay on .NET 10 LTS for development, tests and releases. Skip .NET 11 STS.
 Reconsider the target framework with the Product Owner only after the next .NET LTS release.
@@ -70,99 +107,8 @@ unknown. Keep downloaded current/previous generations and prefer newer valid col
 This supersedes ADR 0077's lack of bundled fishing data only. ADR 0079's metadata-only startup
 checks and explicit later fetching remain unchanged. Never bundle private player data.
 
-The Product Owner subsequently authorized ADR 0079: cheaply check the revision of every
-supported public-data component once per executable launch. The original three components
-were not an exhaustive list. Read bounded revision metadata only; never collect reference
-content automatically. Open Updates & compatibility only for actionable availability or
-revision changes, and let the player explicitly fetch or ignore until the next launch.
-Unknown publisher revisions remain unknown. Preserve cached content, original evidence,
-consent and one-attempt/no-retry boundaries. This supersedes ADR 0071's automatic content
-fetch and ADRs 0075/0077's exclusion of newer public components from startup checks. Software,
-helpers, codecs and addons remain application-release components without self-update.
-
-The Product Owner subsequently authorized ADR 0078: existing authorized AI requests may use
-bounded read-only local game-data tools for imported reference assets and selected-character
-observations, including POIs, fishing samples and dungeon/raid bosses. Preserve original source
-builds, hashes, timestamps, expiry, eligibility and character isolation in one immutable view per
-request. Replace broad automatic reference payloads with a compact index and on-demand lookup.
-Only allowlisted data functions may answer client tool calls; no arbitrary files/SQL/HTTP,
-updates, capture, game interaction, new inference trigger or consent change. Map output remains
-the existing validated structured marker/journey pipeline. Private instance floor metadata can
-be queried without becoming outdoor coordinates, terrain or completion evidence.
-
-The Product Owner subsequently authorized ADR 0075: world map artwork, dungeon/raid maps
-and the public flight catalogue can be checked and fetched from Updates & compatibility
-without an EXE release. Use bounded public source reads, a bundled raster decoder, validated
-atomic local generations with previous/bundled fallbacks, and original source-build labels.
-Read published atlas JavaScript only as a literal JSON assignment, never execute it. Retain
-public source snapshots, attribution/licences, stable floor identities, faction/class limits,
-and the distinction between public flight facts, learned unlocks and current game fares.
-Opening the form or fetching these components never requests AI, changes opt-ins, updates
-software/addons, or broadens automatic startup polling. This supersedes ADR 0073's
-application-release-only restriction for these three data components only.
-
-The Product Owner subsequently authorized ADR 0074: login restores the last SavedVariables
-context and must not itself trigger AI advice or navigation research. Retain a non-priority
-loaded lifecycle marker so an active character cannot be mistaken for a final logout snapshot.
-Group roster changes and dungeon completion also do not trigger advice or navigation research;
-retain their observations without promoting location to dungeon-completion evidence. Dungeon
-quest changes use the ordinary quest triggers. UI reload, logout, other major gameplay events
-and explicit manual actions retain their existing triggers, deduplication, context readiness,
-consent and pacing boundaries.
-
-The Product Owner subsequently authorized ADR 0073: add an Updates & compatibility window
-under About with the observed game build, external component versions/source builds, source
-links, compatibility and update availability. Give each supported public-data component a
-separate check/fetch action using the bounded public updater and coherent atomic generation.
-Keep availability-check timestamps separate from reference and character evidence. Bundled
-software/artwork remain application-release components; this adds no executable/helper/addon
-self-update, AI request, game interaction, automatic retry or consent change.
-
-The Product Owner subsequently authorized ADR 0072: retain confirmed character flight-point
-unlocks across compatible WoW:Forever patch/build changes within the same major/minor version.
-Apply this in both the addon SavedVariables cache and Windows persistence, migrating existing
-proof without renewing its original observation timestamp or source client/build. Preserve
-character isolation; passive/unknown discovery flags do not become learned access. Fares remain
-exact-build observations and are discarded across build changes. Major/minor, unsupported-flavor
-or invalid client changes do not reuse unlocks. This creates no new AI trigger or consent change.
-
-The Product Owner subsequently authorized ADR 0071: check the public resources managed by
-the map updater automatically once per application launch, in the background after a
-supported character's client information is available. Compare public source revisions and
-content hashes, use bounded conditional downloads, and activate a validated generation only
-when its source data changed. Keep cached maps/routing usable during checks and on failure;
-show nonmodal status and retain the manual update action. Never turn polling, character
-switching or a failed check into automatic retry loops. This authorizes public reference
-downloads only, without AI requests, game/addon changes, executable/helper updates or changes
-to capture/import/advice opt-ins. Unchanged checks do not renew reference/observation evidence.
-
-The Product Owner subsequently authorized ADR 0070: extend the same explicit public-map
-update action to terrain and directed transport connections, independently of EXE releases.
-Read bounded, immutable public source as data using managed code; never execute downloaded
-Lua/scripts or require external runtimes. Validate a coherent terrain/transport/POI generation
-before atomic activation, retain the previous generation on failure, and keep one immutable
-dataset per local search. Preserve source build/provenance, GPL licences/corresponding source,
-faction/class/learned-access requirements and all existing consent/inference/event boundaries.
-This supersedes ADR 0069's display-only update scope. Route captions reuse identified transport
-POIs instead of drawing duplicate icons at their separate walking-approach coordinates.
-
-The Product Owner subsequently authorized ADRs 0068 and 0069: client build/patch changes
-must not disable public POIs, map transforms or native routing. Major/minor mismatches
-show an informational map notice without blocking use. Preserve original source versions,
-integrity, character eligibility and private research/observation boundaries. Add an explicit
-Map menu action to download bounded, validated public transport-marker coordinates and
-zone POIs into a reusable atomic local cache, retaining the previous data on failure and
-the bundled offline starting catalogue. No AI, addon change or game interaction is involved.
-POI downloads do not replace terrain, transport topology or character unlock evidence.
-
-The Product Owner subsequently authorized ADR 0067: use the exact last logout/reload SavedVariables
-as the fixed visual-context baseline. Send only changed sections/maps and events newer than that
-file; do not periodically transmit its full context or historical journal again. Repeat cumulative
-updates for missed frames. The saved file is a structural anchor, never renewed observation evidence;
-fresh packet/source limits, identity/session/hash/revision checks and original timestamps remain.
-Require a matching saved export before the new collector's context stream can start. Use pinned
-private LibDeflate zlib level 1 with the existing cooperative time budget, bounded .NET decompression,
-and preserve all capture/import/advice opt-ins. No inbound acknowledgements or forced reloads/writes.
+Before changing public data, map updates, flight evidence, local lookup tools, login triggers or visual deltas,
+read and apply [the additional rules for ADRs 0067 through 0079](docs/agent-reference-rules.md).
 
 The main product goal is recorded in [docs/project-brief.md](docs/project-brief.md), confirmed by
 the Product Owner on 2026-12-02. Treat it as the primary product intent for scope, priorities and
@@ -291,7 +237,7 @@ before more research. No forced game file writes, game input automation or hard 
 
 All code, comments, technical documentation and commit messages are English. The Product Owner determines scope and architecture. Reuse the existing collectors and provider logic.
 
-The supported game remains WoW:Forever, latest retail version only. Do not target Classic, legacy expansions or other game versions. Keep supported API observations, research and sourced reference data matched to the current retail version and observed build; do not treat older-version facts as current without verification.
+Support live WoW:Forever and live World of Warcraft Retail under ADRs 0128 and 0134. Do not target Classic, PTR or beta. Keep supported API observations, research and sourced reference data matched to the current retail version and observed build; do not treat older-version facts as current without verification.
 
 Wowhead remains one of the main public reference resources. Use its current retail content where relevant, verify version/build applicability, and preserve observed research and citation provenance. It is not the sole permitted source.
 
@@ -299,7 +245,7 @@ Application prompts must explicitly prohibit bypassing Blizzard's End User Licen
 
 Use one general, context-driven approach assisted by an internet-searchable LLM for gameplay interpretation, research and recommendations. Do not hardcode quest-, situation-, character- or profession-specific settings, strategies, recommendation branches or prompt overrides. Derive advice from supported observations, the player's goals and preferences, and current researched evidence with observed search completion and citation provenance. Fix general reasoning and evidence handling instead of adding special cases for individual quests, situations, characters or professions. Public sourced reference data is allowed, including quest-, situation-, character- and profession-specific facts; retain source provenance and applicable freshness requirements. Reusable game API collection, local map/display rules and user-selected per-character preferences also remain supported. Reference facts must not encode fixed gameplay advice or replace general context-driven reasoning. Preserve existing consent, batching and local-only update boundaries.
 
-The final product is one portable self-contained .NET 10 WinForms AIAssistant.exe with an internally hosted bridge, embedded SQLite and a bundled lightweight Lua collector. No installer, service, external .NET runtime, Node, Python or browser engine is required. The Product Owner explicitly accepted bundling the official Codex OAuth helper: it is extracted automatically and runs as a child process. Never claim literal one-process OAuth operation.
+The final product is one portable self-contained .NET 10 WinForms AzerothAICompanion.exe with an internally hosted bridge, embedded SQLite and a bundled lightweight Lua collector. No installer, service, external .NET runtime, Node, Python or browser engine is required. The Product Owner explicitly accepted bundling the official Codex OAuth helper: it is extracted automatically and runs as a child process. Never claim literal one-process OAuth operation.
 
 The primary connection is the user's ChatGPT subscription through the official Codex-managed OAuth flow. Let Codex own token storage and refresh; require its OS keyring and never read/copy token contents. The Product Owner additionally authorized optional API-key providers for other users. Those require explicit selection and billing acknowledgement; never switch automatically. Keys use Windows DPAPI.
 
@@ -309,7 +255,7 @@ Windows owns preferences, chats, persistence, prompts, actual web research, cita
 
 User consent to addon installation is required. An explicit user request or --install-addon command authorizes the addon update; the normal UI asks. The Product Owner explicitly removed the provider-sharing setting: questions, saved goals and selected character context may be sent to the selected provider for AI requests without a separate sharing toggle. Ignore the retired allowContextSharing setting in existing files. Automatic advice, visual capture and visual context import remain separate opt-ins; preserve those choices during migration. Local imports and coordinate/display-only updates do not themselves request AI.
 
-Build/test with dotnet build AIAssistant.sln -c Release and dotnet test AIAssistant.sln -c Release. Prepare pinned official helper assets with scripts/Prepare-BundledAssets.ps1 first. Tests use fake providers and temporary data; never make paid API requests or use real credentials in automated tests. An in-game smoke test and authenticated live research must be reported separately from tests.
+Build/test with dotnet build AzerothAICompanion.sln -c Release and dotnet test AzerothAICompanion.sln -c Release. Prepare pinned official helper assets with scripts/Prepare-BundledAssets.ps1 first. Tests use fake providers and temporary data; never make paid API requests or use real credentials in automated tests. An in-game smoke test and authenticated live research must be reported separately from tests.
 
 Never rename, replace or publish over a running single-file executable. Keep its executable lease for the entire process lifetime. Publish to staging, run the published dependency smoke check, verify the target app is closed, replace atomically and then start a fresh process. UI rendering alone does not validate sign-in callbacks; exercise the actual buttons with fake OAuth/browser handlers in regression tests.
 

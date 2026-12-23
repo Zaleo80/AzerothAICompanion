@@ -24,7 +24,7 @@ Checked Blizzard UI contracts on the Forever branch:
 - [Challenge category enumeration](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_LegacySystem/Blizzard_LegacyChallengeDetailPane.lua) and [achievement criteria fields](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_AchievementUI/Mainline/Blizzard_AchievementUI.lua).
 
 Validation: pinned official helper assets prepared; Release build passed without warnings or errors.
-All 237 tests passed with `dotnet test AIAssistant.sln -c Release -- xUnit.ParallelizeTestCollections=false`.
+All 237 tests passed with `dotnet test AzerothAICompanion.sln -c Release -- xUnit.ParallelizeTestCollections=false`.
 The initial parallel run crashed in an existing WinForms RichTextBox rendering check; serialization
 completed the whole suite. Point tests use fake Lua APIs, temporary state and a fake provider. No in-game point gain, real challenge
 availability or authenticated live research was exercised. Loading the updated addon requires a manual
@@ -40,7 +40,7 @@ not replaced by this check.
 
 The installed addon displayed both strips, but the former Windows decoders rejected the current display scale. The location header occupied alternating three/four-pixel blocks; the dense context grid also used a fractional scale outside the former half-pixel candidates. Both decoders now derive bounded grid candidates from the three header blocks and validate the complete packet checksum. Freshness, character matching, consent and saved-position fallback are unchanged.
 
-Automated validation: pinned official helper assets prepared; `dotnet build AIAssistant.sln -c Release` passed with zero warnings/errors; `dotnet test AIAssistant.sln -c Release` passed all 212 tests. Generated fixtures cover fractional location/context scales, location corruption and cropping, packet damage, replay, expiry and opt-in behavior. The staged single-file dependency smoke check passed without screen capture or provider requests.
+Automated validation: pinned official helper assets prepared; `dotnet build AzerothAICompanion.sln -c Release` passed with zero warnings/errors; `dotnet test AzerothAICompanion.sln -c Release` passed all 212 tests. Generated fixtures cover fractional location/context scales, location corruption and cropping, packet damage, replay, expiry and opt-in behavior. The staged single-file dependency smoke check passed without screen capture or provider requests.
 
 Separate manual game check: with the existing capture opt-in enabled, the original decoder rejected three visible-region samples. The corrected decoder accepted fresh location packets and consecutive context pages from the same running client. After safe staged deployment and a fresh process, the map showed a one-second-old visual position instead of the older saved position. The complete context import subsequently recovered without a reload: the old-context footer cleared and local persistence updated. Actual walking after deployment still awaits the player's confirmation. These checks used only the existing narrow visible-region capture, retained no images and sent no diagnostic AI request. No addon installation, game input or reload was performed. Authenticated live research was not tested as part of this fix; other display/HDR configurations and Blizzard policy approval remain unverified.
 

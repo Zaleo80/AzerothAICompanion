@@ -7,7 +7,7 @@ if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture
 }
 . (Join-Path $PSScriptRoot 'BuildStorage.ps1')
 $root = Split-Path $PSScriptRoot -Parent
-$project = Join-Path $root 'src/AIAssistant.Bridge/AIAssistant.Bridge.csproj'
+$project = Join-Path $root 'src/AzerothAICompanion.Bridge/AzerothAICompanion.Bridge.csproj'
 $version = ([xml](Get-Content -Raw -LiteralPath $project)).Project.PropertyGroup.Version |
     Where-Object { $_ } | Select-Object -First 1
 $digest = (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'Intelligence.sha256')).Trim()

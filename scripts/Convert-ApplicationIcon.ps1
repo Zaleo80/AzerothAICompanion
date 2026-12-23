@@ -2,7 +2,7 @@
 param()
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
-$assetDirectory = Join-Path (Split-Path $PSScriptRoot -Parent) 'src/AIAssistant.Bridge/Assets'
+$assetDirectory = Join-Path (Split-Path $PSScriptRoot -Parent) 'src/AzerothAICompanion.Bridge/Assets'
 $source = [Drawing.Image]::FromFile((Join-Path $assetDirectory 'AppIcon.png'))
 $sizes = @(16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
 $frames = [Collections.Generic.List[byte[]]]::new()

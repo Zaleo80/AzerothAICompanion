@@ -96,7 +96,7 @@ replaced the closed executable with the checksum-verified staged bundle. Retaine
 executable and distributed the corresponding-source archive, license and third-party notices.
 
 The bundled installer backed up the previous addon and installed 0.6.26 into the configured
-`_forever_/Interface/AddOns/AIAssistant` directory. Verified all ten bundled file contents against
+`_forever_/Interface/AddOns/AzerothAICompanion` directory. Verified all ten bundled file contents against
 the source. Restarted a fresh 0.7.21 process from the desktop shortcut's existing executable
 path and observed its responding Map & Chat window. State/authentication directory references
 and existing automatic-advice, capture and context-import choices were preserved through startup.

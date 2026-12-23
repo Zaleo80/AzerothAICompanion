@@ -10,7 +10,7 @@ and 0063 for the new collector. Existing consent, evidence, completion and infer
 
 ## Fixed file baseline
 
-At login retain the exact incoming `AIAssistantExport` JSON before in-world exports replace that
+At login retain the exact incoming `AzerothAICompanionExport` JSON before in-world exports replace that
 Lua variable. Decode and checksum it in the budgeted worker. Validate character, collector session,
 schema and increasing revision. The resulting exact-byte checksum and export ID stay fixed until
 the next player-controlled reload/login loads a new saved file.

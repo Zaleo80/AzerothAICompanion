@@ -3,7 +3,7 @@
 The local selection outlines in `MapSelectionArea.cs` approximate the drawn borders of the bundled
 947, 1414 and 1415 artwork. They have no effect on coordinate conversion, routing or observations.
 
-`ZoneLevelRange.cs` contains suggested questing levels reviewed on 17 December 2026 from the
+`zone-levels.json` contains suggested questing levels reviewed on 17 December 2026 from the
 [Mobalytics Forever zone map](https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges)
 (23 November 2026) and [Undying Forever zones](https://undying.app/zones) for Zephras Isle,
 Riverglades and Burning Steppes. The latter is provisional. Neither source identifies an exact
@@ -16,7 +16,7 @@ Client UiMap parents put cities beside regions. For city → region browsing, pr
 
 The catalog retains the original Undying artwork and POIs, except for reviewed artwork replacements in `artwork-overrides.json`. Hillsbrad Foothills uses the unmodified Efficient Games JPEG reviewed on 4 December 2026 against its build-71139 page; the former Undying image has a black patch southeast of Southshore. The replacement has the same 1002×668 frame, and POIs retain their original Undying provenance. Base preparation and offline source download honor these checksum-pinned replacements so regeneration cannot restore the defective image. Five missing maps (Azeroth, both continents, Deadwind Pass and Shen'dralas) also use publicly served client artwork from [Efficient Games](https://efficient.games/wowf/world-map), whose page identifies build 71139. Individual artwork URLs and checksums are in `catalog.json`. Original artwork belongs to Blizzard Entertainment.
 
-To regenerate after preparing the base catalog, download with `scripts/Download-MapHierarchySources.ps1 -SourceDirectory <temporary-directory>`, set `AIASSISTANT_MAP_HIERARCHY_SOURCES` to that directory, then run `python scripts/Prepare-MapHierarchy.py`. This is development tooling only; the portable application uses embedded JPEG/JSON and no network, Python or browser for map browsing. Reverify and update the pinned build before preparing another client's reference.
+To regenerate after preparing the base catalog, download with `scripts/Download-MapHierarchySources.ps1 -SourceDirectory <temporary-directory>`, set `AZEROTHAICOMPANION_MAP_HIERARCHY_SOURCES` to that directory, then run `python scripts/Prepare-MapHierarchy.py`. This is development tooling only; the portable application uses embedded JPEG/JSON and no network, Python or browser for map browsing. Reverify and update the pinned build before preparing another client's reference.
 
 ## Instance atlas
 

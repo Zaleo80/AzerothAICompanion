@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
-using AIAssistant.Core;
+using AzerothAICompanion.Core;
 
 if(args.Length is 2 or 3&&args[0]=="--navigation-state")
 {
@@ -64,7 +64,7 @@ try
         }
         watch.Stop();var bytes=Encoding.UTF8.GetByteCount(JsonSerializer.Serialize(state,Protocol.Json));
         results.Add(new{Events=count,Iterations=20,MeanSaveLoadMilliseconds=watch.Elapsed.TotalMilliseconds/20,P95Milliseconds=samples.Order().ElementAt(18),
-            AllocatedBytesPerSaveLoad=(GC.GetTotalAllocatedBytes(true)-allocated)/20,SerializedBytes=bytes,DatabaseBytes=new FileInfo(Path.Combine(directory,"AIAssistant.db")).Length});
+            AllocatedBytesPerSaveLoad=(GC.GetTotalAllocatedBytes(true)-allocated)/20,SerializedBytes=bytes,DatabaseBytes=new FileInfo(Path.Combine(directory,"AzerothAICompanion.db")).Length});
     }
     Console.WriteLine(JsonSerializer.Serialize(results,new JsonSerializerOptions(Protocol.Json){WriteIndented=true}));
 }

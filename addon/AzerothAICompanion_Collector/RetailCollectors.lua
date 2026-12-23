@@ -1,0 +1,284 @@
+local _, A = ...
+-- Reuse the collector's exact Mainline gate. Older or unsupported clients keep
+-- their existing collectors and never register Mainline-only events.
+local supported, client = pcall(A.collectors.client)
+if not supported or client.flavor ~= "Retail" then return end
+A.collectors.legacy = nil
+
+-- Only copy explicitly selected public fields. A failed or restricted read
+-- cannot supply a default zero, a negative answer or an opaque game object.
+local function read(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, value = pcall(fn, ...)
+    if not ok or (issecretvalue and issecretvalue(value)) then return nil end
+    return value
+end
+local function scalar(value)
+    if issecretvalue and issecretvalue(value) then return nil end
+    if type(value) == "boolean" or type(value) == "string" and #value <= 512
+        or type(value) == "number" and value == value and math.abs(value) < 1e15 then return value end
+    return nil
+end
+local function get(row, key) return row[key] end
+local function field(row, key) return scalar(read(get, row, key)) end
+A.RetailField = field
+local function selectFields(row, keys)
+    if type(row) ~= "table" then return nil end
+    local data = A.Object()
+    for _, key in ipairs(keys) do data[key] = field(row, key) end
+    if next(data) then return data end
+    return nil
+end
+local function id(value)
+    return type(value) == "number" and value > 0 and value <= 2147483647 and value % 1 == 0
+end
+local function rows(list, limit, project)
+    if type(list) ~= "table" then return nil end
+    local result = {}
+    for i = 1, math.min(#list, limit) do
+        local item = read(get, list, i)
+        if item ~= nil then
+            local row = read(project, item)
+            if row then result[#result+1] = row end
+        end
+    end
+    return result
+end
+local function partial(data, diagnostic)
+    if not next(data) then return nil, "unavailable", diagnostic end
+    return data, "partial", diagnostic
+end
+
+function A.RetailSpecialization()
+    local api = C_SpecializationInfo or {}
+    local index = read(api.GetSpecialization)
+    if not id(index) then return nil end
+    return read(function()
+        local spec, name, _, _, role, stat = api.GetSpecializationInfo(index)
+        spec = scalar(spec)
+        if id(spec) then return { id=spec, name=scalar(name), role=scalar(role), primaryStat=scalar(stat) } end
+    end)
+end
+
+function A.RetailItemLevel(link)
+    local level = scalar(read(C_Item and C_Item.GetDetailedItemLevelInfo, link))
+    if id(level) then return level end
+end
+
+function A.RetailQuest(info)
+    local data = selectFields(info, {"campaignID","frequency","isTask","isStory","isBounty","isScaling","questClassification"}) or A.Object()
+    local api = C_QuestLog or {}
+    local quest = field(info, "questID")
+    if not id(quest) then return nil end
+    data.worldQuest = scalar(read(api.IsWorldQuest, quest))
+    data.accountQuest = scalar(read(api.IsAccountQuest, quest))
+    data.accountCompletionFlag = scalar(read(api.IsQuestFlaggedCompletedOnAccount, quest))
+    if not id(data.campaignID) then data.campaignID = scalar(read(C_CampaignInfo and C_CampaignInfo.GetCampaignID, quest)) end
+    if data.worldQuest == true then
+        data.zoneId = scalar(read(C_TaskQuest and C_TaskQuest.GetQuestZoneID, quest))
+    end
+    if next(data) then return data end
+end
+
+A.collectors.campaigns = function()
+    local api = C_CampaignInfo or {}
+    local campaigns = rows(read(api.GetAvailableCampaigns), 48, function(key)
+        if not id(key) then return end
+        local info = read(api.GetCampaignInfo, key)
+        local chapter = scalar(read(api.GetCurrentChapterID, key))
+        local detail = id(chapter) and read(api.GetCampaignChapterInfo, chapter) or nil
+        return { campaignID=key, name=field(info,"name"), state=scalar(read(api.GetState,key)),
+            chapterID=chapter, chapterName=field(detail,"name") }
+    end)
+    return partial({campaigns=campaigns}, "Loaded campaigns only. A chapter or account flag does not establish personal quest completion.")
+end
+
+-- Map task coordinates belong to the separate map channel. These are only
+-- public offers in the current zone, never entries in the active quest log.
+A.collectors.worldQuests = function()
+    local api = C_TaskQuest or {}
+    local zone = scalar(read(C_Map and C_Map.GetBestMapForUnit, "player"))
+    if not id(zone) then return nil, "unavailable", "Current zone unavailable." end
+    local offers = rows(read(api.GetQuestsOnMap, zone), 64, function(info)
+        local quest = field(info,"questID")
+        if not id(quest) or field(info,"mapID") ~= zone
+            or read(C_QuestLog and C_QuestLog.IsWorldQuest,quest) ~= true then return end
+        local seconds = scalar(read(api.GetQuestTimeLeftSeconds,quest))
+        return {questID=quest, name=scalar(read(api.GetQuestInfoByQuestID,quest)),
+            inProgress=field(info,"inProgress"), expiresAt=id(seconds) and time()+seconds or nil}
+    end)
+    if not offers then return nil, "unavailable", "World quest data unavailable." end
+    return {zoneId=zone,offers=offers},"partial","Loaded zone offers only. Verify phase, eligibility and expiry. No acceptance or completion implied."
+end
+
+A.collectors.renown = function()
+    local api = C_MajorFactions or {}
+    local factions = rows(read(api.GetMajorFactionIDs), 64, function(key)
+        if not id(key) then return end
+        local row = selectFields(read(api.GetMajorFactionData, key), {"factionID","name","expansionID","isUnlocked",
+            "renownLevel","maxLevel","renownReputationEarned","renownLevelThreshold"})
+        if row and row.factionID == key then
+            row.isAccountWide = field(read(C_Reputation and C_Reputation.GetFactionDataByID,key), "isAccountWide")
+            return row
+        end
+    end)
+    return partial({factions=factions}, "Major faction observations. Unknown scope or omitted factions do not establish personal progress.")
+end
+
+A.collectors.currencies = function()
+    local api = C_CurrencyInfo or {}
+    local count = scalar(read(api.GetCurrencyListSize))
+    local balances
+    if type(count) == "number" and count >= 0 and count % 1 == 0 then
+        balances = {}
+        for i = 1, math.min(count, 160) do
+            local info = read(api.GetCurrencyListInfo, i)
+            local key = field(info, "currencyID")
+            if id(key) and field(info,"isHeader") == false and field(info,"discovered") == true then
+                balances[#balances+1] = selectFields(info, {"currencyID","name","quantity","maxQuantity",
+                    "quantityEarnedThisWeek","maxWeeklyQuantity","isAccountWide","isAccountTransferable","useTotalEarnedForMaxQty","totalEarned"})
+            end
+        end
+    end
+    return partial({balances=balances}, "Visible currencies only. Collapsed rows are unknown. Transferable balances are not pooled.")
+end
+
+function A.RetailActivities()
+    local season, perks = C_SeasonInfo or {}, C_PerksActivities or {}
+    local data = { displaySeasonID=scalar(read(season.GetCurrentDisplaySeasonID)),
+        expansionID=scalar(read(season.GetCurrentDisplaySeasonExpansion)) }
+    local info = read(perks.GetPerksActivitiesInfo)
+    local log = selectFields(info, {"activePerksMonth","displayMonthName"})
+    if log then
+        local seconds = field(info,"secondsRemaining")
+        if id(seconds) then log.expiresAt=time()+seconds end
+        log.objectives = rows(read(get,info,"activities"), 128, function(activity)
+            if field(activity,"tracked") ~= true and field(activity,"inProgress") ~= true then return end
+            local key = field(activity,"ID")
+            if not id(key) then return end
+            return selectFields(activity, {"ID","activityName","tracked","inProgress","completed","thresholdContributionAmount"})
+        end)
+        log.thresholds = rows(read(get,info,"thresholds"), 12, function(threshold)
+            return selectFields(threshold, {"thresholdOrderIndex","requiredContributionAmount","pendingReward","currencyAwardAmount"})
+        end)
+        log.scope = "Loaded tracked or in-progress Traveler's Log entries. No personal completion or reward claim implied."
+        data.travelersLog = log
+    end
+    if next(data) then return data end
+    return nil
+end
+
+A.collectors.weeklyRewards = function()
+    local api = C_WeeklyRewards or {}
+    local slots = rows(read(api.GetActivities), 32, function(info)
+        local row = selectFields(info, {"type","index","threshold","progress","id","activityTierID","level"})
+        if row and row.type ~= nil and row.index ~= nil then return row end
+    end)
+    return partial({slots=slots, hasAvailableRewards=scalar(read(api.HasAvailableRewards)),
+        currentRewardPeriod=scalar(read(api.AreRewardsForCurrentRewardPeriod))},
+        "Loaded Great Vault progress only. Thresholds do not establish a claimed reward.")
+end
+
+A.collectors.mythicPlus = function()
+    local api = C_MythicPlus or {}
+    local history = rows(read(api.GetRunHistory, false, false, true), 32, function(info)
+        if field(info,"thisWeek") == true and field(info,"completed") == true then
+            return selectFields(info, {"mapChallengeModeID","level","season","runScore","durationSec","completed","thisWeek"})
+        end
+    end)
+    local result = { season=scalar(read(api.GetCurrentSeason)), completedThisWeek=history,
+        dungeonScore=scalar(read(C_ChallengeMode and C_ChallengeMode.GetOverallDungeonScore)) }
+    local map = scalar(read(api.GetOwnedKeystoneChallengeMapID))
+    local level = scalar(read(api.GetOwnedKeystoneLevel))
+    if id(map) and id(level) then result.keystone={challengeMapID=map, level=level} end
+    return partial(result, "Loaded Mythic+ observations only. Missing runs or keystone details are unknown.")
+end
+
+A.collectors.delves = function()
+    local api = C_DelvesUI or {}
+    local tier = selectFields(read(api.GetActiveDelveTier), {"tier","suggestedILvl","difficultyID"})
+    if not tier or not id(tier.tier) then tier = nil end
+    return partial({season=scalar(read(api.GetCurrentDelvesSeasonNumber)), activeTier=tier,
+        minimumLevel=scalar(read(api.GetDelvesMinRequiredLevel)), factionID=scalar(read(api.GetDelvesFactionForSeason))},
+        "Loaded Delve data. An active tier does not prove a clear or access to other tiers.")
+end
+
+function A.RetailRecipe(row, recipe)
+    local profession = read(C_TradeSkillUI.GetProfessionInfoByRecipeID, row.recipeId)
+    row.professionID = field(profession,"professionID")
+    row.skillLineAbilityID = field(recipe,"skillLineAbilityID")
+    row.canSkillUp = field(recipe,"canSkillUp")
+    row.firstCraft = field(recipe,"firstCraft")
+    row.maxQuality = field(recipe,"maxQuality")
+end
+
+A.collectors.professionSpecializations = function()
+    local api, specs = C_TradeSkillUI or {}, C_ProfSpecs or {}
+    for _, name in ipairs({"IsTradeSkillLinked","IsTradeSkillGuild","IsTradeSkillGuildMember","IsNPCCrafting"}) do
+        if api[name] and read(api[name]) ~= false then return nil, "unavailable", "Personal profession data not confirmed." end
+    end
+    local function describe(info, key)
+        local skill = selectFields(info, {"professionID","professionName",
+            "parentProfessionID","parentProfessionName","expansionName","skillLevel","maxSkillLevel","skillModifier"})
+        if not skill or skill.professionID ~= key or not id(skill.skillLevel) then return end
+        local config = scalar(read(specs.GetConfigIDForSkillLine,key))
+        if id(config) then
+            skill.knowledge = selectFields(read(specs.GetCurrencyInfoForSkillLine,key), {"numAvailable","currencyName"})
+            skill.tabs = rows(read(specs.GetSpecTabIDsForSkillLine,key), 12, function(tab)
+                if id(tab) then return {treeID=tab, name=field(read(specs.GetTabInfo,tab),"name"),
+                    state=scalar(read(specs.GetStateForTab,tab,config))} end
+            end)
+        end
+        return skill
+    end
+    local professions = rows(read(api.GetAllProfessionTradeSkillLines), 64, function(key)
+        if id(key) then return describe(read(api.GetProfessionInfoBySkillLineID,key), key) end
+    end)
+    local expansions
+    if A.tradeSkillOpen then
+        local parent = field(read(api.GetBaseProfessionInfo), "professionID")
+        if id(parent) then
+            expansions = rows(read(api.GetChildProfessionInfos), 32, function(info)
+                local key = field(info,"professionID")
+                if id(key) and field(info,"parentProfessionID") == parent then return describe(info, key) end
+            end)
+        end
+    end
+    return partial({professions=professions, visibleExpansions=expansions}, "Positive skill ranks only. Visible expansion ranks may overlap the skill list. Never add ranks or knowledge across rows.")
+end
+
+A.collectors.itemUpgrade = function()
+    local kind = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.ItemUpgrade
+    local manager = C_PlayerInteractionManager or {}
+    if not kind or read(manager.IsInteractingWithNpcOfType, kind) ~= true then
+        return nil, "unavailable", "No visible item upgrade interaction."
+    end
+    local api = C_ItemUpgrade or {}
+    local info = read(api.GetItemUpgradeItemInfo)
+    local item = selectFields(info, {"name","itemUpgradeable","currUpgrade","maxUpgrade","minItemLevel","maxItemLevel","customUpgradeString"})
+    if item then
+        item.link = scalar(read(api.GetItemHyperlink))
+        item.levels = rows(read(get,info,"upgradeLevelInfos"), 20, function(level)
+            local row = selectFields(level, {"upgradeLevel","itemLevelIncrement","moneyCost"})
+            if not row then return end
+            row.currencyCosts = rows(read(get,level,"currencyCostsToUpgrade"), 8, function(cost)
+                return selectFields(cost, {"currencyID","cost"})
+            end)
+            return row
+        end)
+    end
+    return partial({item=item}, "Selected item in the open upgrade window. Costs are partial and do not establish affordability.")
+end
+
+-- These notifications invalidate only their observations. They never enter the gameplay journal.
+A.retailEvents = {
+    PERKS_ACTIVITIES_UPDATED={"activities"}, PERKS_ACTIVITIES_TRACKED_UPDATED={"activities"},
+    PERKS_ACTIVITIES_TRACKED_LIST_CHANGED={"activities"}, PERKS_ACTIVITY_COMPLETED={"activities"},
+    CURRENCY_DISPLAY_UPDATE={"currencies"}, MAJOR_FACTION_RENOWN_LEVEL_CHANGED={"renown"},
+    MAJOR_FACTION_UNLOCKED={"renown"}, WEEKLY_REWARDS_UPDATE={"weeklyRewards"},
+    MYTHIC_PLUS_NEW_WEEKLY_RECORD={"mythicPlus"}, ACTIVE_DELVE_DATA_UPDATE={"delves"},
+    SKILL_LINE_SPECS_RANKS_CHANGED={"professionSpecializations"}, SKILL_LINE_SPECS_UNLOCKED={"professionSpecializations"},
+    ITEM_UPGRADE_MASTER_SET_ITEM={"itemUpgrade"}, ITEM_UPGRADE_MASTER_UPDATE={"itemUpgrade"},
+    PLAYER_INTERACTION_MANAGER_FRAME_HIDE={"itemUpgrade"}, TASK_PROGRESS_UPDATE={"worldQuests"},
+    CHALLENGE_MODE_COMPLETED={"mythicPlus","weeklyRewards"}
+}

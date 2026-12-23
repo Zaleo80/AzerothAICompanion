@@ -1,0 +1,115 @@
+using System.Text.Json;
+
+namespace AzerothAICompanion.Core;
+
+/// <summary>Current researched quest destinations supersede older alternatives, not other quest phases.</summary>
+public static class ResearchMapPins
+{
+    private const long Lifetime = 7 * 86400;
+    private static string Identity(MapPoi pin) => JsonSerializer.Serialize(pin, Protocol.Json);
+    private static (int? Quest,int Map,string Phase) Scope(MapPoi pin)=>(pin.QuestId,pin.MapId,pin.QuestPhase);
+    public static List<ResearchKnowledge> Latest(IEnumerable<ResearchKnowledge> entries) => entries
+        .GroupBy(e=>e.Location.QuestId is >0 ? $"quest:{e.Location.QuestId}:{e.Location.MapId}:{e.Location.QuestPhase}" : "pin:"+e.Location.Id)
+        .SelectMany(group=>
+        {
+            var latest=group.Max(e=>e.ResearchedAt);
+            return group.Where(e=>e.ResearchedAt==latest);
+        }).DistinctBy(e=>e.Location.Id).ToList();
+    public static List<MapPoi> Resolve(CharacterState state, long? now = null) =>
+        ChatMapAnnotations.Read(state, now ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds()).Select(entry => entry.Location)
+            .Concat(ForPlan(state, now)).DistinctBy(pin => pin.Id).ToList();
+
+    // Keep research/scheduling identity independent of local map observations.
+    public static List<MapPoi> ForLocalPlan(CharacterState state, long? now = null) =>
+        ForPlan(state, now).Select(pin => QuestMapLocations.Resolve(state, pin)).ToList();
+
+    public static List<MapPoi> ForPlan(CharacterState state, long? now = null) =>
+        RequestedSteps.WithDestinations(state, Selected(Evidence(state,now),ActiveItinerary(state)), now ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+
+    private static ProgressionItinerary? ActiveItinerary(CharacterState state) =>
+        state.Advice.Itinerary is {Structured:true} plan && plan.Text==state.Advice.NextSteps.Trim() ? plan : null;
+
+    internal static List<MapPoi> Candidates(CharacterState state,Recommendation answer,long now)
+    {
+        var incoming = FromAnswer(state,answer,now).Select(entry=>entry.Location).Where(pin => pin.MapId < 1_000_000_000).ToList();
+        var replaced = incoming.Where(p=>p.QuestId is >0).Select(Scope).ToHashSet();
+        // Match the phase supersession used by Latest after persistence. A repeated
+        // itinerary key for the same phase must not compete with its previous version.
+        return [..Evidence(state,now).Where(p=>!replaced.Contains(Scope(p))),..incoming];
+    }
+
+    // Selection belongs to this itinerary. Never write a derived flag back into research.
+    internal static List<MapPoi> Selected(List<MapPoi> evidence, ProgressionItinerary? itinerary)
+    {
+        if (itinerary is not { Structured:true }) return evidence;
+        var selected = new HashSet<string>();
+        foreach (var action in itinerary.Actions.Where(a=>a.RequiresDestination && a.DestinationKeys.Count>0))
+        {
+            var matches = action.DestinationKeys.Select(key=>evidence.Where(p=>p.Id==key || p.ItineraryKey==key).ToList()).ToList();
+            if (matches.Any(group=>group.Count!=1)) continue;
+            var pins = matches.Select(group=>group.Single()).ToList();
+            if (pins.Any(p=>p.Geometry is not ("Point" or "Area") || !p.Valid
+                || (!p.NextStep || p.QuestId is >0 && action.Requirements.Count>0)
+                    && !MatchesPhase(action,p))) continue;
+            foreach (var p in pins) selected.Add(p.Id);
+        }
+        return evidence.Select(p=>!p.NextStep && selected.Contains(p.Id) ? p with {NextStep=true} : p).ToList();
+    }
+
+    internal static bool MatchesPhase(ItineraryAction action, MapPoi pin) => pin.QuestId is >0
+        && action.Requirements.Any(r=>r.QuestId==pin.QuestId && r.Phase==pin.QuestPhase);
+
+    public static IEnumerable<MapPoi> Searchable(CharacterState state, long now) =>
+        Resolve(state, now).Concat(Evidence(state, now)).DistinctBy(pin => pin.Id);
+
+    internal static List<MapPoi> Evidence(CharacterState state, long? now) =>
+        Verified(state, now).Where(pin => pin.MapId < 1_000_000_000).ToList();
+
+    public static IEnumerable<MapPoi> FloorObjectives(CharacterState state, int floor, long now) =>
+        Verified(state, now).Where(pin => floor >= 1_000_000_000 && pin.MapId == floor
+            && pin.Category == "Quest" && pin.QuestId > 0 && !pin.QuestStart && !pin.NextStep && !pin.RouteDestination
+            && pin.QuestPhase is "Objective" or "TurnIn" && pin.Geometry is "Point" or "Area"
+            && MapRelevance.Includes(pin, state));
+
+    private static List<MapPoi> Verified(CharacterState state, long? now)
+    {
+        var at = now ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var key = SqliteKnowledgeStore.ClientKey(state);
+        if (key is null) return [];
+        var research = Latest(CharacterResearch.Read(state).Where(entry => entry.ClientKey == key
+            && entry.ResearchedAt > 0 && entry.ResearchedAt <= at && entry.ExpiresAt > at
+            && entry.ExpiresAt <= entry.ResearchedAt + Lifetime && entry.Location.Valid
+            && !entry.Location.Personal && entry.Location.CharacterId is null && !string.IsNullOrWhiteSpace(entry.Evidence)
+            && Uri.TryCreate(entry.Location.SourceUrl, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
+            && !GameProduct.ConflictingSource(uri, GameProduct.Retail(state)))).ToList();
+        var supported = research.Select(entry => Identity(entry.Location)).ToHashSet(StringComparer.Ordinal);
+        return Combine(state, state.AdviceMapPins.Where(pin => supported.Contains(Identity(pin))), research, at);
+    }
+
+    // Historical identity can deduplicate an itinerary after evidence expires. It never grants
+    // permission to display a marker, solve a route or request research.
+    internal static List<MapPoi> PlanIdentity(CharacterState state) =>
+        RequestedSteps.WithDestinations(state, Selected(Combine(state, state.AdviceMapPins, Latest(CharacterResearch.Read(state)), DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+            .Where(pin => pin.MapId < 1_000_000_000).ToList(), ActiveItinerary(state)), null);
+
+    private static List<MapPoi> Combine(CharacterState state, IEnumerable<MapPoi> pins, List<ResearchKnowledge> research, long now)
+    {
+        var current=pins.Where(p=>p.Valid && (p.CharacterId is null || p.CharacterId==state.CharacterId)).DistinctBy(p=>p.Id).ToList();
+        var chatOnly = ChatMapAnnotations.Read(state, now)
+            .Select(entry => entry.Location.Id).Except(current.Select(pin => pin.Id)).ToHashSet(StringComparer.Ordinal);
+        var scopes=current.Where(p=>p.QuestId is >0).Select(Scope).ToHashSet();
+        return current.Concat(research.Select(e=>e.Location)
+            .Where(p=>!chatOnly.Contains(p.Id) && (p.QuestId is not >0 || !scopes.Contains(Scope(p))))).DistinctBy(p=>p.Id).ToList();
+    }
+
+    internal static List<ResearchKnowledge> FromAnswer(CharacterState state, Recommendation answer, long now)
+    {
+        var key = SqliteKnowledgeStore.ClientKey(state);
+        if (key is null || !answer.WebResearchPerformed) return [];
+        return (answer.MapPins ?? []).Take(128).Where(pin => pin.Valid && !pin.Personal && pin.CharacterId is null
+            && answer.Sources.Any(source => source.Url == pin.SourceUrl)
+            && Uri.TryCreate(pin.SourceUrl, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
+            && !GameProduct.ConflictingSource(uri, GameProduct.Retail(state)))
+            .Select(pin => new ResearchKnowledge(key, now, now + Lifetime, pin, OwnerCharacterId: state.CharacterId)).ToList();
+    }
+}

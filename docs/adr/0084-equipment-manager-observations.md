@@ -28,7 +28,7 @@ name is player data, not a local role classifier, inferred preference or gamepla
 
 ## Snapshot, stripe, EXE and provider
 
-Save the section in the ordinary full `AIAssistantExport` JSON. A player-controlled reload/logout
+Save the section in the ordinary full `AzerothAICompanionExport` JSON. A player-controlled reload/logout
 writes it through normal SavedVariables persistence. After that exact fixed file baseline,
 cumulative schema-8 deltas carry changed set fields/slot assignments or a replacement collection
 when needed. Timestamp-only recollection does not retransmit unchanged facts. Repeated pages

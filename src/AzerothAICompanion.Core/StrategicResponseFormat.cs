@@ -1,0 +1,126 @@
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace AzerothAICompanion.Core;
+
+public static class StrategicResponseFormat
+{
+
+    public static JsonNode Schema() => TypeSchema(typeof(StrategicResponse));
+
+    private static JsonNode TypeSchema(Type type)
+    {
+        if (Nullable.GetUnderlyingType(type) is { } nullable)
+            return new JsonObject { ["anyOf"] = new JsonArray(TypeSchema(nullable), new JsonObject { ["type"] = "null" }) };
+        if (type == typeof(string)) return new JsonObject { ["type"] = "string", ["maxLength"] = 4000 };
+        if (type == typeof(bool)) return new JsonObject { ["type"] = "boolean" };
+        if (type == typeof(int) || type == typeof(long)) return new JsonObject { ["type"] = "integer" };
+        if (type == typeof(double)) return new JsonObject { ["type"] = "number" };
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>))
+            return new JsonObject { ["type"] = "array", ["maxItems"] = 128, ["items"] = TypeSchema(type.GetGenericArguments()[0]) };
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Dictionary<,>))
+        {
+            var numeric = type.GetGenericArguments()[0] == typeof(int);
+            var key = numeric ? "itemId" : "goalId"; var value = numeric ? "amount" : "weight";
+            var keySchema = TypeSchema(type.GetGenericArguments()[0]);
+            if (numeric) keySchema["minimum"] = 1;
+            else { keySchema["minLength"] = 1; keySchema["maxLength"] = 100; }
+            var valueSchema = TypeSchema(type.GetGenericArguments()[1]);
+            valueSchema["minimum"] = numeric ? 1 : 0; valueSchema["maximum"] = numeric ? 1_000_000_000 : 10000;
+            return new JsonObject { ["type"] = "array", ["maxItems"] = 64, ["items"] = new JsonObject { ["type"] = "object",
+                ["additionalProperties"] = false, ["properties"] = new JsonObject { [key] = keySchema,
+                    [value] = valueSchema }, ["required"] = new JsonArray(key, value) } };
+        }
+        var properties = new JsonObject(); var required = new JsonArray();
+        foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        {
+            var name = JsonNamingPolicy.CamelCase.ConvertName(property.Name); var schema = TypeSchema(property.PropertyType);
+            Constrain(type, name, schema);
+            if (property.Name == nameof(StrategicResponse.PreferenceProposal))
+                schema = new JsonObject { ["anyOf"] = new JsonArray(schema, new JsonObject { ["type"] = "null" }) };
+            properties[name] = schema; required.Add(name);
+        }
+        return new JsonObject { ["type"] = "object", ["additionalProperties"] = false, ["properties"] = properties, ["required"] = required };
+    }
+
+    private static void Constrain(Type owner, string name, JsonNode schema)
+    {
+        string[]? values = (owner.Name, name) switch
+        {
+            (nameof(StrategicOpportunity), "domain") => StrategicOpportunities.Domains,
+            (nameof(StrategyProvenance), "origin") => ["Observation", "Research", "Model"],
+            (nameof(DevelopmentMilestone), "status") => ["Proposed"],
+            (nameof(StrategyProposal), "status") => ["Proposed"],
+            (nameof(ResourceReservation), "kind") => ["Gold", "Item", "Gear"],
+            (nameof(GearRetention), "classification") => ["EquipNow", "KeepSecondaryRole", "KeepUpcomingContent", "TemporaryUpgrade", "SellDisenchant", "NeedsEvaluation"],
+            (nameof(StrategicHorizon), "horizon") => ["Immediate", "Session", "Upcoming", "LongTerm"],
+            (nameof(StepQuestRequirement), "phase") => ["Pickup", "Objective", "TurnIn"],
+            (nameof(ExpectedOutcomeCriterion), "kind") => ["Equipment", "Bags", "Talent", "Recipe", "Flight", "Gold", "Navigation"],
+            (nameof(DevelopmentRequirement), "kind") => ["Level", "Quest", "Equipment", "Item", "Gold", "Talent", "Recipe", "Flight", "Profession", "Spell"],
+            _ => null
+        };
+        if (values is not null) schema["enum"] = new JsonArray(values.Select(value => (JsonNode?)JsonValue.Create(value)).ToArray());
+        var target = schema["anyOf"]?[0] ?? schema;
+        if (name == "contentHash") { target["minLength"] = 64; target["maxLength"] = 64; target["pattern"] = "^[0-9a-fA-F]{64}$"; }
+        if (name is "id" or "sourceId" or "goalId" or "objectiveId" or "target" or "parentObjectiveId") target["maxLength"] = 100;
+        if (name == "clientKey") target["maxLength"] = 150;
+        if (name == "title") target["maxLength"] = owner == typeof(Citation) ? 300 : 200;
+        if (name is "description" or "expectedOutcome" or "benefit" or "readiness" or "purpose" or "reason" or "condition") target["maxLength"] = 2000;
+        if (name == "role") target["maxLength"] = 200;
+        if (name == "confidence") { target["minimum"] = 0; target["maximum"] = 1; }
+        if (name == "urgency") { target["minimum"] = 0; target["maximum"] = 3; }
+        if (name == "adviceStep") { target["minimum"] = 0; target["maximum"] = 10; }
+        if (name == "durationSeconds") { target["minimum"] = 0; target["maximum"] = 604800; }
+        if (name == "costCopper") { target["minimum"] = 0; target["maximum"] = 1_000_000_000_000; }
+        if (owner == typeof(OpportunityContribution) && name == "value") { target["minimum"] = 0; target["maximum"] = 10000; }
+        if (owner == typeof(StrategicOpportunity) && name == "objectiveIds")
+            target["description"] = "Persistent objective IDs, not weighted contribution goalIds. For adviceStep > 0, each ID must be the objectiveId of a strategicIntent intention whose strategicReview decision is Advancing and includes this exact adviceStep. Include conditional later steps in that decision too; otherwise omit the unsupported objective link. Never alter goal intent merely to satisfy a link.";
+        if (owner == typeof(StrategicOpportunity) && name == "adviceStep")
+            target["description"] = "Exact selected itinerary action number, or 0 for an alternative. Every selected action needs opportunity coverage. Selected objectiveIds must agree with the strategicReview decisions for this number.";
+        if (owner == typeof(StrategyProvenance) && name == "origin")
+            target["description"] = "Use Model for a new action proposal or inference from observations/research. Observation requires an exact supplied section hash. Research requires observed search and citations in this reply's top-level sources, or an unchanged cached fact with its original identity/hash. Reworded actions cannot reuse an old Research source.";
+        if (name == "questId") target["minimum"] = 1;
+        if (owner == typeof(StrategyProvenance) && name == "observedAt") target["minimum"] = 1;
+        if (owner == typeof(StrategyProvenance) && name == "expiresAt") target["minimum"] = 0;
+        if (name is "id" or "sourceId" or "goalId" or "title" or "description" or "expectedOutcome" or "benefit" or "purpose" or "reason") target["minLength"] = 1;
+        if (name is "amount" or "minimum") { target["minimum"] = 1; target["maximum"] = 1_000_000_000_000; }
+        if (name is "objectiveIds" or "dependencies" or "conflictKeys" or "destinationKeys")
+        { target["maxItems"] = name == "destinationKeys" ? 32 : 64; target["items"]!["maxLength"] = 100; }
+        if (name is "successCriteria" or "outcomeCriteria" or "requirementCriteria" or "citations" or "horizons" or "proposals") target["maxItems"] = 32;
+        if (name is "contributions" or "constraintTags") target["maxItems"] = 64;
+        if (name == "constraintTags") target["items"]!["maxLength"] = 1000;
+    }
+
+    public static StrategicResponse? Read(JsonNode? node)
+    {
+        if (node is null) return null;
+        var copy = node.DeepClone(); Normalize(copy);
+        try { return copy.Deserialize<StrategicResponse>(new JsonSerializerOptions(Protocol.Json)
+            { UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow }) ?? throw new ProtocolException("Missing strategic response."); }
+        catch (JsonException) { throw new ProtocolException("Invalid structured strategic response."); }
+    }
+
+    private static void Normalize(JsonNode? node)
+    {
+        if (node is JsonArray array) { foreach (var item in array) Normalize(item); return; }
+        if (node is not JsonObject obj) return;
+        foreach (var (key, value) in obj.ToList())
+        {
+            if (key is "requiredItems" or "weights" && value is JsonArray rows)
+            {
+                var result = new JsonObject(); var idName = key == "weights" ? "goalId" : "itemId"; var valueName = key == "weights" ? "weight" : "amount";
+                foreach (var row in rows)
+                {
+                    if (row is not JsonObject record || record.Count != 2 || record.Any(pair => pair.Key != idName && pair.Key != valueName))
+                        throw new ProtocolException("Invalid resource/weight record.");
+                    var id = row?[idName]?.ToString() ?? throw new ProtocolException("Invalid resource/weight identity.");
+                    if (result.ContainsKey(id)) throw new ProtocolException("Duplicate resource/weight identity.");
+                    result[id] = row?[valueName]?.DeepClone();
+                }
+                obj[key] = result;
+            }
+            else Normalize(value);
+        }
+    }
+}

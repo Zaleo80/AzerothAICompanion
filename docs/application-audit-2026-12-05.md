@@ -117,15 +117,15 @@ The running application was left open.
 Final validation passed:
 
 - `scripts/Prepare-BundledAssets.ps1`: pinned assets prepared and verified.
-- `dotnet build AIAssistant.sln -c Release -p:BaseOutputPath=bin-audit/`: zero warnings/errors.
-- `dotnet test AIAssistant.sln -c Release -p:BaseOutputPath=bin-audit/`: 984 passed, zero failed/skipped.
+- `dotnet build AzerothAICompanion.sln -c Release -p:BaseOutputPath=bin-audit/`: zero warnings/errors.
+- `dotnet test AzerothAICompanion.sln -c Release -p:BaseOutputPath=bin-audit/`: 984 passed, zero failed/skipped.
 - Staged `win-x64` self-contained publish and actual `--smoke-test` process: passed, including
   SQLite, bundled helper/tool host, native map/image decoding, routing, WinForms, onboarding,
   embedded collector files and generated visual codecs. No capture or provider request ran.
 - Corresponding-source ZIP created and inspected for application sources, required licenses,
   pinned upstream source and absence of retired implementations.
 
-Test results are in `tests/AIAssistant.Tests/TestResults/audit-final.trx`; the staged smoke report
+Test results are in `tests/AzerothAICompanion.Tests/TestResults/audit-final.trx`; the staged smoke report
 is `.artifacts/application-audit-2026-12-05/published-smoke.json`. Automated checks use temporary
 stores, fake providers/HTTP/game APIs and generated images.
 In-game collection, authenticated live research, hosted CI and a clean Windows machine check

@@ -8,7 +8,8 @@ if ($env:IntelligencePath -or $env:IntelligenceSha256) {
         (Get-FileHash -LiteralPath $env:IntelligencePath -Algorithm SHA256).Hash -ne $env:IntelligenceSha256) {
         throw 'Supply an absolute intelligence binary path and the matching SHA-256 from the trusted build.'
     }
-    Write-Output "Verified Intelligence.exe $env:IntelligenceSha256"
+    & (Join-Path $PSScriptRoot 'Test-PublicationPrivacy.ps1') -IntelligencePath $env:IntelligencePath
+    Write-Output "Verified Intelligence.exe privacy and digest $env:IntelligenceSha256"
 }
 & (Join-Path $PSScriptRoot 'Prepare-LibDeflate.ps1')
 & (Join-Path $PSScriptRoot 'Prepare-LocalNavigation.ps1')

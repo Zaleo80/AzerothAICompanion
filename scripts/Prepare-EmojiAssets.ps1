@@ -7,7 +7,7 @@ New-Item -ItemType Directory -Path $destination -Force | Out-Null
 $version = '17.0.3'
 $archiveUrl = "https://github.com/jdecked/twemoji/archive/refs/tags/v$version.zip"
 $archiveHash = 'D8A269885D95C78123CC0981C8C76A4C55466CDCB6C7C939434323533E6CD754'
-$archivePath = Join-Path ([IO.Path]::GetTempPath()) "aiassistant-twemoji-v$version.zip"
+$archivePath = Join-Path ([IO.Path]::GetTempPath()) "azerothaicompanion-twemoji-v$version.zip"
 function Get-VerifiedFile($url, $path, $hash) {
     if (!(Test-Path -LiteralPath $path) -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $hash) {
         Invoke-WebRequest -Uri $url -OutFile $path

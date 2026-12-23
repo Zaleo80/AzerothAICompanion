@@ -1,0 +1,71 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\AzerothAICompanion.Core\AzerothAICompanion.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.159.0" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>AzerothAICompanion</AssemblyName>
+    <Product>AzerothAICompanion</Product>
+    <Title>AzerothAICompanion</Title>
+    <AssemblyTitle>AzerothAICompanion</AssemblyTitle>
+    <Description>Your journey. Your goals. Your AI companion.</Description>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <Version>0.9.4</Version>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishTrimmed>false</PublishTrimmed>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="../../vendor/skia/LICENSE.txt" LogicalName="ImageCodec.LICENSE.txt" />
+    <EmbeddedResource Include="../../vendor/skia/THIRD-PARTY-NOTICES.txt" LogicalName="ImageCodec.THIRD-PARTY-NOTICES.txt" />
+    <EmbeddedResource Include="Assets/AppIcon.ico" LogicalName="Artwork.AppIcon.ico" />
+    <EmbeddedResource Include="../../THIRD-PARTY-NOTICES.md" LogicalName="Credits.THIRD-PARTY-NOTICES.md" />
+    <EmbeddedResource Include="../../vendor/local-navigation/LICENSE;../../vendor/local-navigation/THIRD_PARTY.md">
+      <LogicalName>LocalNavigation.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="../../addon/AzerothAICompanion_Collector/Bootstrap.lua;../../addon/AzerothAICompanion_Collector/Lib/Json.lua;../../addon/AzerothAICompanion_Collector/Lib/LibDeflate.lua;../../addon/AzerothAICompanion_Collector/Collectors.lua;../../addon/AzerothAICompanion_Collector/ProgressionCollectors.lua;../../addon/AzerothAICompanion_Collector/ContextCollectors.lua;../../addon/AzerothAICompanion_Collector/MapCollector.lua;../../addon/AzerothAICompanion_Collector/RetailCollectors.lua;../../addon/AzerothAICompanion_Collector/VisualContext.lua;../../addon/AzerothAICompanion_Collector/VisualLocation.lua;../../addon/AzerothAICompanion_Collector/CollectorCore.lua;../../addon/AzerothAICompanion_Collector/AzerothAICompanion_Collector.toc">
+      <LogicalName>Addon.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="../../vendor/codex/codex-app-server-x86_64-pc-windows-msvc.exe" Condition="Exists('../../vendor/codex/codex-app-server-x86_64-pc-windows-msvc.exe')">
+      <LogicalName>Runtime.Codex.exe</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="../../vendor/codex/codex-code-mode-host-x86_64-pc-windows-msvc.exe">
+      <LogicalName>Runtime.CodeModeHost.exe</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="../../vendor/codex/LICENSE.txt;../../vendor/codex/NOTICE.txt">
+      <LogicalName>Runtime.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="../../vendor/emoji/catalog.json;../../vendor/emoji/twemoji-17.0.3.zip;../../vendor/emoji/*LICENSE*.txt;../../vendor/emoji/sources.json">
+      <LogicalName>Emoji.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="../../vendor/quest-style/*.ttf;../../vendor/quest-style/*-OFL.txt;../../vendor/quest-style/sources.json;../../vendor/quest-style/Parchment.png">
+      <LogicalName>QuestStyle.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <Target Name="VerifyPublicReferenceBundle" BeforeTargets="BeforeBuild" Condition="'$(SkipReferenceBundleVerification)' != 'true'">
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)/../../scripts/Prepare-PublicReferenceBundle.ps1&quot; -VerifyOnly" />
+  </Target>
+  <Target Name="CheckEmbeddedPublicationPaths" BeforeTargets="GenerateSingleFileBundle" Condition="'$(Configuration)' == 'Release'">
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildThisFileDirectory)../../scripts/Test-PublicationPrivacy.ps1&quot; -AssemblyDirectory &quot;$(TargetDir).&quot;" />
+  </Target>
+</Project>

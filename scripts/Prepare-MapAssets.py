@@ -21,7 +21,7 @@ ARTWORK_OVERRIDES = {row["id"]: row for row in json.loads(
 
 
 def fetch(url):
-    source = os.environ.get("AIASSISTANT_MAP_SOURCES")
+    source = os.environ.get("AZEROTHAICOMPANION_MAP_SOURCES")
     if source:
         relative = "index.html" if url == "https://undying.app/zones" else url.rsplit("/", 1)[1]
         if "/zones/" in url:

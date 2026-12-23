@@ -1,0 +1,196 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace AzerothAICompanion.Core;
+
+public sealed record MapPoint(double X, double Y)
+{
+    public bool Valid => double.IsFinite(X) && double.IsFinite(Y) && X is >= 0 and <= 1 && Y is >= 0 and <= 1;
+}
+
+public sealed record MapPoi(string Id, int MapId, string Name, string Category, double X, double Y,
+    string Source, string? SourceUrl = null, string? Notes = null, bool Personal = false,
+    int? RequiredSkillId = null, string? Faction = null, string? ClassToken = null, int? MinimumLevel = null, int? MaximumLevel = null,
+    int? GatheringRequiredSkill = null, int? GatheringNoSkillUpAt = null, string? CharacterId = null, int? QuestId = null,
+    string Geometry = "Point", List<MapPoint>? ShapePoints = null, double? Radius = null,
+    int? QuestLevel = null, bool? GroupQuest = null, bool QuestStart = false, string QuestPhase = "Objective",
+    string ObjectiveKind = "Unknown", bool NextStep = false, bool? FlightUndiscovered = null, bool RouteDestination = false,
+    string? NavigationStopKey = null, List<string>? NavigationStopKeys = null)
+{
+    public string? ItineraryKey {get;init;}
+    [System.Text.Json.Serialization.JsonIgnore] public string? RouteEdgeId {get;init;}
+    [System.Text.Json.Serialization.JsonIgnore] public bool ReviewedPublicReference {get;init;}
+    [System.Text.Json.Serialization.JsonIgnore] internal bool LearnedRetailFlight { get; init; }
+    public bool Valid => MapId > 0 && !string.IsNullOrWhiteSpace(Name) && Name.Length <= 300
+        && QuestPhase is "Objective" or "TurnIn" or "Pickup"
+        && ObjectiveKind is "Unknown" or "Combat"
+        && !string.IsNullOrWhiteSpace(Category) && Category.Length <= 80 && new MapPoint(X, Y).Valid
+        && (Radius is null || double.IsFinite(Radius.Value) && Radius is >= 0 and <= .5)
+        && (ShapePoints is null || ShapePoints.Count <= 128 && ShapePoints.All(p => p is not null && p.Valid))
+        && (Geometry == "Point" || Geometry == "Area" && (ShapePoints is null || ShapePoints.Count is 0 or >= 3)
+            || Geometry == "Path" && ShapePoints?.Count >= 2);
+    public override string ToString() => Name;
+}
+
+public sealed record MapDefinition(int Id, string Name, string ImageSource, string SourceUrl,
+    string ArtSha256, List<MapPoi> Points, InstanceFloorReference? Instance = null)
+{
+    public override string ToString() => Name;
+}
+
+/// <summary>Private atlas identity. The display map ID and diagram coordinates are never game UiMap coordinates.</summary>
+public sealed record InstanceFloorReference(string Slug, string Name, string Kind, int GameMapId,
+    int ParentMapId, int Floor, string FloorName, string ClientKey, string? SourceBuild = null,
+    List<string>? UnplacedBosses = null, int? UiMapId = null);
+
+public sealed record PlayerMapSnapshot(int? MapId, string? Zone, MapPoint? Position, double? Facing,
+    long ObservedAt, List<MapPoi> Points, string LayerStatus, long? MapObservedAt = null,
+    int? MinimapMapId = null, long? MinimapObservedAt = null)
+{
+    // Local routing may receive a height with the same position observation. A public
+    // landmark at these coordinates never establishes which floor the player occupies.
+    internal double? WorldHeight {get;init;}
+    // Same-map metadata has its own timestamp; it is not a newer coordinate observation.
+    public bool CanUseVisual(VisualLocationPacket packet) => packet.Valid && packet.ObservedAt >=
+        (MapId==packet.MapId ? Position is null?0:ObservedAt : MapObservedAt??ObservedAt);
+
+    public static PlayerMapSnapshot From(CharacterState? state)
+    {
+        var section = state?.Telemetry;
+        var data = section?.Status is "available" or "partial" ? section.Data : null;
+        int? MapId(JsonNode? value) => Number(value) is { } rawId && rawId > 0 && rawId <= int.MaxValue
+            && rawId == Math.Truncate(rawId) ? (int?)rawId : null;
+        var coordinateMap = MapId(data?["mapId"]);
+        var id = coordinateMap;
+        var mapAt = section?.ObservedAt ?? 0;
+        var minimapId = MapId(data?["minimapMapId"]);
+        if (minimapId is >= 1_000_000_000) minimapId = null;
+        var minimapAt = data is not null ? section?.ObservedAt : null;
+        var minimapZone = state?.Sections.GetValueOrDefault("zone");
+        if (minimapZone is { Status: "available" or "partial" }
+            && (minimapAt is null || minimapZone.ObservedAt >= minimapAt))
+        {
+            minimapId = MapId(minimapZone.Data?["minimapMapId"]);
+            if (minimapId is >= 1_000_000_000) minimapId = null;
+            minimapAt = minimapZone.ObservedAt;
+        }
+        var zone = Text(data?["zone"]);
+        // Paged context can observe a new zone long after the last SavedVariables coordinate export.
+        // Use the newest supported map identity without reinterpreting coordinates from another map.
+        foreach (var observation in new[] { state?.Sections.GetValueOrDefault("zone"), state?.MapObservation })
+        {
+            if (observation is not { Status: "available" or "partial" }
+                || MapId(observation.Data?["mapId"]) is not { } observedMap
+                || id is not null && observation.ObservedAt <= mapAt) continue;
+            zone = Text(observation.Data?["zone"]) ?? (id == observedMap ? zone : null);
+            id = observedMap; mapAt = observation.ObservedAt;
+        }
+        // A transition can report a zone name without a usable map. Do not keep
+        // plotting the previous zone or infer a destination from the travel plan.
+        if (minimapZone is { Status: "available" or "partial" } && minimapZone.ObservedAt > mapAt
+            && minimapZone.Data?["mapId"] is null && Text(minimapZone.Data?["zone"]) is { } name
+            && !string.IsNullOrWhiteSpace(name) && !name.Equals(zone, StringComparison.OrdinalIgnoreCase))
+        {
+            id = null;
+            zone = name;
+            mapAt = minimapZone.ObservedAt;
+        }
+        var x = Number(data?["x"]); var y = Number(data?["y"]);
+        MapPoint? position = id is not null && id == coordinateMap && x is not null && y is not null ? new(x.Value, y.Value) : null;
+        if (position?.Valid != true) position = null;
+        var facing = id == coordinateMap ? Number(data?["facing"]) : null;
+        if (facing is not null) facing = (facing.Value % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+        var points = new List<MapPoi>();
+        var map = state?.MapObservation;
+        if (map?.Status is "available" or "partial" && Number(map.Data?["mapId"]) == id
+            && map.Data?["points"] is JsonArray rows)
+        {
+            foreach (var row in rows.Take(5000))
+            {
+                try
+                {
+                    var point = row?.Deserialize<MapPoi>(Protocol.Json);
+                    if (point?.Valid == true && point.MapId == id && !point.Personal)
+                        points.Add(point with { Source = "Exported game map · " + point.Source, SourceUrl = null });
+                }
+                catch (JsonException) { /* A malformed pin cannot break the map view. */ }
+            }
+        }
+        var savedZone = state?.Sections.GetValueOrDefault("zone");
+        return new(id, zone ?? (id is null || MapId(savedZone?.Data?["mapId"]) == id ? Text(savedZone?.Data?["zone"]) : null),
+            position, facing, id == coordinateMap ? section?.ObservedAt ?? 0 : mapAt, points,
+            map is null ? "No game POI export yet" : map.Status == "available" ? "Game POI layers exported" : "Game POI layers partial/unavailable", mapAt,
+            minimapId, minimapAt);
+    }
+
+    private static double? Number(JsonNode? node)
+    {
+        if (node is not JsonValue value) return null;
+        if (value.TryGetValue<double>(out var number)) return double.IsFinite(number) ? number : null;
+        if (value.TryGetValue<long>(out var wide)) return wide;
+        return value.TryGetValue<int>(out var integer) ? integer : null;
+    }
+    private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    // WoW facing is radians counterclockwise from north; screen Y increases downwards.
+    public static MapPoint Direction(double radians) => new(-Math.Sin(radians), -Math.Cos(radians));
+}
+
+/// <summary>Aspect-preserving local map projection. No inference or network operations.</summary>
+public sealed class MapViewport
+{
+    public double Zoom { get; private set; } = 1;
+    private double centerX = .5, centerY = .5;
+    public (double X, double Y, double Width, double Height) Rectangle(double width, double height)
+    {
+        const double aspect = 1002d / 668;
+        var w = Math.Max(1, Math.Max(width, height * aspect)) * Zoom;
+        var h = Math.Max(1 / aspect, Math.Max(height, width / aspect)) * Zoom;
+        // Clamp the artwork, including after a resize or an explicit POI focus.
+        return (Math.Clamp(width / 2 - centerX * w, width - w, 0),
+            Math.Clamp(height / 2 - centerY * h, height - h, 0), w, h);
+    }
+    public MapPoint Project(MapPoint point, double width, double height)
+    {
+        var r = Rectangle(width, height);
+        return new(r.X + point.X * r.Width, r.Y + point.Y * r.Height);
+    }
+    public MapPoint? Unproject(double x, double y, double width, double height)
+    {
+        var r = Rectangle(width, height);
+        var p = new MapPoint((x - r.X) / r.Width, (y - r.Y) / r.Height);
+        return p.Valid ? p : null;
+    }
+    public void ZoomAt(double factor, double x, double y, double width, double height)
+    {
+        var before = Unproject(x, y, width, height);
+        Zoom = Math.Clamp(Zoom * factor, 1, 8);
+        if (before is null) return;
+        var r = Rectangle(width, height);
+        centerX = before.X - (x - width / 2) / r.Width;
+        centerY = before.Y - (y - height / 2) / r.Height;
+    }
+    public void Pan(double dx, double dy, double width, double height)
+    {
+        var r = Rectangle(width, height);
+        // Start from the displayed offset so reversing a drag at an edge responds immediately.
+        centerX = (width / 2 - Math.Clamp(r.X + dx, width - r.Width, 0)) / r.Width;
+        centerY = (height / 2 - Math.Clamp(r.Y + dy, height - r.Height, 0)) / r.Height;
+    }
+    public bool KeepPlayerVisible(MapPoint point, double width, double height)
+    {
+        if (!point.Valid || width <= 0 || height <= 0) return false;
+        var before = Rectangle(width, height);
+        var pixel = Project(point, width, height);
+        var insetX = width * .10;
+        var insetY = height * .10;
+        var dx = Math.Clamp(pixel.X, insetX, width - insetX) - pixel.X;
+        var dy = Math.Clamp(pixel.Y, insetY, height - insetY) - pixel.Y;
+        if (dx == 0 && dy == 0) return false;
+        Pan(dx, dy, width, height);
+        var after = Rectangle(width, height);
+        return Math.Abs(after.X - before.X) > .0001 || Math.Abs(after.Y - before.Y) > .0001;
+    }
+    public void Fit() { Zoom = 1; centerX = centerY = .5; }
+    public void Center(MapPoint point) { if (point.Valid) { centerX = point.X; centerY = point.Y; } }
+}

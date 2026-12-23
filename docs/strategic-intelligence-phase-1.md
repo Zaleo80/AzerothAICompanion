@@ -81,7 +81,7 @@ boundary), broader completion evaluators and resource-aware conflict resolution.
 **Partial** means relevant code exists but the full handover acceptance criteria are not met.
 **Missing** means a distinct requested workflow was not found. **Blocked** identifies a product-policy
 conflict. No full handover task is marked verified solely because this first delivery passes tests.
-Paths below refer to `src/AIAssistant.Core` unless a UI class is named (`src/AIAssistant.Bridge`).
+Paths below refer to `src/AzerothAICompanion.Core` unless a UI class is named (`src/AzerothAICompanion.Bridge`).
 
 | Task | Status | Evidence / remaining work |
 |---|---|---|
@@ -176,7 +176,7 @@ Asset preparation passed for pinned helpers/navigation resources and all seven p
 Baseline Release build passed with no warnings/errors; baseline tests passed 1,146/1,146. The first
 19 targeted strategy tests passed: original-wording persistence, scope/correction/expiry, exact coverage,
 malformed action references, missing provider review, in-flight expiry/session-end rejection and local
-explanation rendering. Final `dotnet test AIAssistant.sln -c Release` passed 1,165/1,165 with no skipped
+explanation rendering. Final `dotnet test AzerothAICompanion.sln -c Release` passed 1,165/1,165 with no skipped
 tests. Release builds completed with zero warnings/errors.
 
 A self-contained `win-x64` single-file preview was published to a separate staging directory. Its

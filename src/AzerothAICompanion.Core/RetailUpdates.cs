@@ -1,0 +1,176 @@
+using System.IO.Compression;
+using System.Net;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace AzerothAICompanion.Core;
+
+public sealed partial class RetailAtlas
+{
+    public const string FishingUrl="https://thesaltybobber.com/data/catch-tables-retail.json";
+    private const string HeadUrl="https://api.github.com/repos/tr0tsky0/Mapzeroth/git/ref/heads/main";
+    private static readonly string[] Tables=["UiMap","UiMapAssignment","UiMapXMapArt","TaxiNodes","TaxiPath","JournalInstance",
+        "JournalEncounter","JournalEncounterXMapLoc","UiMapGroupMember","Map","AreaPOI"];
+    private static readonly string[] Modern=["Edges","NodeNames_enUS","Nodes_Argus","Nodes_BfA","Nodes_BrokenIsles",
+        "Nodes_Draenor","Nodes_DragonIsles","Nodes_EK","Nodes_IsolatedMaps","Nodes_Kalimdor","Nodes_KhazAlgar",
+        "Nodes_Northrend","Nodes_Outlands","Nodes_Pandaria","Nodes_Shadowlands","Nodes_Zandalar"];
+    private static Dictionary<string,string> Addresses(string build,string commit)
+    {
+        if(!Regex.IsMatch(build,@"\A12\.1\.7\.[1-9][0-9]{0,8}\z") || !Regex.IsMatch(commit,@"\A[a-f0-9]{40}\z"))
+            throw new InvalidDataException("Invalid Retail revision.");
+        var urls=Tables.ToDictionary(t=>t+".csv",t=>$"https://wago.tools/db2/{t}/csv?build={build}");
+        var repo="https://raw.githubusercontent.com/tr0tsky0/Mapzeroth/"+commit;
+        urls.Add("LICENSE",repo+"/LICENSE");
+        foreach(var name in Modern)urls.Add(name+".lua",repo+"/Data/Modern/"+name+".lua");
+        return urls;
+    }
+
+    private void ValidateSources()
+    {
+        var expected=Addresses(Build,SourceCommit);
+        if(inputs.ContainsKey("fishing.json")) expected.Add("fishing.json",FishingUrl);
+        if(inputs.Count!=expected.Count || expected.Any(pair=>!inputs.TryGetValue(pair.Key,out var r) || pair.Value!=r.Url
+            || r.RetrievedAt>DateTimeOffset.UtcNow.ToUnixTimeSeconds()+300))
+            throw new InvalidDataException("Unexpected Retail reference source.");
+    }
+
+    public sealed record Changes(string? Build,string? Commit,bool Fishing,string Status)
+    {
+        public bool Available=>Build!=null || Commit!=null || Fishing;
+    }
+
+    private static async Task<HttpResponseMessage> Request(HttpClient http,HttpMethod method,string url,CancellationToken token)
+    {
+        using var request=new HttpRequestMessage(method,url);
+        request.Headers.UserAgent.ParseAdd("AzerothAICompanion-PublicRevisions/1.0");
+        var response=await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token);
+        if(response.StatusCode==HttpStatusCode.OK && (response.RequestMessage?.RequestUri is not {} actual || actual.AbsoluteUri==url))
+            return response;
+        response.Dispose();
+        throw new HttpRequestException("Retail source unavailable: "+new Uri(url).Host);
+    }
+
+    private static string? Marker(HttpResponseMessage r) =>
+        PublicResourceDownloads.RevisionMarker(r.Headers.ETag?.ToString(),r.Content.Headers.LastModified);
+
+    public async Task<Changes> CheckAsync(HttpClient http,string key,CancellationToken token)
+    {
+        if(!GameProduct.RetailKey(key))throw new InvalidDataException("Retail client required.");
+        var build=key["Retail/".Length..].Replace('/','.');
+        var urls=Addresses(build,SourceCommit);
+        var notes=new List<string>();
+        string? db=null,travel=null;bool fishing=false;
+        try
+        {
+            using var r=await Request(http,HttpMethod.Head,urls["UiMap.csv"],token);
+            if(Version.Parse(build)>Version.Parse(Build))db=build;
+            notes.Add("DB2 "+build+(db==null?" · current":" · available"));
+        }
+        catch(Exception e) when(!token.IsCancellationRequested && e is HttpRequestException or OperationCanceledException)
+        { notes.Add("DB2 revision unknown"); }
+        try
+        {
+            using var r=await Request(http,HttpMethod.Get,HeadUrl,token);
+            await r.Content.LoadIntoBufferAsync(65536,token);
+            using var data=JsonDocument.Parse(await r.Content.ReadAsByteArrayAsync(token));
+            var sha=data.RootElement.GetProperty("object").GetProperty("sha").GetString();
+            if(sha is null || !Regex.IsMatch(sha,@"\A[a-f0-9]{40}\z"))throw new InvalidDataException();
+            if(sha!=SourceCommit)travel=sha;
+            notes.Add("Mapzeroth "+sha[..10]+(travel==null?" · current":" · available"));
+        }
+        catch(Exception e) when(!token.IsCancellationRequested && e is HttpRequestException or OperationCanceledException or JsonException or KeyNotFoundException or InvalidOperationException or InvalidDataException)
+        { notes.Add("Mapzeroth revision unknown"); }
+        try
+        {
+            using var r=await Request(http,HttpMethod.Head,FishingUrl,token);
+            fishing=inputs.TryGetValue("fishing.json",out var prior) && PublicRevisionChecks.Changed(prior.Marker,Marker(r));
+            notes.Add(Fishing==null?"Fishing · manual collection available":fishing?"Fishing · update available":"Fishing · no detected change");
+        }
+        catch(Exception e) when(!token.IsCancellationRequested && e is HttpRequestException or OperationCanceledException)
+        {notes.Add("Fishing revision unknown");}
+        return new(db,travel,fishing,string.Join("\n",notes));
+    }
+
+    private static string Location(string root)=>Path.Combine(root,"RetailReferences","current.zip");
+    public static void Restore(string root)
+    {
+        var path=Location(root);
+        foreach(var file in new[]{path,path+".previous"})
+        {
+            try
+            {
+                var info=new FileInfo(file);
+                if(!info.Exists || info.Length is <=0 or >16777216 || info.Attributes.HasFlag(FileAttributes.ReparsePoint))continue;
+                var bytes=File.ReadAllBytes(file);
+                using var input=new MemoryStream(bytes);
+                var atlas=new RetailAtlas(input,bytes);
+                if(Version.Parse(atlas.Build)<Version.Parse(bundled.Value.Build))continue;
+                Volatile.Write(ref installed,atlas);
+                return;
+            }
+            catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException
+                or ArgumentException or FormatException or OverflowException or KeyNotFoundException or InvalidOperationException
+                or NullReferenceException or IndexOutOfRangeException or RegexMatchTimeoutException){ }
+        }
+        Volatile.Write(ref installed,null);
+    }
+
+    public async Task RefreshAsync(HttpClient http,string directory,Changes changes,CancellationToken token)
+    {
+        if(!changes.Available)return;
+        var urls=Addresses(changes.Build??Build,changes.Commit??SourceCommit);
+        if(changes.Fishing || Fishing!=null)urls.Add("fishing.json",FishingUrl);
+        using var input=archive==null?GameFiles.Open("Retail.references.zip")!:new MemoryStream(archive);
+        using var old=new ZipArchive(input,ZipArchiveMode.Read);
+        using var memory=new MemoryStream();
+        var receipts=new List<Source>();
+        var total=0L;
+        var changed=false;
+        using(var zip=new ZipArchive(memory,ZipArchiveMode.Create,true))
+        {
+            foreach(var (file,url) in urls)
+            {
+                token.ThrowIfCancellationRequested();
+                using var output=zip.CreateEntry(file).Open();
+                if(inputs.TryGetValue(file,out var prior) && prior.Url==url && !(file=="fishing.json" && changes.Fishing))
+                {
+                    var existing=old.GetEntry(file)!;
+                    total+=existing.Length;
+                    using var original=existing.Open();
+                    await original.CopyToAsync(output,token);
+                    receipts.Add(prior);
+                    continue;
+                }
+                using var response=await Request(http,HttpMethod.Get,url,token);
+                await response.Content.LoadIntoBufferAsync(file=="fishing.json"?2097152:8388608,token);
+                var bytes=await response.Content.ReadAsByteArrayAsync(token);
+                if((total+=bytes.Length)>32*1024*1024)throw new InvalidDataException("Oversized Retail reference generation.");
+                var digest=Hash(bytes);
+                if(file=="LICENSE" && prior?.Sha256!=digest)throw new InvalidDataException("Mapzeroth license changed. Review required.");
+                changed|=digest!=prior?.Sha256;
+                await output.WriteAsync(bytes,token);
+                receipts.Add(new(file,url,digest,digest==prior?.Sha256?prior.RetrievedAt:DateTimeOffset.UtcNow.ToUnixTimeSeconds(),Marker(response)));
+            }
+            using var receipt=zip.CreateEntry("manifest.json").Open();
+            await JsonSerializer.SerializeAsync(receipt,receipts,Protocol.Json,token);
+        }
+        if(!changed)return;
+        if(memory.Length>16777216)throw new InvalidDataException("Oversized Retail reference archive.");
+        var next=memory.ToArray();
+        var atlas=await Task.Run(()=>{using var stream=new MemoryStream(next);return new RetailAtlas(stream,next);},token);
+        var path=Location(directory);
+        if(Directory.CreateDirectory(Path.GetDirectoryName(path)!).Attributes.HasFlag(FileAttributes.ReparsePoint))
+            throw new InvalidDataException("Linked cache directory.");
+        var temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try
+        {
+            await File.WriteAllBytesAsync(temp,next,token);
+            token.ThrowIfCancellationRequested();
+            if(!ReferenceEquals(For(null),this))throw new InvalidOperationException("Retail references changed.");
+            if(File.Exists(path))File.Replace(temp,path,path+".previous");
+            else File.Move(temp,path);
+            Volatile.Write(ref installed,atlas);
+        }
+        finally {File.Delete(temp);}
+    }
+}

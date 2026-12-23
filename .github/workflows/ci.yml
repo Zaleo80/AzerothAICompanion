@@ -9,19 +9,37 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: true
+      - shell: pwsh
+        run: ./scripts/Test-PublicationPrivacyRules.ps1
+      - name: Test optional worker download with synthetic data
+        shell: pwsh
+        run: ./scripts/Test-IntelligenceDownload.ps1
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
       - shell: pwsh
-        run: ./scripts/Test-IntelligenceProtocol.ps1
-      - shell: pwsh
-        run: ./scripts/Publish-Portable.ps1 -LocalOnly -OutputDirectory (Join-Path $env:RUNNER_TEMP 'AIAssist-portable')
+        run: ./scripts/Publish-Portable.ps1 -LocalOnly -OutputDirectory (Join-Path $env:RUNNER_TEMP 'AzerothAICompanion-portable')
+      - name: Check contributor instructions and protocol from extracted source
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'AzerothAICompanion-portable'
+          $archive = @(Get-ChildItem -LiteralPath $package -Filter 'AzerothAICompanion-*-source.zip' -File)
+          if ($archive.Count -ne 1) { throw 'Expected one corresponding-source archive.' }
+          $source = Join-Path $env:RUNNER_TEMP 'contributor'
+          [IO.Compression.ZipFile]::ExtractToDirectory($archive[0].FullName, $source)
+          Set-Location -LiteralPath $source
+          if (Get-ChildItem -Recurse -File -Filter '*.exe') { throw 'Unexpected executable in public source.' }
+          foreach ($file in 'AGENTS.md','CLAUDE.md','CONTRIBUTING.md','docs/agent-reference-rules.md') {
+            if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing $file in public source." }
+          }
+          ./scripts/Prepare-PublicReferenceBundle.ps1 -VerifyOnly
+          ./scripts/Test-Contributor.ps1 -ProtocolOnly
       - uses: actions/upload-artifact@v4
         with:
-          name: AIAssistant-local-only-win-x64
+          name: AzerothAICompanion-local-only-win-x64
           path: |
-            ${{ runner.temp }}/AIAssist-portable/AIAssistant.exe
-            ${{ runner.temp }}/AIAssist-portable/AIAssistant.exe.sha256
-            ${{ runner.temp }}/AIAssist-portable/AIAssistant-*-source.zip
-            ${{ runner.temp }}/AIAssist-portable/LICENSE
-            ${{ runner.temp }}/AIAssist-portable/THIRD-PARTY-NOTICES.md
+            ${{ runner.temp }}/AzerothAICompanion-portable/AzerothAICompanion.exe
+            ${{ runner.temp }}/AzerothAICompanion-portable/AzerothAICompanion.exe.sha256
+            ${{ runner.temp }}/AzerothAICompanion-portable/AzerothAICompanion-*-source.zip
+            ${{ runner.temp }}/AzerothAICompanion-portable/LICENSE
+            ${{ runner.temp }}/AzerothAICompanion-portable/THIRD-PARTY-NOTICES.md

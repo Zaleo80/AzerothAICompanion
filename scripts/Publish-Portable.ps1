@@ -8,7 +8,7 @@ if (!$OutputDirectory) { $OutputDirectory=$paths.Portable }
 $OutputDirectory=[IO.Path]::GetFullPath($OutputDirectory)
 if ((Test-PathWithin $OutputDirectory $paths.Root) -or $OutputDirectory -eq $paths.Root) { throw 'The persistent portable installation must be outside temporary build storage.' }
 Assert-NoStorageLinks $OutputDirectory
-$exe=Join-Path $OutputDirectory 'AIAssistant.exe'
+$exe=Join-Path $OutputDirectory 'AzerothAICompanion.exe'
 if (!$VerifyOnly) { Assert-PortableOutputClosed -Executable $exe }
 $usePin=!$LocalOnly -and !$env:IntelligencePath -and !$env:IntelligenceSha256
 if ($usePin) {
@@ -35,16 +35,17 @@ try {
     New-Item -ItemType Directory -Path $stage -Force | Out-Null
     @{schema=1;purpose='generated-smoke-only';workspace=$paths.Workspace} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stage 'managed-stage.json')
     $stageLease=[IO.File]::Open((Join-Path $stage '.stage.lock'),[IO.FileMode]::CreateNew,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
-    dotnet publish src/AIAssistant.Bridge/AIAssistant.Bridge.csproj -c Release -r win-x64 --self-contained true -o $stage
+    dotnet publish src/AzerothAICompanion.Bridge/AzerothAICompanion.Bridge.csproj -c Release -r win-x64 --self-contained true -o $stage
     if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
-    $stagedExe=Join-Path $stage 'AIAssistant.exe'
-    $version=([xml](Get-Content -Raw 'src/AIAssistant.Bridge/AIAssistant.Bridge.csproj')).Project.PropertyGroup.Version | Where-Object {$_} | Select-Object -First 1
-    $sourceBundle=Join-Path $stage "AIAssistant-$version-source.zip"
+    $stagedExe=Join-Path $stage 'AzerothAICompanion.exe'
+    $version=([xml](Get-Content -Raw 'src/AzerothAICompanion.Bridge/AzerothAICompanion.Bridge.csproj')).Project.PropertyGroup.Version | Where-Object {$_} | Select-Object -First 1
+    $sourceBundle=Join-Path $stage "AzerothAICompanion-$version-source.zip"
     & (Join-Path $PSScriptRoot 'Create-SourceBundle.ps1') -OutputPath $sourceBundle
+    & (Join-Path $PSScriptRoot 'Test-PublicationPrivacy.ps1') -Path $stagedExe,'LICENSE','THIRD-PARTY-NOTICES.md'
     $report=Join-Path $stage 'smoke.json'
     $info=[Diagnostics.ProcessStartInfo]::new($stagedExe)
     $info.UseShellExecute=$false; $info.CreateNoWindow=$true
-    foreach ($argument in @('--smoke-test','--report',$report)) { $info.ArgumentList.Add($argument) }
+    foreach ($argument in @('--smoke-test','--check-updater','--game-fixtures',(Join-Path $PSScriptRoot '../vendor'),'--report',$report)) { $info.ArgumentList.Add($argument) }
     $smoke=[Diagnostics.Process]::Start($info)
     try {
         if (!$smoke.WaitForExit(60000)) { $smoke.Kill($true); $smoke.WaitForExit(); throw 'Published runtime check timed out.' }
@@ -62,8 +63,9 @@ try {
     }
     Assert-PortableOutputClosed -Executable $exe
     New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
+    Assert-PortableOutputClosed -Executable (Join-Path $OutputDirectory 'AIAssistant.exe')
     Save-PreviousPortablePackage $OutputDirectory $paths.Workspace $paths.Evidence
-    $candidate=Join-Path $OutputDirectory ('.AIAssistant-'+[Guid]::NewGuid().ToString('N')+'.tmp')
+    $candidate=Join-Path $OutputDirectory ('.AzerothAICompanion-'+[Guid]::NewGuid().ToString('N')+'.tmp')
     try {
         Copy-Item -LiteralPath $stagedExe -Destination $candidate
         Copy-Item -LiteralPath $sourceBundle -Destination $OutputDirectory -Force
@@ -71,11 +73,11 @@ try {
         Assert-PortableOutputClosed -Executable $exe
         [IO.File]::Move($candidate,$exe,$true)
     } finally { if (Test-Path -LiteralPath $candidate) { Remove-Item -LiteralPath $candidate -Force } }
-    foreach ($old in @(Get-ChildItem -LiteralPath $OutputDirectory -File -Filter 'AIAssistant-*-source.zip')) {
+    foreach ($old in @(Get-ChildItem -LiteralPath $OutputDirectory -File -Filter 'AzerothAICompanion-*-source.zip')) {
         if ($old.Name -ne [IO.Path]::GetFileName($sourceBundle)) { Remove-Item -LiteralPath $old.FullName -Force }
     }
     $hash=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
-    [IO.File]::WriteAllText((Join-Path $OutputDirectory 'AIAssistant.exe.sha256'), "$hash  AIAssistant.exe")
+    [IO.File]::WriteAllText((Join-Path $OutputDirectory 'AzerothAICompanion.exe.sha256'), "$hash  AzerothAICompanion.exe")
     Write-Output "Published and smoke-tested portable application: $exe"
 } catch {
     New-Item -ItemType Directory -Path $paths.Evidence -Force | Out-Null

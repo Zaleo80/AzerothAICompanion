@@ -79,7 +79,7 @@ dependency smoke check passed, including read-only data tools, memory/fishing UI
 SQLite and bundled runtimes, without capture or a provider request.
 Build/test, dependency smoke, source-package and deployment receipts are under
 `.artifacts/journey-validation`, with Release test results in
-`tests/AIAssistant.Tests/TestResults/journey-revisions-final.trx`. The deployed executable
+`tests/AzerothAICompanion.Tests/TestResults/journey-revisions-final.trx`. The deployed executable
 must match the staged SHA-256, with a retained rollback copy and preserved model/opt-in values.
 
 Pinned official helper and reference assets were prepared and integrity-checked. A live public

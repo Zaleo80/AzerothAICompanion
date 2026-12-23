@@ -15,11 +15,11 @@ BUILD = "1.60.1.71139"
 
 
 def fetch(url):
-    if os.environ.get("AIASSISTANT_MAP_HIERARCHY_SOURCES"):
+    if os.environ.get("AZEROTHAICOMPANION_MAP_HIERARCHY_SOURCES"):
         name = url.split("/")[-1].split("?")[0]
         if "/db2/" in url:
             name = url.split("/")[-2] + ".csv"
-        return (pathlib.Path(os.environ["AIASSISTANT_MAP_HIERARCHY_SOURCES"]) / name).read_bytes()
+        return (pathlib.Path(os.environ["AZEROTHAICOMPANION_MAP_HIERARCHY_SOURCES"]) / name).read_bytes()
     with urllib.request.urlopen(url, timeout=60) as response:
         return response.read()
 

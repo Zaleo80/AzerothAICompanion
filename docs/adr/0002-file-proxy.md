@@ -8,7 +8,7 @@ The Product Owner requested a Windows process/service that detects addon file ch
 
 ## Decision
 
-The addon writes a JSON string to account-wide `AIAssistantExport`. WoW serializes it into its owned SavedVariables file. The proxy watches a configured path, verifies stable reads, and parses only the exported quoted string. It never evaluates Lua and never writes to SavedVariables.
+The addon writes a JSON string to account-wide `AzerothAICompanionExport`. WoW serializes it into its owned SavedVariables file. The proxy watches a configured path, verifies stable reads, and parses only the exported quoted string. It never evaluates Lua and never writes to SavedVariables.
 
 Replies are JSON data in a safely delimited Lua long string assigned by a pre-existing, TOC-listed `BridgeInbox.lua`. The bridge replaces only this dedicated file atomically. The addon imports it at login/reload and acknowledges only matching schema/character/session/batch/snapshot identifiers. Errors retain the batch. Unmatched replies are ignored.
 

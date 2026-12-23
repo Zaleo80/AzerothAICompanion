@@ -71,7 +71,7 @@ an independent native worker, pass `-Executable` and `-ExpectedSha256`. These
 checks do not start a provider. The reference process is for development only.
 
 The deterministic test worker and adversarial frame tests live in
-[EngineFixture.cs](../tests/AIAssistant.Tests/EngineFixture.cs). The source-only
+[EngineFixture.cs](../tests/AzerothAICompanion.Tests/EngineFixture.cs). The source-only
 test assembly installs the fixture in its own process. Production builds never
 substitute fixture output. A compatible independently built worker can be supplied
 through the same pinned build inputs described in the [README](../README.md).

@@ -1,0 +1,64 @@
+using AzerothAICompanion.Core;
+
+namespace AzerothAICompanion.Bridge;
+
+internal sealed class RetailMaterialsForm : Form
+{
+    internal RetailMaterialsForm(string directory, Action<int> showMap, Action<string>? openBrowser)
+    {
+        Text = "Retail gathering and fishing";
+        Size = new(1080, 620);
+        StartPosition = FormStartPosition.CenterParent;
+        var atlas = RetailAtlas.For(null);
+        var entries = RetailMaterials.Load(directory, atlas);
+        var search = new TextBox { Dock = DockStyle.Top, PlaceholderText = "Search item, zone, node, pool or profession" };
+        var grid = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false,
+            RowHeadersVisible = false, MultiSelect = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+            AutoGenerateColumns = false };
+        foreach (var (field, title, width) in new[] { ("Kind","Type",90), ("Item","Material",180), ("Zone","Map",160),
+            ("Location","Node, pool or area",200), ("Requirement","Reported skill line",300), ("ReportedPercent","Catch %",85) })
+            grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = field, HeaderText = title, Width = width });
+        var note = new Label { Dock = DockStyle.Bottom, Height = 68, Padding = new(6) };
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 42 };
+        var source = new Button { AutoSize = true, Text = "MatFinder on CurseForge" };
+        var import = new Button { AutoSize = true, Text = "Import original ZIP…" };
+        var open = new Button { AutoSize = true, Text = "Open selected map" };
+        void RefreshResults()
+        {
+            var rows = entries.Where(e => string.Join(" ", e.Item, e.Zone, e.Location, e.Kind, e.Requirement)
+                .Contains(search.Text.Trim(), StringComparison.OrdinalIgnoreCase)).OrderBy(e => e.Item).ThenBy(e => e.Zone).ToList();
+            grid.DataSource = rows;
+            open.Enabled = rows.Count > 0;
+            note.Text = entries.Count == 0
+                ? "Download MatFinder file 10215943 from CurseForge and import the original MatFinder-1.1.zip. No addon installation required."
+                : $"{rows.Count} results · MatFinder / Wowhead · Retail 12.1.7 · December 2026. Exact build and sample sizes unknown.\nZone references only. Verify your expansion skill and current availability. Percentages describe reported catches.";
+        }
+        void OpenMap()
+        {
+            if (grid.CurrentRow?.DataBoundItem is RetailMaterials.Entry row) showMap(row.MapId);
+        }
+        source.Click += (_, _) => HelpLinks.Open(this, RetailMaterials.Source, openBrowser);
+        import.Click += async (_, _) =>
+        {
+            using var picker = new OpenFileDialog { Filter = "MatFinder archive|*.zip", RestoreDirectory = true };
+            if (picker.ShowDialog(this) != DialogResult.OK) return;
+            try
+            {
+                RetailMaterials.Import(directory, picker.FileName);
+                entries = RetailMaterials.Load(directory, atlas);
+                RefreshResults();
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                await EmbeddedDialogs.NotifyAsync(this, "Cannot import. Check the original MatFinder ZIP (file 10215943) and the local reference folder.");
+            }
+        };
+        open.Click += (_, _) => OpenMap();
+        grid.CellDoubleClick += (_, _) => OpenMap();
+        search.TextChanged += (_, _) => RefreshResults();
+        buttons.Controls.AddRange([source, import, open]);
+        Controls.AddRange([grid, search, note, buttons]);
+        WowTheme.Apply(this);
+        RefreshResults();
+    }
+}

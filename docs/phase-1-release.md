@@ -17,7 +17,11 @@ The example progression diagram is illustrative: it is not a level-based prefere
 6. **Done:** review and the only save action. Original profile history, notes and settings are retained.
 
 Character contains the selector, Preferences and Advanced settings. Advanced tools remain available in
-one dialog. ChatGPT contains Settings / Sign in. Help contains only About and Debug. ADR 0089 removes
+one dialog. ChatGPT contains Settings / Sign in. Help contains Feedback, Bug report, GitHub Sponsors,
+About and Debug. Both Help and About link to [GitHub Sponsors](https://github.com/sponsors/Zaleo80).
+Feedback and Bug report open the corresponding public GitHub forms in the default browser.
+The app sends no player data or logs. Users review and submit their own reports on GitHub.
+ADR 0089 removes
 the coordinate grid and enables the three Windows companion flags permanently without switches.
 
 The ongoing Gameplay profile window exposes the same balance/selection controls, session focus/mute,
@@ -171,9 +175,9 @@ Historical verification for the earlier seven-stage build:
 
 - Explicit public-reference preparation succeeded for all seven components, retaining original source
   builds/dates/hashes, followed by `scripts/Prepare-BundledAssets.ps1` verification.
-- `dotnet build AIAssistant.sln -c Release` succeeded. The final compilation had no code warnings/errors.
+- `dotnet build AzerothAICompanion.sln -c Release` succeeded. The final compilation had no code warnings/errors.
   An earlier compilation retried a transient OneDrive file lock successfully.
-- `dotnet test AIAssistant.sln -c Release` passed **1,243 / 1,243**, with zero failures/skips. The final
+- `dotnet test AzerothAICompanion.sln -c Release` passed **1,243 / 1,243**, with zero failures/skips. The final
   run took 4 minutes 6 seconds; report: `phase1-0.8.0-final.trx`.
 - Native UI previews of all seven stages and the ongoing profile were rendered and inspected. Tests
   exercise the real buttons, private-draft cancellation, selection confirmation and preserved modes.

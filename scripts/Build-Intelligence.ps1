@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$EngineRepository,
-    [ValidateSet('Build','Verify','Publish')][string]$Action='Build')
+    [ValidateSet('Build','Verify','Publish')][string]$Action='Build',
+    [string]$OutputDirectory)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'BuildStorage.ps1')
 $paths=Get-BuildStoragePaths
@@ -23,12 +24,13 @@ try {
     if ($LASTEXITCODE) { throw 'Native engine build failed.' }
     $env:IntelligencePath=$binary
     $env:IntelligenceSha256=(Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash
+    & (Join-Path $PSScriptRoot 'Test-PublicationPrivacy.ps1') -IntelligencePath $binary
     & (Join-Path $PSScriptRoot 'Test-IntelligenceProtocol.ps1') -Executable $binary -ExpectedSha256 $env:IntelligenceSha256
     New-Item -ItemType Directory -Force -Path $paths.Evidence | Out-Null
     @{protocol=1;sha256=$env:IntelligenceSha256;runtime='win-x64';sdk=(dotnet --version)} |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $paths.Evidence "engine-$env:IntelligenceSha256.json")
     if ($Action -eq 'Build') { & (Join-Path $PSScriptRoot 'Build.ps1') }
-    else { & (Join-Path $PSScriptRoot 'Publish-Portable.ps1') -VerifyOnly:($Action -eq 'Verify') }
+    else { & (Join-Path $PSScriptRoot 'Publish-Portable.ps1') -OutputDirectory $OutputDirectory -VerifyOnly:($Action -eq 'Verify') }
 } finally {
     $env:IntelligencePath=$previousPath
     $env:IntelligenceSha256=$previousHash

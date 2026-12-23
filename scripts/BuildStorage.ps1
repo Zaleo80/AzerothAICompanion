@@ -9,12 +9,13 @@ function Save-ReleaseSource([string]$Source,[string]$Evidence) {
 function Save-PreviousPortablePackage([string]$OutputDirectory,[string]$Workspace,[string]$Evidence) {
     $previous=Join-Path $OutputDirectory 'previous'
     $marker=Join-Path $previous 'managed-release.json'
-    $packagePattern='^(AIAssistant\.exe(\.sha256)?|AIAssistant-[\w.-]+-source\.zip|LICENSE|THIRD-PARTY-NOTICES\.md)$'
+    $packagePattern='^((?:AzerothAICompanion|AIAssistant)\.exe(\.sha256)?|(?:AzerothAICompanion|AIAssistant)-[\w.-]+-source\.zip|LICENSE|THIRD-PARTY-NOTICES\.md)$'
     Assert-NoStorageLinks $previous
     if (Test-Path -LiteralPath $previous) {
         if (!(Test-Path -LiteralPath $marker)) { throw 'Refusing to overwrite an unmanaged previous release directory.' }
         $record=Get-Content -Raw -LiteralPath $marker | ConvertFrom-Json
         if ($record.schema -ne 1 -or $record.workspace -ne $Workspace) { throw 'Previous release belongs to another workspace.' }
+        Assert-PortableOutputClosed -Executable (Join-Path $previous 'AzerothAICompanion.exe')
         Assert-PortableOutputClosed -Executable (Join-Path $previous 'AIAssistant.exe')
         foreach ($name in $record.files) {
             if ($name -notmatch $packagePattern) { throw 'Invalid previous package manifest.' }
@@ -26,7 +27,8 @@ function Save-PreviousPortablePackage([string]$OutputDirectory,[string]$Workspac
             }
         }
     }
-    if (Test-Path -LiteralPath (Join-Path $OutputDirectory 'AIAssistant.exe')) {
+    if ((Test-Path -LiteralPath (Join-Path $OutputDirectory 'AzerothAICompanion.exe')) -or
+        (Test-Path -LiteralPath (Join-Path $OutputDirectory 'AIAssistant.exe'))) {
         New-Item -ItemType Directory -Path $previous -Force | Out-Null
         $package=@(Get-ChildItem -LiteralPath $OutputDirectory -File | Where-Object Name -Match $packagePattern)
         foreach ($file in $package) {
@@ -67,7 +69,7 @@ function Initialize-BuildStorage([string]$BuildRoot, [string]$Workspace) {
     New-Item -ItemType Directory -Path $BuildRoot -Force | Out-Null
     $marker = Join-Path $BuildRoot 'managed-storage.json'
     $identity=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($BuildRoot.ToLowerInvariant())))
-    $mutex=[Threading.Mutex]::new($false,('Local\AIAssistStorageInit-'+$identity))
+    $mutex=[Threading.Mutex]::new($false,('Local\AzerothAICompanionStorageInit-'+$identity))
     $acquired=$false
     try {
         try { $acquired=$mutex.WaitOne(10000) } catch [Threading.AbandonedMutexException] { $acquired=$true }
@@ -88,15 +90,15 @@ function Initialize-BuildStorage([string]$BuildRoot, [string]$Workspace) {
 
 function Get-BuildStoragePaths {
     $workspace = Split-Path $PSScriptRoot -Parent
-    $output = & dotnet msbuild (Join-Path $workspace 'src/AIAssistant.Core/AIAssistant.Core.csproj') -nologo -getProperty:AIAssistBuildRoot,AIAssistWorkspaceId
+    $output = & dotnet msbuild (Join-Path $workspace 'src/AzerothAICompanion.Core/AzerothAICompanion.Core.csproj') -nologo -getProperty:AzerothAICompanionBuildRoot,AzerothAICompanionWorkspaceId
     if ($LASTEXITCODE -ne 0) { throw 'Unable to evaluate build storage with the pinned .NET SDK.' }
     $properties = ($output | Out-String | ConvertFrom-Json).Properties
-    $root = Initialize-BuildStorage $properties.AIAssistBuildRoot $workspace
+    $root = Initialize-BuildStorage $properties.AzerothAICompanionBuildRoot $workspace
     $local = [Environment]::GetFolderPath('LocalApplicationData')
     return [pscustomobject]@{
         Workspace=$workspace; Root=$root; Sdk=(Join-Path $root 'sdk'); Staging=(Join-Path $root 'staging')
-        Portable=(Join-Path $local "AIAssist/Portable/$($properties.AIAssistWorkspaceId)")
-        Evidence=(Join-Path $local "AIAssist/BuildEvidence/$($properties.AIAssistWorkspaceId)")
+        Portable=(Join-Path $local "AzerothAICompanion/Portable/$($properties.AzerothAICompanionWorkspaceId)")
+        Evidence=(Join-Path $local "AzerothAICompanion/BuildEvidence/$($properties.AzerothAICompanionWorkspaceId)")
     }
 }
 

@@ -1,0 +1,212 @@
+{
+  "1411": {
+    "minimum": 1,
+    "maximum": 10,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1412": {
+    "minimum": 1,
+    "maximum": 10,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1413": {
+    "minimum": 10,
+    "maximum": 25,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1416": {
+    "minimum": 30,
+    "maximum": 40,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1417": {
+    "minimum": 30,
+    "maximum": 40,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1418": {
+    "minimum": 35,
+    "maximum": 45,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1419": {
+    "minimum": 45,
+    "maximum": 55,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1420": {
+    "minimum": 1,
+    "maximum": 10,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1421": {
+    "minimum": 10,
+    "maximum": 20,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1422": {
+    "minimum": 51,
+    "maximum": 58,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1423": {
+    "minimum": 53,
+    "maximum": 60,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1424": {
+    "minimum": 20,
+    "maximum": 30,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1425": {
+    "minimum": 40,
+    "maximum": 50,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1426": {
+    "minimum": 1,
+    "maximum": 10,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1427": {
+    "minimum": 43,
+    "maximum": 50,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1428": {
+    "minimum": 48,
+    "maximum": 60,
+    "sourceUrl": "https://undying.app/zones"
+  },
+  "1429": {
+    "minimum": 1,
+    "maximum": 10,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1430": {
+    "minimum": 55,
+    "maximum": 60,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1431": {
+    "minimum": 18,
+    "maximum": 30,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1432": {
+    "minimum": 10,
+    "maximum": 20,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1433": {
+    "minimum": 15,
+    "maximum": 25,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1434": {
+    "minimum": 30,
+    "maximum": 45,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1435": {
+    "minimum": 35,
+    "maximum": 45,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1436": {
+    "minimum": 10,
+    "maximum": 20,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1437": {
+    "minimum": 20,
+    "maximum": 30,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1438": {
+    "minimum": 1,
+    "maximum": 10,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1439": {
+    "minimum": 10,
+    "maximum": 20,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1440": {
+    "minimum": 18,
+    "maximum": 30,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1441": {
+    "minimum": 25,
+    "maximum": 35,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1442": {
+    "minimum": 15,
+    "maximum": 27,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1443": {
+    "minimum": 30,
+    "maximum": 40,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1444": {
+    "minimum": 40,
+    "maximum": 50,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1445": {
+    "minimum": 35,
+    "maximum": 45,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1446": {
+    "minimum": 40,
+    "maximum": 50,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1447": {
+    "minimum": 45,
+    "maximum": 55,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1448": {
+    "minimum": 48,
+    "maximum": 55,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1449": {
+    "minimum": 48,
+    "maximum": 55,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1451": {
+    "minimum": 55,
+    "maximum": 60,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "1452": {
+    "minimum": 55,
+    "maximum": 60,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "2482": {
+    "minimum": 60,
+    "maximum": 60,
+    "sourceUrl": "https://mobalytics.gg/wow-forever/guides/zone-map-level-ranges"
+  },
+  "2521": {
+    "minimum": 1,
+    "maximum": 12,
+    "sourceUrl": "https://undying.app/zones"
+  },
+  "2548": {
+    "minimum": 35,
+    "maximum": 45,
+    "sourceUrl": "https://undying.app/zones"
+  }
+}

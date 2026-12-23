@@ -1,0 +1,35 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup Condition="'$(IntelligencePath)' != ''">
+    <EmbeddedResource Include="$(IntelligencePath)" LogicalName="Intelligence.win-x64.$(IntelligenceSha256)" />
+  </ItemGroup>
+  <Target Name="VerifyIntelligence" BeforeTargets="PrepareForBuild" Condition="'$(IntelligencePath)' != ''">
+    <GetFileHash Files="$(IntelligencePath)" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="ActualIntelligenceHash" />
+    </GetFileHash>
+    <Error Condition="'$(ActualIntelligenceHash)' != '$(IntelligenceSha256)'" Text="Intelligence.exe digest mismatch." />
+  </Target>
+  <ItemGroup>
+    <EmbeddedResource Include="$(IntermediateOutputPath)GameFiles.json" LogicalName="GameFiles.json" />
+  </ItemGroup>
+  <Target Name="IndexGameFiles" BeforeTargets="PrepareResources">
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)/../../scripts/Index-GameFiles.ps1&quot; -OutputFile &quot;$(IntermediateOutputPath)GameFiles.json&quot;" />
+  </Target>
+  <Target Name="VerifyLocalNavigation" BeforeTargets="BeforeBuild">
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)/../../scripts/Prepare-LocalNavigation.ps1&quot; -VerifyOnly" />
+  </Target>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AzerothAICompanion.Tests" />
+    <InternalsVisibleTo Include="AzerothAICompanion" />
+    <InternalsVisibleTo Include="AzerothAICompanion.ReferenceBundle" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+  </ItemGroup>
+</Project>
