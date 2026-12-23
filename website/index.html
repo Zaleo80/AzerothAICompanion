@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AzerothAICompanion · WoW Retail &amp; WoW Forever</title>
+<meta name="description" content="Version 1 will support WoW Retail and WoW Forever. Plan your next steps, follow routes and get advice tailored to your character on Windows.">
+<meta name="theme-color" content="#090f18">
+<link rel="canonical" href="https://azerothaicompanion.com/">
+<meta property="og:title" content="AzerothAICompanion">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://azerothaicompanion.com/">
+<meta property="og:description" content="Your journey. Your goals. Your AI companion. Version 1 is coming to WoW Retail and WoW Forever.">
+<meta property="og:image" content="https://azerothaicompanion.com/assets/journey.png">
+<link rel="icon" href="assets/favicon.ico">
+<link rel="preload" href="assets/title.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body id="overview">
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+<symbol id="windows" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M1 4l9-1.25v8.5H1zm10.5-1.45L23 1v10.25H11.5zM1 12.75h9v8.5L1 20zm10.5 0H23V23l-11.5-1.55z"/></symbol>
+<symbol id="gallery" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 5-6 4 5"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+<symbol id="spark" viewBox="0 0 40 40"><path fill="currentColor" stroke="none" d="M20 0Q22 18 40 20 22 22 20 40 18 22 0 20 18 18 20 0"/></symbol>
+</defs></svg>
+<header><div class="wrap bar">
+<a class="brand" href="#overview"><img src="assets/emblem.png" width="56" height="56" alt=""><span>Azeroth<span>AI</span>Companion</span></a>
+<nav aria-label="Main"><a href="#screenshots">Screenshots</a><a href="#playstyle">Playstyle</a><a href="#releases">Release notes</a><a href="https://github.com/Zaleo80/AzerothAICompanion">GitHub ↗</a></nav>
+<a class="btn top" href="#download">Version 1 coming soon</a>
+</div></header>
+<main>
+<section class="hero" aria-labelledby="headline"><div class="wrap">
+<div class="intro">
+<div class="kicker"><svg><use href="#spark"/></svg> WoW Retail &amp; WoW Forever</div>
+<h1 id="headline">Your journey.<br>Your goals.<br><span>Your AI companion.</span></h1>
+<p>Tell your companion how you like to play. Get advice tailored to your character across <a href="#playstyle">19 areas of play</a> and follow your route on a second screen.</p>
+<div class="actions"><a class="btn primary" href="#download"><svg><use href="#windows"/></svg>Version 1 coming soon</a>
+<a class="btn" href="#screenshots"><svg><use href="#gallery"/></svg>View screenshots</a></div>
+<div class="meta">v0.9.0 <i></i> Windows x64 <i></i> Portable <i></i> Requires a ChatGPT subscription</div>
+</div></div></section>
+<section class="screens" id="screenshots" aria-label="Screenshots">
+<div class="rule"><b><svg><use href="#spark"/></svg></b></div>
+<div class="wrap">
+<h2>Inside the companion</h2>
+<div class="gallery">
+<button class="round prev" aria-label="Previous screenshots"><svg><use href="#arrow"/></svg></button>
+<div class="shots">
+<button class="shot"><span class="frame"><img src="assets/stormwind-focus.png" alt="Pick a goal for this session based on your playstyle and progress." loading="lazy"></span><strong>Choose your focus</strong><span class="description">Pick a goal for this session based on your playstyle and progress.</span></button>
+<button class="shot"><span class="frame"><img src="assets/context-chat.png" alt="A question about questing gets a spell rotation based on the equipped weapon and available abilities." loading="lazy"></span><strong>Ask your companion</strong><span class="description">Just ask. Your companion uses your in-game context to tailor the answer.</span></button>
+<button class="shot"><span class="frame"><img src="assets/westfall-trail.png" alt="Follow the red trail across Westfall from Sentinel Hill." loading="lazy"></span><strong>Walking routes</strong><span class="description">Follow a marked path to your destination on the map.</span></button>
+<button class="shot" hidden><span class="frame"><img src="assets/deadmines-lookup.png" alt="Search for “Deadmines” to find the entrance or view a dungeon floor." loading="lazy"></span><strong>Map search</strong><span class="description">Find places, dungeon entrances and individual floors by name.</span></button>
+<button class="shot" hidden><span class="frame"><img src="assets/unexplored-zones.png" alt="Map of the area around Grom&rsquo;gol Base Camp with quest markers and points of interest." loading="lazy"></span><strong>Explore new zones</strong><span class="description">Browse maps of unexplored zones before you visit.</span></button>
+<button class="shot" hidden><span class="frame"><img src="assets/singing-blue-shards.png" alt="The Singing Blue Shards map marker shows quest progress and a link to the quest on Wowhead." loading="lazy"></span><strong>Explore quest resources</strong><span class="description">Open external quest guides directly from map markers.</span></button>
+<button class="shot" hidden><span class="frame"><img src="assets/isle-objectives.png" alt="Match numbered objectives on the Isle of Quel’Danas to the steps in your plan." loading="lazy"></span><strong>Your next steps</strong><span class="description">Match each step in your plan to a numbered marker on the map.</span></button>
+<button class="shot" hidden><span class="frame"><img src="assets/retribution-rotation.png" alt="A level 34 Retribution Paladin asks about DPS. The companion explains ability priorities for one or more enemies with Verigan&rsquo;s Fist equipped." loading="lazy"></span><strong>Plan your DPS rotation</strong><span class="description">Learn which abilities to use first against one or multiple enemies.</span></button>
+<button class="shot" hidden><span class="frame"><img src="assets/sentinel-flight.png" alt="See which flight points you’ve learned and where you can fly directly from Sentinel Hill." loading="lazy"></span><strong>Flight connections</strong><span class="description">Check unlocked flight points and see which ones connect directly.</span></button>
+<button class="shot" hidden><span class="frame"><img src="assets/menethil-travel.png" alt="Trace the voyage from Menethil Harbor to Southshore and Auberdine." loading="lazy"></span><strong>Boat routes</strong><span class="description">See where to board and follow each stop in order.</span></button>
+<button class="shot" hidden><span class="frame"><img src="assets/walk-redridge.png" alt="See how the path bends around Lake Everstill and crosses the bridge to Lakeshire." loading="lazy"></span><strong>Roads and bridges</strong><span class="description">See how your route follows roads and crosses bridges.</span></button>
+</div>
+<button class="round next" aria-label="Next screenshots"><svg><use href="#arrow"/></svg></button>
+</div><div class="dots" aria-label="Choose a screenshot"></div>
+</div></section>
+<section class="playstyle" id="playstyle" aria-labelledby="playstyle-heading">
+<div class="wrap split">
+<div>
+<div class="kicker"><svg><use href="#spark"/></svg> Character setup</div>
+<h2 id="playstyle-heading">How do you like to play?</h2>
+<p>Describe your ideal session in your own words. Your companion suggests goals for this character. Add or remove goals, balance their priorities and lock the ones you want to keep fixed.</p>
+<p>When planning your next steps, it considers <strong>19 areas of play</strong> alongside your goals and character progress. You can revisit your choices in <b>Character → Preferences</b> at any time.</p>
+</div>
+<aside aria-label="Example of a personalized route">
+<h3>Example playstyle</h3>
+<blockquote>“I play solo and like to finish each zone’s story. I’m learning herbalism, but I don’t want to spend all evening gathering.”</blockquote>
+<h3>How that shapes the route</h3>
+<p>Your companion might point you to the next story quest and suggest herbs to gather along the way, leaving a longer gathering trip for another day.</p>
+</aside>
+</div>
+<details class="wrap"><summary>Explore all 19 areas of play</summary>
+<ul>
+<li>Quests and storylines</li>
+<li>Gear and upgrades</li>
+<li>Dungeons</li>
+<li>Travel and transport</li>
+<li>Talents and builds</li>
+<li>Inventory and supplies</li>
+<li>Professions and crafting</li>
+<li>Raids</li>
+<li>Outdoor activities</li>
+<li>Player vs. player</li>
+<li>Skills and mastery</li>
+<li>Social and group activities</li>
+<li>Upkeep and restocking</li>
+<li>Character development</li>
+<li>Exploration</li>
+<li>Gold and trading</li>
+<li>Reputation</li>
+<li>Legacy content</li>
+<li>Collections and unlocks</li>
+</ul></details>
+</section>
+<section class="get" id="download"><div class="wrap split">
+<div><div class="kicker"><svg><use href="#spark"/></svg> Windows x64</div>
+<h2>Version 1 coming soon</h2>
+<p>Version 1 will support <strong>WoW Retail</strong> and <strong>WoW Forever</strong>. The Windows download will be available here when we release it on GitHub.</p>
+<p>The portable app includes the collector add-on and offline maps. No separate .NET installation is needed.</p>
+<p class="links"><a href="https://github.com/Zaleo80/AzerothAICompanion/discussions/2">Getting started ↗</a> · <a href="https://github.com/Zaleo80/AzerothAICompanion/releases">GitHub releases ↗</a> · <a href="downloads/LICENSE.txt">GPLv3 license</a></p>
+<small class="project-note">AzerothAICompanion is open source under GPLv3. The official build uses a separate, closed-source executable for its AI logic. Its source code is not included in the repository.</small></div>
+<div class="setup"><h3>After release</h3>
+<ol><li>Save the executable in a writable folder and open it. Confirm the game folder for WoW Retail or WoW Forever.</li><li>Sign in with your ChatGPT subscription and approve the collector installation.</li><li>Enter the game and type <code>/reload</code>. Describe your goals in Preferences, select <b>Done</b>, then <b>Plan my first steps</b>.</li></ol>
+<details><summary>What information does the app use?</summary><p>The add-on reads game information and shares it with the desktop app through saved files and a visible data strip. Windows reads the strip using screen capture. Your profiles and chat history are stored locally. ChatGPT requests can include your questions, goals and selected character’s context. The companion never sends commands to the game.</p></details>
+</div>
+</div></section>
+<section id="community" class="notes wrap" aria-labelledby="community-title">
+<h2 id="community-title">Join the conversation</h2>
+<p>Ask other players for help, suggest features or share how you use AzerothAICompanion.</p>
+<div class="actions"><a class="btn" href="https://github.com/Zaleo80/AzerothAICompanion/discussions">GitHub Discussions ↗</a><a class="btn" href="https://github.com/Zaleo80/AzerothAICompanion/issues/new?template=bug.yml">Report a bug ↗</a></div>
+<p class="links"><a href="https://github.com/Zaleo80/AzerothAICompanion/discussions/categories/help-support">Get help</a> · <a href="https://github.com/Zaleo80/AzerothAICompanion/discussions/categories/feature-requests">Suggest a feature</a> · <a href="https://github.com/Zaleo80/AzerothAICompanion/blob/Develop/CONTRIBUTING.md">Contribute code</a></p>
+</section>
+<section id="releases" class="notes wrap"><h2>Release notes</h2>
+<details open><summary>Version 1 <small>Coming soon</small></summary><p>Version 1 will support both WoW Retail and WoW Forever.</p></details>
+<details><summary>Version 0.9.0 <small>Preview</small></summary><ul><li>The first unfinished step now shows a practical tip, quest counters and a look ahead when useful.</li><li>Choose <b>Why this plan</b> to see how the route fits your goals.</li><li>New advice lights up the panel and plays a sound you can mute per character.</li></ul></details>
+<details><summary>Version 0.8.6</summary><p>Travel planning now considers useful flight points you could learn along the way and skips ones you already know or cannot use.</p></details>
+<details><summary>Version 0.8.4</summary><p>When your starting floor is uncertain, the map keeps the verified walking route visible and labels the unmapped approach separately.</p></details>
+<details><summary>Version 0.8.2</summary><p>The setup wizard now groups goals that describe the same outcome, keeping your original wording and combined priorities.</p></details>
+</section>
+<section id="support" aria-labelledby="support-title">
+<div class="wrap patron">
+<svg class="cup" viewBox="0 0 96 96" aria-hidden="true">
+<defs><linearGradient id="brass" x2="0.3" y2="1"><stop stop-color="#fff5bb"/><stop offset="1" stop-color="#bb762e"/></linearGradient></defs>
+<circle cx="48" cy="48" r="44" stroke="#986e3c" fill="#0b1826"/>
+<circle cx="48" cy="48" r="40" stroke="#503c2c"/>
+<path stroke="url(#brass)" stroke-width="3" d="M25 42h40v9q0 17-15 17H40q-15 0-15-17zM66 44h3c13 0 9 16-6 15M23 73h45"/>
+<path d="M35 35q4-4 0-8t0-8M47 34q4-4 0-8" stroke="#83eaff" stroke-width="2.5"/>
+<use href="#spark" x="52" y="13" width="21" height="21" color="#9cf6ff"/>
+<use href="#spark" x="38" y="47" width="14" height="14" color="#edc17a"/>
+</svg>
+<div><h2 id="support-title">Buy me some tokens</h2>
+<p>I use OpenAI Codex to build AzerothAICompanion. My goal is to cover the €103 I pay each month for ChatGPT Pro. If the companion has helped you find your way around Azeroth, I’d appreciate a little help with that cost.</p>
+<p class="fineprint">Sponsorship is optional. Everyone gets the same features. Contributions don’t add AI credits to your account.</p></div>
+<div class="contribute">
+<div class="goal">Monthly goal <strong>€103</strong> <small>≈ $110 USD</small></div>
+<div id="goal-progress" hidden aria-live="polite">
+<progress max="100" aria-label="Monthly GitHub Sponsors goal"></progress>
+<small></small>
+</div>
+<a class="btn primary" href="https://github.com/sponsors/Zaleo80" target="_blank" rel="noopener noreferrer">Sponsor on GitHub ↗</a>
+<span>One-time or monthly support</span>
+</div>
+</div>
+</section>
+</main>
+<footer><div class="wrap"><div>AzerothAICompanion<p>Independent fan project. World of Warcraft and its artwork belong to Blizzard Entertainment.</p></div><a href="https://github.com/Zaleo80/AzerothAICompanion/tree/Develop/website">Website source ↗</a><a href="#support">Buy me some tokens</a><a href="downloads/THIRD-PARTY-NOTICES.md" download>Credits &amp; notices</a><a href="assets/OFL.txt">Font license</a><a href="#overview">Back to top ↑</a></div></footer>
+<dialog aria-labelledby="caption"><button class="round close" aria-label="Close screenshot"><svg><use href="#close"/></svg></button><img alt=""><div class="controls"><button class="round prev" aria-label="Previous screenshot"><svg><use href="#arrow"/></svg></button><div aria-live="polite"><h3 id="caption"></h3><span></span></div><button class="round next" aria-label="Next screenshot"><svg><use href="#arrow"/></svg></button></div></dialog>
+</body></html>

@@ -8,6 +8,16 @@ AzerothAICompanion is a Windows companion for **WoW:Forever** and **World of War
 
 The starter guide walks you through downloading the app when available, signing in with ChatGPT, installing the add-on and setting up your first character.
 
+## Inside the companion
+
+![A checklist of next steps beside the Stormwind map and Chat](website/assets/stormwind-focus.png)
+
+| Plan a trip from Menethil Harbor | Ask about quests in Booty Bay |
+| --- | --- |
+| ![Travel map showing two destinations from the docks](website/assets/menethil-travel.png) | ![Chat explaining which nearby quests fit the player's level](website/assets/booty-bay-chat.png) |
+
+[See all screenshots](https://azerothaicompanion.com/#screenshots) · [Explore playstyles](https://azerothaicompanion.com/#playstyle) · [Read release notes](https://azerothaicompanion.com/#releases)
+
 ## First download
 
 The first time you use a game, the companion downloads its maps and reference data from the public GitHub repository. Retail and Forever have separate caches under `Data/References`. You only need the data for the game you select. Choose **Skip** to continue with limited map features. Use **Help → About → External updates** to fetch missing data later.
@@ -41,6 +51,8 @@ Log in with the next character and choose **Character → Add new character…**
 Discussions and issues are public. Keep personal details, character names, game files, logs and chat history private.
 
 ## For developers
+
+The [website source](website/) includes the screenshot gallery used in this README. See [website setup and deployment](docs/website.md) to preview changes locally.
 
 [Fork the repository](https://github.com/Zaleo80/AzerothAICompanion/fork), clone your fork with Git LFS and [follow the pull request guide](CONTRIBUTING.md).
 Run `./scripts/Test-Contributor.ps1` from PowerShell 7 on Windows. The public build and tests work without the private Intelligence engine.
