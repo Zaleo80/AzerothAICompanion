@@ -524,6 +524,32 @@ contain the actual archive. From the repository root with the .NET 10 SDK and Po
 ./scripts/Publish-Portable.ps1 -LocalOnly -VerifyOnly
 ```
 
+### Optional Intelligence worker for contributors
+
+From a trusted clone of the default branch, run the following in PowerShell 7
+on Windows x64. No tag checkout or private repository access is required.
+
+```powershell
+$worker = ./scripts/Get-Intelligence.ps1
+./scripts/Test-IntelligenceProtocol.ps1 -Executable $worker.IntelligencePath -ExpectedSha256 $worker.IntelligenceSha256
+```
+
+The downloader selects the public release matching the project version, verifies
+the SHA-256 pin and caches the binary outside the clone. The second command
+runs the verified worker with synthetic data. To build with it locally, use
+a fresh PowerShell session for the commands above and the following steps.
+
+```powershell
+$env:IntelligencePath = $worker.IntelligencePath
+$env:IntelligenceSha256 = $worker.IntelligenceSha256
+./scripts/Build.ps1
+```
+
+Close the session to return to source-only development. Keep the binary out
+of Git and leave both variables unset in public pull request jobs.
+
+### Maintainer builds
+
 For maintainers with a trusted, separate engine checkout, the following command
 publishes the worker, runs its synthetic tests, builds the host with that exact
 binary and verifies the staged portable package without changing the installation.
