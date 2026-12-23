@@ -24,6 +24,7 @@
     <Description>Your journey. Your goals. Your AI companion.</Description>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <Version>0.9.4</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>

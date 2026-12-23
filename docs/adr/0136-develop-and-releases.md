@@ -25,12 +25,20 @@ The release commit precedes compilation so all indexed files point to that exact
 
 ## Builds and publication
 
-The public main job verifies the existing release's pinned worker and embeds it with
-the Collector from the new commit. Private worker source never enters the public runner.
-To replace the worker, build the private tag first and verify the resulting native
-artifact locally. Pair it with a matching manually prepared public tag and pin as in
-0.9.4. The private tag job builds this combination. A private main build alone does
-not change the worker used by public releases.
+Push engine changes to private main first. Wait for the complete Windows release
+build to succeed before promoting Develop. The public release job reads the latest
+private main push run and stops if that run failed, is incomplete or has expired.
+It validates the artifact digest, extracts only Intelligence.exe, applies the new
+Windows version to a copy of the unsigned binary and verifies the protocol.
+The release commit pins that copy's SHA-256. The portable app embeds the same copy
+and the Collector from the release commit. Both Windows executables must match
+the release file and product versions before publication.
+
+Keep INTELLIGENCE_ACTIONS_READ in the main-only release environment. Grant only
+Actions read access on the private repository and mandatory metadata access.
+This permission also covers build logs. Use the secret only in the download step.
+Never expose it to PR code, the build, or the published files. If the artifact
+expires, rerun the latest private main workflow before the next release.
 
 The repository variable `AUTO_PUBLISH=true` enables publication on main pushes.
 A manual run tests a candidate without pushing refs or publishing. The same applies

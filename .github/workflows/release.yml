@@ -18,6 +18,7 @@ jobs:
   release:
     if: github.repository == 'Zaleo80/AzerothAICompanion' && github.ref == 'refs/heads/main'
     runs-on: windows-latest
+    environment: release
     timeout-minutes: 55
     permissions:
       contents: write
@@ -30,6 +31,15 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+      - name: Get the latest successful private main worker
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.INTELLIGENCE_ACTIONS_READ }}
+        run: |
+          if (!$env:GH_TOKEN) { throw 'Set the release environment secret INTELLIGENCE_ACTIONS_READ.' }
+          $hash = ./scripts/Get-ReleaseWorker.ps1 -Destination (Join-Path $env:RUNNER_TEMP 'native-input.exe')
+          if ($hash -notmatch '^[0-9A-F]{64}$') { throw 'Expected a verified worker.' }
+          "WORKER_INPUT_SHA256=$hash" >> $env:GITHUB_ENV
       - name: Check release inputs and select version
         id: version
         shell: pwsh
@@ -55,19 +65,23 @@ jobs:
                 $pr.user.login -ne $env:GITHUB_REPOSITORY_OWNER) { throw 'Only the owner can promote Develop.' }
             $labels = @($pr.labels | ForEach-Object name)
           }
-          # Resolve the current approved worker before creating the next version. Never fetch an unpinned worker.
-          $worker = ./scripts/Get-Intelligence.ps1
-          if (!$worker.IntelligencePath -or !$worker.IntelligenceSha256) { throw 'Missing verified worker.' }
-          "IntelligencePath=$($worker.IntelligencePath)" >> $env:GITHUB_ENV
-          "IntelligenceSha256=$($worker.IntelligenceSha256)" >> $env:GITHUB_ENV
           $next = ./scripts/Set-ReleaseVersion.ps1 -Labels $labels
           $tag = "v$next"
           $existing = git ls-remote origin "refs/tags/$tag" "refs/heads/Release_$tag"
           if ($LASTEXITCODE -or $existing) { throw "Cannot create $tag. Verify the current version and existing refs." }
           ./scripts/Prepare-PublicReferenceBundle.ps1 -VerifyOnly
+          $privacy = Join-Path $env:LOCALAPPDATA 'AzerothAICompanion'
+          New-Item -ItemType Directory -Force $privacy | Out-Null
+          @($env:USERNAME, $env:COMPUTERNAME) | Set-Content (Join-Path $privacy 'publication-private.txt')
+          $worker = Join-Path $env:RUNNER_TEMP 'Intelligence.exe'
+          $digest = ./scripts/Set-WorkerReleaseVersion.ps1 -Source (Join-Path $env:RUNNER_TEMP 'native-input.exe') -Destination $worker -ExpectedSha256 $env:WORKER_INPUT_SHA256 -Version $next
+          if ($digest -notmatch '^[0-9A-F]{64}$') { throw 'Invalid versioned worker digest.' }
+          Set-Content -LiteralPath scripts/Intelligence.sha256 -Value $digest -Encoding ascii
+          "IntelligencePath=$worker" >> $env:GITHUB_ENV
+          "IntelligenceSha256=$digest" >> $env:GITHUB_ENV
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- src/AzerothAICompanion.Bridge/AzerothAICompanion.Bridge.csproj vendor/public-references/manifest.json
+          git add -- src/AzerothAICompanion.Bridge/AzerothAICompanion.Bridge.csproj vendor/public-references/manifest.json scripts/Intelligence.sha256
           git commit -m "Release $tag"
           if ($LASTEXITCODE) { throw 'Could not prepare release commit.' }
           "tag=$tag" >> $env:GITHUB_OUTPUT
@@ -76,9 +90,6 @@ jobs:
       - name: Build, test and smoke-check the complete package
         shell: pwsh
         run: |
-          $privacy = Join-Path $env:LOCALAPPDATA 'AzerothAICompanion'
-          New-Item -ItemType Directory -Force $privacy | Out-Null
-          @($env:USERNAME, $env:COMPUTERNAME) | Set-Content (Join-Path $privacy 'publication-private.txt')
           ./scripts/Test-PublicationPrivacy.ps1 -IntelligencePath $env:IntelligencePath
           ./scripts/Test-IntelligenceProtocol.ps1 -Executable $env:IntelligencePath -ExpectedSha256 $env:IntelligenceSha256
           $out = Join-Path $env:RUNNER_TEMP 'portable'
@@ -87,6 +98,12 @@ jobs:
           $tag = "v$(([xml](Get-Content -Raw src/AzerothAICompanion.Bridge/AzerothAICompanion.Bridge.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)"
           if ($tag -ne '${{ steps.version.outputs.tag }}') { throw 'Build version mismatch.' }
           Copy-Item $env:IntelligencePath (Join-Path $out 'AzerothAICompanion-Intelligence.exe')
+          foreach ($file in 'AzerothAICompanion.exe','AzerothAICompanion-Intelligence.exe') {
+            $info = (Get-Item (Join-Path $out $file)).VersionInfo
+            if ("v$($info.ProductVersion)" -cne $tag -or "v$($info.FileVersion)" -cne "$tag.0") {
+              throw "Windows version mismatch for $file."
+            }
+          }
           $files = @(Get-ChildItem $out -File)
           $files | Get-FileHash | ForEach-Object { "$($_.Hash)  $([IO.Path]::GetFileName($_.Path))" } |
             Set-Content (Join-Path $out 'SHA256SUMS.txt') -Encoding ascii
