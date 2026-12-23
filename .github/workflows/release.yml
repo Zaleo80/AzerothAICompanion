@@ -38,10 +38,14 @@ jobs:
           ./scripts/Test-PublicationPrivacyRules.ps1
           ./scripts/Test-IntelligenceDownload.ps1
           ./scripts/Prepare-PublicReferenceBundle.ps1 -VerifyOnly
-          $pulls = gh api "repos/$env:GITHUB_REPOSITORY/commits/$env:GITHUB_SHA/pulls" | ConvertFrom-Json
+          # Query the destination explicitly because the repository default is Develop.
+          $pulls = gh api "repos/$env:GITHUB_REPOSITORY/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100" | ConvertFrom-Json
           if ($LASTEXITCODE) { throw 'Cannot determine release labels.' }
           $merge = @($pulls | Where-Object { $_.merged_at -and $_.base.ref -ceq 'main' -and $_.merge_commit_sha -eq $env:GITHUB_SHA })
           if ($merge.Count -gt 1) { throw 'Ambiguous release PR.' }
+          if (!$merge.Count -and (git log -1 --format=%s) -match '^Merge pull request #') {
+            throw 'The merge PR is not visible yet. Rerun after GitHub has indexed the merge.'
+          }
           $labels = @()
           if ($merge.Count) {
             $pr = $merge[0]
