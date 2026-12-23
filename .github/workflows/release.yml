@@ -1,0 +1,127 @@
+name: Build and release Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: windows-release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'Zaleo80/AzerothAICompanion' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 55
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Check release inputs and select version
+        id: version
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./scripts/Test-ReleaseVersion.ps1
+          ./scripts/Test-PublicationPrivacyRules.ps1
+          ./scripts/Test-IntelligenceDownload.ps1
+          ./scripts/Prepare-PublicReferenceBundle.ps1 -VerifyOnly
+          $pulls = gh api "repos/$env:GITHUB_REPOSITORY/commits/$env:GITHUB_SHA/pulls" | ConvertFrom-Json
+          if ($LASTEXITCODE) { throw 'Cannot determine release labels.' }
+          $merge = @($pulls | Where-Object { $_.merged_at -and $_.base.ref -ceq 'main' -and $_.merge_commit_sha -eq $env:GITHUB_SHA })
+          if ($merge.Count -gt 1) { throw 'Ambiguous release PR.' }
+          $labels = @()
+          if ($merge.Count) {
+            $pr = $merge[0]
+            if ($pr.head.repo.full_name -ne $env:GITHUB_REPOSITORY -or $pr.head.ref -cne 'Develop' -or
+                $pr.user.login -ne $env:GITHUB_REPOSITORY_OWNER) { throw 'Only the owner can promote Develop.' }
+            $labels = @($pr.labels | ForEach-Object name)
+          }
+          # Resolve the current approved worker before creating the next version. Never fetch an unpinned worker.
+          $worker = ./scripts/Get-Intelligence.ps1
+          if (!$worker.IntelligencePath -or !$worker.IntelligenceSha256) { throw 'Missing verified worker.' }
+          "IntelligencePath=$($worker.IntelligencePath)" >> $env:GITHUB_ENV
+          "IntelligenceSha256=$($worker.IntelligenceSha256)" >> $env:GITHUB_ENV
+          $next = ./scripts/Set-ReleaseVersion.ps1 -Labels $labels
+          $tag = "v$next"
+          $existing = git ls-remote origin "refs/tags/$tag" "refs/heads/Release_$tag"
+          if ($LASTEXITCODE -or $existing) { throw "Cannot create $tag. Verify the current version and existing refs." }
+          ./scripts/Prepare-PublicReferenceBundle.ps1 -VerifyOnly
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- src/AzerothAICompanion.Bridge/AzerothAICompanion.Bridge.csproj vendor/public-references/manifest.json
+          git commit -m "Release $tag"
+          if ($LASTEXITCODE) { throw 'Could not prepare release commit.' }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "candidate=$(git rev-parse HEAD)" >> $env:GITHUB_OUTPUT
+          "Candidate $tag for $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
+      - name: Build, test and smoke-check the complete package
+        shell: pwsh
+        run: |
+          $privacy = Join-Path $env:LOCALAPPDATA 'AzerothAICompanion'
+          New-Item -ItemType Directory -Force $privacy | Out-Null
+          @($env:USERNAME, $env:COMPUTERNAME) | Set-Content (Join-Path $privacy 'publication-private.txt')
+          ./scripts/Test-PublicationPrivacy.ps1 -IntelligencePath $env:IntelligencePath
+          ./scripts/Test-IntelligenceProtocol.ps1 -Executable $env:IntelligencePath -ExpectedSha256 $env:IntelligenceSha256
+          $out = Join-Path $env:RUNNER_TEMP 'portable'
+          ./scripts/Publish-Portable.ps1 -OutputDirectory $out
+          if (git status --porcelain) { throw 'Build modified the release tree.' }
+          $tag = "v$(([xml](Get-Content -Raw src/AzerothAICompanion.Bridge/AzerothAICompanion.Bridge.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)"
+          if ($tag -ne '${{ steps.version.outputs.tag }}') { throw 'Build version mismatch.' }
+          Copy-Item $env:IntelligencePath (Join-Path $out 'AzerothAICompanion-Intelligence.exe')
+          $files = @(Get-ChildItem $out -File)
+          $files | Get-FileHash | ForEach-Object { "$($_.Hash)  $([IO.Path]::GetFileName($_.Path))" } |
+            Set-Content (Join-Path $out 'SHA256SUMS.txt') -Encoding ascii
+          ./scripts/Test-PublicationPrivacy.ps1 -Path $out
+      - name: Publish only a successful main push
+        if: github.event_name == 'push' && vars.AUTO_PUBLISH == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          CANDIDATE: ${{ steps.version.outputs.candidate }}
+        run: |
+          $tag = $env:TAG
+          $sha = $env:CANDIDATE
+          if ($sha -ne (git rev-parse HEAD) -or $tag -cnotmatch '^v\d+\.\d+\.\d+$') { throw 'Invalid release target.' }
+          $main = gh api "repos/$env:GITHUB_REPOSITORY/commits/main" --jq .sha
+          if ($main -ne $env:GITHUB_SHA) { throw 'A newer push superseded this candidate.' }
+          gh auth setup-git
+          if ($LASTEXITCODE) { throw 'Cannot configure the release push.' }
+          # A token-originated push does not trigger a second Actions release run.
+          git push --atomic origin "${sha}:refs/heads/main" "${sha}:refs/tags/$tag" "${sha}:refs/heads/Release_$tag"
+          if ($LASTEXITCODE) { throw 'Release refs rejected. Existing versions must never be replaced.' }
+          $branch = gh api "repos/$env:GITHUB_REPOSITORY/branches/Release_$tag" | ConvertFrom-Json
+          if (!$branch.protected -or $branch.commit.sha -ne $sha) { throw 'Release branch is missing or unprotected.' }
+          $out = Join-Path $env:RUNNER_TEMP 'portable'
+          $assets = @(Get-ChildItem $out -File)
+          $paths = $assets.FullName
+          gh release create $tag --verify-tag --draft --title "AzerothAICompanion $tag for Windows x64" --notes "Download AzerothAICompanion.exe for Windows x64. It includes the Collector and Intelligence. The separate worker is for contributors." @paths
+          if ($LASTEXITCODE) { throw 'Could not stage release assets.' }
+          $remote = gh release view $tag --json assets | ConvertFrom-Json
+          if ($remote.assets.Count -ne $assets.Count) { throw 'Upload incomplete.' }
+          foreach ($file in $assets) {
+            $asset = @($remote.assets | Where-Object name -CEQ $file.Name)
+            if ($asset.Count -ne 1 -or $asset[0].size -ne $file.Length -or
+                $asset[0].digest -ne "sha256:$((Get-FileHash $file.FullName).Hash)") { throw 'Release asset verification failed.' }
+          }
+          gh release edit $tag --draft=false --latest
+          if ($LASTEXITCODE) { throw 'Release remains unpublished.' }
+          # Only fast-forward a development branch that has not moved beyond the merged work.
+          git push origin "${sha}:refs/heads/Develop"
+          if ($LASTEXITCODE) {
+            Write-Warning 'Develop has new work. Merge the version commit back before the next promotion.'
+            $global:LASTEXITCODE = 0
+          }

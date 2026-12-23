@@ -1,0 +1,30 @@
+name: Pull request destination
+on:
+  pull_request_target:
+    types: [opened, reopened, edited, synchronize]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  destination:
+    name: Check contribution branch
+    runs-on: ubuntu-latest
+    steps:
+      # No checkout or execution of PR code in this privileged workflow.
+      - name: Route contributions to Develop
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          SOURCE: ${{ github.event.pull_request.head.repo.full_name }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          set -euo pipefail
+          if [[ "$BASE" == Develop ]]; then exit 0; fi
+          if [[ "$BASE" == main && "$SOURCE" == "$GITHUB_REPOSITORY" && "$HEAD" == Develop && "$AUTHOR" == "$GITHUB_REPOSITORY_OWNER" ]]; then
+            exit 0
+          fi
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/pulls/$PR" -f base=Develop --silent
+          echo "Retargeted contribution to Develop." >> "$GITHUB_STEP_SUMMARY"

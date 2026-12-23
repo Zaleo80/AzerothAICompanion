@@ -1,0 +1,43 @@
+name: Archive tagged source
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to archive
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: archive-${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+    steps:
+      - name: Create the release branch once and verify its target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          api="repos/$GITHUB_REPOSITORY"
+          sha=$(gh api "$api/commits/$TAG" --jq .sha)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            [[ "$sha" == "$GITHUB_SHA" ]]
+          fi
+          branch="Release_$TAG"
+          if ! gh api "$api/git/ref/heads/$branch" --silent 2>/dev/null; then
+            gh api "$api/git/refs" -f ref="refs/heads/$branch" -f sha="$sha" --silent
+          fi
+          current=$(gh api "$api/branches/$branch" --jq .commit.sha)
+          [[ "$current" == "$sha" ]] || { echo "::error::Existing release branch differs from tag"; exit 1; }
+          echo "$branch points to $sha" >> "$GITHUB_STEP_SUMMARY"

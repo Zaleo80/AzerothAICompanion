@@ -1,5 +1,8 @@
 name: Portable Windows validation
-on: [push, pull_request]
+on:
+  push:
+    branches-ignore: ['Release_v*']
+  pull_request:
 permissions:
   contents: read
 jobs:
@@ -11,6 +14,9 @@ jobs:
           lfs: true
       - shell: pwsh
         run: ./scripts/Test-PublicationPrivacyRules.ps1
+      - name: Test release version selection
+        shell: pwsh
+        run: ./scripts/Test-ReleaseVersion.ps1
       - name: Test optional worker download with synthetic data
         shell: pwsh
         run: ./scripts/Test-IntelligenceDownload.ps1

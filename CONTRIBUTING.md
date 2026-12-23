@@ -16,7 +16,7 @@ git clone https://github.com/YOUR-HANDLE/AzerothAICompanion.git
 cd AzerothAICompanion
 git remote add upstream https://github.com/Zaleo80/AzerothAICompanion.git
 git fetch upstream
-git switch --no-track -c codex/map-filter-test upstream/main
+git switch --no-track -c codex/map-filter-test upstream/Develop
 git lfs pull
 ```
 
@@ -81,6 +81,8 @@ builds, tests and smoke-checks a staged package without replacing an installatio
 
 ## Open a pull request
 
+Target **Develop**. The owner promotes stable work to main. See [the release process](docs/adr/0136-develop-and-releases.md).
+
 Run `./scripts/Test-Contributor.ps1` again. Follow [publication privacy](docs/publication-privacy.md)
 before sharing. Configure a public Git handle and no-reply address. Stage only
 intended files, including new tests. Keep player data, credentials, private
@@ -98,7 +100,7 @@ git push -u origin HEAD
 ```
 
 Open a [pull request](https://github.com/Zaleo80/AzerothAICompanion/compare)
-from your fork's branch to `Zaleo80/AzerothAICompanion` on `main`. Describe the
+from your fork's branch to `Zaleo80/AzerothAICompanion` on `Develop`. Describe the
 behavior, reproduction steps and checks. Report in-game checks and authenticated
 research separately. Review the Windows CI results and push fixes to the same branch.
 
