@@ -68,6 +68,20 @@ internal sealed class ResearchCheck
         Use [] only for work grounded entirely in supplied observations or explicit player intent.
         """;
 
+    internal static bool RetainDestinations(CharacterState state, JsonObject? answer, long now)
+    {
+        if (answer?["itinerary"] is not JsonArray { Count: 0 }) return false;
+        if (answer["researchCheck"]?.ToString() == "Inconclusive")
+            return answer["independentReview"]?["blockedByMissingDestination"]?.GetValue<bool>() == true;
+        // A local-only review may overlook a usable quest stop even when it reports
+        // no blockers. Keep the prior result only for unfinished, still observed work.
+        if (answer["researchCheck"]?.ToString() != "Local" || state.RequestedSteps.Count != 0
+            || string.IsNullOrWhiteSpace(state.Advice.NextSteps)) return false;
+        var observed = state.Plan.ObservedSteps(state).Select(step => new StepQuestRequirement(step.QuestId, step.Phase)).ToHashSet();
+        return observed.Count > 0 && NextStepChecklist.Current(state, now).Any(check =>
+            check.CompletedAt is null && check.Requirements.Count > 0 && check.Requirements.All(observed.Contains));
+    }
+
     internal object CheckUrls(JsonObject arguments)
     {
         if (arguments.Count != 1 || arguments["urls"] is not JsonArray { Count: >= 1 and <= 24 } urls)

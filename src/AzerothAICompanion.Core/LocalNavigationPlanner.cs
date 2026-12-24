@@ -72,6 +72,16 @@ public static class LocalNavigationPlanner
     public static List<LocalDestination> Destinations(CharacterState state,long now)
     {
         var result=new List<LocalDestination>();var checks=NextStepChecklist.Current(state,now);
+        if (state.AssessedAt > 0 && NextStepChecklist.UsesLocalPlan(state))
+        {
+            var markers = QuestMapLocations.UniqueMarkers(state);
+            foreach (var check in checks.Where(check => check.CompletedAt is null))
+            {
+                if (check.Requirements is not [var requirement] || !markers.TryGetValue(requirement, out var marker)) break;
+                result.Add(ObservedStop(state, check.Number, requirement, marker));
+            }
+            return result;
+        }
         var graph=NavigationReferences.PlanningContext(state,now);
         // Advice is the destination authority. Preferences affect solving and budget, not the
         // location of an already grounded destination for identical numbered actions.
@@ -123,20 +133,19 @@ public static class LocalNavigationPlanner
     internal static List<LocalDestination> ObservedDestinations(CharacterState state,ItineraryAction action)
     {
         if(action.Requirements.Count==0||state.MapObservation is not {Status:"available" or "partial"})return [];
-        var points=PlayerMapSnapshot.From(state).Points.Where(pin=>pin.Valid&&pin.Category=="Quest"
-            &&pin.Geometry=="Point"&&MapRelevance.Includes(pin,state)).ToList();
+        var points=QuestMapLocations.UniqueMarkers(state);
         var result=new List<LocalDestination>();
         foreach(var requirement in action.Requirements.Distinct())
         {
-            var matches=points.Where(pin=>pin.QuestId==requirement.QuestId&&pin.QuestPhase==requirement.Phase)
-                .DistinctBy(pin=>(pin.MapId,pin.X,pin.Y)).ToList();
-            if(matches.Count!=1)return result.Select(destination=>destination with{PartialAction=true}).ToList();
-            var pin=matches[0];
-            result.Add(new(action.Number,pin.Name,pin.MapId,new(pin.X,pin.Y),requirement.QuestId,requirement.Phase,
-                NavigationNetworks.ObservedQuestMapSource){ObservedAt=state.MapObservation.ObservedAt});
+            if(!points.TryGetValue(requirement,out var pin))return result.Select(destination=>destination with{PartialAction=true}).ToList();
+            result.Add(ObservedStop(state, action.Number, requirement, pin));
         }
         return result;
     }
+    private static LocalDestination ObservedStop(CharacterState state, int number, StepQuestRequirement requirement, MapPoi pin) =>
+        new(number, pin.Name, pin.MapId, new(pin.X, pin.Y), requirement.QuestId, requirement.Phase,
+            NavigationNetworks.ObservedQuestMapSource) { ObservedAt = state.MapObservation!.ObservedAt };
+
     // A shorter checklist with the very same unfinished stops is not a new trip.
     // Compare fresh resolved positions and phases, never action numbers or prose alone.
     internal static bool OnlyRemovedCompleted(CharacterState before, CharacterState after, long now)
@@ -167,6 +176,7 @@ public static class LocalNavigationPlanner
     public static bool NeedsFactResearch(CharacterState state,long now)
     {
         if(!state.NavigationOptions.Enabled)return false;
+        if(state.AssessedAt > 0 && NextStepChecklist.UsesLocalPlan(state))return false;
         if(!RouteSources.Available(state))return true;
         var checks=NextStepChecklist.Current(state,now);
         var actions=ProgressionItineraries.For(state).Actions.Take(MainAdvice.DisplayLimit(state))

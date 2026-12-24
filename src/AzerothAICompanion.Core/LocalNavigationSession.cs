@@ -44,7 +44,10 @@ public sealed class LocalNavigationSession : IDisposable
         // Request/assessment timestamps do not change destination intent. Keep a warm plot
         // through advice work and unchanged reassessments, but never across confirmed stops,
         // character/client changes or a changed public coordinate frame.
+        var destinations=LocalNavigationPlanner.Destinations(state,now);
         var currentItinerary=JsonSerializer.Serialize(new{state.CharacterId,Client=SqliteKnowledgeStore.ClientKey(state),
+            LocalSteps=state.AssessedAt > 0 && NextStepChecklist.UsesLocalPlan(state)
+                ? destinations.Select(d=>new {d.QuestId,d.Phase,d.MapId,d.Position}) : null,
             Destinations=MainAdvice.DestinationKey(state),PublicMaps=RouteSources.Revision(state),
             Completed=state.NextStepChecks.Where(check=>check.CompletedAt is not null).Select(check=>check.Key).Distinct().Order(),
             Faction=state.Sections.GetValueOrDefault("character")?.Data?["faction"]?.ToString(),
@@ -76,7 +79,6 @@ public sealed class LocalNavigationSession : IDisposable
         }
         var stone=TravelNavigation.HearthstoneContext(state,now);
         var height=snapshot.WorldHeight is {} z&&double.IsFinite(z)&&Math.Abs(z)<=100000?z:(double?)null;
-        var destinations=LocalNavigationPlanner.Destinations(state,now);
         var revision=JsonSerializer.Serialize(new{state.CharacterId,PublicMaps=RouteSources.Revision(state),Client=SqliteKnowledgeStore.ClientKey(state),
             RouteScope=currentItinerary,
             state.Advice.NextSteps,state.AssessedAt,state.Preferences,state.NavigationOptions,state.NextStepChecks,

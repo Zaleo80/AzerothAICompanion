@@ -949,7 +949,7 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
             }
             if (!navigationOnly && answer.DestinationUnresolved)
             {
-                // A verified search with no usable stop cannot replace the last usable plan.
+                // An unresolved assessment cannot replace the last usable plan.
                 // Preserve pending events and suppress identical automatic attempts across restarts.
                 var deferred = new Receipt(1, id, captured.SessionId, update.BatchId, captured.Version, Now,
                     GuidanceStatus.DestinationPending, answer.Sources, answer.WebResearchPerformed,

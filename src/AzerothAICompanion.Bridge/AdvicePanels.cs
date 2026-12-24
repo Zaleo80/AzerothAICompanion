@@ -172,13 +172,14 @@ internal sealed class AdvicePanels : UserControl
         var requirements = "";
         DisplayedFallbackPlanRevision = null;
         if (opening.Length == 0 && plan?.Steps.Count > 0 &&
-            (state is null || state.AssessedAt == 0 && !PriorityScheduling.ContextPending(state)))
+            (state is null || NextStepChecklist.UsesLocalPlan(state)))
         {
-            DisplayedFallbackPlanRevision = plan.UpdatedAt;
-            requirements=string.Join("\n", plan.Steps.Where(step=>QuestActions.IsRequirementOnly(step,state)).Take(MainAdvice.Limit(state))
-                .Select(step=>"- "+QuestActions.StepLabel(step,state)));
+            if (state is null || state.AssessedAt == 0)
+                requirements=string.Join("\n", plan.Steps.Where(step=>QuestActions.IsRequirementOnly(step,state)).Take(MainAdvice.Limit(state))
+                    .Select(step=>"- "+QuestActions.StepLabel(step,state)));
             opening = string.Join("\n\n", plan.NumberedSteps(state).Select((step, i) =>
                 $"{i + 1}. **{QuestActions.StepLabel(step, state)}**."));
+            if (opening.Length > 0 || requirements.Length > 0) DisplayedFallbackPlanRevision = plan.UpdatedAt;
         }
         var steps = opening.Split('\n').Select(ActionKey).Where(key => key.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
         string Additional(string text) => string.Join("\n", text.Split('\n').Where(line => !steps.Contains(ActionKey(line)))).Trim();

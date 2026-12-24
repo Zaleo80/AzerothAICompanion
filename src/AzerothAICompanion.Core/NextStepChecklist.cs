@@ -89,8 +89,10 @@ public static class NextStepChecklist
         }
     }
 
-    internal static bool UsesLocalPlan(CharacterState state) => state.Plan.Steps.Count > 0
-        && !state.Preferences.IsBankAlt && state.RequestedSteps.Count == 0
+    internal static bool UsesLocalPlan(CharacterState state) => state.Plan.Steps.Count > 0 && CanUseLocalPlan(state);
+
+    internal static bool CanUseLocalPlan(CharacterState state) =>
+        !state.Preferences.IsBankAlt && state.RequestedSteps.Count == 0
         && (string.IsNullOrWhiteSpace(state.Advice.NextSteps) || state.Advice.NextSteps.Trim() == "[clear]")
         && !PriorityScheduling.ContextPending(state);
 

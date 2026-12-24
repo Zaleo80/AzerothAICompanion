@@ -34,6 +34,65 @@ public sealed class QuestMapLocationTests
             Source = "Game quest map API", SourceUrl = null, NextStep = false };
 
     [Fact]
+    public void EmptyAssessmentSharesObservedStepsWithTheChecklistAndLocalSolver()
+    {
+        var marker = Game(900002);
+        var state = ObjectivePlanner.Refresh(State(marker) with
+        {
+            Advice = new(Itinerary: new([])), AdviceMapPins = [], Research = [],
+            PreferredObjectiveOrder = [900001, 900002], Preferences = new() { MaximumNextSteps = 1 }
+        }, 1002);
+        Assert.Equal(900002, Assert.Single(state.Plan.Steps).QuestId);
+        var before = JsonSerializer.Serialize(state, Protocol.Json);
+        var step = Assert.Single(NextStepChecklist.Current(state, 1003));
+        Assert.Equal(new StepQuestRequirement(900002, "TurnIn"), Assert.Single(step.Requirements));
+        Assert.Equal(step.Number, MainAdvice.StepNumbers(state)[marker.Id]);
+        var stop = Assert.Single(LocalNavigationPlanner.Destinations(state, 1003));
+        Assert.Equal(step.Number, stop.AdviceStep);
+        Assert.Equal(new MapPoint(marker.X, marker.Y), stop.Position);
+        Assert.Equal(NavigationNetworks.ObservedQuestMapSource, stop.SourceUrl);
+        Assert.Equal(1001, stop.ObservedAt);
+        Assert.False(LocalNavigationPlanner.NeedsFactResearch(state, 1003));
+        Assert.Empty(ProgressionItineraries.For(state).Actions);
+        Assert.Equal(before, JsonSerializer.Serialize(state, Protocol.Json));
+        var context = JsonSerializer.SerializeToNode(QuestAreas.Context(state, 1003), Protocol.Json)!;
+        var identity = Assert.Single(context["observedStops"]!.AsArray())!;
+        Assert.Equal(900002, identity["questId"]!.GetValue<int>());
+        Assert.Equal("TurnIn", identity["phase"]!.GetValue<string>());
+        Assert.Null(identity["x"]); Assert.Null(identity["y"]);
+        Assert.Equal(900001, Assert.Single(context["handInsWithoutMarker"]!.AsArray())!.GetValue<int>());
+        var done = NextStepChecklist.Set(state, step.Key, true, 1004);
+        Assert.Empty(LocalNavigationPlanner.Destinations(done, 1004));
+        Assert.Equal("Manual", Assert.Single(NextStepChecklist.Current(done, 1004)).CompletionSource);
+        Assert.Empty(LocalNavigationPlanner.Destinations(state with { MapObservation = null }, 1004));
+        Assert.Empty(LocalNavigationPlanner.Destinations(state with { MapObservation = State(marker, marker with { X = .1 }).MapObservation }, 1004));
+        Assert.Empty(LocalNavigationPlanner.Destinations(state with { MapObservation = State(Game(900002, "Objective")).MapObservation }, 1004));
+        Assert.Empty(LocalNavigationPlanner.Destinations(state with { OpportunisticQuestIds = [900002], PreferredObjectiveOrder = [] }, 1004));
+        Assert.Empty(LocalNavigationPlanner.Destinations(state with { Preferences = state.Preferences with { IsBankAlt = true } }, 1004));
+    }
+
+    [Fact]
+    public void LocalClearCannotEraseAnUnfinishedObservedQuestTrip()
+    {
+        var trip = new ProgressionItinerary([new("deliver", 1, "Deliver the parcel.", [new(900001, "TurnIn")],
+            false, [], [], "", [])]);
+        var state = ObjectivePlanner.Refresh(State(Game()) with
+        {
+            Advice = new(NextSteps: trip.Text, Itinerary: trip), AdviceMapPins = [], Research = []
+        }, 1002);
+        var answer = JsonNode.Parse("""
+            {"researchCheck":"Local","itinerary":[],"nextSteps":"[clear]","independentReview":{"blockedByMissingDestination":false}}
+            """)!.AsObject();
+        Assert.True(ResearchCheck.RetainDestinations(state, answer, 1003));
+        Assert.False(ResearchCheck.RetainDestinations(state with { MapObservation = null }, answer, 1003));
+        Assert.False(ResearchCheck.RetainDestinations(state with { Advice = new() }, answer, 1003));
+        var done = NextStepChecklist.Set(state, Assert.Single(NextStepChecklist.Current(state, 1003)).Key, true, 1004);
+        Assert.False(ResearchCheck.RetainDestinations(done, answer, 1004));
+        answer["itinerary"]!.AsArray().Add(new JsonObject());
+        Assert.False(ResearchCheck.RetainDestinations(state, answer, 1004));
+    }
+
+    [Fact]
     public void CachedStopCanUseItsPinIdButKeepsOriginalForecastAndExpiry()
     {
         var pin=Pin() with { ItineraryKey="stop" };

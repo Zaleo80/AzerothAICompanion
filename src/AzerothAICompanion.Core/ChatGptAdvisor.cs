@@ -360,10 +360,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 var answer = response is null ? null : JsonNode.Parse(response,
                     documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }) as JsonObject;
                 if (checkEvidence && answer is not null) receipts.CheckActivities(answer, mapSearch, Trace);
-                var unresolved = checkEvidence && !chat && !bank && !navigation && !mapSearch
-                    && answer?["researchCheck"]?.ToString() == "Inconclusive"
-                    && answer["itinerary"] is JsonArray { Count: 0 }
-                    && answer["independentReview"]?["blockedByMissingDestination"]?.GetValue<bool>() == true;
+                var unresolved = task == "advice" && ResearchCheck.RetainDestinations(context, answer, Now);
                 if (intent is not null && answer is not null)
                 {
                     domains = answer["sessionReview"] as JsonObject;
