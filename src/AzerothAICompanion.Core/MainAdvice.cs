@@ -6,7 +6,7 @@ namespace AzerothAICompanion.Core;
 /// <summary>Presentation bounds and destination identity, without selecting gameplay strategies.</summary>
 public static class MainAdvice
 {
-    public const int MaximumSteps = 5;
+    public const int MaximumSteps = 7;
     public const int Capacity = 10;
     public static int Limit(CharacterState? state) => Math.Clamp(state?.Preferences.MaximumNextSteps ?? MaximumSteps, 1, Capacity);
     public static int DisplayLimit(CharacterState state) => Limit(state) + state.RequestedSteps.Count;

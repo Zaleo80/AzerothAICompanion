@@ -204,9 +204,50 @@ public static class StrategicValidation
             return proposed with { SourceId = requestId, ClientKey = SqliteKnowledgeStore.ClientKey(captured) ?? "", ObservedAt = now,
                 ExpiresAt = now + 86400, SearchObserved = false, Citations = [], ContentHash = hash };
         }
+        List<MapPoi>? pins = null;
+        var restored = new Dictionary<string,StrategicOpportunity>(StringComparer.Ordinal);
+        StrategicOpportunity RestoreCachedStop(StrategicOpportunity proposed)
+        {
+            if (searched || proposed.AdviceStep <= 0 || proposed.Source is not { Origin:"Research", Citations:{ Count:>0 } } source
+                || proposed.DestinationKeys is not { Count:>0 } keys
+                || source.Citations.Any(c => !citations.Any(current => current.Url == c.Url))) return proposed;
+            bool SameResearch(StrategicOpportunity o) => o.Source.SourceId == source.SourceId
+                && o.Source.Origin == "Research" && o.Source.ClientKey == source.ClientKey
+                && o.Source.Citations is {} links && links.SequenceEqual(source.Citations)
+                && StrategicSources.Current(o.Source,captured,now) && Hash(o) == o.Source.ContentHash;
+            var old = captured.Strategy.Opportunities.FirstOrDefault(o => o.Id == proposed.Id && SameResearch(o));
+            if (old is null || old.DestinationKeys.Count != keys.Count
+                || !captured.Strategy.Opportunities.Any(o => o.Source.ContentHash == source.ContentHash && SameResearch(o)
+                    && o.DestinationKeys.SequenceEqual(old.DestinationKeys) && o.SuccessCriteria.SequenceEqual(old.SuccessCriteria)))
+                return proposed;
+            pins ??= ResearchMapPins.Evidence(captured,now);
+            MapPoi? Unique(string key)
+            {
+                var matches = pins.Where(p => p.Id == key || p.ItineraryKey == key).Take(2).ToList();
+                return matches.Count == 1 ? matches[0] : null;
+            }
+            for (int i=0; i<keys.Count; i++)
+                if (Unique(keys[i]) is not {} point || Unique(old.DestinationKeys[i]) != point
+                    || !source.Citations.Any(c => c.Url == point.SourceUrl)) return proposed;
+            // Discard the new forecast and key spelling. Reuse only the original
+            // content, with its original evidence and expiry, on an exact match.
+            var original = proposed with { ExpectedOutcome = old.ExpectedOutcome, DestinationKeys = old.DestinationKeys };
+            if (Hash(original with { ObjectiveIds = old.ObjectiveIds }) != old.Source.ContentHash) return proposed;
+            restored[proposed.Id] = proposed;
+            if (Hash(original) == old.Source.ContentHash) return old with { AdviceStep = proposed.AdviceStep };
+            // Linking new goals is a planning decision. Keep the separately
+            // verified destination and never extend its research lifetime.
+            return original with { Source = source with { Origin = "Model" } };
+        }
+        var candidates = response.Opportunities.Select(RestoreCachedStop).ToList();
+        // A repeated alternative has no selected spend. Only discard a shadow
+        // when the selected accounting was independently matched above.
+        candidates.RemoveAll(o => o.AdviceStep == 0 && restored.TryGetValue(o.Id,out var chosen)
+            && o.Source.SourceId == chosen.Source.SourceId && o.Source.ContentHash == chosen.Source.ContentHash
+            && Hash(o with { RequiredItems = chosen.RequiredItems }) == Hash(chosen));
         var bound = response with
         {
-            Opportunities = response.Opportunities.Select(opportunity => opportunity with { Source = Bind(opportunity, opportunity.Source) }).ToList(),
+            Opportunities = candidates.Select(opportunity => opportunity with { Source = Bind(opportunity, opportunity.Source) }).ToList(),
             Milestones = response.Milestones.Select(milestone => milestone with { Source = Bind(milestone, milestone.Source), Status = "Proposed", CreatedAt = now, UpdatedAt = now }).ToList(),
             Reservations = response.Reservations.Select(reservation => reservation with { Source = Bind(reservation, reservation.Source), Accepted = false, AcceptedAt = 0, CreatedAt = now }).ToList(),
             Gear = response.Gear.Select(gear => gear with { Source = Bind(gear, gear.Source) }).ToList(),

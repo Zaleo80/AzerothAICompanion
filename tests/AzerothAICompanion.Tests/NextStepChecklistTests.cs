@@ -87,9 +87,10 @@ public sealed class NextStepChecklistTests
     private static CharacterState State()=>new(){CharacterId="one",SessionId="fixture",AssessedAt=100,
         Advice=new(NextSteps:"1. Finish Fixture Quest.\n2. Speak to the trainer.")};
     [Fact]
-    public async Task PreferencesDefaultToFiveAndChecklistAndLimitPersistPerCharacterWithoutProviderWork()
+    public async Task PreferencesDefaultToSevenAndChecklistAndLimitPersistPerCharacterWithoutProviderWork()
     {
-        Assert.Equal(5,JsonSerializer.Deserialize<CharacterPreferences>("{}",Protocol.Json)!.MaximumNextSteps);
+        Assert.Equal(7,JsonSerializer.Deserialize<CharacterPreferences>("{}",Protocol.Json)!.MaximumNextSteps);
+        Assert.Equal(5,JsonSerializer.Deserialize<CharacterPreferences>("{\"maximumNextSteps\":5}",Protocol.Json)!.MaximumNextSteps);
         Assert.Throws<ProtocolException>(()=>new CharacterPreferences(MaximumNextSteps:11).Validate());
         Assert.Throws<ProtocolException>(()=>new CharacterPreferences(MaximumNextSteps:0).Validate());
         var eight=string.Join("\n",Enumerable.Range(1,8).Select(number=>$"{number}. Visit destination {number}."));
@@ -108,7 +109,7 @@ public sealed class NextStepChecklistTests
             var saved=(await new SqliteCharacterStore(directory).LoadAsync("one",default))!;
             Assert.Equal(8,MainAdvice.Limit(saved));Assert.Equal("Manual",saved.NextStepChecks[0].CompletionSource);
             Assert.Empty(saved.History);Assert.Empty(saved.PendingEvents);Assert.Empty(saved.AutomaticAttempts);
-            var other=(await store.LoadAsync("two",default))!;Assert.Empty(other.NextStepChecks);Assert.Equal(5,MainAdvice.Limit(other));
+            var other=(await store.LoadAsync("two",default))!;Assert.Empty(other.NextStepChecks);Assert.Equal(7,MainAdvice.Limit(other));
             saved=await engine.SetNextStepCompleteAsync("one",check.Key,false,default);Assert.Null(saved.NextStepChecks[0].CompletedAt);
         }
         finally{Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();if(Directory.Exists(directory))Directory.Delete(directory,true);}

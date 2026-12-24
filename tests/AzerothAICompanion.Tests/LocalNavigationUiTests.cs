@@ -7,7 +7,7 @@ namespace AzerothAICompanion.Tests;
 public sealed class LocalNavigationUiTests
 {
     [Fact]
-    public void ChecklistSquaresToggleManualConfirmationAndCharacterDialogDefaultsToFive()
+    public void ChecklistSquaresToggleManualConfirmationAndCharacterDialogDefaultsToSeven()
     {
         Exception? failure=null;
         var thread=new Thread(()=>
@@ -27,7 +27,7 @@ public sealed class LocalNavigationUiTests
                 panels.Display(state.Advice,[],state:state);Assert.Contains("☑ 1.",text.Text);
                 using var dialog=new CharacterPreferencesDialog(state);dialog.Show();
                 var maximum=Children(dialog).OfType<NumericUpDown>().Single(control=>control.Name=="MaximumNextSteps");
-                Assert.Equal(5,maximum.Value);maximum.Value=8;
+                Assert.Equal(7,maximum.Value);maximum.Value=8;
                 Children(dialog).OfType<Button>().Single(button=>button.Text=="Save").PerformClick();
                 Assert.Equal(8,dialog.Value.MaximumNextSteps);
             }

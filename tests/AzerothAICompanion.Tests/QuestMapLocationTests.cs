@@ -34,6 +34,34 @@ public sealed class QuestMapLocationTests
             Source = "Game quest map API", SourceUrl = null, NextStep = false };
 
     [Fact]
+    public void CachedStopCanUseItsPinIdButKeepsOriginalForecastAndExpiry()
+    {
+        var pin=Pin() with { ItineraryKey="stop" };
+        var state=ResearchFixture.Ground(State() with { AdviceMapPins=[pin],Research=[] });
+        List<Citation> links=[new("Fixture",pin.SourceUrl!)];
+        var opportunity=new StrategicOpportunity("deliver","Quests","Deliver.",[],[],[],[],[],
+            "Original",30,0,.8,1,["stop"],[new(900001,"TurnIn")],[],
+            new("Research","fixture","",1001,0,new('0',64),links)) { AdviceStep=1 };
+        var first=StrategicValidation.BindSources(state,new([opportunity],[],[],[],[],[]),links,true,"request",1001);
+        state=state with { Strategy=state.Strategy with { Opportunities=first.Opportunities } };
+        var saved=first.Opportunities.Single();
+        var next=saved with { DestinationKeys=[pin.Id],ExpectedOutcome="Discarded forecast" };
+        StrategicOpportunity Resolve(StrategicOpportunity candidate,long now=1002) =>
+            StrategicValidation.BindSources(state,first with { Opportunities=[candidate] },links,false,"later",now).Opportunities.Single();
+        var reused=Resolve(next);
+        Assert.Equal(saved.Source,reused.Source);
+        Assert.Equal(saved.ExpectedOutcome,reused.ExpectedOutcome);
+        var shadow=next with { AdviceStep=0, RequiredItems=new() { [42]=2 } };
+        var result=StrategicValidation.BindSources(state,first with { Opportunities=[next,shadow] },links,false,"later",1002);
+        Assert.Empty(Assert.Single(result.Opportunities).RequiredItems);
+        Assert.Throws<ProtocolException>(()=>Resolve(next with { RequiredItems=new() { [42]=2 } }));
+        Assert.Throws<ProtocolException>(()=>Resolve(next with { Source=next.Source with { ContentHash=new('A',64) } }));
+        Assert.Throws<ProtocolException>(()=>Resolve(next with { CostCopper=1 }));
+        Assert.Throws<ProtocolException>(()=>Resolve(next with { DestinationKeys=["other"] }));
+        Assert.Throws<ProtocolException>(()=>Resolve(next,saved.Source.ExpiresAt));
+    }
+
+    [Fact]
     public void CatalogProposalUsesOnlyCompleteObservedStopsAndNeverCreatesResearch()
     {
         var state = State(Game(),Game(900002)) with { Research = [], AdviceMapPins = [] };
