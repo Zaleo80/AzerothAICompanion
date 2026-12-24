@@ -4,6 +4,7 @@ namespace AzerothAICompanion.Core;
 public static class GuidanceStatus
 {
     public const string AdviceFailed = "Advice update failed.";
+    public const string DestinationPending = "No new destination verified.";
 
     public static string For(CharacterState state,NavigationPresentation navigation,long now,
         AdviceWorkKind activeWork = AdviceWorkKind.None, bool automaticRecovery = false)
@@ -16,8 +17,11 @@ public static class GuidanceStatus
             return state.UncertainWorkKind == AdviceWorkKind.Navigation
                 ? "Navigation interrupted · ChatGPT → Research navigation" : "Advice interrupted · ChatGPT → Update advice";
         if(PriorityScheduling.FailedBatchUnchanged(state))
+        {
+            if(state.AdviceAwaitingDestination && state.UncertainBatchId is null) return DestinationPending;
             return state is { UncertainBatchId: null, UncertainWorkKind: AdviceWorkKind.Advice }
                 ? AdviceFailed : PriorityScheduling.FailedBatchMessage(state);
+        }
         if(state.AutomaticAttempts.Count(at=>at>now-3600&&at<=now)>=PriorityScheduling.RequestsPerHour)return "Automatic request budget reached · manual actions available";
         if(state.UncertainBatchId is not null)return "Request paused · ChatGPT → Recovery";
         if(!state.NavigationOptions.Enabled)return "Pathfinding disabled · View → Map → Enable pathfinding";

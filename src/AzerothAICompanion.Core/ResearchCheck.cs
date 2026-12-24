@@ -53,6 +53,10 @@ internal sealed class ResearchCheck
     }
 
     internal const string Guidance = """
+        A search can return relevant pages without resolving every destination. Cite the exact
+        pages consulted. Use Live for supported actions even if another destination remains open.
+        Before deferring the whole itinerary, check independent hand-ins and local objectives
+        separately using observed quest details and applicable sources within this turn.
         Before finalizing live research, use check_search_sources in batches to verify the exact
         result URLs you intend to cite. Keep URLs verbatim including query strings and fragments.
         A match confirms retrieval only. Verify relevance, edition, build, phase and eligibility separately.
@@ -163,7 +167,7 @@ internal sealed class ResearchCheck
             "Cached" => !mandatory && sources.Count > 0 && sources.All(c => cached(c.Url)),
             "Live" => completed && sources.Any(c => results.Contains(c.Url))
                 && sources.All(c => results.Contains(c.Url) || cached(c.Url)),
-            "Inconclusive" => completed && sources.All(c => cached(c.Url)),
+            "Inconclusive" => completed && sources.All(c => results.Contains(c.Url) || cached(c.Url)),
             _ => false
         };
         if (!valid) throw new ProtocolException("The response lacks matching research evidence. Previous guidance is retained.");

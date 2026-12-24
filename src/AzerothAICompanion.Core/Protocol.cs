@@ -64,6 +64,7 @@ public sealed record Recommendation(string Text, List<Citation> Sources, string 
     [JsonIgnore] internal bool AppendPins { get; init; }
     [JsonIgnore] internal bool UnresolvedBindings { get; init; }
     [JsonIgnore] internal bool NoRouteEvidence { get; init; }
+    [JsonIgnore] internal bool DestinationUnresolved { get; init; }
     [JsonIgnore] internal Dictionary<int, List<PlanBenefit>> RelatedBenefits { get; init; } = [];
     public StrategicResponse? StrategyResponse { get; init; }
     [JsonIgnore] internal List<WorldFact> Findings { get; init; } = [];
@@ -138,6 +139,7 @@ public sealed record CharacterState
     public NavigationRefreshTicket? NavigationRefresh { get; init; }
     public long RetryAfter { get; init; }
     public string? FailedAdviceBatchFingerprint { get; init; }
+    public bool AdviceAwaitingDestination { get; init; }
     public bool BlockedAtExport { get; init; }
     public ObservedSection? Telemetry { get; init; }
     public ObservedSection? MapObservation { get; init; }
