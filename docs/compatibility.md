@@ -42,8 +42,8 @@ Run separately on live Forever and Retail with matching collector and companion 
 Record the game build, physical client width, UI scale, HDR setting and display rate.
 
 1. At 1920 pixels or wider, check that the row touches both edges, occupies one physical pixel and passes clicks through. Compare fresh location samples **and** consecutive context page numbers against `/acc legacy` at the same rate. Compare elapsed time for complete transfers of equivalent size at two and five updates per second. A moving map marker alone does not establish context throughput.
-2. Use `/acc stripe`, then `/acc unlock`. Drag to the middle, lock and test both edge commands. Verify reacquisition without restarting Windows. Cover part of the data and confirm damaged packets are rejected. Uncover the row and verify recovery.
-3. Change UI scale and monitor DPI, and repeat with HDR where supported. At 3640 × 1920 test `/acc left` on a fully visible portrait edge and `/acc right` on a fully visible right edge. Check for six marker pixels and one physical column. Restore to 2560 × 1440 and verify horizontal fallback, then span again and verify the saved edge. With both dimensions below 1773 pixels verify the original display. If colour processing prevents decoding, verify that `/acc legacy` restores reception.
+2. Open settings using `/acc` and check `/acc help` separately. Use `/acc legacy`, unlock, drag, lock and reset. Confirm that the moved display is reacquired and the position survives resizing.
+3. Test all four edges with 1–3 rows or columns, inset starts and different DPI settings. Check the compact top stripe with an uneven monitor layout. Verify that a vertical stripe changes from one to two columns when restoring from 1920 to 1440 pixels of height. Cover the marker, confirm expiry, then uncover and verify recovery.
 4. Switch characters and editions. Verify independent positions, rates, visibility and manual mode after a normal logout and login. With `/acc visual off`, neither display nor drag handle should remain visible.
 
 # Visual display scaling check (2026-11-30, 0.6.10)

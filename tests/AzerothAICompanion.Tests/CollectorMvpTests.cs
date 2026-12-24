@@ -10,13 +10,21 @@ public sealed class CollectorMvpTests
         var lua=AddonTests.Runtime();
         lua.DoString("""
             SlashCmdList={}
-            function CreateFrame() return {RegisterEvent=function()end,SetScript=function()end} end
+            function CreateFrame() return {RegisterEvent=function()end,SetScript=function()end,Hide=function()end} end
+            Settings={RegisterCanvasLayoutCategory=function() return {GetID=function() return 41 end} end,
+                RegisterAddOnCategory=function() end,OpenToCategory=function(id) opened=id end}
             """);
         lua.Call(lua.Globals.Get("module"),File.ReadAllText(Path.Combine(Root,"addon/AzerothAICompanion_Collector/CollectorCore.lua")));
         lua.DoString("""
             assert(SLASH_AZEROTHAICOMPANIONACC1=="/acc" and SLASH_AZEROTHAICOMPANIONUPDATE1=="/accupdate")
             A.state={collectContext=false}
-            A.Print=function() end
+            local printed=0
+            A.Print=function() printed=printed+1 end
+            SlashCmdList.AZEROTHAICOMPANIONACC(" ")
+            assert(opened==41 and printed==0)
+            opened=nil
+            SlashCmdList.AZEROTHAICOMPANIONACC("help")
+            assert(not opened and printed>0)
             A.ExportObservation=function() error("Unexpected export") end
             local modern,legacy=0,0
             ReloadUI=function() legacy=legacy+1 end

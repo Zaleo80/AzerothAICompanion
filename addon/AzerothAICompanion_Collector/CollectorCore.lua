@@ -716,7 +716,7 @@ SLASH_AZEROTHAICOMPANION3 = "/aac"
 local function collectorCommand(input)
     if not A.state then A.Print("Character context is not ready."); return end
     local command = (input or ""):lower():match("^%s*(%S*)")
-    if command=="stripe" or command=="legacy" or command=="top" or command=="bottom" or command=="left" or command=="right"
+    if command=="compact" or command=="stripe" or command=="legacy" or command=="top" or command=="bottom" or command=="left" or command=="right"
         or command=="reset" or command=="lock" or command=="unlock" then
         A.StripeCommand(command)
     elseif command=="fps" or command:match("^fps:") then
@@ -747,15 +747,17 @@ local function collectorCommand(input)
         for key, message in pairs(A.diagnostics) do A.Print(key .. ": " .. message) end
     else
         A.Print("/acc export | update | refresh | stop | status | visual on/off | fps:1-5. Chat, goals and AI advice are in AzerothAICompanion (AzerothAICompanion.exe).")
-        A.Print("/acc stripe | legacy | unlock | lock | top | bottom | left | right | reset")
+        A.Print("/acc stripe | compact | legacy | unlock | lock | top | bottom | left | right | reset")
         A.Print("Settings > AddOns > AzerothAICompanion")
         A.Print("Use /acc update to reload the UI and save character data.")
     end
 end
+local openOptions
 SlashCmdList.AZEROTHAICOMPANION = collectorCommand
 SlashCmdList.AZEROTHAICOMPANIONACC = function(input)
     -- Preserve the legacy aliases' export-only update behavior.
     local text = (input or ""):lower()
+    if text:match("^%s*$") and openOptions then return openOptions() end
     if text:match("^%s*update%s*$") then return reloadInterface() end
     if text:match("^%s*update%s") then return A.Print("Usage: /acc update") end
     return collectorCommand(input)
@@ -764,7 +766,7 @@ end
 -- Register once for either edition. Build widgets on first show, after character
 -- selection. Reading a setting must never trigger an export or change a choice.
 local function buildCollectorPanel(panel)
-    local syncing,refresh
+    local refresh
     local function label(parent,text,x,y,font)
         local item=parent:CreateFontString(nil,"ARTWORK",font or "GameFontHighlight")
         item:SetPoint("TOPLEFT",parent,"TOPLEFT",x,-y)
@@ -798,7 +800,7 @@ local function buildCollectorPanel(panel)
     label(panel,"Changes apply immediately to this character.",20,43,"GameFontHighlightSmall")
     local export=check("Collect and export local game context",68,"export","stop")
     local display=check("Show the visual display",98,"visual on","visual off")
-    local legacy=check("Always use the original top-left display",128,"legacy","stripe")
+    local legacy=check("Use the original movable display",128,"legacy","stripe")
     label(panel,"Updates per second",20,176,"GameFontNormal")
     local rates={}
     for i=1,5 do
@@ -806,27 +808,26 @@ local function buildCollectorPanel(panel)
         rates[i]=button(tostring(rate),190+(i-1)*52,169,48,function() action("fps:"..rate) end)
     end
 
-    label(panel,"Stripe position",20,218,"GameFontNormal")
-    local percent=label(panel,"",375,218)
-    local slider=CreateFrame("Slider",nil,panel)
-    slider:SetPoint("TOPLEFT",panel,"TOPLEFT",20,-244)
-    slider:SetSize(425,20)
-    slider:SetOrientation("HORIZONTAL")
-    slider:SetMinMaxValues(0,1)
-    slider:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
-    slider:GetThumbTexture():SetSize(32,32)
-    local track=slider:CreateTexture(nil,"BACKGROUND")
-    track:SetPoint("LEFT",slider,"LEFT",0,0)
-    track:SetSize(425,4)
-    track:SetColorTexture(.55,.42,.19,1)
-    local function showPosition(value)
-        percent:SetText(math.floor(value*100+.5).."% down")
+    local sizeLabel=label(panel,"Height (pixels)",20,208,"GameFontNormal")
+    local sizes={}
+    for i=1,3 do
+        local n=i
+        sizes[i]=button(tostring(i),190+(i-1)*52,201,48,function()
+            A.state.stripeSize=n
+            refresh()
+        end)
     end
-    slider:SetScript("OnValueChanged",function(_,value)
-        if syncing or not A.state or A.state.legacyDisplay then return end
-        A.SetStripePosition(value)
-        showPosition(value)
-    end)
+    label(panel,"Start offset (px)",20,242,"GameFontNormal")
+    local offsetLabel=label(panel,"0",277,242)
+    local function shift(delta)
+        A.state.stripeOffset=math.min(256,math.max(0,(A.state.stripeOffset or 0)+delta))
+        refresh()
+    end
+    local offsets={}
+    for i,d in ipairs({-16,-1,1,16}) do
+        local delta=d
+        offsets[i]=button(d>0 and "+"..d or tostring(d),({175,222,320,367})[i],235,44,function() shift(delta) end)
+    end
     local top=button("Top",20,276,48,function() action("top") end)
     local bottom=button("Bottom",72,276,72,function() action("bottom") end)
     local left=button("Left",148,276,50,function() action("left") end)
@@ -847,7 +848,6 @@ local function buildCollectorPanel(panel)
         local state=A.state
         local ready=state~=nil
         local automatic=ready and not state.legacyDisplay
-        syncing=true
         export:SetChecked(ready and state.collectContext or false)
         display:SetChecked(ready and state.visualLocationEnabled or false)
         legacy:SetChecked(ready and state.legacyDisplay or false)
@@ -859,27 +859,27 @@ local function buildCollectorPanel(panel)
             item:SetButtonState(selected and "PUSHED" or "NORMAL",selected)
             item:SetText(selected and ("|cffffd100"..i.."|r") or tostring(i))
         end
-        local value=ready and tonumber(state.stripePosition) or 0
-        if automatic then slider:Enable() else slider:Disable() end
-        slider:SetValue(value)
-        showPosition(value)
-        for _,item in ipairs({top,bottom,left,right}) do item:SetEnabled(ready) end
-        if automatic and A.VerticalStripe() then percent:SetText(state.stripeEdge or "left") end
-        local visible=automatic and state.collectContext and state.visualLocationEnabled and A.StripeVisible()
-        drag:SetEnabled(visible or false)
-        local unlocked=visible and A.StripeUnlocked()
+        local active=ready and state.collectContext and state.visualLocationEnabled
+        for _,item in ipairs({top,bottom,left,right,offsets[1],offsets[2],offsets[3],offsets[4]}) do item:SetEnabled(active and automatic or false) end
+        sizeLabel:SetText(ready and state.stripeEdge and "Width (pixels)" or "Height (pixels)")
+        offsetLabel:SetText(tostring(ready and state.stripeOffset or 0))
+        for i,item in ipairs(sizes) do
+            item:SetEnabled(active and automatic or false)
+            local selected=ready and (state.stripeSize or 1)==i
+            item:SetButtonState(selected and "PUSHED" or "NORMAL",selected)
+        end
+        local count,offset,length=A.StripeDimensions()
+        drag:SetEnabled(active and not automatic or false)
+        local unlocked=A.StripeUnlocked()
         drag:SetText(unlocked and "Lock" or "Unlock")
-        mode:SetText(not ready and "Waiting for character context."
-            or not state.collectContext and "Local export is off. The display is hidden."
-            or not state.visualLocationEnabled and "The visual display is hidden."
-            or state.legacyDisplay and "Original display selected. Clear the checkbox to use the stripe."
-            or unlocked and "Drag the handle, then click it to lock the stripe."
-            or visible and state.stripeEdge and not A.VerticalStripe() and "Horizontal until the window is at least 1,773 pixels tall."
-            or visible and "Single-pixel stripe. Use the original display if reception fails."
-            or "Automatic mode uses the original display below 1,773 pixels.")
+        local edge=ready and (state.stripeEdge or (state.stripePosition==1 and "bottom" or "top"))
+        mode:SetText(not active and "Enable collection and visual display to position it."
+            or unlocked and "Drag the handle, then click it to lock."
+            or state.legacyDisplay and "Original display. Unlock to move or reset to return to the top left."
+            or not A.StripeVisible() and "Switching display or using the original display in a small window."
+            or (edge.." · "..count.." px thick · "..length.." px long · offset "..offset.." px"))
         summary:SetText(ready and ("Events retained: "..#(state.collectorEvents or {})..
             "     Expired: "..(state.expiredEvents or 0)) or "")
-        syncing=false
     end
     local elapsed=0
     panel:SetScript("OnUpdate",function(_,delta)
@@ -903,8 +903,16 @@ local function registerCollectorPanel()
     if modern then
         local category=Settings.RegisterCanvasLayoutCategory(panel,panel.name)
         Settings.RegisterAddOnCategory(category)
+        openOptions=function()
+            if Settings.OpenToCategory then Settings.OpenToCategory(category:GetID())
+            else collectorCommand("help") end
+        end
     else
         InterfaceOptions_AddCategory(panel)
+        openOptions=function()
+            if InterfaceOptionsFrame_OpenToCategory then InterfaceOptionsFrame_OpenToCategory(panel)
+            else collectorCommand("help") end
+        end
     end
 end
 registerCollectorPanel()

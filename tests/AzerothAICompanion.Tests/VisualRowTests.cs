@@ -7,12 +7,37 @@ namespace AzerothAICompanion.Tests;
 public sealed class VisualRowTests
 {
     [Fact]
+    public void MovedOriginalUsesOnlyTheIndicatedVisibleBlock()
+    {
+        var block = new Rectangle(470,320,260,56);
+        Bitmap Copy(Rectangle area)
+        {
+            if (area==block) return new Bitmap(area.Width,area.Height);
+            Assert.Equal(new Rectangle(0,0,16,1),area);
+            var marker=new Bitmap(16,1);
+            Color[] header=[Color.Red,Color.Lime,Color.Blue,Color.Cyan,Color.Magenta,Color.Yellow];
+            for(int i=0;i<6;i++)marker.SetPixel(i,0,header[i]);
+            int value=block.X+(block.Y<<15);
+            for(int i=6;i<16;i++,value>>=3)
+                marker.SetPixel(i,0,Color.FromArgb((value&1)*255,((value>>1)&1)*255,((value>>2)&1)*255));
+            return marker;
+        }
+        using var display=DesktopVisualLocationCapture.ReadPlaced(1920,1080,(_,_)=>true,Copy);
+        Assert.Equal(block.Size,display!.Size);
+    }
+
+    [Fact]
     public void CollectorMovesLocksAndFallsBackWithoutAdvancingPacketsTwice()
     {
         var lua = AddonTests.Runtime();
         foreach (var file in new[]{"VisualContext.lua","VisualLocation.lua"})
             lua.Call(lua.Globals.Get("module"),File.ReadAllText(Path.Combine(TestRepository.Root,"addon/AzerothAICompanion_Collector",file)));
         lua.DoString("""
+            local check,n=assert,0
+            local function assert(ok)
+                n=n+1
+                check(ok,"placement check "..n)
+            end
             local width,cursor,updates=960,1080,0
             UIParent={GetEffectiveScale=function() return 2 end,GetWidth=function() return width end,GetHeight=function() return 540 end}
             function GetCursorPosition() return 0,cursor end
@@ -29,7 +54,7 @@ public sealed class VisualRowTests
                 function f:Show() self.shown=true end
                 function f:Hide() self.shown=false end
                 function f:SetScript(key,fn) self[key]=fn end
-                if kind=="Button" then button=f elseif name then legacy=f else row=f end
+                if kind=="Button" then button=f elseif name then if name~='AzerothAICompanionLocator' then legacy=f end else row=f end
                 return f
             end
             A.VisualContext.NextPacket=function() updates=updates+1 end
@@ -45,22 +70,23 @@ public sealed class VisualRowTests
             end
             tick()
             assert(row.shown and row.w==1920 and row.h==1 and row.y==0 and row.mouse==false)
+            A.StripeCommand("legacy")
+            tick()
+            assert(legacy.shown and not row.shown)
             A.StripeCommand("unlock")
             button.OnDragStart()
             cursor=540
             button.OnUpdate()
             button.OnDragStop()
             A.StripeCommand("lock")
-            assert(not button.shown and row.y==-540)
-            width=800
+            assert(not button.shown and legacy.y==-540)
+            A.StripeCommand("reset")
             tick()
-            assert(legacy.shown and not row.shown)
-            width=960
+            assert(legacy.x==8 and legacy.y==-8)
+            A.StripeCommand("compact")
             tick()
-            assert(row.shown and row.y==-540 and not legacy.shown)
-            A.StripeCommand("legacy")
-            tick()
-            assert(legacy.shown and not row.shown)
+            assert(row.shown and row.w==640 and row.h==3 and row.y==0)
+            A.state.stripeSize=1
             A.StripeCommand("bottom")
             tick()
             assert(row.shown and row.y==-1079 and not legacy.shown and updates==5)
@@ -72,8 +98,9 @@ public sealed class VisualRowTests
             function row:GetEffectiveScale() return self.scale end
             tick()
             assert(row.independent and math.abs(row.scale*1920/768-1)<0.000001)
-            A.SetStripePosition(.76)
-            assert(row.shown and row.w==3640 and row.h==1 and row.y==-1458 and not legacy.shown)
+            A.StripeCommand('top')
+            tick()
+            assert(row.shown and row.w==3640 and row.h==1 and row.y==0 and not legacy.shown)
             A.StripeCommand("left")
             tick()
             assert(row.w==1 and row.h==1920 and row.x==0 and row.y==0)
@@ -82,7 +109,7 @@ public sealed class VisualRowTests
             assert(row.w==1 and row.h==1920 and row.x==3639 and row.y==0)
             physicalWidth,physicalHeight=2560,1440
             tick()
-            assert(row.shown and row.w==2560 and row.h==1 and row.y==-1094)
+            assert(row.shown and row.w==2 and row.h==960 and row.x==2558)
             assert(math.abs(row.scale*1440/768-1)<0.000001)
             physicalWidth,physicalHeight=3640,1920
             tick()
@@ -90,16 +117,16 @@ public sealed class VisualRowTests
             A.StripeCommand("top")
             physicalWidth=1080
             tick()
-            assert(row.w==1 and row.x==0 and row.h==1920)
+            assert(row.w==960 and row.h==2 and row.x==0)
             physicalWidth,physicalHeight=1920,1080
             tick()
             assert(row.w==1920 and row.h==1 and row.y==0)
             function GetPhysicalScreenSize() error("unavailable") end
             tick()
-            assert(not row.shown and legacy.shown)
+            assert(row.shown and row.w==960 and row.h==2)
             A.state.visualLocationEnabled=false
             tick()
-            assert(not row.shown and not legacy.shown and updates==13)
+            assert(not row.shown and not legacy.shown and updates==14)
             """);
     }
 
@@ -157,6 +184,27 @@ public sealed class VisualRowTests
         }
         if (width == 1920)
         {
+            foreach(var (w,h,x,originY,run,vertical) in new[]{
+                (3640,1920,16,0,640,false),(3640,1920,64,0,960,false),(1600,900,0,897,640,false),
+                (2560,1440,2558,160,960,true),(1600,900,0,0,640,true)})
+            {
+                Bitmap Sample(Rectangle area)
+                {
+                    var image=new Bitmap(area.Width,area.Height);
+                    for(int i=0;i<1920;i++)
+                    {
+                        int px=x+(vertical?i/run:i%run),py=originY+(vertical?i%run:i/run);
+                        if(area.Contains(px,py))image.SetPixel(px-area.X,py-area.Y,i==0?(run==640?Color.White:Color.Lime):bitmap.GetPixel(i,0));
+                    }
+                    return image;
+                }
+                using var placed=DesktopVisualLocationCapture.ReadPlaced(w,h,(px,_)=>w!=3640||px<1080,Sample);
+                Assert.NotNull(placed);
+                var decoded=VisualRow.Decode(new VisualPixels(placed));
+                Assert.Equal(location,decoded!.Location);
+                Assert.Equal(packets[3],decoded.Event!.Encode());
+                Assert.Null(DesktopVisualLocationCapture.ReadPlaced(w,h,(_,_)=>false,Sample));
+            }
             var edges = new DesktopVisualLocationCapture();
             foreach (var edge in new[] { 0,3639 })
             {

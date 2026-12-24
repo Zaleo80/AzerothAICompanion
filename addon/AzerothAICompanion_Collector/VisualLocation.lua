@@ -117,17 +117,29 @@ local function dimensions()
     return math.floor(UIParent:GetWidth()*scale+.5),math.floor(UIParent:GetHeight()*scale+.5)
 end
 
-local vertical,unit=false,1
-local minLength=1773
+local vertical,unit,span=false,1,0
+local thickness,offset=1,0
+function A.StripeDimensions() return thickness,offset,span end
 local function anchor(cell,index)
+    local major,minor=(index-1)%span,math.floor((index-1)/span)
     cell:SetSize(unit,unit)
-    cell:SetPoint("TOPLEFT",stripe,"TOPLEFT",vertical and 0 or (index-1)*unit,vertical and -(index-1)*unit or 0)
+    cell:SetPoint("TOPLEFT",stripe,"TOPLEFT",(vertical and minor or major)*unit,-(vertical and major or minor)*unit)
 end
+local layout
 local function position()
     local width,height=dimensions()
     local edge=A.state.stripeEdge
-    local column=height>=minLength and (width<minLength or edge=="left" or edge=="right")
-    local y=math.floor((height-1)*math.max(0,math.min(1,tonumber(A.state.stripePosition) or 0))+.5)
+    local column=edge=="left" or edge=="right" or (not edge and width<640 and height>=640)
+    local length=column and height or width
+    if length<640 then return 0 end
+    offset=math.min(math.max(0,math.floor(tonumber(A.state.stripeOffset) or 0)),256,length-640)
+    length=length-offset
+    thickness=math.max(length<960 and 3 or length<1773 and 2 or 1,math.min(3,math.floor(tonumber(A.state.stripeSize) or 1)))
+    local run=thickness==1 and length or 1920/thickness
+    local y=A.state.stripePosition==1 and height-thickness or 0
+    local key=table.concat({width,height,UIParent:GetEffectiveScale(),edge or "",y,run,thickness,offset},":")
+    if layout==key then return run*thickness end
+    stripe:Hide()
     -- WoW's unscaled coordinate space is 768 units tall. At 1920 pixels,
     -- an effective scale of 1 would stretch each marker across 2.5 pixels.
     local scale=768/height
@@ -139,23 +151,20 @@ local function position()
     end
     local pixel=stripe.GetEffectiveScale and scale/stripe:GetEffectiveScale() or 1
     if math.abs(pixel-1)<0.000001 then pixel=1 end
-    if vertical~=column or pixel~=unit then
+    if vertical~=column or pixel~=unit or span~=run then
+        stripe:Hide()
+        span=run
         vertical,unit=column,pixel
         for i,cell in ipairs(pixels) do
             cell:ClearAllPoints()
             anchor(cell,i)
         end
     end
-    stripe:SetSize((column and 1 or width)*unit,(column and height or 1)*unit)
+    stripe:SetSize((column and thickness or run)*unit,(column and run or thickness)*unit) -- physical bounds
     stripe:ClearAllPoints()
-    stripe:SetPoint("TOPLEFT",UIParent,"TOPLEFT",column and edge=="right" and (width-1)*unit or 0,column and 0 or -y*unit)
-    if handle and column then
-        handle:Hide()
-    elseif handle then
-        handle:ClearAllPoints()
-        handle:SetPoint("CENTER",UIParent,"TOP",0,-math.max(16,math.min(height-16,y+(y<height/2 and 17 or -17)))*unit)
-    end
-    return column and height or width
+    stripe:SetPoint("TOPLEFT",UIParent,"TOPLEFT",column and edge=="right" and (width-thickness)*unit or (column and 0 or offset*unit),column and -offset*unit or -y*unit)
+    layout=key
+    return run*thickness
 end
 
 function A.VerticalStripe()
@@ -166,63 +175,94 @@ function A.StripeVisible()
     return stripe and stripe:IsShown() and not A.state.legacyDisplay or false
 end
 
-function A.StripeUnlocked()
-    return A.StripeVisible() and handle and handle:IsShown() or false
+local locator,marks
+local function placeOriginal()
+    local w,h=dimensions()
+    local x=math.floor(math.max(0,w-260)*(A.state.blockX or 0)+.5)
+    local y=math.floor(math.max(0,h-56)*(A.state.blockY or 0)+.5)
+    local scale=768/h
+    frame:SetScale(scale/UIParent:GetEffectiveScale())
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT",UIParent,"TOPLEFT",x,-y)
+    if not locator then
+        locator=CreateFrame("Frame","AzerothAICompanionLocator",UIParent)
+        locator:SetFrameStrata("HIGH")
+        locator:EnableMouse(false)
+        locator:SetSize(16,1)
+        locator:SetPoint("TOPLEFT",UIParent,"TOPLEFT",0,0)
+        marks={}
+        for i=1,16 do
+            local t=locator:CreateTexture(nil,"ARTWORK")
+            t:SetSize(1,1)
+            t:SetPoint("TOPLEFT",locator,"TOPLEFT",i-1,0)
+            marks[i]=t
+        end
+    end
+    locator:SetScale(scale/UIParent:GetEffectiveScale())
+    for i,c in ipairs(header) do marks[i]:SetColorTexture(c[1]/255,c[2]/255,c[3]/255,1) end
+    local n=x+32768*y
+    for i=7,16 do
+        marks[i]:SetColorTexture(n%2,math.floor(n/2)%2,math.floor(n/4)%2,1)
+        n=math.floor(n/8)
+    end
+    locator:Show()
 end
 
-function A.SetStripePosition(fraction)
-    if not A.state then return end
-    A.state.stripeEdge=nil
-    A.state.stripePosition=math.max(0,math.min(1,fraction))
-    if stripe then position() end
+function A.StripeUnlocked()
+    return handle and handle:IsShown() or false
 end
 
 function A.StripeCommand(command)
-    if command=="legacy" or command=="stripe" then
-        A.state.legacyDisplay=command=="legacy"
-    elseif command=="left" or command=="right" then
-        A.state.legacyDisplay=false
-        A.state.stripeEdge=command
-    elseif command=="unlock" then
-        local width=dimensions()
-        if width<minLength then
-            A.Print("Use /acc left or /acc right for a tall window. Dragging needs 1,773 pixels of width.")
+    if command=="unlock" then
+        if not A.state.legacyDisplay or not frame or not frame:IsShown() then
+            A.Print("Select the original display to drag it.")
             return
         end
-        if not stripe or not stripe:IsShown() then
-            A.Print("Enable /acc visual on and /acc stripe in a wide enough window first.")
-            return
-        end
-        A.state.stripeEdge=nil
         if not handle then
-            handle=CreateFrame("Button",nil,stripe,"UIPanelButtonTemplate")
-            handle:SetSize(220,30)
-            handle:SetText("Drag stripe  |  Click to lock")
-            handle:SetScript("OnClick",function() A.StripeCommand("lock") end)
+            handle=CreateFrame("Button",nil,frame,"UIPanelButtonTemplate")
+            handle:SetSize(180,26)
+            handle:SetText("Drag display | Click to lock")
             handle:RegisterForDrag("LeftButton")
+            handle:SetScript("OnClick",function() A.StripeCommand("lock") end)
             handle:SetScript("OnDragStart",function()
-                local _,cursor=GetCursorPosition()
-                local _,height=dimensions()
-                dragging=cursor+height*(tonumber(A.state.stripePosition) or 0)
+                local x,y=GetCursorPosition()
+                dragging={x=x,y=y,u=A.state.blockX or 0,v=A.state.blockY or 0}
             end)
             handle:SetScript("OnUpdate",function()
                 if not dragging then return end
-                local _,cursor=GetCursorPosition()
-                local _,height=dimensions()
-                A.SetStripePosition((dragging-cursor)/height)
+                local x,y=GetCursorPosition()
+                local w,h=dimensions()
+                A.state.blockX=math.max(0,math.min(1,dragging.u+(x-dragging.x)/math.max(1,w-260)))
+                A.state.blockY=math.max(0,math.min(1,dragging.v+(dragging.y-y)/math.max(1,h-56)))
+                placeOriginal()
             end)
             handle:SetScript("OnDragStop",function() dragging=nil end)
             handle:SetScript("OnHide",function() dragging=nil end)
         end
-        position()
+        A.state.blockX=A.state.blockX or 0
+        placeOriginal()
+        handle:ClearAllPoints()
+        if (A.state.blockY or 0)>.5 then handle:SetPoint("BOTTOM",frame,"TOP",0,2)
+        else handle:SetPoint("TOP",frame,"BOTTOM",0,-2) end
         handle:Show()
         return
-    elseif command=="top" or command=="bottom" or command=="reset" then
-        A.SetStripePosition(command=="bottom" and 1 or 0)
-        A.state.legacyDisplay=false
     end
     if handle then handle:Hide() end
-    A.Print(A.state.legacyDisplay and "Original visual display selected." or "Automatic stripe selected. Use /acc legacy if reception fails.")
+    if command=="lock" then return end
+    if command=="reset" then
+        A.state.blockX,A.state.blockY=nil,nil
+        A.state.stripeEdge,A.state.stripePosition,A.state.stripeSize,A.state.stripeOffset=nil,0,1,0
+    elseif command=="legacy" or command=="stripe" then
+        A.state.legacyDisplay=command=="legacy"
+    else
+        A.state.legacyDisplay=false
+        A.state.stripeEdge=(command=="left" or command=="right") and command or nil
+        A.state.stripePosition=command=="bottom" and 1 or 0
+        if command=="compact" then A.state.stripeSize=3; A.state.stripeOffset=0 end
+    end
+    if stripe then stripe:Hide() end
+    if locator then locator:Hide() end
+    if frame then frame:Hide() end
 end
 
 -- Six colour sentinels, a grey calibration ramp, then little-endian packed RGB.
@@ -304,12 +344,14 @@ local function renderRow(location,recovery,changes,event)
         stripe:Hide()
         stripe:SetFrameStrata("HIGH")
         stripe:EnableMouse(false)
-        local background=stripe:CreateTexture(nil,"BACKGROUND")
-        background:SetAllPoints()
-        background:SetColorTexture(0,0,0,1)
+        -- Paint only occupied cells. Unused edge pixels remain transparent.
     end
     local length=position()
-    local used=A.VisualLocation.PackRow(length,location,recovery,changes,event,paint)
+    local function draw(index,r,g,b)
+        if index==1 and thickness>1 then r,g,b=thickness==3 and 1 or 0,1,thickness==3 and 1 or 0 end
+        paint(index,r,g,b)
+    end
+    local used=A.VisualLocation.PackRow(length,location,recovery,changes,event,draw)
     if not used then return false end
     for i=used+1,#pixels do
         if not previous[i] then break end
@@ -321,6 +363,7 @@ local function renderRow(location,recovery,changes,event)
 end
 
 function A.HideVisualLocation()
+    if locator then locator:Hide() end
     if handle then handle:Hide() end
     if stripe then stripe:Hide() end
     if frame then frame:Hide() end
@@ -336,11 +379,11 @@ function A.RenderVisualLocation(location)
     local event=A.VisualContext and A.VisualContext.NextEventPacket(A.visualBlocked)
     local success,shown=pcall(renderRow,bytes,context,changes,event)
     if success and shown then
+        if locator then locator:Hide() end
         if frame then frame:Hide() end
         sequence=(sequence+1)%65536
         return
     end
-    if handle then handle:Hide() end
     if stripe then stripe:Hide() end
     if not frame then create() end
     -- UI scale and resolution can change without reloading the addon. Keep cells in
@@ -368,6 +411,13 @@ function A.RenderVisualLocation(location)
         A.VisualContext.Render(context)
         A.VisualContext.Render(changes,"changes")
         A.VisualContext.Render(event,"event")
+    end
+    if A.state.legacyDisplay and A.state.blockX then
+        placeOriginal()
+    elseif locator then
+        locator:Hide()
+        frame:ClearAllPoints()
+        frame:SetPoint("TOPLEFT",UIParent,"TOPLEFT",8,-8)
     end
     frame:Show()
 end
