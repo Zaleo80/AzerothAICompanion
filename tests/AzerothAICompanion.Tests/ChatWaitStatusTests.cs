@@ -31,7 +31,7 @@ public sealed class ChatWaitStatusTests
     }
 
     [Fact]
-    public void BusyChatShowsElapsedTimeAndTimeoutRestoresItsDraftWithoutHidingBehindBackgroundStatus()
+    public void BusyChatShowsElapsedTimeAndTimeoutLeavesQuestionInHistory()
     {
         Exception? failure=null;
         var thread=new Thread(()=>
@@ -54,7 +54,9 @@ public sealed class ChatWaitStatusTests
                 ((Action)typeof(AdviceView).GetField("refreshNow",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(view)!)();
                 Assert.Contains("1:05",status.Text);Assert.DoesNotContain("Navigation paused",status.Text);
                 reply.SetException(new TimeoutException("Fixture stalled request; review Recovery."));Application.DoEvents();
-                Assert.True(composer.CanSend);Assert.Equal("Fixture question",composer.Text);
+                Assert.True(composer.CanSend);Assert.Empty(composer.Text);
+                composer.PressKey(Keys.Up);
+                Assert.Equal("Fixture question",composer.Text);
                 Assert.DoesNotContain(Children(view), control => control.Name == "AdviceStatus"); Assert.True(status.Visible);
                 Assert.Contains("Fixture stalled request",status.Text);Assert.DoesNotContain("1:05",status.Text);
             }
