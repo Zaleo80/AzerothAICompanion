@@ -272,7 +272,12 @@ public static class LocalNavigationPlanner
         if(snapshot.MapId is not { } originMap||snapshot.Position is not { } originPoint
             ||terrain.World(originMap,originPoint) is not { } origin)return Empty("An observed map position is needed.");
         if(snapshot.WorldHeight is {} originHeight&&double.IsFinite(originHeight)&&Math.Abs(originHeight)<=100000)origin=origin with{Z=originHeight};
-        var destinations=Destinations(state,now);if(destinations.Count==0)return Empty("No unfinished grounded destinations.",NeedsFactResearch(state,now),!NeedsFactResearch(state,now));
+        var destinations=Destinations(state,now);
+        if (destinations.Count == 0)
+        {
+            var needsResearch = NeedsFactResearch(state, now);
+            return Empty("No verified stop to route to. Use ChatGPT → Update advice to review destinations.", needsResearch, !needsResearch);
+        }
         var reference=NavigationReferences.PlanningContext(state,now);
         var access=NavigationPlanner.Access(state,now);
         var nodes=new List<NavigationNode>();var world=new Dictionary<string,TerrainPoint>();var edges=new List<NavigationEdge>();

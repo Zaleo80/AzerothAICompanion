@@ -26,6 +26,13 @@ internal static class AssessmentContract
     private static string TaskGuidance(string task) => task switch
     {
         "advice" => """
+            Before deferring every stop, resolve the best eligible destination in this turn. When
+            local evidence lacks the destination of otherwise useful work, perform live web search
+            now for that exact action, phase and game edition. A local tool lookup is not web search.
+            Verify the map, endpoint and coordinates, cite the matching result and bind the map pin
+            to the selected itinerary action. Use verified alternatives when access is uncertain.
+            Let Windows calculate the path. Do not clear the plan merely because no route exists yet.
+            If the search cannot verify a destination, keep independent supported work. Never guess.
             Decide one feasible session from all sessionReview domains. Apply exclusions, commitments,
             current focus and hard limits first. Compare progress on active weighted goals per trip and
             time spent, accounting for shared costs once and reserving funds, items and capacity for later.
@@ -166,11 +173,16 @@ internal static class AssessmentContract
                         ["required"] = new JsonArray("primary", "other", "decision", "basis")
                     }
                 },
+                ["blockedByMissingDestination"] = new JsonObject
+                {
+                    ["type"] = "boolean",
+                    ["description"] = "True if the itinerary is empty because a useful stop lacks verified location evidence. Perform live web search for that stop before concluding it is unresolved."
+                },
                 ["available"] = new JsonObject { ["type"] = "boolean", ["description"] = "Can any supported work proceed independently of unresolved facts? If yes, include it in the itinerary." },
                 ["reason"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 800,
                     ["description"] = "Compare the strongest complementary activity from another domain. Name the shared benefit or blocker, then identify independent work. Distinguish travel uncertainty from action eligibility." }
             },
-            ["required"] = new JsonArray("pairs", "available", "reason")
+            ["required"] = new JsonArray("pairs", "blockedByMissingDestination", "available", "reason")
         };
         var first = new[] { "sessionReview", "independentReview", "itinerary", "nextSteps", "strategicReview", "journeyReview" };
         foreach (var key in first.Reverse())

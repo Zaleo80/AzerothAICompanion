@@ -359,6 +359,9 @@ public sealed class AdviceUpdateTests
                 Advice = new(NextSteps: "Visit the trainer.") };
             view.SelectCharacter(id);
             Assert.Contains("Visit the trainer.", paper.Text);
+            state = state with { Advice = new(NextSteps: "[clear]"), LastAdviceBatchId = "second" };
+            view.SelectCharacter(id);
+            Assert.DoesNotContain("Confirm the destination before travelling.", paper.Text);
             Assert.Equal("Last update · Just now", age.Text);
             state = CharacterGuidance.Reset(state);
             view.SelectCharacter(id);

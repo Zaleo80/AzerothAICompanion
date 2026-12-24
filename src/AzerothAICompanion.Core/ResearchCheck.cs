@@ -61,6 +61,11 @@ internal sealed class ResearchCheck
     // No claim, pin or opportunity is manufactured from an index.
     internal void CheckActivities(JsonObject answer, bool mapSearch, Action<string, object>? trace = null)
     {
+        if (!mapSearch && answer["itinerary"] is JsonArray { Count: 0 }
+            && answer["independentReview"] is JsonObject review
+            && review["blockedByMissingDestination"] is JsonValue missing
+            && missing.TryGetValue<bool>(out var blocked) && blocked && !completed)
+            throw new ProtocolException("No search completed for the missing destination. Previous guidance is retained.");
         if (answer["sources"] is not JsonArray citations) return;
         if (mapSearch && answer["researchCheck"]?.ToString() == "Live" && answer["mapPins"] is JsonArray { Count: > 0 } pins)
         {

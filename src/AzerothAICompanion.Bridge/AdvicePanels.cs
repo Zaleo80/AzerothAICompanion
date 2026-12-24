@@ -165,7 +165,8 @@ internal sealed class AdvicePanels : UserControl
         var opening = Clean(QuestActions.NeutralAdvice(sections?.NextSteps ?? "", state));
         var requirements = "";
         DisplayedFallbackPlanRevision = null;
-        if (opening.Length == 0 && plan?.Steps.Count > 0 && (state is null || !PriorityScheduling.ContextPending(state)))
+        if (opening.Length == 0 && plan?.Steps.Count > 0 &&
+            (state is null || state.AssessedAt == 0 && !PriorityScheduling.ContextPending(state)))
         {
             DisplayedFallbackPlanRevision = plan.UpdatedAt;
             requirements=string.Join("\n", plan.Steps.Where(step=>QuestActions.IsRequirementOnly(step,state)).Take(MainAdvice.Limit(state))

@@ -6,6 +6,21 @@ namespace AzerothAICompanion.Tests;
 public sealed class ResearchCheckTests
 {
     [Fact]
+    public void MissingDestinationsCannotClearThePlanAfterLocalLookupsAlone()
+    {
+        var check = new ResearchCheck();
+        var answer = JsonNode.Parse("""
+            {"independentReview":{"blockedByMissingDestination":true},"itinerary":[],"sources":[]}
+            """)!.AsObject();
+        Assert.Throws<ProtocolException>(() => check.CheckActivities(answer, false));
+        answer["independentReview"]!["blockedByMissingDestination"] = false;
+        check.CheckActivities(answer, false);
+        answer["independentReview"]!["blockedByMissingDestination"] = true;
+        check.Observe(JsonNode.Parse("""{"results":[]}""")!);
+        check.CheckActivities(answer, false);
+    }
+
+    [Fact]
     public void PreflightMatchesExactCompletedResultsOnlyAndNeverCreatesEvidence()
     {
         var check = new ResearchCheck();
