@@ -1,6 +1,6 @@
 namespace AzerothAICompanion.Core;
 
-/// <summary>Public Forever leveling references, reviewed 2026-12-17. Publisher builds unknown.</summary>
+/// <summary>Inclusive reference interval. The static catalogue is Forever-only. Retail uses its selected atlas.</summary>
 public sealed record ZoneLevelRange(int Minimum, int Maximum, string SourceUrl)
 {
     public static ZoneLevelRange? For(int mapId) =>

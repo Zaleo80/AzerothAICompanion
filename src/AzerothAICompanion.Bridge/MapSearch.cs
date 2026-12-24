@@ -6,6 +6,63 @@ internal sealed record Place(string Name, int MapId, string Detail, MapPoint? Ce
     double Width = 0, double Height = 0, bool Fuzzy = false)
 {
     internal IReadOnlyList<MapPoi> Sources { get; init; } = [];
+    internal bool SeparateSites { get; init; }
+    internal string? AreaSource { get; init; }
+    internal IReadOnlyList<MapBounds> TerrainParts { get; init; } = [];
+    internal RetailAtlas.JournalEntry? Journal { get; init; }
+    internal bool InstanceOnly { get; init; }
+
+    internal static IEnumerable<Place> Unplaced(IEnumerable<MapDefinition> maps)
+    {
+        foreach (var group in maps.Where(m=>m.Instance?.UnplacedBosses?.Count>0).GroupBy(m=>m.Instance!.Slug))
+        {
+            var first=group.OrderBy(m=>m.Instance!.Floor).ThenBy(m=>m.Id).First();
+            foreach (var name in group.SelectMany(m=>m.Instance!.UnplacedBosses!).Distinct())
+                yield return new(name,first.Id,$"Boss · {first.Instance!.Name} (instance only, floor unknown)")
+                    { InstanceOnly=true, AreaSource=first.SourceUrl };
+        }
+    }
+
+    internal static IEnumerable<Place> JournalEntries(RetailAtlas atlas,CharacterState state)
+    {
+        if (!GameProduct.Retail(state) || atlas.SourceClient!=SqliteKnowledgeStore.ClientKey(state)) yield break;
+        foreach (var entry in atlas.UnmappedJournal)
+            yield return new(entry.Name,0,$"Journal · {entry.Journal} (no map)") { Journal=entry };
+    }
+
+    internal static IEnumerable<Place> FlightMaps(RetailAtlas atlas,CharacterState state,IEnumerable<MapPoi> visible)
+    {
+        foreach (var flight in atlas.LearnedFlights(state,visible))
+            if (atlas.FlightMapOnly.TryGetValue(flight.Id,out var id) && atlas.Maps.FirstOrDefault(m=>m.Id==id) is {} map)
+                yield return new(flight.Name,id,$"Flight · {map.Name} (map only)");
+    }
+
+    internal static IEnumerable<Place> Catches(FishingReferenceCatalogue? catalogue)
+    {
+        if (catalogue==null) yield break;
+        var seen=new HashSet<(int,string)>();
+        foreach (var spot in catalogue.Spots)
+        {
+            if (spot.MapId is not {} map) continue;
+            foreach (var item in spot.Catches)
+                if (seen.Add((map,item.Name)))
+                    yield return new(item.Name,map,$"Fishing · {spot.Zone} (zone only) · The Salty Bobber");
+        }
+    }
+
+    internal static IEnumerable<Place> Areas(RetailAtlas atlas)
+    {
+        foreach (var area in atlas.SearchAreas)
+        {
+            var terrain = atlas.TerrainFocus(area);
+            var bounds = area.SearchBounds ?? terrain?.View;
+            var label = area.InteriorMap!=null ? " (interior map extent)" : terrain!=null ? " (terrain region)" : bounds==null ? " (zone only)" : " (map region)";
+            yield return new(area.Name,area.MapId,area.Zone + label,
+                bounds?.Apply(new(.5,.5)),bounds?.Width ?? 0,bounds?.Height ?? 0)
+                { TerrainParts=terrain?.Parts ?? [],
+                  AreaSource=terrain==null ? area.Source : area.Source+"\nMainline terrain · "+atlas.SourceClient };
+        }
+    }
 
     public override string ToString() => (Fuzzy ? "Did you mean " + Name + "?" : Name) + "   ·   " + Detail;
 
@@ -23,7 +80,12 @@ internal sealed record Place(string Name, int MapId, string Detail, MapPoint? Ce
             var top = coordinates.Min(p => p.Y);
             var bottom = coordinates.Max(p => p.Y);
             yield return new(first.Name, first.MapId, first.Category + " · " + maps[first.MapId].Name,
-                new((left + right) / 2, (top + bottom) / 2), right - left, bottom - top) { Sources = group.ToArray() };
+                new((left + right) / 2, (top + bottom) / 2), right - left, bottom - top)
+                {
+                    Sources = group.ToArray(),
+                    SeparateSites = group.Skip(1).Any() && group.All(p=>p.Geometry=="Point" && p.Radius==null &&
+                        (p.Category is "Mining" or "Herbalism" || p.Category=="Landmark" && p.RequiredSkillId==356))
+                };
         }
     }
 
@@ -35,8 +97,10 @@ internal sealed record Place(string Name, int MapId, string Detail, MapPoint? Ce
     }
 
     internal bool Reached(int mapId, MapPoint position) => MapId == mapId && Center is { } c &&
-        Math.Abs(position.X - c.X) <= Math.Max(.004, Width / 2) &&
-        Math.Abs(position.Y - c.Y) <= Math.Max(.004, Height / 2);
+        (SeparateSites ? Sources.Any(p=>Math.Abs(position.X-p.X)<=.004 && Math.Abs(position.Y-p.Y)<=.004) :
+         TerrainParts.Count>0 ? TerrainParts.Any(part=>part.Contains(position)) :
+         Math.Abs(position.X - c.X) <= Math.Max(.004, Width / 2) &&
+         Math.Abs(position.Y - c.Y) <= Math.Max(.004, Height / 2));
 
     private static string Key(string value) => new(value.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
 

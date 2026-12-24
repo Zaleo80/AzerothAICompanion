@@ -36,6 +36,16 @@ SQLite, WinForms, bundled official helper/tool runtime, embedded addon files and
 fixtures. No screen capture or provider request was performed. The installed executable and addon were
 not replaced by this check.
 
+# Single-pixel display verification (pending in-game checks)
+
+Run separately on live Forever and Retail with matching collector and companion builds.
+Record the game build, physical client width, UI scale, HDR setting and display rate.
+
+1. At 1920 pixels or wider, check that the row touches both edges, occupies one physical pixel and passes clicks through. Compare fresh location samples **and** consecutive context page numbers against `/ai legacy` at the same rate. Compare elapsed time for complete transfers of equivalent size at two and five updates per second. A moving map marker alone does not establish context throughput.
+2. Use `/ai stripe`, then `/ai unlock`. Drag to the middle, lock and test both edge commands. Verify reacquisition without restarting Windows. Cover part of the data and confirm damaged packets are rejected. Uncover the row and verify recovery.
+3. Change UI scale and monitor DPI, and repeat with HDR where supported. Resize below 1773 physical pixels and back. Check that the original display takes over and automatic mode returns at the saved position. If colour processing prevents decoding, verify that `/ai legacy` restores reception.
+4. Switch characters and editions. Verify independent positions, rates, visibility and manual mode after a normal logout and login. With `/ai visual off`, neither display nor drag handle should remain visible.
+
 # Visual display scaling check (2026-11-30, 0.6.10)
 
 The installed addon displayed both strips, but the former Windows decoders rejected the current display scale. The location header occupied alternating three/four-pixel blocks; the dense context grid also used a fractional scale outside the former half-pixel candidates. Both decoders now derive bounded grid candidates from the three header blocks and validate the complete packet checksum. Freshness, character matching, consent and saved-position fallback are unchanged.

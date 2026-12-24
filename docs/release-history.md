@@ -69,11 +69,11 @@ Version 0.7.28 places on-map travel captions around the displayed route geometry
 clearance for the dotted path, player and transport markers. Captions reposition locally
 when routes, player position, zoom or pan change, retaining their endpoint leaders and map links.
 
-Version 0.7.27 and collector 0.6.29 send only changes since the exact last logout/reload
+Version 0.7.27 and collector 0.6.29 send only changes since the exact last logout or UI reload
 SavedVariables: changed sections/maps and newer journal events. The file stays the fixed baseline;
 the strip no longer broadcasts the full snapshot/history periodically. Cumulative updates repeat
 for missed pages, and Windows can reconstruct them after restart from the same file. A missing
-matching file requires one normal saved export/reload. New packets use pinned private LibDeflate
+matching file requires one normal saved export and UI reload. New packets use pinned private LibDeflate
 zlib level 1 within the existing cooperative frame budget; Windows retains bounded legacy decoding.
 All existing capture/import/advice choices stay unchanged. See
 [ADR 0067](docs/adr/0067-savedvariables-deltas-and-fast-zlib.md).
@@ -376,7 +376,7 @@ when Windows has no saved characters yet. Discovery uses the existing capture an
 opt-ins, bounded assembly, freshness, checksum and exact identity validation. On each new character,
 enable addon collection with `/ai export` and its display with `/ai visual on`; keep the game display
 visible until all snapshot pages arrive. The character then appears under **Character** in Windows.
-`/ai export` followed by a manual `/reload` remains the disk fallback. Existing character preferences,
+`/ai export` followed by a manual `/acc update` or `/accupdate` remains the disk fallback. Existing character preferences,
 consent and event-based advice rules are preserved. This Windows-only fix requires no addon update.
 Automated checks use generated frames and fake providers; in-game discovery and authenticated live
 research must be checked separately.

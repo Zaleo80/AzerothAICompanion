@@ -478,11 +478,12 @@ public sealed class ParallelRequestTests
         public void Complete(string thread, string turn, string text, bool search, bool pin = false, bool manual = false)
         {
             void Item(string type, string? content = null) => Router.Publish(new() { ["method"] = "item/completed", ["params"] = new JsonObject
-            { ["threadId"] = thread, ["turnId"] = turn, ["item"] = new JsonObject { ["type"] = type, ["text"] = content } } });
+            { ["threadId"] = thread, ["turnId"] = turn, ["item"] = new JsonObject { ["type"] = type, ["text"] = content,
+                ["results"] = type == "webSearch" ? new JsonArray(new JsonObject { ["url"] = "https://example.com" }) : null } } });
             if (search) Item("webSearch");
             var answer = JsonSerializer.SerializeToNode(new { text, replaceMapPins = pin,
                 mapPins = pin ? new[] { new { mapId = 1453, name = "Trainer", category = "Trainer", x = .3, y = .4, sourceUrl = "https://example.com" } } : [],
-                sources = new[] { new { title = "Source", url = "https://example.com" } } })!.AsObject();
+                sources = search ? new[] { new { title = "Source", url = "https://example.com" } } : [] })!.AsObject();
             if (!manual) { answer["questAdvice"] = ""; answer["professionAdvice"] = ""; answer["gearAdvice"] = ""; }
             Item("agentMessage", ChatGptAdvisorTests.CompleteStrategicResponse(answer.ToJsonString(), turnRequests[turn]));
             Router.Publish(new() { ["method"] = "turn/completed", ["params"] = new JsonObject

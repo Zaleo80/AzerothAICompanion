@@ -18,9 +18,22 @@ public sealed record MapPoi(string Id, int MapId, string Name, string Category, 
     string? NavigationStopKey = null, List<string>? NavigationStopKeys = null)
 {
     public string? ItineraryKey {get;init;}
+    // Keep source categories intact for filtering and routing.
+    [System.Text.Json.Serialization.JsonIgnore] internal bool PortalDeparture { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] internal bool ShipDeparture { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal string? BoatDestination => Category == "Landmark" && Name.StartsWith("Boat to ", StringComparison.OrdinalIgnoreCase)
+        && Name.Length > 8 ? Name[8..].Trim() : null;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string DisplayCategory => ShipDeparture || BoatDestination != null ? "Boat" : Category == "Landmark" && (PortalDeparture
+        || Name.Equals("Portal", StringComparison.OrdinalIgnoreCase)
+        || Name.StartsWith("Portal to ", StringComparison.OrdinalIgnoreCase)
+        || Name.EndsWith(" Portal", StringComparison.OrdinalIgnoreCase)) ? "Portal" : Category;
     [System.Text.Json.Serialization.JsonIgnore] public string? RouteEdgeId {get;init;}
     [System.Text.Json.Serialization.JsonIgnore] public bool ReviewedPublicReference {get;init;}
     [System.Text.Json.Serialization.JsonIgnore] internal bool LearnedRetailFlight { get; init; }
+    // Imported node families can combine variants with different upper limits.
+    [System.Text.Json.Serialization.JsonIgnore] internal int? FirstTrivialRank { get; init; }
     public bool Valid => MapId > 0 && !string.IsNullOrWhiteSpace(Name) && Name.Length <= 300
         && QuestPhase is "Objective" or "TurnIn" or "Pickup"
         && ObjectiveKind is "Unknown" or "Combat"
@@ -139,11 +152,12 @@ public sealed record PlayerMapSnapshot(int? MapId, string? Zone, MapPoint? Posit
 /// <summary>Aspect-preserving local map projection. No inference or network operations.</summary>
 public sealed class MapViewport
 {
+    public double Aspect { get; internal set; } = 1.5;
     public double Zoom { get; private set; } = 1;
     private double centerX = .5, centerY = .5;
     public (double X, double Y, double Width, double Height) Rectangle(double width, double height)
     {
-        const double aspect = 1002d / 668;
+        var aspect = Aspect;
         var w = Math.Max(1, Math.Max(width, height * aspect)) * Zoom;
         var h = Math.Max(1 / aspect, Math.Max(height, width / aspect)) * Zoom;
         // Clamp the artwork, including after a resize or an explicit POI focus.

@@ -14,7 +14,7 @@ internal sealed class AboutForm : Form
         var content = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill, Padding = new(20), FlowDirection = FlowDirection.TopDown,
-            WrapContents = false, AutoScroll = true
+            WrapContents = false, AutoScroll = true, AutoScrollMargin = new(0, 52)
         };
         Controls.Add(content);
 
@@ -91,6 +91,8 @@ internal sealed class AboutForm : Form
         Notice("Map image decoder third-party notices", "ImageCodec.THIRD-PARTY-NOTICES.txt");
         Notice("GNU GPL license", "LocalNavigation.LICENSE");
         Notice("Navigation data notices", "LocalNavigation.THIRD_PARTY.md");
+
+        content.Controls.Add(new Panel { Size = new(1, 42), Margin = Padding.Empty, TabStop = false });
 
         void WrapContent()
         {

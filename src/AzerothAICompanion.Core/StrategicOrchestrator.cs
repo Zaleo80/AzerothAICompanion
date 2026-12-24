@@ -29,7 +29,9 @@ public static class StrategicOrchestrator
             Resources = StrategicResources.Capture(state, now), Reservations = state.Strategy.Reservations,
             Gear = state.Strategy.Gear.Where(gear => StrategicSources.Current(gear.Source, state, now)),
             Opportunities = opportunities, Ranking = StrategicOpportunities.Rank(state, opportunities, now),
-            GeographicGroups = StrategicOpportunities.Groups(state, opportunities, now), state.Strategy.Plan,
+            GeographicGroups = StrategicOpportunities.Groups(state, opportunities, now),
+            Plan = state.Strategy.Plan is { } plan ? plan with
+                { Steps = plan.Steps.Select(step => step with { RelatedBenefits = [] }).ToList() } : null,
             Recommendations = state.Strategy.Recommendations.Where(record => !RecommendationLifecycle.Terminal(record.Status)).TakeLast(64),
             Outcomes = state.Strategy.Outcomes.TakeLast(32), Evidence = state.Strategy.Evidence.TakeLast(64),
             ObservationSources = state.Sections.Select(pair => new { Id = pair.Key, pair.Value.Status, pair.Value.ObservedAt,
@@ -93,7 +95,10 @@ public static class StrategicOrchestrator
                 action.DependsOn, action.DestinationKeys, members.Count > 0 ? string.Join("; ", members.Select(opportunity => opportunity.ExpectedOutcome)) : action.Text,
                 action.Requirements, members.All(opportunity => opportunity.CostCopper is not null) ? members.Sum(opportunity => opportunity.CostCopper ?? 0) : null,
                 members.SelectMany(opportunity => opportunity.RequiredItems).GroupBy(pair => pair.Key).ToDictionary(group => group.Key, group => group.Sum(pair => pair.Value)),
-                reason.Length > 0 ? reason : planReason);
+                reason.Length > 0 ? reason : planReason)
+            {
+                RelatedBenefits = answer.RelatedBenefits.GetValueOrDefault(action.Number) ?? []
+            };
         }).ToList();
         var plan = new StrategicPlan(planId, same ? previous.Strategy.Plan!.Version : (previous.Strategy.Plan?.Version ?? 0) + 1,
             context, SqliteKnowledgeStore.ClientKey(updated) ?? "", updated.SessionId, same ? previous.Strategy.Plan!.CreatedAt : now,

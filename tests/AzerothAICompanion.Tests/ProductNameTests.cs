@@ -6,6 +6,25 @@ namespace AzerothAICompanion.Tests;
 public sealed class ProductNameTests
 {
     [Theory]
+    [InlineData("_forever_", "wowf")]
+    [InlineData("_retail_", "wow")]
+    public void InstalledCollectorMatchesExecutable(string folder, string flavor)
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var game = root.CreateSubdirectory(folder).FullName;
+            File.WriteAllText(Path.Combine(game, ".flavor.info"), flavor);
+            File.WriteAllText(Path.Combine(game, "Wow.exe"), "");
+            var addon = BundledAssets.InstallAddon(game, root.FullName);
+            var version = SoftwareRelease.Current;
+            Assert.Contains($"## Version: {version}", File.ReadLines(Path.Combine(addon, "AzerothAICompanion_Collector.toc")));
+            Assert.Contains($"A.collectorVersion = \"{version}\"", File.ReadLines(Path.Combine(addon, "Bootstrap.lua")));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Theory]
     [InlineData("AIAssistant")]
     [InlineData("AzerothAICompanion")]
     [InlineData("AzerothAICompanion_Collector")]
@@ -31,6 +50,7 @@ public sealed class ProductNameTests
             Assert.Equal(target, BundledAssets.InstallAddon(game, root.FullName));
             Assert.Single(Directory.GetDirectories(Path.Combine(game, "Interface", "AddOns")));
             Assert.True(BundledAssets.HasAddon(game));
+            Assert.Contains($"## Version: {SoftwareRelease.Current}", File.ReadLines(toc));
             Assert.Contains($"## SavedVariables: {prefix}DB, {prefix}Export", File.ReadAllText(toc));
             Assert.Contains($"{prefix}Export = encoded", File.ReadAllText(Path.Combine(target, "CollectorCore.lua")));
             var folder = Directory.CreateDirectory(Path.Combine(game, "WTF", "Account", "test", "SavedVariables"));

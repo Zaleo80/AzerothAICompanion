@@ -20,8 +20,9 @@ internal sealed record TravelMapPage(MapDefinition Map, List<TravelMarker> Marke
     internal static List<TravelMapPage> Create(MapPoi origin, CharacterState? state, IReadOnlyList<MapPoi> updated)
     {
         var atlas = GameProduct.Retail(state) ? RetailAtlas.For(state) : null;
+        if (atlas!=null && atlas.SourceClient!=SqliteKnowledgeStore.ClientKey(state!)) return [];
         var hierarchy = atlas?.Hierarchy ?? MapCatalog.Hierarchy(state);
-        var maps = atlas?.World ?? MapCatalog.WorldMaps;
+        var maps = atlas==null ? MapCatalog.WorldMaps : origin.Category=="Flight" ? atlas.Maps : atlas.World;
         IEnumerable<int> Ancestors(int id)
         {
             var seen = new HashSet<int>();
@@ -65,7 +66,8 @@ internal sealed record TravelMapPage(MapDefinition Map, List<TravelMarker> Marke
             foreach (var (to, method) in atlas.TransfersFrom(origin))
             {
                 points.Add(to);
-                labels[to.Id] = to.Name + " · " + method;
+                labels[to.Id] = method == "ship" ? atlas.ShipDestinationLabel(origin,to) + " · Boat"
+                    : to.Name + " · " + method;
                 lines.Add((origin.Id, to.Id));
             }
         }

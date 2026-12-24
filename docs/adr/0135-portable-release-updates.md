@@ -22,6 +22,14 @@ preserve legacy names, use the new bundle's edition-specific manifest and skip i
 files. First installs still require separate permission. Never change WTF, send game
 input, request inference or reload the UI.
 
+When no newer desktop release is offered, including offline launches after
+manual replacement, compare each installed Collector's TOC with the running
+companion. Offer a single optional update listing the older versions and paths.
+Skip missing, ambiguous, unrecognized, current and newer versions. Declining
+leaves the installations untouched. Use the same backup and rollback path for
+both update flows. After a successful change to Collector files, show a reminder
+to type `/acc update` or `/accupdate` in WoW chat if the game is open. The player performs the reload.
+
 Stage beside the executable and verify size and digest before running the new bundle.
 The new process checks its version, embedded dependencies, SQLite, image codec and
 available native engine before signalling readiness. Wait for explicit handoff and

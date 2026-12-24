@@ -22,7 +22,7 @@ static class Program
             using var executableLease = ExecutableLease.Acquire(Environment.ProcessPath
                 ?? throw new InvalidOperationException("Unable to locate the running executable."));
             if (args is ["--apply-update"]) return PortableUpdate.Apply();
-            if (args is ["--after-update", var token] && Guid.TryParseExact(token, "N", out var id))
+            if (args is ["--after-update" or "--after-collector-update", var token] && Guid.TryParseExact(token, "N", out var id))
                 _ = PortableUpdate.CleanupAsync(id);
             var data = WritableData();
             var configPath = Option("--config") ?? Path.Combine(data, "Settings.json");
@@ -41,6 +41,8 @@ static class Program
                 AuthenticationDirectory = settings.StateDirectory };
             else if (!File.Exists(source)) settings = settings with { StateDirectory = data };
             if (args.Length == 0 && PortableUpdate.Offer(settings)) return 0;
+            if (args is ["--after-collector-update", var updateId] && Guid.TryParseExact(updateId, "N", out _))
+                PortableUpdate.ShowReloadReminder();
             var game = settings.GameDirectory.Length > 0 ? settings.GameDirectory : BundledAssets.FindGames().FirstOrDefault() ?? "";
             settings = settings with
             {
@@ -158,13 +160,12 @@ static class Program
         using var rpc = new CodexRpcClient(settings.CodexExecutable, settings.CodexWorkspace);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
         var account = await SubscriptionAccount.AccountStatusAsync(rpc, timeout.Token);
-        var models = await rpc.RequestAsync("model/list", new { limit = 100 }, timeout.Token);
-        var selected = models["data"]?.AsArray().Any(model => model?["id"]?.GetValue<string>() == settings.Model
-            || model?["model"]?.GetValue<string>() == settings.Model) == true;
+        var models = account == "chatgpt" ? await SubscriptionModels.ReadAsync(rpc, timeout.Token, signedIn: true) : null;
+        var selected = models?.Resolve(settings.Model);
         PlanUsage? planUsage = null;
         if (account == "chatgpt")
         {
-            try { planUsage = PlanUsage.Read(await rpc.RequestAsync("account/rateLimits/read", new { }, timeout.Token), settings.Model); }
+            try { planUsage = PlanUsage.Read(await rpc.RequestAsync("account/rateLimits/read", new { }, timeout.Token), selected!); }
             catch (Exception) { /* Optional quota metadata does not change the connection diagnosis. */ }
         }
         ObservationExport? export = null; string? importError = null;
@@ -178,11 +179,10 @@ static class Program
             }
             catch (Exception error) { importError = error.Message; }
         }
-        WriteResult(report, new { success = true, accountType = account, selectedModel = settings.Model,
+        WriteResult(report, new { success = true, accountType = account, selectedModel = selected,
             subscriptionUsage = planUsage, mostUsedSubscriptionWindow = planUsage?.MostUsed,
-            selectedModelAvailable = selected, navigationModel = settings.NavigationModel,
-            navigationModelAvailable = models["data"]?.AsArray().Any(model => model?["id"]?.GetValue<string>() == settings.NavigationModel
-                || model?["model"]?.GetValue<string>() == settings.NavigationModel) == true, contextSharingEnabled = true,
+            selectedModelAvailable = selected != null, navigationModel = models?.Resolve(settings.NavigationModel),
+            navigationModelAvailable = models != null, contextSharingEnabled = true,
             automaticAdviceEnabled = settings.AutomaticAdvice, supportedGameFound = Directory.Exists(settings.GameDirectory),
             transport = "SavedVariables on UI reload/logout; read-only, one-way; no live telemetry",
             experimentalVisualCaptureEnabled = settings.EnableVisualLocationCapture,
@@ -455,16 +455,20 @@ static class Program
     {
         using var rpc = new CodexRpcClient(settings.CodexExecutable, settings.CodexWorkspace);
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
-        var advisor = new ChatGptAdvisor(rpc, settings.Model, settings.CodexWorkspace);
+        var models = await SubscriptionModels.ReadAsync(rpc, timeout.Token);
+        var advisor = new ChatGptAdvisor(rpc, models.Resolve(settings.Model), settings.CodexWorkspace);
         var temporary = Path.Combine(Path.GetTempPath(), "AzerothAICompanion-live-check-" + Guid.NewGuid().ToString("N"));
         var engine = new ObservationEngine(new JsonCharacterStore(temporary), advisor, TimeProvider.System);
-        var reply = await engine.AskAsync(ObservationEngine.GeneralChat,
-            "This is a connection check without a character snapshot. Use live web search to locate the official Blizzard World of Warcraft website. Give one short sentence and citation metadata; do not assume a player character or version. Leave advice panels empty, replaceMapPins false, mapPins empty.",
-            null, false, timeout.Token);
+        var reply = await CheckWebSearchAsync(engine, timeout.Token);
         var verified = reply.WebResearchPerformed && reply.Sources.Count > 0;
         WriteResult(report, new { success = verified, subscriptionConnection = true, withoutSnapshot = true,
             webSearchObserved = reply.WebResearchPerformed, answer = reply.Text, sources = reply.Sources,
             generatedAt = reply.GeneratedAt, characterContextSent = false });
         return verified;
     }
+
+    internal static Task<Receipt> CheckWebSearchAsync(ObservationEngine engine, CancellationToken token) =>
+        engine.AskAsync(ObservationEngine.GeneralChat,
+            "Use live web search to locate the official Blizzard World of Warcraft website. Give one short sentence and citation metadata. Do not assume a character or version.",
+            null, false, token, chat: true);
 }

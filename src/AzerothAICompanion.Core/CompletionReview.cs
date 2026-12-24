@@ -66,8 +66,8 @@ public static class CompletionReview
     public static string Production(CharacterState state, long now)
     {
         var text = new StringBuilder("Observed skill lines and training limits\r\n");
-        foreach (var row in Rows(Data(state, "professions")?["observedSkillLines"]))
-            text.AppendLine($"[{row["skillId"]}] {row["name"]}   {row["rank"]} / {row["maximumRank"]}");
+        foreach (var row in ObservedSkills.Read(state))
+            text.AppendLine($"[{row.Id}] {row.Name}   {row.Rank} / {row.Cap}");
         text.AppendLine("A training limit can change. Set ProfessionMastery only with a verified final rank.");
         var forecast = Forecast(state, now);
         text.AppendLine().AppendLine("Expense estimates in copper for active objectives")

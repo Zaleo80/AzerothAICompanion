@@ -10,6 +10,9 @@ internal sealed class SubscriptionSignIn(BridgeSettings settings, Func<ICodexRpc
 {
     private ICodexRpc? rpc;
 
+    internal Task<SubscriptionModels> ReadModelsAsync(CancellationToken token) =>
+        SubscriptionModels.ReadAsync(rpc ?? throw new InvalidOperationException(), token, signedIn: true);
+
     internal async Task<bool> ConnectAsync(AccountAction action, Action<string> status, CancellationToken token)
     {
         if (!File.Exists(settings.CodexExecutable))
@@ -44,7 +47,10 @@ internal sealed class SubscriptionSignIn(BridgeSettings settings, Func<ICodexRpc
                     completed = true;
                     if (message["params"]?["success"]?.GetValue<bool>() != true) break;
                     if (await SubscriptionAccount.AccountStatusAsync(rpc, timeout.Token) == "chatgpt")
+                    {
+                        SubscriptionModels.Reset(rpc);
                         return SignedIn();
+                    }
                     break;
                 }
                 status("Sign-in was not completed. Use Check account to verify your current sign-in.");

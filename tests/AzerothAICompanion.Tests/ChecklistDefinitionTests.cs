@@ -21,8 +21,10 @@ public sealed class ChecklistDefinitionTests
         Assert.Equal(2,result.Advice!.StepCompletion!.Count);
         Assert.Equal(3,result.Advice.StepCompletion[1].Requirements.Count);
         var schema=rpc.Calls.Single(c=>c.Method=="turn/start").Parameters["outputSchema"]!;
-        Assert.Contains(schema["required"]!.AsArray(),node=>node!.GetValue<string>()=="stepCompletion");
-        Assert.NotNull(schema["properties"]!["stepCompletion"]);
+        Assert.Null(schema["properties"]!["stepCompletion"]);
+        var action = schema["properties"]!["itinerary"]!["items"]!["required"]!.AsArray();
+        Assert.Contains(action, node => node!.ToString() == "requirements");
+        Assert.Contains(action, node => node!.ToString() == "manualOnly");
         var directory=Path.Combine(Path.GetTempPath(),"checklist-definition-"+Guid.NewGuid());
         try
         {

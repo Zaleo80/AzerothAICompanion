@@ -137,6 +137,8 @@ internal sealed class AdvicePanels : UserControl
         WowTheme.Apply(dialog);
         return dialog;
     }
+    internal long? DisplayedFallbackPlanRevision { get; private set; }
+
     public void Display(AdviceSections? sections, IReadOnlyList<Citation> sources, ObjectivePlan? plan = null, CharacterState? state = null,
         NavigationPresentation? navigationPlan = null)
     {
@@ -162,12 +164,14 @@ internal sealed class AdvicePanels : UserControl
         string Clean(string? value) => value?.Trim() == "[clear]" ? "" : AdviceFormat.DisplayText(items.ResolveNames(value ?? ""));
         var opening = Clean(QuestActions.NeutralAdvice(sections?.NextSteps ?? "", state));
         var requirements = "";
-        if (opening.Length == 0 && plan?.Steps.Count > 0 && (state is null || !PriorityScheduling.ContextPending(state)))
+        DisplayedFallbackPlanRevision = null;
+        if (opening.Length == 0 && plan?.Steps.Count > 0 &&
+            (state is null || state.AssessedAt == 0 && !PriorityScheduling.ContextPending(state)))
         {
-            var fallback=plan.Steps.Take(MainAdvice.Limit(state)).ToList();
-            requirements=string.Join("\n", fallback.Where(step=>QuestActions.IsRequirementOnly(step,state))
+            DisplayedFallbackPlanRevision = plan.UpdatedAt;
+            requirements=string.Join("\n", plan.Steps.Where(step=>QuestActions.IsRequirementOnly(step,state)).Take(MainAdvice.Limit(state))
                 .Select(step=>"- "+QuestActions.StepLabel(step,state)));
-            opening = string.Join("\n\n", fallback.Where(step=>!QuestActions.IsRequirementOnly(step,state)).Select((step, i) =>
+            opening = string.Join("\n\n", plan.NumberedSteps(state).Select((step, i) =>
                 $"{i + 1}. **{QuestActions.StepLabel(step, state)}**."
                 + (step.PinId is null ? " Confirm the destination before travelling." : "")));
         }

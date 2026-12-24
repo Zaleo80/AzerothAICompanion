@@ -74,7 +74,9 @@ public sealed class LocalNavigationLifecycleTests
         Assert.Equal("Blocked",session.Update(state,moved,1005).Route.Status);
         Assert.Equal("Blocked",session.Update(state,Position with {ObservedAt=1010},1010).Route.Status);
         Assert.Equal("Blocked",session.Update(state,moved,1011,false).Route.Status);
-        await Published(session,state,moved with {ObservedAt=1012},1012,"Recovered");
+        Assert.Equal("Blocked",session.Update(state,moved with {ObservedAt=1011},1015,true).Route.Status);
+        Assert.Equal(1,calls);
+        await Published(session,state,moved with {ObservedAt=1016},1016,"Recovered");
         Assert.Equal(2,calls);
         Assert.Empty(state.AutomaticAttempts);
     }

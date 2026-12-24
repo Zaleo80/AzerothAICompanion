@@ -30,7 +30,7 @@ public sealed partial class RetailAtlas
         var mode = method switch { "ship"=>"Boat","zeppelin"=>"Zeppelin","tram"=>"Tram","portal"=>"Portal",_=>null };
         if (mode == null || a.Id == b.Id) return;
         var match = Regex.Match(fields,
-            """^, cost = (?<cost>\d{1,5})(?:, loadingScreens = [01])?(?:, oneway = (?<one>true))?(?:, portal(?:Back)? = \{ (?:map|area) = \d+(?:, (?:zone|expansion) = \d+)* \}){0,2}(?:, requirements = \{ (?:minLevel = (?<level>\d{1,3}), )?(?:quest = (?<quest>\d{1,8}), )?faction = "(?<side>Alliance|Horde)" \})? *$""",
+            """^, cost = (?<cost>\d{1,5})(?:, loadingScreens = [01])?(?:, oneway = (?<one>true))?(?:, portal(?:Back)? = \{ (?:map|area) = \d+(?:, (?:zone|expansion) = \d+)* \}){0,2}(?:, requirements = \{ (?:quest = (?<quest>[1-9]\d{0,7})|(?:minLevel = (?<level>\d{1,3}), )?(?:quest = (?<quest>\d{1,8}), )?faction = "(?<side>Alliance|Horde)") \})? *$""",
             RegexOptions.CultureInvariant,TimeSpan.FromMilliseconds(100));
         if (!match.Success) return;
         int.TryParse(match.Groups["level"].Value,out int level);
@@ -81,7 +81,8 @@ public sealed partial class RetailAtlas
             {
                 var id = "retail:station:"+NavigationNetworks.Fingerprint(transfer.Mode+pin.Id)[..20];
                 var access = transfer.Mode=="Portal" ? "portal:fixed:"+id : "";
-                nodes.TryAdd(id,new(id,pin.Name,pos,access,Mode:transfer.Mode,SourceUrl:TravelUrl,MapId:pin.MapId));
+                nodes.TryAdd(id,new(id,pin.Name,pos,access,Mode:transfer.Mode,SourceUrl:TravelUrl,MapId:pin.MapId)
+                    { MapPoiId = pin.Id });
                 return id;
             }
             var a = Add(transfer.A,start);

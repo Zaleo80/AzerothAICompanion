@@ -27,7 +27,7 @@ public static class MainAdvice
         if (state.RequestedSteps.Count == 0 && (string.IsNullOrWhiteSpace(state.Advice.NextSteps) || state.Advice.NextSteps.Trim() == "[clear]"))
         {
             if (PriorityScheduling.ContextPending(state)) return result;
-            foreach (var (step, number) in state.Plan.Steps.Take(Limit(state)).Where(step => !QuestActions.IsRequirementOnly(step, state))
+            foreach (var (step, number) in state.Plan.NumberedSteps(state)
                 .Select((step, index) => (step, index + 1)))
                 if (step.PinId is not null) result.TryAdd(step.PinId, number);
             return result;

@@ -71,6 +71,46 @@ public sealed class SoftwareUpdateTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Copy("new", new(true)));
     }
 
+    [Theory]
+    [InlineData("_forever_", "wowf", "Forever")]
+    [InlineData("_retail_", "wow", "Retail")]
+    public void OnlyOlderCollectorsPromptAndRequireConsent(string folder, string flavor, string product)
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var game = root.CreateSubdirectory(folder).FullName;
+            File.WriteAllText(Path.Combine(game, ".flavor.info"), flavor);
+            File.WriteAllText(Path.Combine(game, "Wow.exe"), "");
+            var target = BundledAssets.InstallAddon(game, root.FullName);
+            var toc = Path.Combine(target, "AzerothAICompanion_Collector.toc");
+            var games = BundledAssets.Installed(new BridgeSettings().WithGame(game, ""), []);
+            Assert.Single(games);
+            bool Offer(Func<string, bool> confirm) => PortableUpdate.OfferCollectors(games, root.FullName, confirm);
+            foreach (var version in new[] { SoftwareRelease.Current.ToString(), "9999.0.0", "unknown", "0.0.1\n## Version: 0.0.2" })
+            {
+                File.WriteAllText(toc, "## Version: " + version);
+                Assert.False(Offer(_ => throw new Exception("Unexpected prompt")));
+            }
+            File.WriteAllText(toc, "## Version: 0.0.1");
+            Assert.False(Offer(_ => false));
+            Assert.Equal("## Version: 0.0.1", File.ReadAllText(toc));
+            Assert.Throws<IOException>(() => Offer(_ =>
+            {
+                File.WriteAllText(toc, "## Version: 9999.0.0");
+                return true;
+            }));
+            Assert.Equal("## Version: 9999.0.0", File.ReadAllText(toc));
+            File.WriteAllText(toc, "## Version: 0.0.1");
+            Assert.True(Offer(message => message.Contains(product) && message.Contains("0.0.1")
+                && message.Contains(SoftwareRelease.Current.ToString())));
+            Assert.Equal(SoftwareRelease.Current, BundledAssets.CollectorVersion(games[0]));
+            Assert.False(Offer(_ => throw new Exception("Repeated prompt")));
+            BundledAssets.UpdateInstalled(games, root.FullName, changed => Assert.False(changed));
+        }
+        finally { root.Delete(true); }
+    }
+
     [Fact]
     public void BothEditionsKeepTheirOwnManifestAndRollBackTogether()
     {
@@ -106,7 +146,8 @@ public sealed class SoftwareUpdateTests
             File.WriteAllText(target, "old");
             File.WriteAllText(stage, "new");
             var digest = SHA256.HashData(File.ReadAllBytes(target));
-            void Apply(Action restart) => PortableUpdate.Replace(target, stage, digest, games, root.FullName, restart);
+            void Apply(Action restart) => PortableUpdate.Replace(target, stage, digest, games, root.FullName,
+                changed => { Assert.True(changed); restart(); });
             using (ExecutableLease.Acquire(target)) Assert.Throws<IOException>(() => Apply(() => Assert.Fail()));
             Assert.Throws<IOException>(() => Apply(() => throw new IOException("restart failed")));
             Assert.Equal("old", File.ReadAllText(target));

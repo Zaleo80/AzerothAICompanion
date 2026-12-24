@@ -7,6 +7,7 @@ namespace AzerothAICompanion.Bridge;
 internal sealed record CharacterChoice(string Id, string Label)
 {
     internal string? Realm { get; init; }
+    internal string? BankRecipient { get; init; }
     public override string ToString() => Id == ObservationEngine.GeneralChat ? Label
         : Label + (string.IsNullOrWhiteSpace(Realm) ? "" : " · " + Realm) + (GameProduct.RetailId(Id) ? " · Retail" : " · Forever");
 
@@ -51,6 +52,10 @@ internal sealed record CharacterChoice(string Id, string Label)
         var family = Text("familyName");
         var label = Text("fullName") ?? (first is not null && family is not null ? first + " " + family : first)
             ?? "Character name unavailable";
-        return new(state.CharacterId, label) { Realm = Text("realm") };
+        return new(state.CharacterId, label)
+        {
+            Realm = Text("realm"),
+            BankRecipient = state.Preferences.BankAlt is { HasBankAlt: true } recipient ? recipient.Name : null
+        };
     }
 }

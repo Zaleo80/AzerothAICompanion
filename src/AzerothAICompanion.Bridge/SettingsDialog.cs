@@ -14,7 +14,7 @@ internal sealed class SettingsDialog : Form
         Settings = settings;
         authentication = new(settings, browse: openBrowser, sharedRpc: sharedRpc);
         Text = "AzerothAICompanion — Connect game and ChatGPT";
-        Width = 700; Height = 380; MinimumSize = new Size(640, 350);
+        Width = 700; Height = 475; MinimumSize = new Size(640, 425);
         StartPosition = FormStartPosition.CenterParent;
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Padding = new Padding(18), AutoScroll = true };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 155));
@@ -59,8 +59,6 @@ internal sealed class SettingsDialog : Form
             };
             addonButtons.Controls.Add(select);
         }
-        var model = Field("Advice / Chat model", settings.Model);
-        var navigationModel = Field("Navigation model", settings.NavigationModel);
         var account = new Label { Text = "Sign in with your ChatGPT subscription to analyse your goals and get advice.", AutoSize = true, MaximumSize = new Size(460, 0) };
         layout.Controls.Add(new Label { Text = "ChatGPT", AutoSize = true }); layout.Controls.Add(account);
         var signin = new Button { Text = "Sign in with ChatGPT", AutoSize = true };
@@ -69,6 +67,27 @@ internal sealed class SettingsDialog : Form
         var accountButtons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
         accountButtons.Controls.AddRange([signin, check, switchAccount]);
         layout.Controls.Add(new Label()); layout.Controls.Add(accountButtons);
+        ComboBox ModelPicker(string label)
+        {
+            layout.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left });
+            var box = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, Enabled = false };
+            layout.Controls.Add(box);
+            return box;
+        }
+        var model = ModelPicker("Advice / Chat model");
+        var navigationModel = ModelPicker("Navigation model");
+        static string Choice(ComboBox box, string saved) => box.SelectedIndex switch
+        {
+            -1 => saved, 0 => SubscriptionModels.Automatic, _ => (string)box.SelectedItem!
+        };
+        static void Populate(ComboBox box, SubscriptionModels models, string preference, bool mixed = false)
+        {
+            box.Items.Add(mixed && models.Routine != models.Names[0]
+                ? "Automatic (balanced by task)" : "Automatic (" + models.Names[0] + ")");
+            foreach (var name in models.Names) box.Items.Add(name);
+            box.SelectedIndex = Math.Max(0, box.Items.IndexOf(preference));
+            box.Enabled = true;
+        }
         layout.Controls.Add(new Label { Text = "First character", AutoSize = true });
         layout.Controls.Add(new Label { Text = FirstCharacterTips.Reminder + " For additional characters use Character → Add new character.",
             AutoSize = true, MaximumSize = new Size(450, 0), Margin = new Padding(3, 8, 3, 8) });
@@ -81,7 +100,7 @@ internal sealed class SettingsDialog : Form
             expanded = value;
             advanced.Visible = value;
             toggle.Text = value ? "Hide advanced settings" : "Advanced settings";
-            Height = Math.Min(Screen.FromControl(this).WorkingArea.Height, (value ? 640 : 380) * DeviceDpi / 96);
+            Height = Math.Min(Screen.FromControl(this).WorkingArea.Height, (value ? 665 : 475) * DeviceDpi / 96);
         }
         toggle.Click += (_, _) => Expand(!expanded);
         void RefreshGame()
@@ -133,7 +152,7 @@ internal sealed class SettingsDialog : Form
             try
             {
                 var result = settings.WithGame(game.Text.Trim(), export.Text.Trim()) with {
-                    Model = model.Text.Trim(), NavigationModel = navigationModel.Text.Trim() };
+                    Model = Choice(model, settings.Model), NavigationModel = Choice(navigationModel, settings.NavigationModel) };
                 result.Validate();
                 Settings = result; this.AcceptInside();
             }
@@ -141,16 +160,28 @@ internal sealed class SettingsDialog : Form
         };
         async Task HandleAccountAsync(AccountAction action)
         {
+            var advice = Choice(model, settings.Model);
+            var navigation = Choice(navigationModel, settings.NavigationModel);
+            model.Enabled = navigationModel.Enabled = false;
+            model.Items.Clear();
+            navigationModel.Items.Clear();
             accountButtons.Enabled = false; guide.Enabled = false;
             try
             {
-                if (await authentication.ConnectAsync(action, text => account.Text = text, lifetime.Token)
-                    && action != AccountAction.Check) AccountSignedIn?.Invoke();
+                if (!await authentication.ConnectAsync(action, text => account.Text = text, lifetime.Token)) return;
+                if (action != AccountAction.Check) AccountSignedIn?.Invoke();
+                var models = await authentication.ReadModelsAsync(lifetime.Token);
+                if (IsDisposed) return;
+                Populate(model, models, advice, mixed: true);
+                Populate(navigationModel, models, navigation);
+                account.Text += " Web search enabled.";
             }
             catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+            catch (ProviderRejectedException error) { if (!IsDisposed) account.Text += " " + error.Message; }
             catch (Exception) { if (!IsDisposed) account.Text = "Account check failed. Reopen Settings and retry sign-in."; }
             finally { if (!IsDisposed) { accountButtons.Enabled = true; guide.Enabled = true; } }
         }
+        Shown += async (_, _) => await HandleAccountAsync(AccountAction.Check);
         signin.Click += async (_, _) => await HandleAccountAsync(AccountAction.SignIn);
         check.Click += async (_, _) => await HandleAccountAsync(AccountAction.Check);
         switchAccount.Click += async (_, _) => await HandleAccountAsync(AccountAction.Switch);

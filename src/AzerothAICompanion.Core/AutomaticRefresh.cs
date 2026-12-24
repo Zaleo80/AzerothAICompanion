@@ -20,9 +20,8 @@ public static class AutomaticRefresh
     public static PendingAutomaticRefresh? Required(CharacterState state, long now)
     {
         if (PriorityScheduling.IsUnloadedSnapshot(state) || state.CharacterId is "" or ObservationEngine.GeneralChat || state.Sections.Count == 0) return null;
+        if (state.Preferences.IsBankAlt || ChecklistPlanning.LocalProgress(state)) return null;
         var stale = SessionScheduling.HasWork(state);
-        if (state.Preferences.IsBankAlt && !stale) return null;
-        if (!state.Preferences.IsBankAlt && ChecklistPlanning.LocalProgress(state)) return null;
         if (!stale && ChecklistPlanning.Pending(state, now)) return SessionScheduling.AllowsTicket(state,state.ChecklistRefresh!.FirstPendingAt)
             ? state.ChecklistRefresh : null;
         if (!stale && state.NavigationRefresh is {} ticket && !SessionScheduling.AllowsTicket(state,ticket.CreatedAt)) return null;
@@ -34,7 +33,7 @@ public static class AutomaticRefresh
         var question = stale ? AssessmentQuestion : NavigationRequests.Question;
         var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
         {
-            question, BankEvent = state.Preferences.IsBankAlt || state.Preferences.BankAlt?.HasBankAlt == true
+            question, BankEvent = state.Preferences.BankAlt?.HasBankAlt == true
                 ? PriorityScheduling.BatchFingerprint(state) : null, Assessment = stale ? state.AssessedAt : 0, Route = MainAdvice.DestinationKey(state), Client = SqliteKnowledgeStore.ClientKey(state),
             Advice = stale ? RequestedSteps.Text(state) : "", Goals = NavigationNetworks.Goals(state),
             // Only assessment-relevant changes matter; timestamps, coordinates and map controls do not.

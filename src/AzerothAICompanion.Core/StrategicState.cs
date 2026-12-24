@@ -45,7 +45,11 @@ public sealed record OutcomeCriterionProof(string CriterionId, string SourceId, 
 public sealed record OpportunityDecision(string OpportunityId, bool Eligible, long Score, string Reason);
 public sealed record StrategicPlanStep(string Id, int Number, List<string> ObjectiveIds, List<string> OpportunityIds,
     List<string> DependsOn, List<string> DestinationKeys, string ExpectedOutcome, List<StepQuestRequirement> SuccessCriteria,
-    long? CostCopper, Dictionary<int, long> RequiredItems, string Rationale);
+    long? CostCopper, Dictionary<int, long> RequiredItems, string Rationale)
+{
+    public List<PlanBenefit> RelatedBenefits { get; init; } = [];
+}
+public sealed record PlanBenefit(string Domain, string GoalId);
 public sealed record StrategicHorizon(string Horizon, string ObjectiveId, string MilestoneId, string Description,
     string Condition, StrategyProvenance Source);
 public sealed record StrategicPlan(string Id, long Version, string ContextRevision, string ClientKey, string SessionId,

@@ -330,6 +330,45 @@ public sealed class AdviceUpdateTests
     public void UpdateAgeFormatsElapsedTime(long assessedAt, long now, string expected)
         => Assert.Equal(expected, AdviceView.FormatAssessmentAge(assessedAt, now));
 
+    [Theory]
+    [InlineData("Player-1-1234", "Retail:Player-1-1234")]
+    [InlineData("Retail:Player-1-1234", "Player-1-1234")]
+    public void NewlyOnboardedCharacterTracksDisplayedLocalPlanUntilFirstAssessment(string id, string otherId)
+    {
+        RunSta(() =>
+        {
+            var clock = new Clock();
+            var state = new CharacterState { CharacterId = id, Preferences = new() { NeedsOnboarding = false },
+                Plan = new([new(1, "Delivery", "TurnIn", null, null, "Turn in Delivery", "", [])], 9000) };
+            var other = new CharacterState { CharacterId = otherId };
+            using var view = new AdviceView(() => (null, "Fixture"), states: () => [state, other], compact: true, timeProvider: clock);
+            using var form = new Form { Opacity = 0, ShowInTaskbar = false };
+            form.Controls.Add(view); form.Show(); view.SelectCharacter(id);
+            var age = Children(view).OfType<Label>().Single(label => label.Name == "AdviceUpdateAge");
+            var paper = Children(view).OfType<RichTextBox>().Single(box => box.Name == "QuestBriefing");
+            Assert.Contains("Confirm the destination before travelling.", paper.Text);
+            Assert.Contains("☐ 1.", paper.Text);
+            Assert.Equal("Last update · Just now", age.Text);
+            clock.Seconds += 60;
+            state = state with { ImportedAt = clock.Seconds, UncertainBatchId = "pending" };
+            view.SelectCharacter(otherId);
+            Assert.Equal("Last update · Never", age.Text);
+            view.SelectCharacter(id);
+            Assert.Equal("Last update · 1m ago", age.Text);
+            state = state with { UncertainBatchId = null, AssessedAt = clock.Seconds, LastAdviceBatchId = "first",
+                Advice = new(NextSteps: "Visit the trainer.") };
+            view.SelectCharacter(id);
+            Assert.Contains("Visit the trainer.", paper.Text);
+            state = state with { Advice = new(NextSteps: "[clear]"), LastAdviceBatchId = "second" };
+            view.SelectCharacter(id);
+            Assert.DoesNotContain("Confirm the destination before travelling.", paper.Text);
+            Assert.Equal("Last update · Just now", age.Text);
+            state = CharacterGuidance.Reset(state);
+            view.SelectCharacter(id);
+            Assert.Equal("Last update · Never", age.Text);
+        });
+    }
+
     [Fact]
     public void AdviceAgeStartsAtPublicationAndKeepsThePreviousResultDuringProcessingAndFailure()
     {

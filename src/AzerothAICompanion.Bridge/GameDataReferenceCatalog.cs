@@ -19,7 +19,10 @@ internal static class GameDataReferenceCatalog
         if (GameProduct.Retail(state))
         {
             atlas ??= RetailAtlas.For(state);
-            foreach (var record in atlas.Records()) yield return record;
+            var matches=atlas.SourceClient==SqliteKnowledgeStore.ClientKey(state);
+            foreach (var record in atlas.Records())
+                if (matches || record.Dataset is not ("fishing" or "zoneLevels")) yield return record;
+            foreach (var record in atlas.Coverage(state)) yield return record;
             foreach (var record in RetailMaterials.Records(directory, state, atlas)) yield return record;
             yield break;
         }

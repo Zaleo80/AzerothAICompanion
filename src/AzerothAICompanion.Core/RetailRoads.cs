@@ -2,15 +2,21 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Drawing;
+using System.Buffers.Binary;
+using System.Numerics;
 
 namespace AzerothAICompanion.Core;
 
 // The UI can show several distinct terrain worlds on the same map.
 internal sealed class RetailRoads
 {
-    internal sealed record Cell(int X, int Y, MapPoint Position, bool Painted, Frame Region);
-    private sealed record Index(string Client, World[] Worlds, Frame[] Frames);
-    internal sealed record World([property: System.Text.Json.Serialization.JsonPropertyName("world")] int WorldId, int Tiles, string Sha256);
+    internal sealed record Cell(int X, int Y, MapPoint Position, bool Painted, Frame Region)
+    {
+        internal bool Water => (Region.Data.Value.Flags(X,Y)&16)!=0;
+    }
+    private sealed record Index(string Client, World[] Worlds, Frame[] Frames, bool WaterMask);
+    internal sealed record World([property: System.Text.Json.Serialization.JsonPropertyName("world")] int WorldId,
+        int Tiles, string Sha256, int Cells, string HeightSha256, Dictionary<int,int[]>? Areas);
     private const double Step = 100d / 24;
     private static readonly Lazy<Dictionary<int,RetailRoads>> maps = new(Load);
     internal static IReadOnlyDictionary<int,RetailRoads> Catalogue => maps.Value;
@@ -31,12 +37,14 @@ internal sealed class RetailRoads
             using var zip = Open();
             using var stream = zip.GetEntry("index.json")?.Open() ?? throw new InvalidDataException();
             var index = JsonSerializer.Deserialize<Index>(stream, Protocol.Json)!;
-            if (index?.Client != RetailAtlas.Client) return [];
+            if (index?.Client != RetailAtlas.Client || !index.WaterMask) return [];
             var grids = index.Worlds.ToDictionary(w => w.WorldId, w => new Lazy<Grid>(() => new Grid(w)));
+            var areas = index.Worlds.ToDictionary(w=>w.WorldId,w=>w.Areas);
             foreach (var frame in index.Frames)
             {
                 if (!grids.TryGetValue(frame.World,out var grid)) return [];
                 frame.Data = grid;
+                frame.Areas = areas[frame.World];
             }
             return index.Frames.GroupBy(f => f.MapId).ToDictionary(g => g.Key, g => new RetailRoads(g.ToArray()));
         }
@@ -51,29 +59,76 @@ internal sealed class RetailRoads
     {
         private readonly byte[] data;
         private readonly int[] offsets = new int[4096];
+        private readonly Lazy<(byte[] Bands,int[] Rows)> elevations;
+        private const int TileSize=2+8192+2048;
+        // Centimetre rounding followed by quarter-yard bands.
+        internal const double HeightUncertainty=.005+.125;
         internal Grid(World world)
         {
             using var zip = Open();
             var entry = zip.GetEntry($"{world.WorldId}.bin") ?? throw new InvalidDataException();
-            if (world.Tiles is < 1 or > 4096 || entry.Length != world.Tiles * 8194) throw new InvalidDataException();
+            if (world.Tiles is < 1 or > 4096 || entry.Length != world.Tiles * TileSize) throw new InvalidDataException();
             using var stream = entry.Open();
             data = new byte[entry.Length];
             stream.ReadExactly(data);
             if (!Convert.ToHexString(SHA256.HashData(data)).Equals(world.Sha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException();
-            for (int p = 0; p < data.Length; p += 8194)
+            for (int p = 0; p < data.Length; p += TileSize)
             {
                 int x = data[p], y = data[p+1];
                 if (x >= 64 || y >= 64 || offsets[y*64+x] != 0) throw new InvalidDataException();
                 offsets[y*64+x] = p+2;
             }
+            elevations=new(()=>LoadElevations(world));
+        }
+
+        private (byte[],int[]) LoadElevations(World world)
+        {
+            using var zip=Open();
+            var entry=zip.GetEntry($"{world.WorldId}.height") ?? throw new InvalidDataException();
+            if (world.Cells<1 || world.Cells>world.Tiles*16384 || entry.Length!=2*world.Cells)
+                throw new InvalidDataException();
+            var bands=new byte[entry.Length];
+            using var stream=entry.Open();
+            stream.ReadExactly(bands);
+            if (!Convert.ToHexString(SHA256.HashData(bands)).Equals(world.HeightSha256,StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException();
+            // Only occupied cells have a height. Index each row once on the
+            // first measured endpoint, leaving ordinary map previews lightweight.
+            int count=0;
+            var rows=new int[world.Tiles*128];
+            for(int i=0;i<rows.Length;i++)
+            {
+                rows[i]=count;
+                int start=(i/128)*TileSize+2+(i%128)*64;
+                for(int n=0;n<64;n+=8)
+                    count+=BitOperations.PopCount(BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(start+n,8)) & 0x1111111111111111UL);
+            }
+            if(count!=world.Cells)throw new InvalidDataException();
+            return (bands,rows);
+        }
+
+        internal double? Height(int x,int y)
+        {
+            if ((Flags(x,y)&1)==0) return null;
+            var (bands,rows)=elevations.Value;
+            var tile=offsets[(y>>7)*64+(x>>7)];
+            int index=rows[(tile/TileSize)*128+(y&127)];
+            int start=tile+(y&127)*64;
+            for(int i=0;i<(x&127)/2;i++)
+                index+=BitOperations.PopCount((uint)(data[start+i]&0x11));
+            if((x&1)!=0)index+=data[start+(x&127)/2]&1;
+            return BinaryPrimitives.ReadInt16LittleEndian(bands.AsSpan(2*index,2))/4d;
         }
 
         internal int Flags(int x, int y)
         {
             if ((uint)x >= 8192 || (uint)y >= 8192) return 0;
             int offset = offsets[(y >> 7)*64 + (x >> 7)];
-            return offset == 0 ? 0 : (data[offset + (y&127)*64 + (x&127)/2] >> ((x&1)*4)) & 15;
+            if (offset==0) return 0;
+            var cell=(y&127)*128+(x&127);
+            int flags=(data[offset+cell/2] >> ((x&1)*4)) & 15;
+            return (data[offset+8192+cell/8] & (1<<(cell&7)))!=0 ? flags|16 : flags;
         }
 
         internal IEnumerable<(int X,int Y)> Tiles()
@@ -83,12 +138,45 @@ internal sealed class RetailRoads
         }
     }
 
+    internal sealed record AreaRegion(MapBounds View,IReadOnlyList<MapBounds> Parts);
     internal sealed class Frame(int mapId, int world, double[] bounds)
     {
         public int MapId { get; } = mapId;
         public int World { get; } = world;
         public double[] Bounds { get; } = bounds;
         internal Lazy<Grid> Data = null!;
+        internal IReadOnlyDictionary<int,int[]>? Areas;
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<(int,bool),AreaRegion> regions=new();
+        internal AreaRegion? AreaBounds(int id,bool clipForBrowsing=false)
+        {
+            if (regions.TryGetValue((id,clipForBrowsing),out var cached)) return cached;
+            if (Bounds is not [_,_,_,_,0,0,1,1] || Areas?.GetValueOrDefault(id) is not {Length: >0} cells
+                || cells.Length>(clipForBrowsing?16384:2048) || cells.Length%4!=0) return null;
+            var parts=new List<MapBounds>(cells.Length/4);
+            for(int i=0;i<cells.Length;i+=4)
+            {
+                int x=cells[i],y=cells[i+1],r=cells[i+2],b=cells[i+3];
+                if (x<0 || y<0 || r>1024 || b>1024 || x>=r || y>=b) return null;
+                double left=U(8*x)-xScale/2, top=V(8*y)-yScale/2;
+                double right=U(8*r)-xScale/2, bottom=V(8*b)-yScale/2;
+                if (clipForBrowsing)
+                {
+                    left=Math.Max(0,left);top=Math.Max(0,top);
+                    right=Math.Min(1,right);bottom=Math.Min(1,bottom);
+                    if (left>=right || top>=bottom) continue;
+                }
+                var part=new MapBounds(left,top,right-left,bottom-top);
+                if (!part.Valid || left<0 || top<0 || right>1 || bottom>1) return null;
+                parts.Add(part);
+            }
+            // Only the camera uses the envelope. Search highlights and arrival
+            // checks must leave gaps between the actual terrain strips empty.
+            if (parts.Count==0) return null;
+            var l=parts.Min(p=>p.Left);
+            var t=parts.Min(p=>p.Top);
+            var view=new MapBounds(l,t,parts.Max(p=>p.Left+p.Width)-l,parts.Max(p=>p.Top+p.Height)-t);
+            return regions.GetOrAdd((id,clipForBrowsing),new AreaRegion(view,parts.AsReadOnly()));
+        }
         internal readonly int Left = Math.Max(0,(int)Math.Ceiling(4095.5-bounds[3]/Step));
         internal readonly int Top = Math.Max(0,(int)Math.Ceiling(4095.5-bounds[2]/Step));
         internal readonly int Right = Math.Min(8191,(int)Math.Floor(4095.5-bounds[1]/Step));
@@ -104,7 +192,87 @@ internal sealed class RetailRoads
             ? Math.Clamp(value, 0, 1) : value;
         internal Cell At(int x,int y) => new(x,y,new(Edge(U(x)),Edge(V(y))),(Data.Value.Flags(x,y)&2)!=0,this);
 
-        internal Cell? Nearest(MapPoint p, bool terrain)
+        internal bool Linked(int x,int y)
+        {
+            var grid=Data.Value;
+            return (grid.Flags(x,y)&12)!=0 || (grid.Flags(x-1,y)&4)!=0 || (grid.Flags(x,y-1)&8)!=0;
+        }
+
+        internal int Neighbours(int x,int y,Span<int> keys,int mask)
+        {
+            var grid=Data.Value;
+            int flags=grid.Flags(x,y),key=y*8192+x,count=0;
+            if (x<Right && (flags&4)!=0 && (grid.Flags(x+1,y)&mask)!=0) keys[count++]=key+1;
+            if (y<Bottom && (flags&8)!=0 && (grid.Flags(x,y+1)&mask)!=0) keys[count++]=key+8192;
+            if (x>Left && (grid.Flags(x-1,y)&(4|mask))==(4|mask)) keys[count++]=key-1;
+            if (y>Top && (grid.Flags(x,y-1)&(8|mask))==(8|mask)) keys[count++]=key-8192;
+            return count;
+        }
+
+        internal List<Cell> NearbyStarts(MapPoint p,Cell? anchor,Cell? goal,CancellationToken token,
+            int yards=IRouteTerrain.OriginApproachYards,double? height=null)
+        {
+            double x0=(p.X-U(0))/xScale, y0=(p.Y-V(0))/yScale;
+            double range=yards/Step;
+            var candidates=new List<(double Distance,int X,int Y)>();
+            for (var y=(int)Math.Ceiling(y0-range);y<=y0+range;y++)
+            {
+                token.ThrowIfCancellationRequested();
+                for (var x=(int)Math.Ceiling(x0-range);x<=x0+range;x++)
+                {
+                    var d=(x-x0)*(x-x0)+(y-y0)*(y-y0);
+                    if (d>range*range || !Contains(x,y) || x==goal?.X && y==goal.Y ||
+                        (Data.Value.Flags(x,y)&1)==0 || !Linked(x,y)) continue;
+                    if (height is {} observed && (Data.Value.Height(x,y) is not {} surface ||
+                        !IRouteTerrain.MatchesHeight(surface,observed,Grid.HeightUncertainty))) continue;
+                    candidates.Add((d,x,y));
+                }
+            }
+            // Keep the closest cell in each connected patch within the search disc.
+            // A cluster of adjacent cells must not consume every alternative start.
+            var remaining=candidates.Select(c=>c.Y*8192+c.X).ToHashSet();
+            var starts=new List<Cell>();
+            var queue=new Queue<int>();
+            Span<int> neighbours=stackalloc int[4];
+            // A search limit is not evidence that the start is disconnected.
+            // Only leave an existing patch if all of it lies inside the disc,
+            // with no link to the goal or an adjacent map frame.
+            if (anchor!=null)
+            {
+                var root=anchor.Y*8192+anchor.X;
+                var visited=new HashSet<int>{root};
+                queue.Enqueue(root);
+                while (queue.TryDequeue(out var here))
+                {
+                    token.ThrowIfCancellationRequested();
+                    int x=here%8192,y=here/8192;
+                    if (x==goal?.X && y==goal.Y || x==Left || x==Right || y==Top || y==Bottom ||
+                        (x-x0)*(x-x0)+(y-y0)*(y-y0)>range*range) return [];
+                    remaining.Remove(here);
+                    int count=Neighbours(x,y,neighbours,1);
+                    for (int i=0;i<count;i++)
+                        if (visited.Add(neighbours[i])) queue.Enqueue(neighbours[i]);
+                }
+            }
+            foreach (var candidate in candidates.Order())
+            {
+                var key=candidate.Y*8192+candidate.X;
+                if (!remaining.Remove(key)) continue;
+                starts.Add(At(candidate.X,candidate.Y));
+                if (starts.Count==IRouteTerrain.ApproachCandidates) break;
+                queue.Enqueue(key);
+                while (queue.TryDequeue(out var here))
+                {
+                    token.ThrowIfCancellationRequested();
+                    int count=Neighbours(here%8192,here/8192,neighbours,1);
+                    for (int i=0;i<count;i++)
+                        if (remaining.Remove(neighbours[i])) queue.Enqueue(neighbours[i]);
+                }
+            }
+            return starts;
+        }
+
+        internal Cell? Nearest(MapPoint p, bool terrain, double? height=null)
         {
             if (p.X < Bounds[4] || p.X > Bounds[6] || p.Y < Bounds[5] || p.Y > Bounds[7]) return null;
             double x0 = (p.X-U(0))/xScale, y0 = (p.Y-V(0))/yScale;
@@ -116,6 +284,8 @@ internal sealed class RetailRoads
                 if (!Contains(x,y) || (Data.Value.Flags(x,y)&(terrain ? 1 : 2)) == 0) continue;
                 double distance = (x-x0)*(x-x0)+(y-y0)*(y-y0);
                 if (distance > best) continue;
+                if (height is {} observed && (Data.Value.Height(x,y) is not {} surface ||
+                    !IRouteTerrain.MatchesHeight(surface,observed,Grid.HeightUncertainty))) continue;
                 best = distance;
                 result = At(x,y);
             }
@@ -160,7 +330,7 @@ internal sealed class RetailRoads
                         if ((flags&1) == 0) continue;
                         int pos = row + Math.Clamp((int)(region.U(x)*width),0,width-1);
                         if ((flags&2) != 0) pixels[pos] = blue;
-                        else if (pixels[pos] == 0) pixels[pos] = green;
+                        else if (pixels[pos] == 0) pixels[pos] = (flags&16)!=0 ? Color.Teal.ToArgb() : green;
                     }
                 }
             }
@@ -169,27 +339,60 @@ internal sealed class RetailRoads
     }
 
     // Bits 4 and 8 describe undirected east and south edges, including tile seams.
-    internal List<Cell> Route(Cell start, Cell goal, bool terrain = false, CancellationToken token = default)
+    internal List<Cell> Route(Cell start, Cell goal, bool terrain = false, CancellationToken token = default) =>
+        RouteFrom([start],goal,terrain,token);
+
+    // Alternative starts share one search budget. Every root has no incoming segment.
+    internal List<Cell> RouteFrom(IReadOnlyList<Cell> starts,Cell goal,bool terrain,CancellationToken token) =>
+        RouteBetween(starts,[goal],terrain,token);
+
+    internal List<Cell> RouteBetween(IReadOnlyList<Cell> starts,IReadOnlyList<Cell> goals,bool terrain,CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var frame = start.Region;
-        if (goal.Region != frame || !frames.Contains(frame)) return [];
+        if (goals.Count is 0 or > IRouteTerrain.ApproachCandidates) return [];
+        var frame = goals[0].Region;
+        if (starts.Count is 0 or > IRouteTerrain.ApproachCandidates || !frames.Contains(frame)) return [];
         var grid = frame.Data.Value;
         int mask = terrain ? 1 : 2;
         bool Valid(Cell cell) => frame.Contains(cell.X,cell.Y) && (grid.Flags(cell.X,cell.Y)&mask) != 0 &&
             frame.At(cell.X,cell.Y) == cell;
-        if (!Valid(start) || !Valid(goal)) return [];
-        int key = start.Y*8192+start.X;
-        var seen = new Dictionary<int,(int Parent,int Cost)> { [key] = (-1,0) };
+        if (goals.Any(goal=>goal.Region!=frame || !Valid(goal))) return [];
+        var seen = new Dictionary<int,(int Parent,int Cost)>();
         var queue = new PriorityQueue<int,int>();
-        int Estimate(int x,int y) => Math.Abs(goal.X-x)+Math.Abs(goal.Y-y);
-        queue.Enqueue(key,Estimate(start.X,start.Y));
+        int Estimate(int x,int y)
+        {
+            var best=int.MaxValue;
+            for (var i=0;i<goals.Count;i++)
+                best=Math.Min(best,Math.Abs(goals[i].X-x)+Math.Abs(goals[i].Y-y));
+            return best;
+        }
+        foreach (var start in starts)
+        {
+            if (start.Region!=frame || !Valid(start)) return [];
+            var key=start.Y*8192+start.X;
+            if (seen.TryAdd(key,(-1,0))) queue.Enqueue(key,Estimate(start.X,start.Y));
+        }
+        // A small isolated destination can otherwise cause a full continent search.
+        // Only reject when the entire connected component has been exhausted.
+        Span<int> neighbours=stackalloc int[4];
+        var targets=goals.Select(goal=>goal.Y*8192+goal.X).ToHashSet();
+        var local=new HashSet<int>(targets);
+        var fringe=new Queue<int>(targets);
+        while (local.Count<256 && fringe.TryDequeue(out var cell))
+        {
+            token.ThrowIfCancellationRequested();
+            if (seen.ContainsKey(cell)) break;
+            var count=frame.Neighbours(cell%8192,cell/8192,neighbours,mask);
+            for (int i=0;i<count;i++)
+                if (local.Add(neighbours[i])) fringe.Enqueue(neighbours[i]);
+            if (fringe.Count==0) return [];
+        }
         while (queue.TryDequeue(out var here,out var score))
         {
             token.ThrowIfCancellationRequested();
             int x = here%8192, y = here/8192, cost = seen[here].Cost;
             if (score != cost+Estimate(x,y)) continue;
-            if (x == goal.X && y == goal.Y)
+            if (targets.Contains(here))
             {
                 var path = new List<Cell>();
                 for (int i = here; i >= 0; i = seen[i].Parent) path.Add(frame.At(i%8192,i/8192));
@@ -197,19 +400,12 @@ internal sealed class RetailRoads
                 return path;
             }
             if (seen.Count >= 750_000) return [];
-            int flags = grid.Flags(x,y);
-            Visit(x+1,y,(flags&4)!=0);
-            Visit(x,y+1,(flags&8)!=0);
-            Visit(x-1,y,(grid.Flags(x-1,y)&4)!=0);
-            Visit(x,y-1,(grid.Flags(x,y-1)&8)!=0);
-
-            void Visit(int nx,int ny,bool linked)
+            int count=frame.Neighbours(x,y,neighbours,mask);
+            for (int i=0;i<count;i++)
             {
-                if (!linked || !frame.Contains(nx,ny)) return;
-                int next = ny*8192+nx, bits = grid.Flags(nx,ny);
-                if ((bits&mask) == 0) return;
-                int total = cost + ((bits&2) != 0 ? 1 : 2);
-                if (seen.TryGetValue(next,out var old) && old.Cost <= total) return;
+                int next=neighbours[i],nx=next%8192,ny=next/8192,bits=grid.Flags(nx,ny);
+                int total = cost + ((bits&2) != 0 ? 1 : (bits&16)!=0 ? 2*IRouteTerrain.SwimCost : 2);
+                if (seen.TryGetValue(next,out var old) && old.Cost <= total) continue;
                 seen[next] = (here,total);
                 queue.Enqueue(next,total+Estimate(nx,ny));
             }

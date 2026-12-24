@@ -13,7 +13,7 @@ internal sealed class InstallationWizard : Form
     private readonly Label heading = new() { Name = "SetupHeading", AutoSize = true, Font = QuestTypography.Heading(19) };
     private readonly Label body = new() { Name = "SetupInstructions", AutoSize = true, MaximumSize = new(580, 0), Margin = new(4, 15, 4, 12) };
     private readonly Label status = new() { Name = "SetupStatus", AutoSize = true, MaximumSize = new(580, 0), Margin = new(4, 12, 4, 8), UseMnemonic = false };
-    private readonly Label command = new() { Name = "SetupReload", Text = "/reload", AutoSize = true, Font = new("Consolas", 21, FontStyle.Bold) };
+    private readonly Label command = new() { Name = "SetupReload", Text = "/acc update", AutoSize = true, Font = new("Consolas", 21, FontStyle.Bold) };
     private readonly QuestSetupButton next = new() { Name = "SetupNext", AutoSize = true, Padding = new(12, 5, 12, 5) };
     private readonly QuestSetupButton alternate = new() { Name = "SetupAlternate", AutoSize = true, Padding = new(6, 5, 6, 5) };
     private readonly QuestSetupButton back = new() { Name = "SetupBack", Text = "Back", AutoSize = true, Padding = new(6, 5, 6, 5) };
@@ -25,16 +25,21 @@ internal sealed class InstallationWizard : Form
     private BridgeSettings settings;
     private bool signedIn;
     private string? installed;
+    private readonly FlowLayoutPanel editions = new() { AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
+    private readonly IEnumerable<string> discovered;
+    private string accountSummary = "";
     internal string? CharacterId { get; private set; }
 
     internal InstallationWizard(BridgeSettings initial, Action<BridgeSettings> save, Func<string?> imported,
-        Func<ICodexRpc>? authentication = null, Action<Uri>? browser = null, Action? launch = null)
+        Func<ICodexRpc>? authentication = null, Action<Uri>? browser = null, Action? launch = null, ICodexRpc? sharedRpc = null,
+        IEnumerable<string>? games = null)
     {
         settings = initial;
+        discovered = games ?? BundledAssets.FindGames();
         this.save = save;
         this.imported = imported;
         this.launch = launch ?? OpenBattleNet;
-        signIn = new(initial, authentication, browser);
+        signIn = new(initial, authentication, browser, sharedRpc);
         Name = "InstallationWizard";
         Text = "AzerothAICompanion — Getting started";
         Font = new("Segoe UI", 11);
@@ -48,7 +53,7 @@ internal sealed class InstallationWizard : Form
         layout.RowStyles.Add(new(SizeType.AutoSize));
         var paper = new QuestBriefingPage { Dock = DockStyle.Fill, Padding = new(28, 22, 28, 18), Margin = new(0, 0, 0, 14) };
         var page = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
-        page.Controls.AddRange([heading, body, command, status]);
+        page.Controls.AddRange([heading, body, editions, command, status]);
         var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true };
         actions.Controls.AddRange([next, alternate, back, later]);
         paper.Controls.Add(page);
@@ -81,7 +86,32 @@ internal sealed class InstallationWizard : Form
         ShowStage(Stage.Welcome);
     }
 
-    private void ShowStage(Stage value)
+    private void ShowEditions()
+    {
+        while (editions.Controls.Count > 0) editions.Controls[0].Dispose();
+        foreach (var group in BundledAssets.GameChoices(settings, discovered).GroupBy(BundledAssets.Product))
+        {
+            if (group.Key is not { } product) continue;
+            var folder = group.First();
+            var option = new RadioButton
+            {
+                Name = "Setup" + product, Text = product, AutoSize = true, ForeColor = body.ForeColor,
+                Checked = product == BundledAssets.Product(settings.GameDirectory), AccessibleDescription = folder
+            };
+            option.CheckedChanged += (_, _) =>
+            {
+                if (!option.Checked) return;
+                var export = settings.GameFolders.GetValueOrDefault(product) == folder
+                    ? settings.AccountFiles.GetValueOrDefault(product) : null;
+                settings = settings.WithGame(folder, export ?? BundledAssets.FindExports(folder).FirstOrDefault() ?? "");
+                ShowStage(stage, refreshChoices: false);
+            };
+            editions.Controls.Add(option);
+        }
+        editions.Visible = editions.Controls.Count > 1;
+    }
+
+    private void ShowStage(Stage value, bool refreshChoices = true)
     {
         stage = value;
         poll.Stop();
@@ -94,6 +124,11 @@ internal sealed class InstallationWizard : Form
         next.Enabled = true;
         status.ForeColor = Color.FromArgb(76, 46, 22);
         status.Text = "";
+        if (stage is Stage.Welcome or Stage.Addon)
+        {
+            if (refreshChoices) ShowEditions();
+        }
+        else editions.Visible = false;
         switch (stage)
         {
             case Stage.Welcome:
@@ -107,20 +142,20 @@ internal sealed class InstallationWizard : Form
                 break;
             case Stage.Account:
                 heading.Text = "Connect ChatGPT";
-                body.Text = "Use your ChatGPT subscription for character goals and advice. If you’re signed out, your browser will open. Return here after signing in.";
+                body.Text = "Sign in to get advice for your character. We’ll check web search and select a model automatically. You can change it in ChatGPT → Settings.";
                 next.Text = signedIn ? "Continue" : "Sign in with ChatGPT";
                 if (signedIn) status.Text = "Signed in with ChatGPT.";
                 break;
             case Stage.Addon:
                 heading.Text = "Install the addon";
-                body.Text = "Install the bundled collector in this WoW folder? It shares your character’s observations with the Windows app. New characters start with a visible strip at 2 FPS.";
-                status.Text = settings.GameDirectory + "\r\nExisting addon files will be backed up. Saved characters stay intact.";
+                body.Text = "Install the addon for the selected game? The companion reads your character’s updates from a strip in WoW. New characters start at 2 FPS. Keep the entire strip visible on screen, clear of other windows and overlays.";
+                status.Text = accountSummary + settings.GameDirectory + "\r\nExisting addon files will be backed up. Saved characters stay intact.";
                 next.Text = installed == settings.GameDirectory ? "Continue" : "Install / update addon";
                 break;
             case Stage.Launch:
                 heading.Text = "Start World of Warcraft";
                 body.Text = "The addon is installed. Open Battle.net, select the configured game and click Play. If WoW was already open, restart it to load the addon.";
-                status.Text = "Keep the companion open for updates while you play. If it’s closed, the addon still collects data. WoW saves it on /reload or logout.";
+                status.Text = "Keep the companion open for updates while you play. If it’s closed, the addon still collects data. Use /acc update to save, or log out.";
                 next.Text = "Start World of Warcraft";
                 break;
             case Stage.Waiting:
@@ -130,7 +165,7 @@ internal sealed class InstallationWizard : Form
                     + "2.   Your character’s bank at a banker.\r\n"
                     + "3.   The Flight Map at a flight master.\r\n"
                     + "Let each window load, then close it. You can skip any step.\r\n\r\n"
-                    + "In WoW, press Enter, type the command and press Enter again.";
+                    + "In WoW chat, enter either command below.";
                 status.Text = "First character only. For others, use Character → Add new character.";
                 poll.Start();
                 break;
@@ -154,9 +189,16 @@ internal sealed class InstallationWizard : Form
                     break;
                 case Stage.Account:
                     if (!signedIn) signedIn = await signIn.ConnectAsync(AccountAction.SignIn, text => status.Text = text, token);
-                    if (signedIn && !token.IsCancellationRequested) ShowStage(Stage.Addon);
+                    if (!signedIn || token.IsCancellationRequested) break;
+                    status.ForeColor = Color.FromArgb(76, 46, 22);
+                    status.Text = "Checking available ChatGPT models and web search…";
+                    var models = await signIn.ReadModelsAsync(token);
+                    token.ThrowIfCancellationRequested();
+                    accountSummary = "ChatGPT connected · " + models.Resolve(settings.Model) + "\r\n";
+                    ShowStage(Stage.Addon);
                     break;
                 case Stage.Addon:
+                    save(settings);
                     if (installed != settings.GameDirectory)
                     {
                         BundledAssets.InstallAddon(settings.GameDirectory, settings.StateDirectory);
@@ -173,6 +215,13 @@ internal sealed class InstallationWizard : Form
         catch (Exception error) when (!token.IsCancellationRequested)
         {
             status.ForeColor = Color.DarkRed;
+            if (stage == Stage.Account && signedIn)
+            {
+                next.Text = "Check again";
+                status.Text = error is ProviderRejectedException ? error.Message
+                    : "Couldn’t load your models. Check your connection and try again.";
+                return;
+            }
             status.Text = stage switch
             {
                 Stage.Account => "Sign-in failed. Check your connection and try again.",

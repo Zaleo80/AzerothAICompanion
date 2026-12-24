@@ -96,12 +96,41 @@ public static class AdviceFormat
         // Ask for decisions and intent before prose, rather than a retrospective justification.
         var properties = schema["properties"]!.AsObject();
         var first = new[] { "strategicReview", "sessionReview", "sessionOpening", "sessionChoices",
-            "journeyReview", "preparationReview", "itinerary" };
+            "journeyReview", "preparationReview", "itinerary", "nextSteps", "stepCompletion", "strategy" };
         var ordered = new JsonObject();
         foreach (var name in first.Concat(properties.Select(field => field.Key).Except(first)))
             ordered[name] = properties[name]!.DeepClone();
         schema["properties"] = ordered;
         return schema;
+    }
+
+    internal static void ConstrainAssessment(JsonObject schema, CharacterState captured, PlanningIntentSnapshot intent)
+    {
+        var fields = schema["properties"]!;
+        StrategicPlanning.ConstrainReview(fields["strategicReview"]!, intent);
+        var limit = MainAdvice.Limit(captured);
+        var itinerary = fields["itinerary"]!;
+        itinerary["description"] = $"Emit consecutive actions 1 through N, at most {limit}. Include every action referenced by any review. An empty itinerary is valid only with no action references, no Advancing goals, no Included stages and nextSteps [clear].";
+        itinerary["maxItems"] = limit;
+        var number = itinerary["items"]!["properties"]!["number"]!;
+        number["minimum"] = 1;
+        number["maximum"] = limit;
+        var opportunities = fields["strategy"]!["properties"]!["opportunities"]!;
+        opportunities["items"]!["properties"]!["adviceStep"]!["maximum"] = limit;
+        foreach (var list in new[] { fields["strategicReview"]!["properties"]!["goals"]!,
+            fields["journeyReview"]!["properties"]!["quests"]!, fields["journeyReview"]!["properties"]!["horizon"]! })
+        {
+            var references = list["items"]!["properties"]!["adviceSteps"]!;
+            references["maxItems"] = limit;
+            references["items"]!["minimum"] = 1;
+            references["items"]!["maximum"] = limit;
+        }
+        var proposal = fields["strategy"]!["properties"]!["preferenceProposal"]!;
+        if (GoalPreferences.Effective(captured).Adaptation == PreferenceAdaptation.Manual ||
+            captured.Strategy.Evidence.Count == 0)
+            fields["strategy"]!["properties"]!["preferenceProposal"] = new JsonObject { ["type"] = "null" };
+        else StrategicResponseFormat.ConstrainPreferences(proposal["anyOf"]![0]!["properties"]!, captured);
+        AssessmentContract.Compact(schema, intent, JourneyPlanning.ActiveQuestIds(captured));
     }
 
     internal static (string Text, AdviceSections Sections) Parse(JsonNode? answer)
@@ -133,6 +162,15 @@ public static class AdviceFormat
     internal static List<MapPoi>? ReadPins(JsonNode? answer, List<Citation> sources, bool researched, bool allowAdditions = false)
     {
         if (answer?["replaceMapPins"] is not JsonValue flag || !flag.TryGetValue<bool>(out var replace) || !replace && !allowAdditions) return null;
+        return ReadPinRows(answer, sources, researched);
+    }
+
+    public static readonly string[] MapCategories = ["Quest", "Enemy", "Mining", "Herbalism", "Trainer", "Vendor", "Inn", "Mailbox", "Dungeon", "Flight", "Boat", "Zeppelin", "Tram", "Portal", "Route", "Landmark", "Custom"];
+    internal static readonly string[] SearchCategories =
+        [.. MapCategories.Where(category => category != "Route"), "NPC", "Place", "Collectible", "Raid", "POI"];
+
+    internal static List<MapPoi> ReadPinRows(JsonNode answer, List<Citation> sources, bool researched, bool mapSearch = false)
+    {
         var result = new List<MapPoi>();
         if (!researched || answer?["mapPins"] is not JsonArray rows) return result;
         foreach (var row in rows.Take(100))
@@ -159,7 +197,8 @@ public static class AdviceFormat
                     NextStep: row["nextStep"]?.GetValue<bool>() == true && !string.IsNullOrWhiteSpace(answer?["nextSteps"]?.GetValue<string>()),
                     RouteDestination: row["geometry"]?.GetValue<string>() == "Path" && row["routeDestination"]?.GetValue<bool>() == true)
                     {ItineraryKey=row["key"] is JsonValue key&&key.TryGetValue<string>(out var value)&&value.Length is >0 and <=200?value:null};
-                if (pin.Valid && MapCategories.Contains(pin.Category)) result.Add(pin);
+                if (pin.Valid && (mapSearch ? pin.Geometry != "Path" && SearchCategories.Contains(pin.Category)
+                    : MapCategories.Contains(pin.Category))) result.Add(pin);
             }
             catch (Exception e) when (e is InvalidOperationException or FormatException or NullReferenceException or System.Text.Json.JsonException) { }
         }
@@ -169,7 +208,6 @@ public static class AdviceFormat
     internal static List<int>? ReadPlan(JsonNode? answer, string field = "planQuestIds") => answer?[field] is JsonArray ids
         ? ids.Take(32).OfType<JsonValue>().Select(v=>v.TryGetValue<int>(out var id)?id:0).Where(id=>id>0).Distinct().ToList() : null;
 
-    public static readonly string[] MapCategories = ["Quest", "Enemy", "Mining", "Herbalism", "Trainer", "Vendor", "Inn", "Mailbox", "Dungeon", "Flight", "Boat", "Zeppelin", "Tram", "Portal", "Route", "Landmark", "Custom"];
 
     // Older/non-strict provider replies may describe a trainer subtype as its category.
     // Preserve the supplied restrictions: normalization must not establish eligibility.

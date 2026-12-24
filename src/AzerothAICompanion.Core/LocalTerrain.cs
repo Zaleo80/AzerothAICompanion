@@ -172,6 +172,11 @@ public sealed class LocalTerrain : IDisposable, IRouteTerrain
         if(Map(point.Map) is not {} map)return false;
         lock(gate)return Snap(map,point).Ambiguous;
     }
+    public bool MissingOriginSurface(TerrainPoint point)
+    {
+        if(Map(point.Map) is not {} map)return false;
+        lock(gate)return Snap(map,point).Node is null;
+    }
     public TerrainWalk? FindQuestAreaApproach(TerrainPoint from,TerrainPoint area,CancellationToken token)
         =>FindNearbyApproach(from,area,false,token);
     public TerrainWalk? FindOriginApproach(TerrainPoint origin,TerrainPoint to,CancellationToken token)
@@ -186,7 +191,7 @@ public sealed class LocalTerrain : IDisposable, IRouteTerrain
             if(anchor.Ambiguous?!NearbyLevels(map,area,levels):!origin)return null;
             // A missing or disconnected origin can use a nearby start. Never
             // relocate the other endpoint or silently switch between floors.
-            var range=origin?80:40;
+            var range=origin?IRouteTerrain.OriginApproachYards:IRouteTerrain.AreaApproachYards;
             var cs=TileYards/map.Cells;
             var x=(int)Math.Floor(area.X/cs)-map.Cx0*map.Cells;var y=(int)Math.Floor(area.Y/cs)-map.Cy0*map.Cells;
             var candidates=new List<(TerrainPoint Point,double Distance)>();var radius=(int)Math.Ceiling(range/cs);
@@ -206,8 +211,8 @@ public sealed class LocalTerrain : IDisposable, IRouteTerrain
                     ||origin&&snapped==otherNode)continue;
                 var actual=Point(map,snapped);
                 if(HorizontalSquared(actual,candidate.Point)>0||levels.Any(level=>Math.Abs(level.Height-actual.Z!.Value)>40)
-                    ||area.Z is {} height&&Math.Abs(height-actual.Z!.Value)>10)continue;
-                if(++attempts>8)break;
+                    ||area.Z is {} height&&!IRouteTerrain.MatchesHeight(actual.Z!.Value,height))continue;
+                if(++attempts>IRouteTerrain.ApproachCandidates)break;
                 if((origin?Find(actual,other,token):Find(other,actual,token)) is not {} path)continue;
                 if(!anchor.Ambiguous)return path with{NearbyStart=true};
                 // The closest unambiguous cell may be on a different level and
@@ -311,7 +316,7 @@ public sealed class LocalTerrain : IDisposable, IRouteTerrain
             if(point.Z is { } z)
             {
                 var candidate=surfaces.MinBy(surface=>Math.Abs(surface.Height-z));
-                if(Math.Abs(candidate.Height-z)>10)continue;node=candidate.Node;
+                if(!IRouteTerrain.MatchesHeight(candidate.Height,z))continue;node=candidate.Node;
             }
             else node=surfaces[0].Node;
             var actual=Point(map,node);var d=Math.Pow(actual.X-point.X,2)+Math.Pow(actual.Y-point.Y,2);
@@ -350,14 +355,14 @@ public sealed class LocalTerrain : IDisposable, IRouteTerrain
                 var (dx,dy)=directions[d];var nx=x+dx;var ny=y+dy;
                 if(nx<0||ny<0||nx>=map.Nx*map.Cells||ny>=Gh(map))continue;
                 var next=(nx*Gh(map)+ny)*64;if(restrict is { } k&&Cluster(map,next)!=k)continue;
-                if(Surface(map,next) is { } target)yield return(next,cs*(dx!=0&&dy!=0?Math.Sqrt(2):1)*(target.Value==2?3:1));
+                if(Surface(map,next) is { } target)yield return(next,cs*(dx!=0&&dy!=0?Math.Sqrt(2):1)*(target.Value==2?IRouteTerrain.SwimCost:1));
             }
         if(s.Value.Tile.Links.TryGetValue(s.Value.Index,out var links))foreach(var next in links)
         {
             if(restrict is { } k&&Cluster(map,next)!=k)continue;
             if(Surface(map,next) is not { } target)continue;
             var nx=next/64/Gh(map);var ny=next/64%Gh(map);
-            yield return(next,Math.Sqrt((nx-x)*(nx-x)+(ny-y)*(ny-y))*cs*(target.Value==2?3:1));
+            yield return(next,Math.Sqrt((nx-x)*(nx-x)+(ny-y)*(ny-y))*cs*(target.Value==2?IRouteTerrain.SwimCost:1));
         }
     }
     private Dictionary<long,List<(long Node,double Cost)>> Reverse(TerrainMap map,int k)
@@ -390,29 +395,8 @@ public sealed class LocalTerrain : IDisposable, IRouteTerrain
         }
         return(costs,previous);
     }
-    // Without a measured height, a nearby snapped street may be below the player.
-    // If a long excursion returns to the origin on another level, retain only the
-    // independently verified onward walk. Never connect the two floors by projection.
     public TerrainWalk? OnwardApproach(TerrainPoint origin,TerrainWalk walk,CancellationToken token)
-    {
-        if(origin.Z is not null||walk.Yards<600||walk.Points.Count<3)return null;
-        var start=walk.Points[0];var end=walk.Points[^1];
-        double DistanceSquared(TerrainPoint p)=>Math.Pow(p.X-origin.X,2)+Math.Pow(p.Y-origin.Y,2);
-        if(start.Z is null||DistanceSquared(end)*4>walk.Yards*walk.Yards)return null;
-        double travelled=0,nearest=40*40;
-        TerrainPoint? approach=null;
-        for(var i=1;i<walk.Points.Count-1;i++)
-        {
-            var p=walk.Points[i];var previous=walk.Points[i-1];
-            travelled+=Math.Sqrt(Math.Pow(p.X-previous.X,2)+Math.Pow(p.Y-previous.Y,2));
-            if(travelled<600||p.Z is null||Math.Abs(p.Z.Value-start.Z.Value) is <=10 or >40)continue;
-            var distance=DistanceSquared(p);
-            if(distance<nearest){nearest=distance;approach=p;}
-        }
-        if(approach is null||Find(approach,end,token) is not {} tail||tail.Points.Count<2
-            ||tail.Points[0]!=approach||tail.Points[^1]!=end||tail.Yards*2>=walk.Yards)return null;
-        return tail;
-    }
+        => TerrainApproaches.Onward(this,origin,walk,token);
 
     // A one-way break can send a short city walk up and over an entire building.
     // Use the opposite search only to locate a break. Both visible pieces must be
@@ -458,7 +442,7 @@ public sealed class LocalTerrain : IDisposable, IRouteTerrain
     {
         var points=nodes.Select(node=>Point(map,node)).ToList();var yards=0d;var swim=false;
         for(var i=1;i<points.Count;i++){var d=Math.Sqrt(Math.Pow(points[i].X-points[i-1].X,2)+Math.Pow(points[i].Y-points[i-1].Y,2));
-            var water=Surface(map,nodes[i])?.Value==2;swim|=water;yards+=d*(water?3:1);}
+            var water=Surface(map,nodes[i])?.Value==2;swim|=water;yards+=d*(water?IRouteTerrain.SwimCost:1);}
         // Only remove collinear cell centres. Never smooth through an untested wall or missing tile.
         var compact=new List<TerrainPoint>();
         for(var i=0;i<points.Count;i++)

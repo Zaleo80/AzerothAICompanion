@@ -136,7 +136,7 @@ public sealed class MapCollectorTests
             assert(retained.clientKey=='Forever/1.60.1/71309' and #retained.flights==1 and #retained.fares==0)
             assert(retained.flights[1].id=='flight:6' and retained.flights[1].observedAt==1000)
             assert(retained.flights[1].sourceClientKey=='Forever/1.60.1/71139')
-            -- JSON round-trip represents SavedVariables/reload restoration without opening a flight window.
+            -- JSON round-trip represents SavedVariables restoration after a UI reload without opening a flight window.
             A.state=A.Json.decode(A.Json.encode(A.state));version='1.60.2';build='71400'
             local patch=A.collectors.travel()
             assert(#patch.flights==1 and patch.flights[1].sourceClientKey=='Forever/1.60.1/71139' and patch.flights[1].observedAt==1000)

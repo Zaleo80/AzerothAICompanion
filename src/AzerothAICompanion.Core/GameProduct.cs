@@ -78,7 +78,7 @@ public static class GameProduct
             && env.Groups[1].Value != (retail ? "1" : "16")) return true;
         var path = route.Trim('/');
         path = Regex.Replace(path, @"\A(?:de|es|fr|it|pt|ru|ko|cn|tw|en)/", "");
-        if (Regex.IsMatch(path, @"\A(?:classic|wotlk|tbc|cata|mop-classic|ptr[0-9-]*|beta|sod)(?:/|$)")) return true;
+        if (Regex.IsMatch(path, @"\A(?:classic|wotlk|tbc|cata|mop-classic|(?:forever-|retail-)?(?:ptr|beta)[0-9-]*|sod)(?:/|$)")) return true;
         if (Regex.IsMatch(path, @"\Aforever(?:/|$)")) return retail;
         return !retail && Regex.IsMatch(path, @"\A(?:item|quest|npc|spell|object|zone|faction|skill|achievement|currency|instance|profession)=[0-9]");
     }

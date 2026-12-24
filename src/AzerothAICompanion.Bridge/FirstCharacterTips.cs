@@ -8,6 +8,6 @@ internal static class FirstCharacterTips
         "2. Open the recipe list for each profession with filters cleared.\r\n" +
         "3. Open the Flight Map at a flight master. No flight is needed.\r\n" +
         "Let each window load before closing it. Skip anything unavailable.\r\n" +
-        "4. Type /reload once in WoW chat to save the collected information.";
-    internal const string Reminder = "Enter the world. If available, open your recipe lists, bank and Flight Map. Then use /reload once.";
+        "4. Type /acc update once in WoW chat to save the collected information.";
+    internal const string Reminder = "Enter the world. If available, open your recipe lists, bank and Flight Map. Then use /acc update once.";
 }

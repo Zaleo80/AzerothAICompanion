@@ -16,6 +16,11 @@ internal sealed class LlmDebugForm : Form
     private readonly CheckBox follow = new() { Text = "Follow latest", Checked = true, AutoSize = true };
     private readonly Label summary = new() { Dock = DockStyle.Bottom, Height = 44, Padding = new Padding(8) };
     private long newest = -1;
+    private const string Compare = "Model comparison";
+    private static readonly (string, int)[] LogColumns =
+        [("Time", 100), ("Activity", 95), ("Stage", 120), ("Provider", 100), ("Model", 140), ("Character", 180), ("Request", 250)];
+    private static readonly (string, int)[] ModelColumns =
+        [("Model", 185), ("Edition", 95), ("Window", 110), ("Turns", 75), ("Applied", 85), ("Rejected", 90), ("Failed", 75), ("Fixed", 75)];
 
     internal LlmDebugForm(string directory)
     {
@@ -23,17 +28,25 @@ internal sealed class LlmDebugForm : Form
         Text = "AzerothAICompanion — LLM Debug"; Name = "LlmDebug";
         Size = new Size(1100, 800); MinimumSize = new Size(750, 500); StartPosition = FormStartPosition.CenterParent;
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(8) };
-        filter.Items.AddRange(["All", "Chat", "Advice", "Navigation", "Errors / retries", "Knowledge"]); filter.SelectedIndex = 0;
+        filter.Items.AddRange(["All", Compare, "Chat", "Advice", "Navigation", "Errors / retries", "Knowledge",
+            "Map search", "Chat route", "Onboarding", "Bank chat", "Bank advice"]); filter.SelectedIndex = 0;
         toolbar.Controls.Add(filter); toolbar.Controls.Add(follow);
         var copy = new Button { Text = "Copy selected", AutoSize = true };
         copy.Click += (_, _) => { if (detail.TextLength > 0) Clipboard.SetText(detail.Text); };
         toolbar.Controls.Add(copy);
         var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal,
             Size = new Size(1050, 650), SplitterDistance = 250, Panel1MinSize = 100, Panel2MinSize = 150 };
-        foreach (var column in new[] { ("Time", 100), ("Activity", 95), ("Stage", 120), ("Provider", 100), ("Model", 140), ("Character", 180), ("Request", 250) })
+        foreach (var column in LogColumns)
             entries.Columns.Add(column.Item1, column.Item2);
         entries.SelectedIndexChanged += (_, _) => ShowEntry();
-        filter.SelectedIndexChanged += (_, _) => { newest = -1; RefreshEntries(); };
+        filter.SelectedIndexChanged += (_, _) =>
+        {
+            entries.Clear();
+            foreach (var column in filter.SelectedItem?.ToString() == Compare ? ModelColumns : LogColumns)
+                entries.Columns.Add(column.Item1, column.Item2);
+            newest = -1;
+            RefreshEntries();
+        };
         split.Panel1.Controls.Add(entries); split.Panel2.Controls.Add(detail);
         Controls.Add(split); Controls.Add(summary); Controls.Add(toolbar);
         WowTheme.Apply(this);
@@ -52,9 +65,14 @@ internal sealed class LlmDebugForm : Form
             newest = current;
             var selected = entries.SelectedItems.Count > 0 ? (entries.SelectedItems[0].Tag as LlmCommunication)?.Id : null;
             var mode = filter.SelectedItem?.ToString() ?? "All";
+            if (mode == Compare)
+            {
+                ShowModels(all);
+                return;
+            }
             var shown = all.Where(entry => mode == "All" || entry.Activity == mode
                 || mode == "Knowledge" && entry.Stage == "Knowledge"
-                || mode == "Errors / retries" && entry.Stage is "Error" or "Retry" or "Interrupted").ToList();
+                || mode == "Errors / retries" && entry.Stage is "Error" or "Retry" or "Interrupted" or "Rejected").ToList();
             entries.BeginUpdate(); entries.Items.Clear();
             foreach (var entry in shown)
             {
@@ -72,8 +90,35 @@ internal sealed class LlmDebugForm : Form
         { summary.Text = "Waiting for local monitoring history: " + error.GetType().Name; }
     }
 
+    private void ShowModels(List<LlmCommunication> all)
+    {
+        var previous = entries.SelectedItems.Count > 0 ? entries.SelectedItems[0].Tag as ModelComparison : null;
+        var models = ModelComparison.Read(all);
+        entries.BeginUpdate();
+        entries.Items.Clear();
+        foreach (var m in models)
+        {
+            var row = new ListViewItem([m.Model, m.Edition, m.Window, m.Turns.Count.ToString(),
+                m.Applied.ToString(), m.Rejected.ToString(), m.Failed.ToString(), m.Restored.ToString()]) { Tag = m };
+            entries.Items.Add(row);
+            if (!follow.Checked && previous?.Model == m.Model && previous.Edition == m.Edition) row.Selected = true;
+        }
+        if (entries.SelectedItems.Count == 0 && entries.Items.Count > 0) entries.Items[0].Selected = true;
+        entries.EndUpdate();
+        ShowEntry();
+        summary.Text = models.Count == 0 ? "Model comparison starts with the next request. Opening Debug does not send one."
+            : $"Choose a model to see all {StrategicOpportunities.Domains.Length} domains. Based on retained local Debug entries since this feature was added. No extra requests.";
+    }
+
     private void ShowEntry()
     {
+        if (entries.SelectedItems.Count > 0 && entries.SelectedItems[0].Tag is ModelComparison comparison)
+        {
+            detail.Tag = comparison;
+            detail.Text = comparison.Report();
+            detail.Select(0, 0);
+            return;
+        }
         if (entries.SelectedItems.Count == 0 || entries.SelectedItems[0].Tag is not LlmCommunication entry)
         { detail.Clear(); detail.Tag = null; return; }
         if (Equals(detail.Tag, entry.Id)) return;

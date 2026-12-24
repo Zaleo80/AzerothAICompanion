@@ -19,9 +19,31 @@ internal sealed class RetailMaterialsForm : Form
             ("Location","Node, pool or area",200), ("Requirement","Reported skill line",300), ("ReportedPercent","Catch %",85) })
             grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = field, HeaderText = title, Width = width });
         var note = new Label { Dock = DockStyle.Bottom, Height = 68, Padding = new(6) };
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 42 };
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 82 };
         var source = new Button { AutoSize = true, Text = "MatFinder on CurseForge" };
-        var import = new Button { AutoSize = true, Text = "Import original ZIP…" };
+        var import = new Button { AutoSize = true, Text = "Import MatFinder ZIP…" };
+        var positions = new Button { AutoSize=true,Text="Import both GatherMate2 ZIPs…" };
+        var nodeSource = new Button { AutoSize=true,Text="GatherMate2 Data 42.0" };
+        var nameSource = new Button { AutoSize=true,Text="GatherMate2 1.52.7" };
+        var status = new Label { Dock=DockStyle.Bottom, Height=50, Padding=new(6) };
+        void DescribeNodes()
+        {
+            var count=RetailMaterials.Gathering(directory,atlas).Count;
+            status.Text=count>0
+                ? $"{count:N0} reported locations before character filters. The map samples eligible locations. No current spawns confirmed."
+                : "Optional map locations require both original GatherMate2 archives and matching Retail map data. No addon installation required.";
+        }
+        nodeSource.Click+=(_,_)=>HelpLinks.Open(this,RetailMaterials.DataUrl,openBrowser);
+        nameSource.Click+=(_,_)=>HelpLinks.Open(this,RetailMaterials.NamesUrl,openBrowser);
+        positions.Click+=async (_,_)=>{
+            using var picker=new OpenFileDialog { Filter="Original GatherMate2 ZIPs|*.zip",Multiselect=true,RestoreDirectory=true };
+            if (picker.ShowDialog(this)!=DialogResult.OK) return;
+            try { RetailMaterials.ImportGathering(directory,picker.FileNames); DescribeNodes(); }
+            catch(Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                await EmbeddedDialogs.NotifyAsync(this,"Select both original ZIPs together. Use GatherMate2 1.52.7 and GatherMate2 Data 42.0.");
+            }
+        };
         var open = new Button { AutoSize = true, Text = "Open selected map" };
         void RefreshResults()
         {
@@ -56,8 +78,9 @@ internal sealed class RetailMaterialsForm : Form
         open.Click += (_, _) => OpenMap();
         grid.CellDoubleClick += (_, _) => OpenMap();
         search.TextChanged += (_, _) => RefreshResults();
-        buttons.Controls.AddRange([source, import, open]);
-        Controls.AddRange([grid, search, note, buttons]);
+        buttons.Controls.AddRange([source, import, open, nodeSource, nameSource, positions]);
+        Controls.AddRange([grid, search, note, status, buttons]);
+        DescribeNodes();
         WowTheme.Apply(this);
         RefreshResults();
     }
