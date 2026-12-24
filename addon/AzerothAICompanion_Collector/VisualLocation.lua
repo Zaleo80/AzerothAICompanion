@@ -251,7 +251,7 @@ function A.StripeCommand(command)
     if command=="lock" then return end
     if command=="reset" then
         A.state.blockX,A.state.blockY=nil,nil
-        A.state.stripeEdge,A.state.stripePosition,A.state.stripeSize,A.state.stripeOffset=nil,0,1,0
+        A.ResetStripeGeometry(A.state)
     elseif command=="legacy" or command=="stripe" then
         A.state.legacyDisplay=command=="legacy"
     else

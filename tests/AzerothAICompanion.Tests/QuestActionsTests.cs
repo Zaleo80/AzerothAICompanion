@@ -34,7 +34,7 @@ public sealed class QuestActionsTests
                 var marker = new MapPoi("quest:297", 1432, "Forest beasts", "Quest", .4, .6, "Game quest map API", QuestId: 297);
                 var state = State(quest) with
                 {
-                    AssessedAt = 1001, Advice = new(Itinerary: new([])),
+                    AssessedAt = 1001, Advice = new(Quests: "No activities selected.", Professions: "Skill summary.", Itinerary: new([])),
                     MapObservation = new("available", 1000, new() { ["mapId"] = 1432,
                         ["points"] = System.Text.Json.JsonSerializer.SerializeToNode(new[] { marker }, Protocol.Json) }),
                     Plan = new([new(298,"Unlocated","TurnIn",null,null,"Turn in Unlocated","",[]),
@@ -46,6 +46,9 @@ public sealed class QuestActionsTests
                 Assert.Contains("☐ 1.", briefing.Text);
                 Assert.Contains("Gathering Idols", briefing.Text);
                 Assert.DoesNotContain("Unlocated", briefing.Text);
+                Assert.DoesNotContain(state.Advice.Quests, briefing.Text);
+                Assert.DoesNotContain(state.Advice.Professions, briefing.Text);
+                Assert.DoesNotContain("Choose a focus", briefing.Text);
                 Assert.Single(panel.StepQuestionActions);
                 Assert.Equal(1, Assert.Single(LocalNavigationPlanner.Destinations(state, 1002)).AdviceStep);
                 panel.Display(state.Advice, [], state:state with { MapObservation = null });

@@ -4,6 +4,37 @@ namespace AzerothAICompanion.Tests;
 public sealed class CollectorMvpTests
 {
     private static string Root => TestRepository.Root;
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StripeDefaultsOnlyApplyToNewCharacters(bool retail)
+    {
+        var lua=AddonTests.Runtime();
+        lua.Globals["retail"]=retail;
+        lua.DoString("""
+            SlashCmdList={}
+            function CreateFrame()
+                rootFrame={RegisterEvent=function()end,SetScript=function(self,key,fn)self[key]=fn end}
+                return rootFrame
+            end
+            function UnitGUID() return "fixture" end
+            function time() return 1000 end
+            WOW_PROJECT_MAINLINE=1
+            WOW_PROJECT_ID=retail and 1 or 2
+            function GetBuildInfo() return nil,nil,nil,120107 end
+            """);
+        lua.Call(lua.Globals.Get("module"),File.ReadAllText(Path.Combine(Root,"addon/AzerothAICompanion_Collector/CollectorCore.lua")));
+        lua.DoString("""
+            rootFrame.OnEvent(rootFrame,"PLAYER_LOGIN")
+            assert(A.state.stripeEdge=="left" and A.state.stripeSize==2 and A.state.stripeOffset==0)
+            A.state.stripeEdge=nil
+            A.state.stripePosition=1
+            A.state.stripeSize=3
+            rootFrame.OnEvent(rootFrame,"PLAYER_LOGIN")
+            assert(A.state.stripeEdge==nil and A.state.stripePosition==1 and A.state.stripeSize==3)
+            """);
+    }
+
     [Fact]
     public void AccUpdateAliasesOnlyReloadTheInterface()
     {
