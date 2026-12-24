@@ -139,6 +139,8 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 if (!chat || mapSearch) instructions += "\n" + ResearchCheck.Guidance;
             }
             if (chat && !mapSearch && checkEvidence) instructions += "\n" + ResearchCheck.ChatGuidance;
+            if (!navigation && !bank && !mapSearch && !localRoute && update.CharacterSetup is null)
+                instructions += "\n" + ResearchCheck.DevelopmentGuidance;
             toolBytes = JsonSerializer.SerializeToUtf8Bytes(dynamicTools, Protocol.Json).Length;
             instructionBytes = System.Text.Encoding.UTF8.GetByteCount(instructions);
             var threadRequest = new
@@ -192,6 +194,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
             effectivePlayerMemory,
             gameData = gameData.Index, priorResearch = knowledge?.Summary,
             currentLocation = chat ? update.ChatLocation : null,
+            development = CompactAdviceContext.Development(context),
             carriedBags = CompactAdviceContext.ChatBags(context),
             selectedObjective = chat ? update.ChatObjective : null,
             acceptedPlanLinks = PlanLinks.Context(context, capturedAt),
@@ -613,6 +616,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
         input["strategicContext"] = JsonSerializer.SerializeToNode(CompactAdviceContext.Strategy(context, update.ObservedAt), Protocol.Json);
         input["progressionVoice"] = CharacterVoice.Context(playerContext);
         input["preparationPlanning"] = JsonSerializer.SerializeToNode(CompactAdviceContext.Preparation(context, gameData.CapturedAt),Protocol.Json);
+        input["development"] = JsonSerializer.SerializeToNode(CompactAdviceContext.Development(context),Protocol.Json);
         input["carriedBags"] = JsonSerializer.SerializeToNode(CompactAdviceContext.ChatBags(context), Protocol.Json);
         input["currentAdvice"] = JsonSerializer.SerializeToNode(ItemRetention.Current(context.Advice, context) with { StrategicReview = null, JourneyReview = null, PreparationReview = null }, Protocol.Json);
         input["travelPlanning"] = JsonSerializer.SerializeToNode(CompactAdviceContext.Travel(context,gameData), Protocol.Json);

@@ -12,11 +12,28 @@ internal sealed class ResearchCheck
         {"type":"function","name":"check_search_sources","description":"Check proposed exact URLs against completed web results for this turn. Returns one boolean per URL in order. No network access. A match proves retrieval only, never applicability.","inputSchema":{"type":"object","properties":{"urls":{"type":"array","minItems":1,"maxItems":24,"items":{"type":"string","minLength":1,"maxLength":500}}},"required":["urls"],"additionalProperties":false}}
         """)!.AsObject();
 
+    internal const string DevelopmentGuidance = """
+        In progression advice and directly relevant Chat answers, use development as the current
+        observation summary. For each confirmed unspent talent balance, compare purchasable choices
+        against allocated ranks, role and goals. Look up talents/allocatedNodes and talents/purchasableEntries
+        for costs and prerequisites, verify effects for the current client, then recommend one eligible
+        next rank and a short reason. Surface it in gearAdvice even when the itinerary stays the same.
+        Never infer a balance from choice counts or spend points with staged or conflicting evidence.
+        For every learned profession, compare skill, training cap and local requirements with the route.
+        Suggest nearby practice only when reachable, suitable and capable of improving the observed skill.
+        At cap require a separate concrete benefit such as a needed material or objective. Use recipes
+        independently of trainer offers. Give actionable additions only, without skill recaps or caveats.
+        In advice, empty panel strings retain old prose. Use [clear] for obsolete or redundant panels.
+        """;
+
     internal const string ChatGuidance = """
         For an external game rule, requirement or recommendation not established by current
         supplied evidence, perform live web search in this turn before composing the answer.
-        A local lookup or check_search_sources is not a web search. Check exact citation URLs
-        with check_search_sources when available. Use Live only with a matching result.
+        A local lookup or check_search_sources is not a web search. Before finalizing use
+        check_search_sources when available for every live citation. Copy the complete URL from
+        a matching result verbatim. Never edit paths to change editions or infer a calculator,
+        parent or canonical URL. For a false match use a verified applicable result or omit the
+        unsupported claim. Use Live only with a matching result.
         If no search completes, do not claim Inconclusive. Answer the parts established by
         character observations in the player's language, flag only decision-critical gaps,
         omit guesses, pins and external claims, and use Local with empty sources.

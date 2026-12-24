@@ -9,6 +9,30 @@ public sealed class CompactAdviceTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public void DevelopmentUsesObservedBalanceAndEligibleEntries(bool retail)
+    {
+        var state=RetailTests.State(retail);
+        var data=JsonNode.Parse("""
+            {"hasStagedChanges":false,"treeCurrencies":[{"treeId":3,"currencies":[{"traitCurrencyID":4,"quantity":1}]}],
+             "purchasableEntries":[{"entryId":7,"spellId":42,"canPurchase":true},{"entryId":8,"canPurchase":false}]}
+            """)!.AsObject();
+        state.Sections["talents"]=new("partial",1000,data);
+        state.Sections["professions"]=new("partial",1000,JsonNode.Parse("""
+            {"observedSkillLines":[{"skillId":12,"rank":75,"maximumRank":75}]}
+            """)!.AsObject());
+        JsonNode View()=>JsonSerializer.SerializeToNode(CompactAdviceContext.Development(state),Protocol.Json)!;
+        Assert.Equal(42,Assert.Single(View()["choices"]!.AsArray())!["spell"]!.GetValue<int>());
+        Assert.Equal(75,Assert.Single(View()["skills"]!.AsArray())!["cap"]!.GetValue<int>());
+        data["hasStagedChanges"]=true;
+        Assert.Empty(View()["choices"]!.AsArray());
+        data["hasStagedChanges"]=false;
+        data["treeCurrencies"]![0]!["currencies"]![0]!["quantity"]=0;
+        Assert.Empty(View()["choices"]!.AsArray());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public void ClosedRecipeBooksKeepPositiveEvidenceIndependentlyOfTrainerOffers(bool retail)
     {
         var state = RetailTests.State(retail);

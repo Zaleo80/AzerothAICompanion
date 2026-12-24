@@ -59,13 +59,13 @@ public sealed class CollectorPanelTests
             A.ExportObservation=function() exports=exports+1 end
             ReloadUI=function() reloads=reloads+1 end
             panel:OnShow()
-            assert(not checks[1].enabled and not slider.enabled)
+            assert(not checks[1].enabled and not slider and not buttons.Unlock.enabled)
             local first={collectContext=false,visualLocationEnabled=true,visualUpdatesPerSecond=4,
                 stripePosition=.4,legacyDisplay=true,collectorEvents={}}
             A.state=first
             panel:OnShow()
             assert(#checks==3 and not checks[1].checked and checks[2].checked and checks[3].checked)
-            assert(exports==0 and reloads==0 and first.stripePosition==.4 and not slider.enabled)
+            assert(exports==0 and reloads==0 and first.stripePosition==.4 and not buttons.Top.enabled)
             assert(not buttons["Refresh data"].enabled)
             local function toggle(i)
                 checks[i].checked=not checks[i].checked
@@ -73,18 +73,23 @@ public sealed class CollectorPanelTests
             end
             toggle(1)
             assert(first.collectContext and exports==1)
+            assert(buttons.Unlock.enabled and not buttons.Left.enabled)
             buttons["Refresh data"]:OnClick()
             assert(exports==2)
             toggle(2)
             assert(not first.visualLocationEnabled)
             toggle(3)
-            assert(not first.legacyDisplay and slider.enabled)
-            slider:SetValue(.73)
-            assert(first.stripePosition==.73)
+            assert(not first.legacyDisplay and not buttons.Unlock.enabled)
+            toggle(2)
+            assert(buttons.Left.enabled and not buttons.Unlock.enabled)
+            buttons.Left:OnClick()
+            buttons["+16"]:OnClick()
+            assert(first.stripeEdge=="left" and first.stripeOffset==16)
             buttons.Bottom:OnClick()
             assert(first.stripePosition==1)
             buttons["Reset stripe"]:OnClick()
-            assert(first.stripePosition==0)
+            assert(first.stripePosition==0 and first.stripeOffset==0)
+            toggle(2)
             buttons["5"]:OnClick()
             assert(first.visualUpdatesPerSecond==5)
             SlashCmdList.AZEROTHAICOMPANION("fps:3")
