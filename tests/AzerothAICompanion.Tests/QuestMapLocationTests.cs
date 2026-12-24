@@ -51,6 +51,14 @@ public sealed class QuestMapLocationTests
         var reused=Resolve(next);
         Assert.Equal(saved.Source,reused.Source);
         Assert.Equal(saved.ExpectedOutcome,reused.ExpectedOutcome);
+        var reworded=next with { Description="Discarded summary" };
+        var alternative=reworded with { Id="echo",AdviceStep=0 };
+        var projected=StrategicValidation.BindSources(state,first with { Opportunities=[reworded,alternative] },links,false,"later",1002);
+        Assert.Equal(saved.Description,Assert.Single(projected.Opportunities).Description);
+        var forecast=new StrategicHorizon("Immediate","","","Unverified forecast","",saved.Source);
+        var clean=StrategicValidation.BindSources(state,first with { Opportunities=[next], Horizons=[forecast] },links,false,"later",1002);
+        Assert.Empty(clean.Horizons);
+        Assert.Equal(saved.Source,Assert.Single(clean.Opportunities).Source);
         var shadow=next with { AdviceStep=0, RequiredItems=new() { [42]=2 } };
         var result=StrategicValidation.BindSources(state,first with { Opportunities=[next,shadow] },links,false,"later",1002);
         Assert.Empty(Assert.Single(result.Opportunities).RequiredItems);

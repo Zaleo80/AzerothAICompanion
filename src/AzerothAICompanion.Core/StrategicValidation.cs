@@ -229,9 +229,9 @@ public static class StrategicValidation
             for (int i=0; i<keys.Count; i++)
                 if (Unique(keys[i]) is not {} point || Unique(old.DestinationKeys[i]) != point
                     || !source.Citations.Any(c => c.Url == point.SourceUrl)) return proposed;
-            // Discard the new forecast and key spelling. Reuse only the original
+            // Discard the new summary, forecast and key spelling. Reuse only the original
             // content, with its original evidence and expiry, on an exact match.
-            var original = proposed with { ExpectedOutcome = old.ExpectedOutcome, DestinationKeys = old.DestinationKeys };
+            var original = proposed with { Description = old.Description, ExpectedOutcome = old.ExpectedOutcome, DestinationKeys = old.DestinationKeys };
             if (Hash(original with { ObjectiveIds = old.ObjectiveIds }) != old.Source.ContentHash) return proposed;
             restored[proposed.Id] = proposed;
             if (Hash(original) == old.Source.ContentHash) return old with { AdviceStep = proposed.AdviceStep };
@@ -245,13 +245,23 @@ public static class StrategicValidation
         candidates.RemoveAll(o => o.AdviceStep == 0 && restored.TryGetValue(o.Id,out var chosen)
             && o.Source.SourceId == chosen.Source.SourceId && o.Source.ContentHash == chosen.Source.ContentHash
             && Hash(o with { RequiredItems = chosen.RequiredItems }) == Hash(chosen));
+        var dependencies = candidates.SelectMany(o => o.Dependencies).ToHashSet(StringComparer.Ordinal);
+        candidates.RemoveAll(o => o.AdviceStep == 0 && !dependencies.Contains(o.Id) && o.Source.Origin == "Research"
+            && restored.Values.Any(selected => selected.Source.SourceId == o.Source.SourceId
+                && Hash(o with { Id = selected.Id }) == Hash(selected)));
         var bound = response with
         {
             Opportunities = candidates.Select(opportunity => opportunity with { Source = Bind(opportunity, opportunity.Source) }).ToList(),
             Milestones = response.Milestones.Select(milestone => milestone with { Source = Bind(milestone, milestone.Source), Status = "Proposed", CreatedAt = now, UpdatedAt = now }).ToList(),
             Reservations = response.Reservations.Select(reservation => reservation with { Source = Bind(reservation, reservation.Source), Accepted = false, AcceptedAt = 0, CreatedAt = now }).ToList(),
             Gear = response.Gear.Select(gear => gear with { Source = Bind(gear, gear.Source) }).ToList(),
-            Horizons = response.Horizons.Select(horizon => horizon with { Source = Bind(horizon, horizon.Source) }).ToList(),
+            // Optional forecasts cannot borrow an activity's proof. In a cached
+            // turn omit unsupported forecasts before binding the remaining ones.
+            Horizons = response.Horizons.Where(horizon => searched || horizon.Source.Origin != "Research"
+                || captured.Strategy.Plan?.Horizons.Any(old => old.Source.Origin == "Research"
+                    && old.Source.SourceId == horizon.Source.SourceId && old.Source.ContentHash == horizon.Source.ContentHash
+                    && Hash(horizon) == old.Source.ContentHash && StrategicSources.Current(old.Source,captured,now)) == true)
+                .Select(horizon => horizon with { Source = Bind(horizon, horizon.Source) }).ToList(),
             Proposals = response.Proposals.Select(proposal => proposal with { Status = "Proposed", CreatedAt = now }).ToList()
         };
         var candidate = captured with { Strategy = captured.Strategy with { Opportunities = bound.Opportunities,
