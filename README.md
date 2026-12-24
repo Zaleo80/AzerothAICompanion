@@ -53,11 +53,9 @@ Open **Settings → AddOns → AzerothAICompanion** in the game. Choose local ex
 
 **Refresh data** collects a new local snapshot. Choose **Reload UI** or type `/acc update` in WoW chat to reload the interface and save data to disk. **Print diagnostics** shows collector details in game chat.
 
-The collector draws one physical pixel row across the game window at the top by default. Type `/acc unlock`, drag the handle vertically, then type `/acc lock`. The stripe itself lets clicks through. Use `/acc bottom` or `/acc top` to snap to an edge. `/acc reset` restores the top position and automatic mode. Each character keeps its own position.
+Type `/acc` to open settings and `/acc help` for commands. Select Top, Bottom, Left or Right. Choose a height for horizontal stripes or a width for vertical stripes. One pixel uses the available edge, two use 960 pixels along it, and three use 640. Start offset moves the beginning up to 256 pixels along the edge. Short edges automatically use more rows or columns when needed. Keep the occupied area visible.
 
-Choose **Left** or **Right** (`/acc left` or `/acc right`) for a vertical line one physical pixel wide. On a spanned window, choose the edge visible from top to bottom. Below 1,773 pixels in height the collector uses the saved horizontal position until the window is tall enough again. Moving the slider or unlocking the handle selects horizontal mode. A tall window too narrow for a row uses the left edge automatically.
-
-Keep the entire line visible. If the selected line and its horizontal fallback are too short, the original top-left display takes over. Use `/acc legacy` to force that display and `/acc stripe` to resume automatic mode. Both modes use the same `/acc fps:1` through `/acc fps:5` settings and respect `/acc visual off`. Type `/acc` for the command list.
+For uneven monitors, try `/acc compact` for a 640 × 3 stripe at the top left. Use `/acc legacy` for the original display. Unlock it, drag the handle and click to lock. Keep the 16-pixel locator at the top left visible after moving the display. Reset returns the original to its initial position and clears stripe adjustments. Use `/acc stripe` to resume edge mode. Both modes respect `/acc visual off` and `/acc fps:1` through `/acc fps:5`.
 
 ## Get help or share an idea
 
