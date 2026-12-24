@@ -237,6 +237,27 @@ public static class CompactAdviceContext
         }).ToArray());
     }
 
+    public static object Development(CharacterState state)
+    {
+        var talents = state.Sections.GetValueOrDefault("talents");
+        var balances = PointCurrencies(talents,false);
+        var ready = balances.Any(b => b?["quantity"]?.GetValue<int>() > 0
+            && b?["hasStagedChanges"]?.GetValue<bool>() == false);
+        // Keep only identifiers and ranks in the prompt. Full costs and effects require lookup.
+        var choices = ready ? talents?.Data?["purchasableEntries"] as JsonArray : null;
+        return new
+        {
+            talentsObservedAt = talents?.ObservedAt,
+            balances,
+            choices = (choices ?? []).OfType<JsonObject>()
+                .Where(e => e["canPurchase"]?.ToString() == "true").Take(64)
+                .Select(e => new { tree = e["treeId"], node = e["nodeId"], entry = e["entryId"],
+                    spell = e["spellId"], rank = e["currentRank"], max = e["maximumRanks"] }),
+            skills = ObservedSkills.Read(state).Where(s => s.Cap > 0 && s.Rank <= s.Cap)
+                .Take(64).Select(s => new { s.Id, s.Name, s.Rank, s.Cap, s.At })
+        };
+    }
+
     public static JsonObject Objectives(CharacterState state, long now)
     {
         var view = JsonSerializer.SerializeToNode(PlayerObjectives.Context(state, now), Protocol.Json)!.AsObject();

@@ -130,6 +130,8 @@ public sealed class ChatObjectiveTests
                 composer.PressEnter(); Application.DoEvents();
                 Assert.Single(sent); Assert.Contains("Search for Fixture Item", sent[0].Objective!.Text);
                 Assert.Equal("I cannot find the item. Where should I look?", sent[0].Question);
+                Assert.Empty(composer.Text);
+                composer.PressKey(Keys.Up);
                 Assert.Equal(sent[0].Question, composer.Text); Assert.True(label.Visible);
                 fail = false; composer.PressEnter(); Application.DoEvents();
                 Assert.Equal(2, sent.Count); Assert.Equal(sent[0].Objective, sent[1].Objective);

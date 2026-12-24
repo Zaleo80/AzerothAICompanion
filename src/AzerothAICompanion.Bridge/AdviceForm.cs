@@ -449,10 +449,12 @@ internal sealed class AdviceView : UserControl
                         var key = (requestCharacter, requestWindow);
                         var draft = drafts.GetValueOrDefault(key);
                         if (string.IsNullOrEmpty(draft.Text) && draft.Channel is null)
-                            drafts[key] = (text, originalChannel, draft.Objective ?? requestObjective, draft.Images ?? images);
+                            drafts[key] = ("", null, draft.Objective ?? requestObjective, draft.Images ?? images);
                         return;
                     }
-                    if (composer.TextLength == 0 && composer.Channel is null) { composer.Channel = originalChannel; composer.Text = text; if (objective is null) SetObjective(requestObjective); }
+                    // Submitted text and channel are already available through Up in this tab.
+                    if (composer.TextLength == 0 && composer.Channel is null && objective is null)
+                        SetObjective(requestObjective);
                 }
                 else lastError = error is RecommendationRejectedException ? null : error.Message;
             }
