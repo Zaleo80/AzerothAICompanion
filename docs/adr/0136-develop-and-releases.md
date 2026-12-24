@@ -19,8 +19,10 @@ branches. Choose at most one label on the promotion PR before merging.
 A direct main push defaults to patch. Changes confined to `website/` do not
 trigger a release. Mixed pushes with changes outside that directory still do.
 An ambiguous selection fails. Keep the current
-version on Develop. The main workflow prepares a version commit with matching host
-and reference manifest versions. It retains the validated archive and original evidence.
+version on Develop. The main workflow assigns the same version to the host, reference
+manifest, Collector TOC and Lua export on every release, even when only desktop code
+changes. Both Forever and Retail use that version. Promotion stops if the versions
+disagree before the bump. It retains the validated archive and original evidence.
 The release commit precedes compilation so all indexed files point to that exact revision.
 
 ## Builds and publication

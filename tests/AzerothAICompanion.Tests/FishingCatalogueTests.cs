@@ -67,6 +67,20 @@ public sealed class FishingCatalogueTests
         Assert.Throws<InvalidDataException>(()=>FishingReferences.Parse(Encoding.UTF8.GetBytes(Json.Replace(before,after,StringComparison.Ordinal)),MapCatalog.WorldMaps));
 
     [Fact]
+    public void CatchSearchUsesDistinctMappedZonesAndScalesToRetail()
+    {
+        var places=Place.Catches(FishingReferences.Parse(Encoding.UTF8.GetBytes(Json),MapCatalog.WorldMaps)).ToList();
+        Assert.Equal(2,places.Count);
+        Assert.All(places,p=>{Assert.Equal(1429,p.MapId);Assert.Null(p.Center);Assert.Empty(p.Sources);});
+        var atlas=RetailAtlas.For(RetailTests.State());
+        var zones=Enumerable.Range(1,235).Select(i=>new { zone="Fixture "+i,total=1,
+            spots=new[]{new { spot="Water",total=1,fish=new[]{new {id=1,name="Example",count=1}} }} });
+        var bytes=JsonSerializer.SerializeToUtf8Bytes(new {updated="2026-12-03",total=235,zones});
+        Assert.Equal(235,FishingReferences.Parse(bytes,atlas.World).Spots.Count);
+        Assert.Throws<InvalidDataException>(()=>FishingReferences.Parse(bytes,MapCatalog.WorldMaps));
+    }
+
+    [Fact]
     public void OnlyThePublicForeverJsonEndpointIsAllowed()
     {
         Assert.Equal(2*1024*1024,PublicResourceDownloads.Maximum(new(FishingReferences.SourceUrl)));

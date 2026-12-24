@@ -43,6 +43,41 @@ public sealed class ChatJourneyTests
         "1. Visit Chat destination.","Follow the road to Chat destination.",state.NavigationNetwork! with
         {Stops=[new(1,"b")],AdviceFingerprint=NavigationNetworks.Fingerprint("1. Visit Chat destination.")});
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ExplicitBankChatRouteWorksWithoutProgressionSteps(bool search)
+    {
+        var state = State() with { Preferences = new() { IsBankAlt = true }, Advice = new(Inventory:"Keep cloth.") };
+        var journey = Journey(state);
+        state = state with { NavigationNetwork = null };
+        var response = new JsonObject {
+            ["text"] = "", ["navigationAdvice"] = journey.Directions,
+            ["sources"] = JsonSerializer.SerializeToNode(journey.Network.Sources,Protocol.Json),
+            ["navigationNetwork"] = JsonSerializer.SerializeToNode(journey.Network,Protocol.Json)
+        };
+        var rpc = new ChatGptAdvisorTests.FakeRpc { IncludeStrategicReview = false, WebSearch = search, Response = response.ToJsonString() };
+        var update = ContextTests.Update() with { Purpose = RequestPurpose.Chat, Question = "/nav Chat destination" };
+        var answer = await new ChatGptAdvisor(rpc,"fixture","fixture").RecommendAsync(state,update,default);
+        var turn = Assert.Single(rpc.Calls,call => call.Method == "turn/start");
+        Assert.NotNull(turn.Parameters["outputSchema"]!["properties"]!["navigationNetwork"]);
+        Assert.Contains(journey.Directions,answer.Text);
+        Assert.Null(answer.Advice);
+        Assert.Empty(answer.StepEdits);
+        if (!search)
+        {
+            Assert.Null(answer.ChatJourney);
+            Assert.Contains("No verified route",answer.Text);
+            return;
+        }
+        Assert.True(ChatJourneys.Accept(state,answer,Now+1));
+        using var display = new NavigationDisplay();
+        var shown = display.Update(state with { ChatJourney = answer.ChatJourney },PlayerMapSnapshot.From(state),Now+1);
+        Assert.True(shown.ShowingChat);
+        Assert.NotEmpty(shown.Active.Paths);
+        Assert.Empty(shown.Progression.Paths);
+    }
+
     [Fact]
     public void RequestedProgressionStepsStayOutsideIndependentChatRoutes()
     {
@@ -173,7 +208,9 @@ public sealed class ChatJourneyTests
     {
         var state=State();var journey=Journey(state);
         state=state with{ConversationSchemaVersion=2,Conversation=[new("Earlier guidance","Earlier directions",Purpose:RequestPurpose.Chat,ChatJourney:journey)]};
-        var rpc=new ChatGptAdvisorTests.FakeRpc{WebSearch=search,Response=Response(journey).ToJsonString()};
+        var reply = Response(journey);
+        reply["researchCheck"] = search ? "Live" : "Cached";
+        var rpc=new ChatGptAdvisorTests.FakeRpc{WebSearch=search,Response=reply.ToJsonString()};
         var update=ContextTests.Update() with{Purpose=RequestPurpose.Chat,Question="Guide me to Chat destination"};
         var answer=await new ChatGptAdvisor(rpc,"fixture","fixture").RecommendAsync(state,update,default);
         Assert.NotNull(answer.ChatJourney);Assert.Null(answer.Advice);Assert.Null(answer.NavigationNetwork);

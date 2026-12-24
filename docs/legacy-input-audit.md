@@ -23,7 +23,7 @@ paths remain active settings.
 On first launch the guided setup opens automatically. The application checks local registry
 and conventional installation paths for the Forever executable and a matching flavor marker.
 The user can change the selected installation under Advanced settings. Installation still
-requires confirmation. The guide offers to open Battle.net and shows how to enter `/reload`
+requires confirmation. The guide offers to open Battle.net and shows how to enter `/acc update` or `/accupdate`
 after login. The worker discovers the first export and respects an explicitly selected account
 path. On import the waiting page closes and the character can enter Preferences directly.
 Describe includes an optional bank alt chosen from imported names or typed manually. Cancelling

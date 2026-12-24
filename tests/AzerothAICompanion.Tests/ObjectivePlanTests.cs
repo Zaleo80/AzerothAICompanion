@@ -20,6 +20,23 @@ public sealed class ObjectivePlanTests
         new("p2",1432,"Next","Quest",.6,.5,"Researched source",QuestId:2)]});
 
     [Fact]
+    public void RaisingTheLimitExpandsEligibleNumberedActionsWithoutCountingItemRequirements()
+    {
+        var state = State();
+        var active = state.Sections["quests"].Data!["active"]!.AsArray();
+        active[0]!["objectives"] = new JsonArray(new JsonObject { ["type"] = "item" });
+        for (var id = 5; id <= 10; id++)
+            active.Add(new JsonObject { ["id"] = id, ["title"] = "Delivery " + id, ["readyToTurnIn"] = true });
+        state = ObjectivePlanner.Refresh(state, 1001);
+        Assert.Equal(5, NextStepChecklist.Current(state, 1001).Count);
+        state = ObjectivePlanner.Refresh(state with { Preferences = new(MaximumNextSteps: 7) }, 1002);
+        var checks = NextStepChecklist.Current(state, 1002);
+        Assert.Equal(7, checks.Count);
+        Assert.DoesNotContain(checks, c => c.Requirements.Any(r => r.QuestId == 1));
+        Assert.Contains(state.Plan.Steps, step => step.QuestId == 1);
+    }
+
+    [Fact]
     public void PlanPersistsFocusExcludesHardSoloObjectivesAndAdvancesOnlyToSourcedTurnIn()
     {
         var state=ObjectivePlanner.Refresh(State(),1001);

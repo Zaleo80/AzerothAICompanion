@@ -4,7 +4,7 @@
 
 On 2026-12-06 the Product Owner reported a reload showing “Event received; context pending”
 and six context pages despite just writing SavedVariables. The requested behavior remains
-ADR 0067: the exact last logout/reload file supplies complete context, only subsequent changes
+ADR 0067: the exact last logout or UI reload file supplies complete context, only subsequent changes
 cross the pixel strip, and location/facing are independent.
 
 A read-only comparison found identical quest membership/progress in a different quest-log

@@ -226,7 +226,7 @@ internal sealed partial class MapForm : Form
         {
             var owner = character?.CharacterId;
             using var dialog = new FishingCatalogueForm((maps.SelectedItem as MapDefinition)?.Id,
-                id => { if (owner == character?.CharacterId) ShowMap(id); }, GameProduct.Retail(character));
+                id => { if (owner == character?.CharacterId) ShowMap(id); }, character,publicPoiDirectory);
             await dialog.ShowInsideAsync(this);
         });
         var roads = new ToolStripMenuItem("Preview Retail roads (Shift+click two points)") { CheckOnClick = true };
@@ -248,6 +248,8 @@ internal sealed partial class MapForm : Form
             using var dialog = new RetailMaterialsForm(publicPoiDirectory,
                 id => { if (owner == character?.CharacterId) ShowMap(id); }, openBrowser);
             await dialog.ShowInsideAsync(this);
+            materialIndex = null;
+            if (!IsDisposed && owner==character?.CharacterId) RefreshMap();
         };
         Command("Parent map (right-click)", ShowParentMap);
         mapMenu.DropDownItems.Add(updatePublicPois);updatePublicPois.Click+=async(_,_)=>await UpdatePublicPois();
@@ -289,6 +291,7 @@ internal sealed partial class MapForm : Form
         help.DropDownItems.Add("Bug report", null, (_, _) => HelpLinks.Open(this, HelpLinks.BugReport, openBrowser));
         help.DropDownItems.Add("GitHub Sponsors", null, (_, _) => HelpLinks.Open(this, HelpLinks.Sponsors, openBrowser));
         help.DropDownItems.Add(new ToolStripSeparator());
+        help.DropDownItems.Add("External updates…", null, (_, _) => ShowComponentUpdates());
         help.DropDownItems.Add("About…",null,async (_,_)=>
         {
             using var about=new AboutForm(openBrowser);await about.ShowInsideAsync(this);
@@ -325,7 +328,17 @@ internal sealed partial class MapForm : Form
         mapBar.SizeChanged += (_, _) => SizeSearch();
         SizeSearch();
         closeTip.SetToolTip(refreshRoute,"Recalculate and draw the next-steps route locally. No AI request.");
-        refreshRoute.Click+=(_,_)=>{navigationDisplay.RefreshLocal(character?.CharacterId);if(character is not null)navigationDisplay.Select(character.CharacterId,false);RefreshMap();};
+        refreshRoute.Click += (_, _) =>
+        {
+            if (character is { Preferences.IsBankAlt: true, ChatJourney: { } journey } && showingChatRoute)
+                navigationDisplay.Replay(character, journey, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            else if (character is not null)
+            {
+                navigationDisplay.RefreshLocal(character.CharacterId);
+                navigationDisplay.Select(character.CharacterId, false);
+            }
+            RefreshMap();
+        };
         void SizeMapBar()
         {
             var scale = DeviceDpi / 96d;
@@ -576,7 +589,7 @@ internal sealed partial class MapForm : Form
         // Chat and progression share the sidebar. Explicit map actions select the journey.
         showingChatRoute = displayedRoutes.ShowingChat;
         navigation = showingChatRoute ? displayedRoutes.Active : displayedRoutes.Progression;
-        refreshRoute.Enabled=character is { NavigationOptions.Enabled:true, Preferences.IsBankAlt:false };
+        refreshRoute.Enabled=character is { NavigationOptions.Enabled:true };
         refreshRoute.AccessibleDescription="Recalculate locally. "+(navigation.Route.HasUnknownFare?"":navigation.Route.Status)+"\n"+navigation.Text
             + (navigation.LocalRouteNotice.Length > 0 ? "\n" + navigation.LocalRouteNotice : "");
         closeTip.SetToolTip(refreshRoute,refreshRoute.AccessibleDescription);
@@ -655,7 +668,9 @@ internal sealed partial class MapForm : Form
         {
             var guidance=GuidanceStatus.For(character,navigation,DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
                 readActiveWork?.Invoke(character.CharacterId) ?? AdviceWorkKind.None, readAutomaticAdvice?.Invoke() == true);
-            if(guidance.Length>0)statusText+=" · "+guidance;
+            // Keep the failure visible even when the location suffix is ellipsized.
+            if (guidance == GuidanceStatus.AdviceFailed) statusText = guidance + " · " + statusText;
+            else if(guidance.Length>0)statusText+=" · "+guidance;
             if (readWorkProgress?.Invoke(character.CharacterId) is {Length:>0} progress) statusText+=" · "+progress;
         }
         // A pending assessment can otherwise hide why the corrected destination has no path.
@@ -844,13 +859,17 @@ internal sealed partial class MapForm : Form
         breadcrumb.Display(map, maps.Items.Cast<MapDefinition>(), GameProduct.Retail(character) ? hierarchy : null);
         canvas.SetRoads(null, null);
         canvas.Tag = map?.Id;
-        canvas.Neighbors = map is { Instance: null } && !GameProduct.Retail(character) ? new MapNeighbors(map.Id) : null;
+        canvas.Neighbors = map is { Instance: null } ? new MapNeighbors(map.Id,character) : null;
         canvas.RetailTargets = GameProduct.Retail(character);
+        canvas.RetailBaseLevels = canvas.RetailTargets && character!=null && RetailAtlas.For(character) is {} atlas
+            && atlas.SourceClient==SqliteKnowledgeStore.ClientKey(character) ? atlas.BaseLevels : null;
         artworkError = null;
         Bitmap? art = null;
         try
         {
             art = canvas.RetailTargets ? RetailMapImage.Create(map, publicPoiDirectory) : MapCatalog.Image(map);
+            if (canvas.RetailTargets && map != null)
+                artworkError = RetailMapImage.MapNotice(RetailAtlas.For(character), map);
         }
         catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
         {
@@ -877,7 +896,7 @@ internal sealed partial class MapForm : Form
         : hierarchy.VisiblePosition(snapshot.Position, snapshot.MapId, map.Id);
     private void RefreshAssetCatalogues()
     {
-        var revision = GameProduct.Retail(character) ? "Retail/" + RetailAtlas.For(character).Revision + GameFiles.RetailArtwork
+        var revision = GameProduct.Retail(character) ? "Retail/" + RetailAtlas.For(character).Revision + GameFiles.RetailArtwork + GameFiles.RetailOverviews
             : "Forever/" + GameFiles.Forever + PublicReferenceAssets.Revision;
         if (assetRevision == revision) return;
         var sameProduct = assetRevision?.StartsWith("Retail/", StringComparison.Ordinal) == GameProduct.Retail(character);
@@ -985,9 +1004,12 @@ internal sealed partial class MapForm : Form
         var mapReferences=publicPoiCache?.UpdatedMaps.Contains(map.Id)==true
             ?currentMap.Points.Where(point=>!point.Source.StartsWith("Forever reference · Undying",StringComparison.Ordinal)):currentMap.Points;
         allPoints = map.Instance is not null ? [.. map.Points,
+            .. (GameProduct.Retail(character) ? RetailAtlas.For(character).LearnedPoints(character,snapshot.Points)
+                .Where(point=>point.MapId==map.Id).ToArray() : []),
             .. InstanceMapCatalog.QuestPoints(character, map, DateTimeOffset.UtcNow.ToUnixTimeSeconds()),
             .. InstanceMapCatalog.ChatPoints(character, map, DateTimeOffset.UtcNow.ToUnixTimeSeconds())] : [.. mapReferences,
             ..publicPoints.Where(point=>point.MapId==map.Id&&point.Category is "Landmark" or "Dungeon"),
+            ..MaterialPoints(map.Id),
             .. (GameProduct.Retail(character) ? RetailAtlas.For(character).LearnedPoints(character, snapshot.Points)
                 .Where(point => point.MapId == map.Id).ToArray() : TransportMapReferences.MapPoints(character, map.Id,publicPoints).ToArray()),
             .. QuestMapLocations.Combine(character,

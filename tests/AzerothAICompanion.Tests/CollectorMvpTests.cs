@@ -5,6 +5,34 @@ public sealed class CollectorMvpTests
 {
     private static string Root => TestRepository.Root;
     [Fact]
+    public void AccUpdateAliasesOnlyReloadTheInterface()
+    {
+        var lua=AddonTests.Runtime();
+        lua.DoString("""
+            SlashCmdList={}
+            function CreateFrame() return {RegisterEvent=function()end,SetScript=function()end} end
+            """);
+        lua.Call(lua.Globals.Get("module"),File.ReadAllText(Path.Combine(Root,"addon/AzerothAICompanion_Collector/CollectorCore.lua")));
+        lua.DoString("""
+            assert(SLASH_AZEROTHAICOMPANIONACC1=="/acc" and SLASH_AZEROTHAICOMPANIONUPDATE1=="/accupdate")
+            A.state={collectContext=false}
+            A.ExportObservation=function() error("Unexpected export") end
+            local modern,legacy=0,0
+            ReloadUI=function() legacy=legacy+1 end
+            C_UI={Reload=function() modern=modern+1 end}
+            for i=1,2 do
+                SlashCmdList.AZEROTHAICOMPANIONACC(" Update ")
+                SlashCmdList.AZEROTHAICOMPANIONUPDATE("")
+                SlashCmdList.AZEROTHAICOMPANIONACC("update extra")
+                SlashCmdList.AZEROTHAICOMPANIONUPDATE("extra")
+                assert(A.state.collectContext==false)
+                C_UI=nil
+            end
+            assert(modern==2 and legacy==2)
+            """);
+    }
+
+    [Fact]
     public void BindChangeAndObservedHearthstoneUseAreMajorButCountdownTicksAndRepeatedSameBindAreNot()
     {
         var lua=AddonTests.Runtime();

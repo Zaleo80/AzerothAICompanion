@@ -10,7 +10,7 @@ $http=[Net.Http.HttpClient]::new([Net.Http.HttpClientHandler]@{AllowAutoRedirect
 $http.MaxResponseContentBufferSize=8388608
 $http.Timeout=[TimeSpan]::FromSeconds(25)
 $sources=[ordered]@{}
-foreach($table in 'UiMap','UiMapAssignment','UiMapXMapArt','TaxiNodes','TaxiPath','JournalInstance','JournalEncounter','JournalEncounterXMapLoc','UiMapGroupMember','Map','AreaPOI'){
+foreach($table in 'UiMap','UiMapAssignment','UiMapXMapArt','TaxiNodes','TaxiPath','JournalInstance','JournalEncounter','JournalEncounterXMapLoc','UiMapGroupMember','Map','AreaPOI','AreaTable','UiMapArt','UiMapArtStyleLayer','WorldMapOverlay','SkillLine'){
     $sources["$table.csv"]="https://wago.tools/db2/$table/csv?build=$build"
 }
 $root="https://raw.githubusercontent.com/tr0tsky0/Mapzeroth/$commit"

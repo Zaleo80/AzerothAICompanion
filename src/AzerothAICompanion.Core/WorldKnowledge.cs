@@ -22,10 +22,7 @@ internal sealed record WorldRequirements(string Faction, string ClassToken, int 
         if(Faction!="" && character?["faction"]?.ToString()!=Faction
             || ClassToken!="" && character?["classToken"]?.ToString()!=ClassToken
             || MinimumLevel>0 && (!int.TryParse(character?["level"]?.ToString(),out var level)||level<MinimumLevel)) return false;
-        return SkillId==0 || state.Sections.GetValueOrDefault("professions") is {Status:"available" or "partial",Data:{} data}
-            && data["observedSkillLines"] is JsonArray skills && skills.OfType<JsonObject>().Any(row=>
-                row["skillId"]?.ToString()==SkillId.ToString() && int.TryParse(row["rank"]?.ToString(),out var rank)
-                && rank>=Math.Max(1,MinimumRank));
+        return SkillId==0 || ObservedSkills.Read(state).Any(row=>row.Id==SkillId && row.Rank>=Math.Max(1,MinimumRank));
     }
 }
 

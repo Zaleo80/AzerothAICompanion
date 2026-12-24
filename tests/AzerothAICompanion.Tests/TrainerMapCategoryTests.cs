@@ -72,7 +72,9 @@ public sealed class TrainerMapCategoryTests
     [InlineData(true, "https://example.com/trainer", "Profession Trainer", 1)]
     public async Task NormalizationPreservesResearchCitationAndCategoryBoundaries(bool researched, string url, string category, int count)
     {
-        var rpc = new ChatGptAdvisorTests.FakeRpc { WebSearch = researched, Response = Response(category, 777, "Any", url) };
+        var fixture = JsonNode.Parse(Response(category, 777, "Any", url))!;
+        if (!researched) fixture["sources"] = new JsonArray();
+        var rpc = new ChatGptAdvisorTests.FakeRpc { WebSearch = researched, Response = fixture.ToJsonString() };
         var answer = await new ChatGptAdvisor(rpc, "fixture", "fixture").RecommendAsync(State(), ContextTests.Update() with { Purpose = RequestPurpose.Chat }, default);
         Assert.Equal(count, answer.MapPins!.Count);
     }

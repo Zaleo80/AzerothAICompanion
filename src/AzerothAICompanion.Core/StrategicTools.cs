@@ -24,7 +24,7 @@ public sealed class StrategicToolSession
             JsonSerializer.Deserialize<CharacterPreferences>(JsonSerializer.Serialize(setup.Draft, Protocol.Json), Protocol.Json)!) };
         this.now = now;
     }
-    public static JsonArray Definitions()
+    public static JsonArray Definitions(CharacterSetupContext? setup = null)
     {
         var definitions = JsonNode.Parse("""
         [
@@ -34,8 +34,23 @@ public sealed class StrategicToolSession
         {"type":"function","name":"strategy_propose_preferences","description":"Evaluate a bounded existing-goal balance proposal against current locks, scope and contextual evidence.","inputSchema":{"type":"object","properties":{"id":{"type":"string","maxLength":100},"profileVersion":{"type":"integer","minimum":0},"weights":{"type":"array","maxItems":64,"items":{"type":"object","properties":{"goalId":{"type":"string","maxLength":100},"weight":{"type":"integer","minimum":0,"maximum":10000}},"required":["goalId","weight"],"additionalProperties":false}},"reason":{"type":"string","maxLength":2000},"evidenceIds":{"type":"array","maxItems":64,"items":{"type":"string","maxLength":100}},"confidence":{"type":"number","minimum":0,"maximum":1}},"required":["id","profileVersion","weights","reason","evidenceIds","confidence"],"additionalProperties":false}}
         ]
         """)!.AsArray();
-        var goalSchema = definitions.OfType<JsonObject>().Single(tool => tool["name"]?.GetValue<string>() == "strategy_propose_goals")
-            ["inputSchema"]!["properties"]!["goals"]!["items"]!;
+        var goals = definitions.OfType<JsonObject>().Single(tool => tool["name"]?.GetValue<string>() == "strategy_propose_goals")
+            ["inputSchema"]!["properties"]!["goals"]!;
+        goals["minItems"] = 1;
+        var goalSchema = goals["items"]!;
+        goalSchema["properties"]!["id"]!["minLength"] = 1;
+        goalSchema["properties"]!["title"]!["minLength"] = 1;
+        if (setup is not null)
+        {
+            var ids = GoalSuggestions.Current(setup.Draft.GoalPreferences).Select(item => item.Id).ToArray();
+            var claims = goalSchema["properties"]!["equivalentIds"]!;
+            claims["maxItems"] = ids.Length;
+            if (ids.Length > 0) claims["items"]!["enum"] = JsonSerializer.SerializeToNode(ids);
+            claims["description"] = "Claim each existing goal once across all batches by intended outcome. Keep distinct ambitions, exclusions, scopes and locks separate. Use [] for a new goal.";
+        }
+        var preferences = definitions.OfType<JsonObject>().Single(tool => tool["name"]?.GetValue<string>() == "strategy_propose_preferences")
+            ["inputSchema"]!["properties"]!;
+        StrategicResponseFormat.ConstrainPreferences(preferences);
         goalSchema["properties"]!["timing"] = new JsonObject { ["type"] = "string",
             ["enum"] = JsonSerializer.SerializeToNode(GameplayProgression.Timings) };
         goalSchema["required"]!.AsArray().Add("equivalentIds");

@@ -40,10 +40,11 @@ public sealed record CharacterPreferences(string SoloRole="Unspecified",string G
         }
     }
 
+    internal static IReadOnlyList<string> Roles { get; } = Array.AsReadOnly<string>(["Unspecified", "Healer", "Tank", "Damage"]);
+
     public void Validate()
     {
-        if(SoloRole is not ("Unspecified" or "Healer" or "Tank" or "Damage")
-            || GroupRole is not ("Unspecified" or "Healer" or "Tank" or "Damage")
+        if(!Roles.Contains(SoloRole) || !Roles.Contains(GroupRole)
             || GroupMode is not ("Solo" or "Group" or "Observed")
             || MaximumNextSteps is <1 or >10)
             throw new ProtocolException("Invalid character preferences.");

@@ -180,6 +180,25 @@ internal sealed partial class MapForm
         canvas.Invalidate();
     }
 
+    private (RetailAtlas Atlas, List<RetailMaterials.Entry> Entries, ILookup<int,MapPoi> Points, bool Supplement,
+        RetailMaterials.AreaReports Reports)? materialIndex;
+
+    private IEnumerable<MapPoi> MaterialPoints(int? mapId=null)
+    {
+        if (character==null || !GameProduct.Retail(character)) return [];
+        var atlas=RetailAtlas.For(character);
+        if (atlas.SourceClient!=SqliteKnowledgeStore.ClientKey(character)) return [];
+        if (materialIndex?.Atlas!=atlas || materialIndex.Value.Supplement!=GameFiles.RetailArtwork)
+        {
+            var entries=RetailMaterials.Load(publicPoiDirectory,atlas);
+            var reports=new RetailMaterials.AreaReports(entries);
+            var gathered=RetailMaterials.Representatives(RetailMaterials.Gathering(publicPoiDirectory,atlas,reports));
+            materialIndex=(atlas,entries,RetailMaterials.Candidates(entries,atlas).Concat(gathered).ToLookup(p=>p.MapId),GameFiles.RetailArtwork,reports);
+        }
+        var points=materialIndex.Value.Points;
+        return mapId is {} map ? points[map] : points.SelectMany(g=>g);
+    }
+
     private IEnumerable<Place> LocalPlaces()
     {
         var catalog = MapCatalog.For(character);
@@ -190,9 +209,8 @@ internal sealed partial class MapForm
             if (map.Instance is not { } instance) continue;
             if (instance.Floor == 1 && instance.Name != map.Name)
                 yield return new(instance.Name, map.Id, instance.Kind);
-            foreach (var boss in instance.UnplacedBosses ?? [])
-                yield return new(boss, map.Id, "Boss · " + map.Name + " (floor only)");
         }
+        foreach (var result in Place.Unplaced(catalog)) yield return result;
         var points = catalog.SelectMany(m => m.Points)
             .Where(p => publicPoiCache?.UpdatedMaps.Contains(p.MapId) != true ||
                 !p.Source.StartsWith("Forever reference · Undying", StringComparison.Ordinal))
@@ -204,7 +222,23 @@ internal sealed partial class MapForm
             points = points.Concat(ResearchMapPins.Searchable(character, DateTimeOffset.UtcNow.ToUnixTimeSeconds()))
                 .Concat(GameProduct.Retail(character) ? [] : TransportMapReferences.CataloguePoints(character).ExceptBy(
                     publicPoiCache?.Points.Select(p => p.Id) ?? [], p => p.Id));
-        foreach (var place in Place.Locations(points, character)) yield return place;
+        var locations=new List<Place>();
+        foreach (var place in Place.Locations(points.Concat(MaterialPoints()), character))
+        {
+            if (place.Sources[0].SourceUrl is RetailMaterials.Source or RetailMaterials.DataUrl) locations.Add(place);
+            yield return place;
+        }
+        foreach (var place in Place.Catches(FishingReferences.For(character))) yield return place;
+        if (character is not null && GameProduct.Retail(character))
+        {
+            var atlas = RetailAtlas.For(character);
+            if (atlas.SourceClient != SqliteKnowledgeStore.ClientKey(character)) yield break;
+            foreach (var place in Place.FlightMaps(atlas,character,snapshot.Points)) yield return place;
+            foreach (var place in Place.JournalEntries(atlas,character)) yield return place;
+            foreach (var place in Place.Areas(atlas)) yield return place;
+            if (materialIndex is {} index && index.Atlas==atlas)
+                foreach (var zone in RetailMaterials.Zones(index.Entries,character,locations,index.Reports)) yield return zone;
+        }
     }
 
     private void Suggest()
@@ -243,9 +277,24 @@ internal sealed partial class MapForm
             selecting = false;
             suggest.Stop();
             matches.Hide();
+            if (place.Journal is {} entry)
+            {
+                ClearSearchMarker();
+                await EmbeddedDialogs.NotifyAsync(this,
+                    $"{entry.Name}\n{entry.Journal} · Retail Encounter Journal #{entry.JournalEncounterId}\n\n"+
+                    $"No verified map or floor for this entry.\n{entry.SourceUrl}");
+                return;
+            }
+            if (place.InstanceOnly)
+            {
+                ClearSearchMarker();
+                NavigateToMap(place.MapId,showInstanceDetails:true);
+                return;
+            }
             NavigateToMap(place.MapId, showInstanceDetails: false);
             atSelection = lastVisualPosition is { } packet ? (packet.ObservedAt, packet.Sequence) : null;
             var sources = place.Sources.Select(p => p.SourceUrl ?? p.Source).Distinct().Take(3);
+            if (place.AreaSource != null) sources = sources.Prepend(place.AreaSource);
             closeTip.SetToolTip(query, string.Join(Environment.NewLine, sources.Prepend(place.Detail)));
             canvas.SearchPlace = place;
             canvas.ResetZoom();

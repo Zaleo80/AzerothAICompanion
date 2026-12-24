@@ -61,7 +61,7 @@ internal sealed class DesktopContext : ApplicationContext
     private async void GuideInstallation()
     {
         if (window is not { IsDisposed: false }) return;
-        using var guide = new InstallationWizard(settings.Current, SaveConnection, () => worker.ImportedCharacter);
+        using var guide = new InstallationWizard(settings.Current, SaveConnection, () => worker.ImportedCharacter, sharedRpc: accountRpc);
         if (await guide.ShowInsideAsync(window) == DialogResult.OK && guide.CharacterId is { } id && !window.IsDisposed)
             window.SelectCharacter(id);
     }
@@ -94,7 +94,9 @@ internal sealed class DesktopContext : ApplicationContext
                 }, compact: true,
                 sendChat: (id, text, keep) => SendAsync(id, text, keep, true), readWorkBusy: () => worker.WorkBusy,
                 readWorkKind: () => worker.WorkKind, readWorkCharacter: () => worker.WorkCharacterId,
-                changeWindow: worker.ChangeChatWindowAsync, isRunning: worker.IsRunning, readModel: () => settings.Current.Model, readAutomaticAdvice: () => settings.Current.AutomaticAdvice,
+                changeWindow: worker.ChangeChatWindowAsync, isRunning: worker.IsRunning, readModel: () =>
+                    subscriptionUsage?.Current is { Preference: not null } active ? active.Model : "ChatGPT",
+                readAutomaticAdvice: () => settings.Current.AutomaticAdvice,
                 sendChatImages: (id, text, keep, images) => SendAsync(id, text, keep, true, images),
                 sendChatRequest: (id, text, keep, images, objective) => SendAsync(id, text, keep, true, images, objective));
             conversation.NewAdviceSound += PlayAdviceSound;

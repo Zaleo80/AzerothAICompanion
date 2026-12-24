@@ -1,0 +1,310 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+
+namespace AzerothAICompanion.Core;
+
+// Only the provider wire format changes. Expand before evidence, intent, route and budget validation.
+internal static class AssessmentContract
+{
+    internal static string Guidance(string task) => (task == "setup" ? "" : """
+        Share evidence across this entire request. First review the supplied observations, goals, plan,
+        quest decisions and gameData index together. Group missing facts by shared destination, source
+        and prerequisite. Reuse an applicable result for every linked step and domain with its original
+        identity, timestamps and citation. Keep each domain and quest decision explicit.
+        The supplied gameData index is the game_data_catalog result for this snapshot. It already satisfies
+        the catalog lookup. Query only missing details in nonempty datasets, grouping related filters.
+        Use textAny for related names or paths in one dataset. Check nextOffset for incomplete pages.
+        Avoid repeating a query, including empty results. Missing records are unknown, never proof of absence.
+        For live research combine related questions in a focused search. Read each relevant source once
+        for all applicable facts. Verify each claim independently against the exact edition, build, phase
+        and current evidence. Preserve mandatory live searches and exact matching citations. Search again
+        for a concrete unresolved requirement, contradiction or coverage gap using a different source or filter.
+        Stop once the required decisions are supported. Avoid researching speculative detours or separately
+        searching every domain for the same evidence. Keep supported independent steps and all required reviews.
+        """ + "\n") + TaskGuidance(task);
+
+    private static string TaskGuidance(string task) => task switch
+    {
+        "advice" => """
+            Decide one feasible session from all sessionReview domains. Apply exclusions, commitments,
+            current focus and hard limits first. Compare progress on active weighted goals per trip and
+            time spent, accounting for shared costs once and reserving funds, items and capacity for later.
+            First identify the best supported action possible now, even if a different plan needs research.
+            Compare its best complementary activity from another domain and competing independent work.
+            Record concrete decisions in independentReview.pairs before writing the itinerary.
+            SameStep: two distinct player actions share a verified stop or time window and can be done
+            together. Name BOTH in the text. Encode one selectedOpportunity and the other as a full
+            entry in supportingOpportunities with its own source, objectives, contribution and incremental resources.
+            Sequence: a different stop or prerequisite needs another numbered action. Preserve order and
+            use dependsOn only for actual dependencies. Explain what this unlocks or saves.
+            BenefitOnly: removing the extra benefit changes no player action. Use relatedDomains only
+            with the same positive goalId in that review and the selected contributions.
+            Defer: name the conflict or missing evidence. Keep independent actions. Never invent work,
+            merge unrelated objectives, assume access, duplicate rewards or turn an outcome into an action.
+            Before [clear], check the actual current situation for work independent of travel, missing
+            records or group status. Resolve decision-critical gaps using available tools and applicable
+            live evidence. A missing route alone cannot rule out a supported action. Give useful follow-up
+            steps up to the configured limit. If none are supported explain the blocker in stopReason.
+            Use the output schema's keyed decisions and inline opportunities. Windows derives stepCompletion.
+            """,
+        "navigation" => "Keep all selected activities at a shared stop together. Use acceptedPlanLinks to preserve dependencies, shared stops, item needs and the common spending reserve. Related benefits never authorize another stop. Validate each requested stop independently. Keep sourced stops even when another destination is unresolved. Return only evidenced connections. Never bridge a gap by guessing. State unresolved facts in text.",
+        "mapSearch" => "Resolve the entity, zone and edition first, then verify coordinates and map identity separately. Search for location evidence if the first page only names the entity. Use the exact matching citation URL in sourceUrl. Never infer coordinates from a zone centre. Report the reason for an empty result in locationEvidence.",
+        "chat" => "Use acceptedPlanLinks.activities for distinct planned actions at a shared stop. Use acceptedPlanLinks to explain the selected step, prerequisites and related benefits when relevant. Respect planned resources and later steps. Never treat a benefit as a separate task or proof of progress. Distinguish a historical origin from the earliest retained observation. For historical questions use character identity and applicable evidence. A visit alone cannot establish origin. If uncertain say so.",
+        _ => "",
+    };
+
+    internal static void Compact(JsonObject schema, PlanningIntentSnapshot intent, HashSet<int> quests)
+    {
+        var fields = schema["properties"]!.AsObject();
+        var definitions = new JsonObject();
+        schema["$defs"] = definitions;
+        Index("strategicReview", "goals", "intentionId", intent.Intentions.Select(item => item.Id));
+        Index("journeyReview", "quests", "questId", quests.Select(id => id.ToString(CultureInfo.InvariantCulture)));
+
+        void Index(string review, string name, string identity, IEnumerable<string> ids)
+        {
+            var parent = fields[review]!["properties"]!;
+            var list = parent[name]!;
+            var decision = list["items"]!.DeepClone().AsObject();
+            RemoveField(decision, identity);
+            decision["properties"]!["reason"]!["minLength"] = 1;
+            decision["properties"]!["reason"]!["maxLength"] = 1200;
+            if (decision["properties"]!["nextMilestone"] is JsonObject milestone)
+                milestone["minLength"] = 1;
+            definitions[name] = decision;
+            var properties = new JsonObject();
+            var required = new JsonArray();
+            foreach (var id in ids)
+            {
+                properties.Add(id, new JsonObject { ["$ref"] = "#/$defs/" + name });
+                required.Add(id);
+            }
+            parent[name] = new JsonObject
+            {
+                ["type"] = "object", ["additionalProperties"] = false, ["properties"] = properties,
+                ["required"] = required, ["description"] = $"Each key is the captured {identity}. " + list["description"]
+            };
+        }
+
+        // Review all domains before selecting actions. Bind each cost and prerequisite at its point of use.
+        fields["sessionReview"]!["description"] = fields["sessionReview"]!["description"]!.GetValue<string>() + "\n" + """
+            Combine compatible benefits across all domains in one ordered itinerary. Share time, travel,
+            funds, bag capacity, reserved items and prerequisites across steps. Count each cost once.
+            Keep uncertain costs unknown and explain necessary detours and trade-offs.
+            Compare compatible uses of each stop against separate trips. Carry each supported
+            secondary activity into the same action's supportingOpportunities. Preserve shared
+            goal contributions, objective links and prerequisite order. Never force unrelated
+            activities together. Mention relevant combined benefits in the action text.
+            """;
+        var opportunities = fields["strategy"]!["properties"]!["opportunities"]!;
+        var primary = opportunities["items"]!.DeepClone().AsObject();
+        RemoveField(primary, "adviceStep");
+        primary["description"] = "Selected work at the enclosing action number. Include its own evidence and only its incremental time, costs and required items. Unknown is not free.";
+        definitions["selected"] = primary;
+        var action = fields["itinerary"]!["items"]!;
+        action["properties"]!["selectedOpportunity"] = new JsonObject { ["$ref"] = "#/$defs/selected" };
+        action["properties"]!["supportingOpportunities"] = new JsonObject
+        {
+            ["type"] = "array", ["maxItems"] = 127,
+            ["description"] = "Include the second activity of each SameStep decision here, never just in relatedDomains. Use unique IDs. No duplicate spending, time, items or alternatives. Empty when none.",
+            ["items"] = new JsonObject { ["$ref"] = "#/$defs/selected" }
+        };
+        action["required"]!.AsArray().Add("selectedOpportunity");
+        action["required"]!.AsArray().Add("supportingOpportunities");
+        action["properties"]!["relatedDomains"] = new JsonObject
+        {
+            ["type"] = "array", ["maxItems"] = StrategicOpportunities.Domains.Length - 1,
+            ["items"] = new JsonObject
+            {
+                ["type"] = "object", ["additionalProperties"] = false,
+                ["properties"] = new JsonObject
+                {
+                    ["domain"] = Domain(),
+                    ["goalId"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 100 }
+                },
+                ["required"] = new JsonArray("domain", "goalId")
+            },
+            ["description"] = "Distinct secondary benefits explained by this action. Exclude domains already selected at this step. Require a positive shared goal contribution. No additional actions, spending or stops. Empty if none."
+        };
+        action["required"]!.AsArray().Add("relatedDomains");
+        opportunities["description"] = "Only unselected alternatives (adviceStep 0). Put all selected work inside its action. At most 128 opportunities total including selected work.";
+        opportunities["items"]!["properties"]!["adviceStep"]!["maximum"] = 0;
+        RemoveField(schema, "stepCompletion");
+        fields["nextSteps"]!["enum"] = new JsonArray("[itinerary]", "[clear]");
+        fields["nextSteps"]!["description"] = "Return [itinerary] for a nonempty plan. Windows numbers its text and derives stepCompletion from each action. Use [clear] only if no supported action remains.";
+        action["properties"]!["text"]!["description"] = "Complete action text including Markdown, without the number. Windows uses identical wording in nextSteps.";
+        action["properties"]!["text"]!["minLength"] = 1;
+        action["properties"]!["text"]!["maxLength"] = 4000;
+        action["properties"]!["requirements"]!["maxItems"] = 32;
+        action["properties"]!["opportunities"]!["maxItems"] = 4;
+        // Comparison is advisory. Only fully accounted itinerary members authorize work.
+        JsonObject Domain() => new()
+        {
+            ["type"] = "string",
+            ["enum"] = new JsonArray(StrategicOpportunities.Domains.Select(d => (JsonNode?)JsonValue.Create(d)).ToArray())
+        };
+        fields["independentReview"] = new JsonObject
+        {
+            ["type"] = "object", ["additionalProperties"] = false,
+            ["properties"] = new JsonObject
+            {
+                ["pairs"] = new JsonObject
+                {
+                    ["type"] = "array", ["maxItems"] = MainAdvice.Capacity,
+                    ["description"] = "Strongest cross-domain combinations or conflicts from the full review. Compare distinct domains. Empty if no plausible pairing.",
+                    ["items"] = new JsonObject
+                    {
+                        ["type"] = "object", ["additionalProperties"] = false,
+                        ["properties"] = new JsonObject
+                        {
+                            ["primary"] = Domain(), ["other"] = Domain(),
+                            ["decision"] = new JsonObject { ["type"] = "string",
+                                ["enum"] = new JsonArray("SameStep", "Sequence", "BenefitOnly", "Defer") },
+                            ["basis"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 320,
+                                ["description"] = "Name both activities or the passive effect and the decisive shared resource, saving, prerequisite or blocker." }
+                        },
+                        ["required"] = new JsonArray("primary", "other", "decision", "basis")
+                    }
+                },
+                ["available"] = new JsonObject { ["type"] = "boolean", ["description"] = "Can any supported work proceed independently of unresolved facts? If yes, include it in the itinerary." },
+                ["reason"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 800,
+                    ["description"] = "Compare the strongest complementary activity from another domain. Name the shared benefit or blocker, then identify independent work. Distinguish travel uncertainty from action eligibility." }
+            },
+            ["required"] = new JsonArray("pairs", "available", "reason")
+        };
+        var first = new[] { "sessionReview", "independentReview", "itinerary", "nextSteps", "strategicReview", "journeyReview" };
+        foreach (var key in first.Reverse())
+        {
+            fields.Remove(key, out var value);
+            fields.Insert(0, key, value);
+        }
+        schema["required"] = new JsonArray(fields.Select(field => (JsonNode?)JsonValue.Create(field.Key)).ToArray());
+    }
+
+    private static void RemoveField(JsonObject schema, string name)
+    {
+        schema["properties"]!.AsObject().Remove(name);
+        var required = schema["required"]!.AsArray();
+        required.Remove(required.Single(key => key!.ToString() == name));
+    }
+
+    internal static void Expand(JsonObject answer, JsonObject schema, List<string>? restored = null)
+    {
+        // Original array responses continue through their existing validators.
+        if (answer["strategicReview"]?["goals"] is not JsonObject &&
+            answer["journeyReview"]?["quests"] is not JsonObject &&
+            answer["nextSteps"]?.ToString() != "[itinerary]" &&
+            !(answer["itinerary"] as JsonArray ?? []).OfType<JsonObject>().Any(a => a.ContainsKey("selectedOpportunity"))) return;
+
+        if (answer["sessionReview"] is not JsonObject domains || domains.Count != StrategicOpportunities.Domains.Length ||
+            !StrategicOpportunities.Domains.All(key => domains.ContainsKey(key) && domains[key] is null or JsonArray))
+            throw new ProtocolException("The assessment must evaluate every gameplay domain.");
+
+        ExpandIndex("strategicReview", "goals", "intentionId");
+        ExpandIndex("journeyReview", "quests", "questId");
+        if (answer["journeyReview"]?["horizon"] is JsonArray horizon)
+            foreach (var stage in horizon.OfType<JsonObject>())
+                if (stage["disposition"]?.ToString() is "Deferred" or "Unresolved" or "Complete")
+                    EmptyReferences(stage, "horizon");
+
+        void EmptyReferences(JsonObject row, string kind)
+        {
+            if (row.ContainsKey("adviceSteps")) return;
+            row["adviceSteps"] = new JsonArray();
+            restored?.Add(kind + ".adviceSteps");
+        }
+        void ExpandIndex(string review, string name, string identity)
+        {
+            var keys = schema["properties"]![review]!["properties"]![name]!["properties"]!.AsObject();
+            if (keys.Count == 0 && answer[review] is JsonObject container && !container.ContainsKey(name))
+            {
+                container[name] = new JsonObject();
+                restored?.Add(review + "." + name);
+            }
+            if (answer[review]?[name] is not JsonObject decisions || decisions.Count != keys.Count)
+                throw new ProtocolException("Incomplete assessment coverage for " + name + ".");
+            var rows = new JsonArray();
+            foreach (var (id, _) in keys)
+            {
+                if (decisions[id] is not JsonObject row || row.ContainsKey(identity))
+                    throw new ProtocolException("Missing or conflicting assessment identity for " + name + ".");
+                var copy = row.DeepClone().AsObject();
+                if (name == "goals" ? copy["disposition"]?.ToString() is "Deferred" or "Blocked" or "Respected"
+                    : copy["role"]?.ToString() is "Deferred" or "Abandon")
+                    EmptyReferences(copy, name);
+                copy[identity] = identity == "questId" ? JsonValue.Create(int.Parse(id, CultureInfo.InvariantCulture)) : JsonValue.Create(id);
+                rows.Add(copy);
+            }
+            answer[review]![name] = rows;
+        }
+
+        if (answer["itinerary"] is not JsonArray actions || answer["strategy"]?["opportunities"] is not JsonArray extras)
+            throw new ProtocolException("Missing itinerary or shared strategic plan.");
+        if (answer.Remove("independentReview", out var check) &&
+            (check is not JsonObject review || review["available"] is not JsonValue flag ||
+             !flag.TryGetValue<bool>(out var available) || available != (actions.Count > 0) ||
+             review["reason"] is not JsonValue explanation || !explanation.TryGetValue<string>(out var reason) ||
+             string.IsNullOrWhiteSpace(reason) || reason.Length > 800))
+            throw new ProtocolException("The independent action review conflicts with the itinerary. Previous advice is retained.");
+        // Never infer a clear, a decision, a cost or a source. Only restore redundant projections.
+        if (actions.Count > 0 && !answer.ContainsKey("nextSteps"))
+        {
+            answer["nextSteps"] = "[itinerary]";
+            restored?.Add("nextSteps");
+        }
+        if (answer["nextSteps"]?.ToString() != (actions.Count == 0 ? "[clear]" : "[itinerary]") ||
+            actions.Count > MainAdvice.Capacity || extras.Count > 128)
+            throw new ProtocolException("Invalid itinerary or strategic opportunity count.");
+        var lines = new List<string>();
+        var insertAt = 0;
+        foreach (var item in actions)
+        {
+            if (item is not JsonObject action) throw new ProtocolException("Invalid itinerary action.");
+            if (!action.ContainsKey("number"))
+            {
+                action["number"] = lines.Count + 1;
+                restored?.Add($"itinerary[{lines.Count}].number");
+            }
+            if (action["number"] is not JsonValue number ||
+                !number.TryGetValue<int>(out var step) || step != lines.Count + 1 ||
+                action["text"] is not JsonValue text || !text.TryGetValue<string>(out var description))
+                throw new ProtocolException("Invalid action number or description.");
+            if (!action.ContainsKey("selectedOpportunity"))
+            {
+                // Some models use the original flat format. Only an explicit, unique binding is usable.
+                var candidates = extras.OfType<JsonObject>().Where(row => row["adviceStep"] is JsonValue value &&
+                    value.TryGetValue<int>(out var n) && n == step).ToList();
+                if (candidates.Count != 1)
+                    throw new ProtocolException("Each itinerary action needs its own strategic opportunity.");
+                var selected = candidates[0];
+                if (!selected.ContainsKey("costCopper") || selected["requiredItems"] is not JsonArray ||
+                    selected["source"] is not JsonObject)
+                    throw new ProtocolException("Incomplete accounting for the selected action.");
+                extras.Remove(selected);
+                selected.Remove("adviceStep");
+                action["selectedOpportunity"] = selected;
+                restored?.Add($"itinerary[{lines.Count}].selectedOpportunity");
+            }
+            if (!action.Remove("selectedOpportunity", out var supplied) || supplied is not JsonObject opportunity)
+                throw new ProtocolException("Each itinerary action needs its own strategic opportunity.");
+            Bind(opportunity);
+            if (action.Remove("supportingOpportunities", out var supporting))
+            {
+                if (supporting is not JsonArray others || others.Count > 127)
+                    throw new ProtocolException("Invalid supporting opportunities.");
+                foreach (var other in others) Bind(other?.DeepClone() as JsonObject);
+            }
+            void Bind(JsonObject? member)
+            {
+                if (member is null || member.ContainsKey("adviceStep") || !member.ContainsKey("costCopper") ||
+                    member["requiredItems"] is not JsonArray || member["source"] is not JsonObject || extras.Count >= 128)
+                    throw new ProtocolException("Missing or conflicting selected opportunity accounting.");
+                member["adviceStep"] = step;
+                extras.Insert(insertAt++, member);
+            }
+            lines.Add($"{step}. {description}");
+        }
+        if (extras.Count > 128) throw new ProtocolException("Too many strategic opportunities.");
+        if (lines.Count > 0) answer["nextSteps"] = string.Join("\n", lines);
+    }
+}

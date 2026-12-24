@@ -5,6 +5,25 @@ namespace AzerothAICompanion.Tests;
 public sealed class NextStepChecklistTests
 {
     [Fact]
+    public void LocalPlanReplacementRecordsRemovedTurnInAndOnlyCarriesUnchangedPhases()
+    {
+        ObjectiveStep Step(int id, string phase) => new(id, "Quest " + id, phase, null, null, "Action " + id, "", []);
+        var state = new CharacterState { CharacterId = "fixture",
+            Plan = new([Step(1, "TurnIn"), Step(2, "Objective"), Step(3, "TurnIn")], 100) };
+        var checks = NextStepChecklist.Current(state, 101);
+        state = NextStepChecklist.Set(state, checks[1].Key, true, 102);
+        state = NextStepChecklist.Set(state, checks[2].Key, true, 103);
+        state = state with { History = [new("fixture", new(1, "quest_turned_in", "1", 104))] };
+        var updated = state with { Plan = new([Step(3, "TurnIn"), Step(2, "TurnIn")], 105) };
+        var saved = NextStepChecklist.Refresh(NextStepChecklist.ReplaceLocalPlan(state, updated, 105), 105);
+        Assert.Equal("Observed", saved.NextStepChecks.Single(c => c.Key == checks[0].Key).CompletionSource);
+        var current = NextStepChecklist.Current(saved, 106);
+        Assert.Equal("Manual", current[0].CompletionSource);
+        Assert.Null(current[1].CompletedAt);
+        Assert.Throws<ProtocolException>(() => NextStepChecklist.Set(saved, checks[0].Key, true, 106));
+    }
+
+    [Fact]
     public void RetainedChecksRebindAllQuestInteractionsAndConditionalPickupWithoutConjunctionVeto()
     {
         var state=State() with {Advice=new(NextSteps:"1. Search for [Fixture Quest](https://example.com/guide); watch your breath and nearby enemies.\n"

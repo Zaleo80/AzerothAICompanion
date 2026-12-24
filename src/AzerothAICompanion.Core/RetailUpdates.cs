@@ -8,17 +8,23 @@ namespace AzerothAICompanion.Core;
 public sealed partial class RetailAtlas
 {
     public const string FishingUrl="https://thesaltybobber.com/data/catch-tables-retail.json";
+    // Revision evidence only. The original empty publication is documented in retail-isolation.md.
+    internal const string EmptyFishingTag="W/\"6b228fc6-83\"";
+    internal const long EmptyFishingModified=1797427142;
     private const string HeadUrl="https://api.github.com/repos/tr0tsky0/Mapzeroth/git/ref/heads/main";
     private static readonly string[] Tables=["UiMap","UiMapAssignment","UiMapXMapArt","TaxiNodes","TaxiPath","JournalInstance",
         "JournalEncounter","JournalEncounterXMapLoc","UiMapGroupMember","Map","AreaPOI"];
+    private static readonly string[] AreaTables=["AreaTable","UiMapArt","UiMapArtStyleLayer","WorldMapOverlay"];
     private static readonly string[] Modern=["Edges","NodeNames_enUS","Nodes_Argus","Nodes_BfA","Nodes_BrokenIsles",
         "Nodes_Draenor","Nodes_DragonIsles","Nodes_EK","Nodes_IsolatedMaps","Nodes_Kalimdor","Nodes_KhazAlgar",
         "Nodes_Northrend","Nodes_Outlands","Nodes_Pandaria","Nodes_Shadowlands","Nodes_Zandalar"];
-    private static Dictionary<string,string> Addresses(string build,string commit)
+    private static Dictionary<string,string> Addresses(string build,string commit,bool includeAreas=true,bool includeSkills=true,bool includeLevels=true)
     {
         if(!Regex.IsMatch(build,@"\A12\.1\.7\.[1-9][0-9]{0,8}\z") || !Regex.IsMatch(commit,@"\A[a-f0-9]{40}\z"))
             throw new InvalidDataException("Invalid Retail revision.");
-        var urls=Tables.ToDictionary(t=>t+".csv",t=>$"https://wago.tools/db2/{t}/csv?build={build}");
+        var urls=Tables.Concat(includeAreas ? AreaTables : []).ToDictionary(t=>t+".csv",t=>$"https://wago.tools/db2/{t}/csv?build={build}");
+        if (includeSkills) urls.Add("SkillLine.csv",$"https://wago.tools/db2/SkillLine/csv?build={build}");
+        if (includeLevels) urls.Add("ContentTuning.csv",$"https://wago.tools/db2/ContentTuning/csv?build={build}");
         var repo="https://raw.githubusercontent.com/tr0tsky0/Mapzeroth/"+commit;
         urls.Add("LICENSE",repo+"/LICENSE");
         foreach(var name in Modern)urls.Add(name+".lua",repo+"/Data/Modern/"+name+".lua");
@@ -27,7 +33,9 @@ public sealed partial class RetailAtlas
 
     private void ValidateSources()
     {
-        var expected=Addresses(Build,SourceCommit);
+        // Earlier saved generations lack the entire group. Reject partial upgrades.
+        var expected=Addresses(Build,SourceCommit,AreaTables.Any(t=>inputs.ContainsKey(t+".csv")),inputs.ContainsKey("SkillLine.csv"),
+            inputs.ContainsKey("ContentTuning.csv"));
         if(inputs.ContainsKey("fishing.json")) expected.Add("fishing.json",FishingUrl);
         if(inputs.Count!=expected.Count || expected.Any(pair=>!inputs.TryGetValue(pair.Key,out var r) || pair.Value!=r.Url
             || r.RetrievedAt>DateTimeOffset.UtcNow.ToUnixTimeSeconds()+300))
@@ -53,7 +61,7 @@ public sealed partial class RetailAtlas
     private static string? Marker(HttpResponseMessage r) =>
         PublicResourceDownloads.RevisionMarker(r.Headers.ETag?.ToString(),r.Content.Headers.LastModified);
 
-    public async Task<Changes> CheckAsync(HttpClient http,string key,CancellationToken token)
+    public async Task<Changes> CheckAsync(HttpClient http,string key,CancellationToken token,bool manual=false)
     {
         if(!GameProduct.RetailKey(key))throw new InvalidDataException("Retail client required.");
         var build=key["Retail/".Length..].Replace('/','.');
@@ -64,6 +72,12 @@ public sealed partial class RetailAtlas
         {
             using var r=await Request(http,HttpMethod.Head,urls["UiMap.csv"],token);
             if(Version.Parse(build)>Version.Parse(Build))db=build;
+            if (manual && build==Build && (!inputs.ContainsKey("AreaTable.csv") || !inputs.ContainsKey("SkillLine.csv")
+                || !inputs.ContainsKey("ContentTuning.csv")))
+            {
+                db=build;
+                notes.Add("Additional area, skill or level tables available for this build.");
+            }
             notes.Add("DB2 "+build+(db==null?" · current":" · available"));
         }
         catch(Exception e) when(!token.IsCancellationRequested && e is HttpRequestException or OperationCanceledException)
@@ -83,8 +97,13 @@ public sealed partial class RetailAtlas
         try
         {
             using var r=await Request(http,HttpMethod.Head,FishingUrl,token);
-            fishing=inputs.TryGetValue("fishing.json",out var prior) && PublicRevisionChecks.Changed(prior.Marker,Marker(r));
-            notes.Add(Fishing==null?"Fishing · manual collection available":fishing?"Fishing · update available":"Fishing · no detected change");
+            var marker=Marker(r);
+            var baseline=inputs.TryGetValue("fishing.json",out var prior) ? prior.Marker :
+                r.Headers.ETag!=null ? "etag:"+EmptyFishingTag : "modified:"+EmptyFishingModified;
+            var comparable=baseline!=null && marker!=null && baseline.Split(':')[0]==marker.Split(':')[0];
+            fishing=comparable && PublicRevisionChecks.Changed(baseline,marker);
+            notes.Add(fishing?"Fishing · update available":!comparable?"Fishing revision unknown":
+                Fishing==null?"Fishing · no detected change since empty publication":"Fishing · no detected change");
         }
         catch(Exception e) when(!token.IsCancellationRequested && e is HttpRequestException or OperationCanceledException)
         {notes.Add("Fishing revision unknown");}
@@ -118,7 +137,9 @@ public sealed partial class RetailAtlas
     public async Task RefreshAsync(HttpClient http,string directory,Changes changes,CancellationToken token)
     {
         if(!changes.Available)return;
-        var urls=Addresses(changes.Build??Build,changes.Commit??SourceCommit);
+        var urls=Addresses(changes.Build??Build,changes.Commit??SourceCommit,
+            changes.Build!=null || inputs.ContainsKey("AreaTable.csv"),changes.Build!=null || inputs.ContainsKey("SkillLine.csv"),
+            changes.Build!=null || inputs.ContainsKey("ContentTuning.csv"));
         if(changes.Fishing || Fishing!=null)urls.Add("fishing.json",FishingUrl);
         using var input=archive==null?GameFiles.Open("Retail.references.zip")!:new MemoryStream(archive);
         using var old=new ZipArchive(input,ZipArchiveMode.Read);
@@ -158,6 +179,8 @@ public sealed partial class RetailAtlas
         if(memory.Length>16777216)throw new InvalidDataException("Oversized Retail reference archive.");
         var next=memory.ToArray();
         var atlas=await Task.Run(()=>{using var stream=new MemoryStream(next);return new RetailAtlas(stream,next);},token);
+        if (Fishing!=null && string.CompareOrdinal(atlas.Fishing?.PublishedDate,Fishing.PublishedDate)<0)
+            throw new InvalidDataException("Older Retail catch publication. Current samples retained.");
         var path=Location(directory);
         if(Directory.CreateDirectory(Path.GetDirectoryName(path)!).Attributes.HasFlag(FileAttributes.ReparsePoint))
             throw new InvalidDataException("Linked cache directory.");

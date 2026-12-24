@@ -13,8 +13,7 @@ internal sealed class SoftwareUpdateForm : Form
         var summary = new Label { AutoSize = true, MaximumSize = new(490, 0), UseMnemonic = false,
             Text = $"Update {SoftwareRelease.Current} to {release.Version} from GitHub ({release.Size / 1048576d:N0} MB)?\n\n" +
             (games.Length == 0 ? "The companion will restart automatically." :
-                "Also update installed Collectors where files differ, then restart the companion.\n" + targets +
-                "\n\nIf WoW is open, reload its UI after the update.") };
+                $"Also update the following add-ons to {release.Version}, then restart the companion.\n" + targets) };
         var bar = new ProgressBar { Width = 490, Height = 18 };
         var later = new Button { Text = "Later", Size = new(104, 34) };
         var update = new Button { Text = "Update and restart", Size = new(186, 34) };

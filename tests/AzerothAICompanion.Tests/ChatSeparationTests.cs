@@ -46,6 +46,82 @@ public sealed class ChatSeparationTests
         Assert.Equal(state.Advice, store.State.Advice);
     }
 
+    [Theory]
+    [InlineData(false, true, true, true)]
+    [InlineData(true, true, true, true)]
+    [InlineData(false, false, true, true)]
+    [InlineData(true, true, false, true)]
+    [InlineData(false, true, false, false)]
+    public async Task MapSearchAcceptsPinsWithoutChatTextOnlyWithSearchAndMatchingSource(
+        bool retail, bool searched, bool cited, bool hasPin)
+    {
+        var state = RetailTests.State(retail);
+        var pin = Pin() with { MapId = retail ? 84 : 1453, ClassToken = null };
+        var store = new Store(state);
+        var rpc = new ChatGptAdvisorTests.FakeRpc
+        {
+            WebSearch = searched,
+            Response = JsonSerializer.Serialize(new
+            {
+                sources = new[] { new { title = "Fixture", url = cited ? pin.SourceUrl : "https://example.com/other" } },
+                mapPins = hasPin ? new[] { pin } : Array.Empty<MapPoi>()
+            }, Protocol.Json)
+        };
+        var engine = new ObservationEngine(store, new ChatGptAdvisor(rpc, "fixture", "fixture"), TimeProvider.System);
+        if (!searched)
+        {
+            await Assert.ThrowsAsync<RecommendationRejectedException>(() =>
+                engine.AskAsync(state.CharacterId, "Fixture trainer", null, false, default, chat: true, mapSearch: true));
+            Assert.Empty(store.State.ChatMapReferences);
+            Assert.Empty(store.State.Conversation);
+            return;
+        }
+        var reply = await engine.AskAsync(state.CharacterId, "Fixture trainer", null, false, default,
+            chat: true, mapSearch: true);
+        var turn = Assert.Single(rpc.Calls, call => call.Method == "turn/start").Parameters;
+        var fields = turn["outputSchema"]!["properties"]!.AsObject();
+        Assert.Equal(4, fields.Count);
+        Assert.True(fields.ContainsKey("locationEvidence"));
+        Assert.True(fields.ContainsKey("researchCheck"));
+        Assert.True(fields.ContainsKey("sources") && fields.ContainsKey("mapPins"));
+        if (hasPin && searched && cited) Assert.Equal(pin.MapId, Assert.Single(reply.MapPins!).MapId);
+        else Assert.Empty(reply.MapPins ?? []);
+        Assert.Empty(store.State.Conversation);
+        Assert.Empty(store.State.ChatMapReferences);
+        Assert.Null(store.State.ChatUncertainBatchId);
+        Assert.Throws<ProtocolException>(() => ChatFormat.Parse(System.Text.Json.Nodes.JsonNode.Parse(rpc.Response)));
+    }
+
+    [Fact]
+    public async Task VerifiedMapSearchCoversLocationsAcrossBothEditionsWithoutChatHistory()
+    {
+        string[] categories = ["NPC", "Place", "Collectible", "Dungeon", "Raid", "POI"];
+        foreach (var retail in new[] { false, true })
+        {
+            var state = RetailTests.State(retail);
+            var pins = categories.Select(category => Pin(name: category) with
+                { Category = category, MapId = retail ? 84 : 1453, ClassToken = null }).ToList();
+            var rpc = new ChatGptAdvisorTests.FakeRpc
+            {
+                WebSearch = true,
+                Response = JsonSerializer.Serialize(new
+                {
+                    sources = new[] { new { title = "Fixture", url = Pin().SourceUrl } },
+                    mapPins = pins
+                }, Protocol.Json)
+            };
+            var engine = new ObservationEngine(new Store(state), new ChatGptAdvisor(rpc, "fixture", "fixture"), TimeProvider.System);
+            var result = await engine.AskAsync(state.CharacterId, "Fixture", null, false, default, chat: true, mapSearch: true);
+            var turn = Assert.Single(rpc.Calls, c => c.Method == "turn/start").Parameters;
+            var input = turn["input"]![0]!["text"]!.ToString();
+            Assert.DoesNotContain("recentConversation", input);
+            Assert.DoesNotContain("currentAdvice", input);
+            var allowed = turn["outputSchema"]!["properties"]!["mapPins"]!["items"]!["properties"]!["category"]!["enum"]!;
+            Assert.All(categories, category => Assert.Contains(allowed.AsArray(), item => item!.ToString() == category));
+            Assert.Equal(categories, Place.Locations(result.MapPins!, state).Select(place => place.Name));
+        }
+    }
+
     [Fact]
     public void PlaceSearchRanksNamesAndGroupsOnlyEligiblePositionsOnOneMap()
     {

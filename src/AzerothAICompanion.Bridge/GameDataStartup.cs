@@ -4,12 +4,14 @@ namespace AzerothAICompanion.Bridge;
 
 internal static class GameDataStartup
 {
-    internal sealed record Group(string Product, bool Supplement, string Name)
+    internal sealed record Group(string Product, bool Supplement, string Name, bool Overview = false)
     {
+        internal PublicResourceComponent Component => !Supplement ? PublicResourceComponent.MapTables :
+            Product == "Retail" && !Overview ? PublicResourceComponent.TerrainTransport : PublicResourceComponent.WorldArtwork;
         internal GameFiles.Entry[] Files { get; } = GameFiles.Files
-            .Where(item => item.Product == Product && item.Supplement == Supplement).ToArray();
+            .Where(item => item.Product == Product && item.Supplement == Supplement && item.Overview == Overview).ToArray();
         internal bool Ready => Product == "Forever" ? (Supplement ? GameFiles.ZoneLevels : GameFiles.Forever) :
-            Supplement ? GameFiles.RetailArtwork : GameFiles.Retail;
+            Overview ? GameFiles.RetailOverviews : Supplement ? GameFiles.RetailArtwork : GameFiles.Retail;
     }
 
     internal static readonly Group[] Groups =
@@ -17,6 +19,7 @@ internal static class GameDataStartup
         new("Forever", false, "Forever maps and references"),
         new("Forever", true, "Forever zone levels"),
         new("Retail", false, "Retail references"),
+        new("Retail", true, "Retail overview maps", Overview: true),
         new("Retail", true, "Retail maps and roads")
     ];
 
@@ -45,7 +48,16 @@ internal static class GameDataStartup
         await Parallel.ForEachAsync(group.Files, new ParallelOptions
         {
             CancellationToken = timeout.Token, MaxDegreeOfParallelism = 4
-        }, async (item, ct) => await GameFiles.Fetch(http, root, item, ct, report));
+        }, async (item, ct) =>
+        {
+            try { await GameFiles.Fetch(http, root, item, ct, report); }
+            catch (InvalidDataException error)
+            {
+                // Only expose the compiled public name in manual diagnostics.
+                error.Data["GameFile"] = item.Name;
+                throw;
+            }
+        });
         timeout.Token.ThrowIfCancellationRequested();
         if (!Activate(root, group)) throw new InvalidDataException(group.Name);
     }
@@ -86,7 +98,7 @@ internal sealed partial class MapForm
             http.Timeout = Timeout.InfiniteTimeSpan;
             http.DefaultRequestHeaders.UserAgent.ParseAdd("AzerothAICompanion-References/1.0");
             var items = pending.Select(group => new PublicComponentInfo(
-                group.Supplement ? PublicResourceComponent.WorldArtwork : PublicResourceComponent.MapTables,
+                group.Component,
                 group.Name, "", "", [], "")).ToList();
             long transferred = 0;
             long total = pending.Sum(group => group.Files.Sum(file => file.Length));
@@ -105,6 +117,7 @@ internal sealed partial class MapForm
                         HttpRequestException { StatusCode: { } code } => "HTTP " + (int)code,
                         HttpRequestException => "Connection failed",
                         OperationCanceledException => token.IsCancellationRequested ? "Skipped" : "Timed out",
+                        InvalidDataException when error.Data["GameFile"] is string file => "Verification failed for " + file,
                         InvalidDataException => "Verification failed",
                         IOException or UnauthorizedAccessException => "Local file error",
                         _ => "Unavailable"
@@ -114,7 +127,7 @@ internal sealed partial class MapForm
             }
             using var dialog = new StartupUpdatesForm(items, (component, token) =>
             {
-                var group = pending.Single(g => g.Supplement == (component == PublicResourceComponent.WorldArtwork));
+                var group = pending.Single(g => g.Component == component);
                 return Fetch(group, token);
             }, () => !IsDisposed && ActiveProduct == product);
             using var progress = new System.Windows.Forms.Timer { Interval = 200 };

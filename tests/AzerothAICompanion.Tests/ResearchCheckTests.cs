@@ -1,0 +1,122 @@
+using System.Text.Json.Nodes;
+using AzerothAICompanion.Core;
+
+namespace AzerothAICompanion.Tests;
+
+public sealed class ResearchCheckTests
+{
+    [Fact]
+    public void PreflightMatchesExactCompletedResultsOnlyAndNeverCreatesEvidence()
+    {
+        var check = new ResearchCheck();
+        var tools = new GameDataToolSession(new([], null, 0)) { SearchReceipts = check };
+        JsonObject Verify() => tools.Invoke("check_search_sources", JsonNode.Parse("""
+            {"urls":["https://example.com/a?x=1","https://example.com/a"]}
+            """)!.AsObject());
+        string Observed() => Verify()["contentItems"]![0]!["text"]!.GetValue<string>();
+        Assert.Contains("[false,false]", Observed());
+        check.Observe(JsonNode.Parse("""{"results":[{"url":"https://example.com/a?x=1"}]}""")!);
+        Assert.Contains("[true,false]", Observed());
+        Assert.False(check.Contains("https://example.com/a"));
+        Assert.False(new ResearchCheck().Contains("https://example.com/a?x=1"));
+        Assert.False(tools.Invoke("check_search_sources", new() { ["urls"] = new JsonArray() })["success"]!.GetValue<bool>());
+        Assert.False(new GameDataToolSession(new([], null, 0)).Invoke("check_search_sources",
+            new() { ["urls"] = new JsonArray("https://example.com/a") })["success"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void OnlyIndependentSearchPinsCanBeProjectedBeforeGlobalEvidenceValidation()
+    {
+        var check = new ResearchCheck();
+        check.Observe(JsonNode.Parse("""{"results":[{"url":"https://example.com/a"}]}""")!);
+        var answer = JsonNode.Parse("""
+            {"researchCheck":"Live","sources":[{"url":"https://example.com/a"},{"url":"https://example.com/b"}],
+             "mapPins":[{"sourceUrl":"https://example.com/a"},{"sourceUrl":"https://example.com/b"}]}
+            """)!.AsObject();
+        check.CheckActivities(answer, false);
+        Assert.Equal(2, answer["sources"]!.AsArray().Count);
+        check.CheckActivities(answer, true);
+        Assert.Equal("https://example.com/a", Assert.Single(answer["mapPins"]!.AsArray())!["sourceUrl"]!.ToString());
+        Assert.Single(answer["sources"]!.AsArray());
+        Assert.Throws<ProtocolException>(() => new ResearchCheck().CheckActivities(answer, true));
+    }
+
+    [Theory]
+    [InlineData("[0]")]
+    [InlineData("[2]")]
+    [InlineData("[1,1]")]
+    [InlineData("[null]")]
+    public void UnboundSupportingWorkCannotBorrowThePrimaryCitation(string numbers)
+    {
+        var answer = JsonNode.Parse("""
+            {"sources":[{"url":"https://example.com/a"}],"itinerary":[{"selectedOpportunity":{"sourceNumbers":[1]},
+             "supportingOpportunities":[{}]}]}
+            """)!.AsObject();
+        answer["itinerary"]![0]!["supportingOpportunities"]![0]!["sourceNumbers"] = JsonNode.Parse(numbers);
+        Assert.Throws<ProtocolException>(() => new ResearchCheck().CheckActivities(answer, false));
+    }
+
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task UnobservedClaimsCannotPassAsResearch(bool chat, bool mismatched)
+    {
+        var rpc = new ChatGptAdvisorTests.FakeRpc
+        {
+            WebSearch = mismatched,
+            SearchResultUrl = "https://example.com/unrelated",
+            Response = """
+                {"text":"Synthetic claim","researchCheck":"Live","sources":[{"title":"Page","url":"https://example.com/reference"}],
+                 "questAdvice":"Synthetic claim","professionAdvice":"","gearAdvice":"","replaceMapPins":false,"mapPins":[]}
+                """
+        };
+        var update = ContextTests.Update();
+        var state = ContextMerger.Apply(null, update);
+        if (chat) update = update with { Purpose = RequestPurpose.Chat, Question = "Verify my correction." };
+        var error = await Assert.ThrowsAsync<RecommendationRejectedException>(() =>
+            new ChatGptAdvisor(rpc, "fixture", "workspace").RecommendAsync(state, update, default));
+        Assert.Contains("matching research evidence", error.Message);
+        Assert.Single(rpc.Calls, call => call.Method == "turn/start");
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task VerifiedResultWorksForBothClients(bool retail, bool chat)
+    {
+        var state = RetailTests.State(retail);
+        var url = GameProduct.Wowhead(retail) + "quest=7";
+        var rpc = new ChatGptAdvisorTests.FakeRpc
+        {
+            WebSearch = true, SearchResultUrl = url,
+            Response = new ChatGptAdvisorTests.FakeRpc { WebSearch = true }.Response.Replace("https://example.com", url)
+        };
+        var update = new ContextUpdate(1, "snapshot", state.CharacterId, state.SessionId, "first", 0, 1, 100,
+            state.Sections, [], chat ? "Verify this game rule." : null, chat ? RequestPurpose.Chat : RequestPurpose.Assessment);
+        var result = await new ChatGptAdvisor(rpc, "fixture", "workspace").RecommendAsync(state, update, default);
+        Assert.True(result.WebResearchPerformed);
+        Assert.Equal(url, Assert.Single(result.Sources).Url);
+    }
+
+    [Fact]
+    public void ReceiptsAreBoundToOneTurnAndCacheRequiresCurrentSupport()
+    {
+        var check = new ResearchCheck();
+        List<Citation> citations = [new("Page", "https://example.com/page")];
+        check.Observe(JsonNode.Parse("""{"results":[{"url":"https://example.com/page"}]}""")!);
+        check.Validate("Live", citations, _ => false, false);
+        check.Validate("Inconclusive", [], _ => false, true);
+        Assert.Throws<ProtocolException>(() => check.Validate("Live", [], _ => false, false));
+        var next = new ResearchCheck();
+        next.Validate("Cached", citations, _ => true, false);
+        next.Validate("Local", [], _ => false, false);
+        foreach (var mode in new[] { "Live", "Cached", "Local", "Inconclusive", null })
+            Assert.Throws<ProtocolException>(() => next.Validate(mode, citations, _ => false, false));
+        Assert.Throws<ProtocolException>(() => next.Validate("Local", [], _ => false, true));
+    }
+}

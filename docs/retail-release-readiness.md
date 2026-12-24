@@ -6,6 +6,9 @@ The [product brief](project-brief.md) calls for useful advice paired with a map.
 
 ## Edition isolation and the current development build
 
+See the [functional coverage comparison](retail-parity.md) for updated measurements
+and the remaining differences in the current checkout.
+
 The counts below describe the earlier baseline. For the additions, source boundaries and remaining tests see
 [Retail data and isolation checks](retail-isolation.md). The terrain preview is experimental. It does not establish
 full walking coverage or a release decision.

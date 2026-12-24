@@ -2,17 +2,16 @@ using System.Text.Json.Nodes;
 
 namespace AzerothAICompanion.Core;
 
-/// <summary>Session markers carry observations. Dedicated bank alts review stock on login. Other characters can review the plan on reload.</summary>
+/// <summary>Session markers carry observations. Bank alts only request advice explicitly.</summary>
 internal static class SessionScheduling
 {
     internal static List<HistoricalEvent> Events(CharacterState state)
     {
+        if (state.Preferences.IsBankAlt) return [];
         var pending=state.PendingEvents;
         var latest=pending.LastOrDefault(h=>h.SessionId==state.SessionId && PriorityScheduling.IsCharacterLifecycle(h.Event.Kind));
         if (latest?.Event.Kind=="session_ended") return [];
         var login=pending.LastOrDefault(h=>h.SessionId==state.SessionId && h.Event.Kind=="session_loaded");
-        if (state.Preferences.IsBankAlt)
-            return latest?.Event is { Kind:"session_loaded", Key:"login" } ? [latest] : [];
         return pending.Where(h=>(PriorityScheduling.IsPriority(h.Event.Kind)
                 || h.Event.Kind=="mailbox_opened" && state.Preferences.BankAlt?.HasBankAlt==true
                     && h.SessionId==state.SessionId)
@@ -31,7 +30,7 @@ internal static class SessionScheduling
         var marker=fresh.Where(h=>PriorityScheduling.IsCharacterLifecycle(h.Event.Kind)).MaxBy(h=>h.Event.Sequence);
         if (marker is null) return state;
         var reset=state with {ReloadReviewSequence=null,PendingAutomaticRefresh=null};
-        if (marker.Event.Kind!="session_started" || marker.Event.Key!="reload"
+        if (state.Preferences.IsBankAlt || marker.Event.Kind!="session_started" || marker.Event.Key!="reload"
             || state.FailedAdviceBatchFingerprint is not null || state.UncertainBatchId is not null
             || PriorityScheduling.IsUnloadedSnapshot(state)) return reset;
         if (HasWork(reset) || !NeedsReview(reset)) return reset;

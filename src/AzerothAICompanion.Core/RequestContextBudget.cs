@@ -1,12 +1,31 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Runtime.CompilerServices;
+using System.Collections.Concurrent;
 
 namespace AzerothAICompanion.Core;
 
+// Keep reports scoped to the signed-in connection. A late notification from a
+// previous account can update only its detached instance.
+internal sealed class ModelWindows
+{
+    private static readonly ConditionalWeakTable<ICodexRpc, ModelWindows> Sessions = new();
+    private readonly ConcurrentDictionary<string, long> values = new(StringComparer.Ordinal);
+    internal static ModelWindows For(ICodexRpc rpc) => Sessions.GetOrCreateValue(rpc);
+    internal static void Reset(ICodexRpc rpc) => Sessions.Remove(rpc);
+    internal long Read(string model) => values.GetValueOrDefault(model);
+    internal void Observe(string model, JsonNode? value, bool catalog = false)
+    {
+        if (!long.TryParse(value?.ToString(), out var tokens) || tokens is <= 0 or > int.MaxValue) return;
+        if (catalog) values.TryAdd(model, tokens);
+        else values[model] = tokens;
+    }
+}
+
 // Soft targets apply to the variable text input. Static contracts are measured separately.
 // No truncation of player text, decisions, evidence or required response fields.
-internal readonly record struct RequestContextBudget(int TargetTokens)
+internal readonly record struct RequestContextBudget(int TargetTokens, long Window = 0, long History = 0, long Overhead = 0)
 {
     private const int EstimatedBytesPerToken = 3;
 
@@ -16,6 +35,15 @@ internal readonly record struct RequestContextBudget(int TargetTokens)
         "navigation" => 6000,
         _ => 10000
     });
+
+    internal RequestContextBudget Fit(long window, long history, long contractBytes)
+    {
+        if (window <= 0) return this;
+        var overhead = (contractBytes + EstimatedBytesPerToken - 1) / EstimatedBytesPerToken;
+        // A soft allocation for optional detail. Leave room for output, tools, images and research.
+        var remaining = Math.Max(0, window - Math.Min(window, history) - overhead);
+        return new((int)(remaining / 4), window, history, overhead);
+    }
 
     internal string Project(string input, CharacterState state,
         IReadOnlyDictionary<string, ObservedSection>? changed, Plan plan)
@@ -81,16 +109,16 @@ internal readonly record struct RequestContextBudget(int TargetTokens)
 
     private static int Size(JsonNode? node) => JsonSerializer.SerializeToUtf8Bytes(node, Protocol.Json).Length;
 
-    internal object Measure(string input, Plan plan, JsonObject schema, int toolBytes)
+    internal object Measure(string input, Plan plan, JsonObject schema, int toolBytes, int instructionBytes)
     {
         var root = JsonNode.Parse(input)!.AsObject();
         static int Estimate(int bytes) => (bytes + EstimatedBytesPerToken - 1) / EstimatedBytesPerToken;
         var inputBytes = Encoding.UTF8.GetByteCount(input);
-        var instructionBytes = Encoding.UTF8.GetByteCount(plan.Instructions);
         var schemaBytes = Size(schema);
         return new
         {
             plan.Task, targetInputTokens = TargetTokens, inputBytes, overSoftTarget = inputBytes > TargetTokens * EstimatedBytesPerToken,
+            modelContextWindow = Window > 0 ? Window : (long?)null, estimatedHistoryTokens = History, estimatedContractTokens = Overhead,
             estimateBytesPerToken = EstimatedBytesPerToken, instructionBytes,
             estimatedInputTokens = Estimate(inputBytes),
             estimatedTextTokens = Estimate(inputBytes + instructionBytes + toolBytes + schemaBytes),

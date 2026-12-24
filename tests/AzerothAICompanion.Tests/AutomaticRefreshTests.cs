@@ -103,7 +103,7 @@ public sealed class AutomaticRefreshTests
     }
 
     [Fact]
-    public async Task BankLoginUsesOnePacedInventoryReviewWithoutAdventureAdvice()
+    public async Task BankLoginWaitsForExplicitInventoryReviewWithoutAdventureAdvice()
     {
         var state = State() with { NavigationRefresh = null, ExportedAt = 9990 };
         HistoricalEvent login = new(state.SessionId, new(5,"session_loaded","login",9980),9980);
@@ -112,15 +112,104 @@ public sealed class AutomaticRefreshTests
         state = state with { Preferences=state.Preferences with { IsBankAlt=true } };
         Assert.False(SessionMenu.IsOpening(state));
         Assert.False(ObservationEngine.AutomaticReady(state,9985));
-        Assert.True(ObservationEngine.AutomaticReady(state,10000));
+        Assert.False(ObservationEngine.AutomaticReady(state,10000));
+        Assert.Null(AutomaticRefresh.Required(state,10000));
         var store = new Store(state);
         var advisor = new Advisor { Reply = new("Compare prices.",[], "fake", Advice:new(Inventory:"Compare prices."),MapPins:[]) };
         var engine = new ObservationEngine(store,advisor,new Clock());
-        await engine.AskAsync(state.CharacterId,"ignored",null,true,default);
+        await Assert.ThrowsAsync<ProviderRejectedException>(() => engine.AskAsync(state.CharacterId,"ignored",null,true,default));
+        Assert.Empty(advisor.Calls);
+        await engine.AskAsync(state.CharacterId,ConversationHistory.UpdateAdviceQuestion,null,false,default);
         Assert.Single(advisor.Calls);
         Assert.Equal(new AdviceSections(Inventory:"Compare prices."),store.State.Advice);
         Assert.Empty(store.State.PendingEvents);
         Assert.False(ObservationEngine.AutomaticReady(store.State,10060));
+    }
+
+    [Fact]
+    public async Task BankNavigationTicketRequiresExplicitResearchAndPreservesStock()
+    {
+        var state = State();
+        state = state with { Preferences = new() { IsBankAlt = true },
+            Advice = state.Advice with { Inventory = "Keep cloth." },
+            PendingAutomaticRefresh = new("old", NavigationRequests.Question, 9000, 9000) };
+        Assert.Null(AutomaticRefresh.Required(state,10000));
+        Assert.False(ObservationEngine.AutomaticReady(state,10000,true));
+        var store = new Store(state);
+        var advisor = new Advisor();
+        var engine = new ObservationEngine(store,advisor,new Clock());
+        await engine.AskAsync(state.CharacterId,NavigationRequests.Question,null,false,default);
+        Assert.Equal(NavigationRequests.Question,Assert.Single(advisor.Calls).Question);
+        Assert.Equal("Keep cloth.",store.State.Advice.Inventory);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BankOnlyStartsOneTurnPerExplicitActionAndKeepsChatSeparate(bool retail)
+    {
+        var state = RetailTests.State(retail) with
+        {
+            Preferences = new() { IsBankAlt = true, Playstyle = new(Goals: "Storage and gold") { UnifiedDescription = true },
+                GoalPreferences = new() { Goals = [new("store","Storage",5000),new("gold","Make gold",5000)] } },
+            Conversation = [new("Earlier question","Earlier reply",Purpose:RequestPurpose.Chat)],
+            PendingEvents = [new("one",new(1,"session_loaded","login",9900)),new("one",new(2,"equipment_changed","gear",9910))]
+        };
+        state.Sections["bank"] = new("stale",9500,new(){["freeSlots"]=3});
+        state.Sections["professions"] = new("partial",9900,new());
+        var store = new Store(state);
+        var rpc = new ChatGptAdvisorTests.FakeRpc { IncludeStrategicReview=false, Response = """
+            {"researchCheck":"Local","profit":"Review surplus.","auction":"","scrap":"","vendor":"","disenchant":"","disenchantSpellId":0,"sources":[]}
+            """ };
+        var clock = new Clock();
+        var engine = new ObservationEngine(store,new ChatGptAdvisor(rpc,"fixture","fixture",clock:clock),clock);
+        await engine.PrepareAutomaticRefreshAsync(state.CharacterId,default,true);
+        Assert.False(ObservationEngine.AutomaticReady(store.State,10000,true));
+        Assert.Empty(rpc.Calls);
+        await engine.AskAsync(state.CharacterId,"What about cloth?",null,false,default,chat:true);
+        Assert.Equal(2,store.State.Conversation.Count);
+        Assert.Equal(2,store.State.PendingEvents.Count);
+        Assert.Empty(store.State.Advice.Inventory);
+        await engine.AskAsync(state.CharacterId,ConversationHistory.UpdateAdviceQuestion,null,false,default);
+        Assert.Contains("Review surplus.",store.State.Advice.Inventory);
+        Assert.Equal(2,store.State.Conversation.Count);
+        Assert.Empty(store.State.PendingEvents);
+        var turns = rpc.Calls.Where(c => c.Method == "turn/start")
+            .Select(c => JsonNode.Parse(c.Parameters["input"]![0]!["text"]!.ToString())!).ToArray();
+        Assert.Equal(2,turns.Length);
+        Assert.Equal("What about cloth?",turns[0]["question"]!.ToString());
+        Assert.Equal("Earlier reply",turns[0]["recentConversation"]![0]!["answer"]!.ToString());
+        Assert.Null(turns[1]["recentConversation"]);
+        Assert.All(turns,input =>
+        {
+            Assert.Equal(retail ? "Retail" : "Forever",input["gameContext"]!["edition"]!.ToString());
+            Assert.Equal("Storage and gold",input["description"]!.ToString());
+            Assert.Equal(2,input["goals"]!.AsArray().Count);
+            Assert.Equal("stale",input["sections"]!["bank"]!["status"]!.ToString());
+            Assert.NotNull(input["sections"]!["professions"]);
+            Assert.Null(input["sections"]!["quests"]);
+            Assert.Null(input["strategicIntent"]);
+        });
+    }
+
+    [Fact]
+    public async Task RejectedBankReviewPreservesPriorAdviceWithoutAutomaticRetry()
+    {
+        var state = State() with { Preferences = new() { IsBankAlt = true }, Advice = new(Inventory: "Keep cloth."),
+            PendingEvents = [new("one",new(1,"session_loaded","login",9900))] };
+        var store = new Store(state);
+        var rpc = new ChatGptAdvisorTests.FakeRpc { IncludeStrategicReview=false, Response = """
+            {"researchCheck":"Local","profit":"","auction":"","scrap":"","vendor":"","disenchant":"Unsupported","disenchantSpellId":0,"sources":[]}
+            """ };
+        var clock = new Clock();
+        var engine = new ObservationEngine(store,new ChatGptAdvisor(rpc,"fixture","fixture",clock:clock),clock);
+        await Assert.ThrowsAsync<RecommendationRejectedException>(() =>
+            engine.AskAsync(state.CharacterId,ConversationHistory.UpdateAdviceQuestion,null,false,default));
+        Assert.Equal("Keep cloth.",store.State.Advice.Inventory);
+        Assert.Single(store.State.PendingEvents);
+        Assert.Null(store.State.UncertainBatchId);
+        Assert.False(ObservationEngine.AutomaticReady(store.State,10500,true));
+        Assert.Single(rpc.Calls,call => call.Method == "turn/start");
     }
 
     [Fact]

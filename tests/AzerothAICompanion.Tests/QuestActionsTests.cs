@@ -113,7 +113,9 @@ public sealed class QuestActionsTests
                 using var panel=new AdvicePanels(compact:true);
                 panel.Display(new(Professions:professions),[],state:state);
                 var text=Descendants(panel).OfType<RichTextBox>().Single(box=>box.Name=="QuestBriefing").Text;
-                Assert.Contains("1. Turn in",text);
+                Assert.Contains("☐ 1. Turn in",text);
+                Assert.Equal(new StepQuestRequirement(298, "TurnIn"),
+                    Assert.Single(Assert.Single(NextStepChecklist.Current(state, 1000)).Requirements));
                 Assert.DoesNotContain("2.",text);
                 Assert.Contains("Required items:",text);
                 Assert.Contains("4 × "+itemName,text);
@@ -128,6 +130,7 @@ public sealed class QuestActionsTests
                 panel.Display(new(),[],state:state);
                 text=Descendants(panel).OfType<RichTextBox>().Single(box=>box.Name=="QuestBriefing").Text;
                 Assert.DoesNotContain("Next steps",text);
+                Assert.Empty(NextStepChecklist.Current(state, 1000));
                 Assert.Contains("Required items:",text);
             }
             catch(Exception error){failure=error;}

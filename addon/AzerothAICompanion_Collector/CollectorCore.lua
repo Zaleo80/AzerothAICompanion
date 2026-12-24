@@ -449,7 +449,7 @@ local function event(_, name, ...)
         end
         A.ExportObservation()
         if s.collectContext and not AzerothAICompanionExport and not s.visualBaseline then
-            A.Print("Collector ready. After entering the world, use /reload once to save your character for Windows.")
+            A.Print("Collector ready. After entering the world, use /acc update once to save your character for Windows.")
         end
         return
     end
@@ -700,12 +700,29 @@ frame:SetScript("OnUpdate", function(_, delta)
     end
 end)
 
+local function reloadInterface()
+    if C_UI and C_UI.Reload then C_UI.Reload() else ReloadUI() end
+end
+
+SLASH_AZEROTHAICOMPANIONACC1 = "/acc"
+SlashCmdList.AZEROTHAICOMPANIONACC = function(input)
+    if (input or ""):lower():match("^%s*update%s*$") then reloadInterface() end
+end
+SLASH_AZEROTHAICOMPANIONUPDATE1 = "/accupdate"
+SlashCmdList.AZEROTHAICOMPANIONUPDATE = function(input)
+    if (input or ""):match("^%s*$") then reloadInterface() end
+end
+
 SLASH_AZEROTHAICOMPANION1 = "/ai"
 SLASH_AZEROTHAICOMPANION2 = "/azerothaicompanion"
-SlashCmdList.AZEROTHAICOMPANION = function(input)
+SLASH_AZEROTHAICOMPANION3 = "/aac"
+local function collectorCommand(input)
     if not A.state then A.Print("Character context is not ready."); return end
     local command = (input or ""):lower():match("^%s*(%S*)")
-    if command=="fps" or command:match("^fps:") then
+    if command=="stripe" or command=="legacy" or command=="top" or command=="bottom"
+        or command=="reset" or command=="lock" or command=="unlock" then
+        A.StripeCommand(command)
+    elseif command=="fps" or command:match("^fps:") then
         local text=(input or ""):lower():match("^%s*fps%s*:%s*(.-)%s*$")
             or (input or ""):lower():match("^%s*fps%s+(.-)%s*$")
         local rate=tonumber(text)
@@ -714,7 +731,7 @@ SlashCmdList.AZEROTHAICOMPANION = function(input)
         A.Print("Visual display rate: "..rate.." updates per second. Windows synchronizes automatically. Collection and display settings are unchanged.")
     elseif command == "export" or command == "update" or command == "refresh" then
         A.state.collectContext = true; dirty = true; contextRefreshDue = true; fullCollectionDue=true; A.ExportObservation()
-        A.Print("Local export enabled. Reload the UI or log out to save it for Windows. This does not send data to an AI provider.")
+        A.Print("Local export enabled. Use /acc update, or log out, to save it for Windows. This does not send data to an AI provider.")
     elseif command == "visual" then
         local mode = (input or ""):lower():match("^%s*visual%s+(%S+)")
         if mode ~= "on" and mode ~= "off" then A.Print("/ai visual on | off. Show or hide the read-only visual display. Windows capture is always enabled."); return end
@@ -728,10 +745,159 @@ SlashCmdList.AZEROTHAICOMPANION = function(input)
         A.Print("Local export disabled. Use /ai export to resume.")
     elseif command == "status" then
         A.Print((A.state.collectContext and "Local export enabled." or "Local export disabled.")
-            .. " Disk export requires UI reload/logout; no live connection. Events retained: " .. #A.state.collectorEvents
+            .. " Save with /acc update or logout; no live connection. Events retained: " .. #A.state.collectorEvents
             .. "; expired journal entries: " .. (A.state.expiredEvents or 0).."; visual updates/sec: "..A.VisualUpdatesPerSecond())
         for key, message in pairs(A.diagnostics) do A.Print(key .. ": " .. message) end
     else
         A.Print("/ai export | update | refresh | stop | status | visual on/off | fps:1-5. Chat, goals and AI advice are in AzerothAICompanion (AzerothAICompanion.exe).")
+        A.Print("/ai stripe | legacy | unlock | lock | top | bottom | reset")
+        A.Print("Settings > AddOns > AzerothAICompanion")
+        A.Print("Use /acc update to reload the UI and save character data.")
     end
 end
+SlashCmdList.AZEROTHAICOMPANION = collectorCommand
+
+-- Register once for either edition. Build widgets on first show, after character
+-- selection. Reading a setting must never trigger an export or change a choice.
+local function buildCollectorPanel(panel)
+    local syncing,refresh
+    local function label(parent,text,x,y,font)
+        local item=parent:CreateFontString(nil,"ARTWORK",font or "GameFontHighlight")
+        item:SetPoint("TOPLEFT",parent,"TOPLEFT",x,-y)
+        item:SetText(text)
+        return item
+    end
+    local function action(command)
+        if not A.state then return end
+        collectorCommand(command)
+        refresh()
+    end
+    local function button(text,x,y,width,click)
+        local item=CreateFrame("Button",nil,panel,"UIPanelButtonTemplate")
+        item:SetPoint("TOPLEFT",panel,"TOPLEFT",x,-y)
+        item:SetSize(width,26)
+        item:SetText(text)
+        item:SetScript("OnClick",click)
+        return item
+    end
+    local function check(text,y,on,off)
+        local item=CreateFrame("CheckButton",nil,panel,"UICheckButtonTemplate")
+        item:SetPoint("TOPLEFT",panel,"TOPLEFT",16,-y)
+        item:SetSize(28,28)
+        item:SetHitRectInsets(0,-300,0,0)
+        label(item,text,32,7)
+        item:SetScript("OnClick",function(self) action(self:GetChecked() and on or off) end)
+        return item
+    end
+
+    label(panel,"AzerothAICompanion",20,14,"GameFontNormalLarge")
+    label(panel,"Changes apply immediately to this character.",20,43,"GameFontHighlightSmall")
+    local export=check("Collect and export local game context",68,"export","stop")
+    local display=check("Show the visual display",98,"visual on","visual off")
+    local legacy=check("Always use the original top-left display",128,"legacy","stripe")
+    label(panel,"Updates per second",20,176,"GameFontNormal")
+    local rates={}
+    for i=1,5 do
+        local rate=i
+        rates[i]=button(tostring(rate),190+(i-1)*52,169,48,function() action("fps:"..rate) end)
+    end
+
+    label(panel,"Stripe position",20,218,"GameFontNormal")
+    local percent=label(panel,"",375,218)
+    local slider=CreateFrame("Slider",nil,panel)
+    slider:SetPoint("TOPLEFT",panel,"TOPLEFT",20,-244)
+    slider:SetSize(425,20)
+    slider:SetOrientation("HORIZONTAL")
+    slider:SetMinMaxValues(0,1)
+    slider:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+    slider:GetThumbTexture():SetSize(32,32)
+    local track=slider:CreateTexture(nil,"BACKGROUND")
+    track:SetPoint("LEFT",slider,"LEFT",0,0)
+    track:SetSize(425,4)
+    track:SetColorTexture(.55,.42,.19,1)
+    local function showPosition(value)
+        percent:SetText(math.floor(value*100+.5).."% down")
+    end
+    slider:SetScript("OnValueChanged",function(_,value)
+        if syncing or not A.state or A.state.legacyDisplay then return end
+        A.SetStripePosition(value)
+        showPosition(value)
+    end)
+    local top=button("Top",20,276,88,function() action("top") end)
+    local bottom=button("Bottom",114,276,88,function() action("bottom") end)
+    local drag=button("Unlock",208,276,126,function()
+        action(A.StripeUnlocked() and "lock" or "unlock")
+    end)
+    local reset=button("Reset stripe",340,276,106,function() action("reset") end)
+    local mode=label(panel,"",20,316,"GameFontHighlightSmall")
+    label(panel,"Local export",20,358,"GameFontNormal")
+    local summary=label(panel,"",20,382,"GameFontHighlightSmall")
+    local update=button("Refresh data",20,406,130,function() action("refresh") end)
+    local status=button("Print diagnostics",156,406,150,function() action("status") end)
+    local reload=button("Reload UI",312,406,134,reloadInterface)
+    label(panel,"Save with /acc update or logout.",20,446,"GameFontHighlightSmall")
+
+    refresh=function()
+        local state=A.state
+        local ready=state~=nil
+        local automatic=ready and not state.legacyDisplay
+        syncing=true
+        export:SetChecked(ready and state.collectContext or false)
+        display:SetChecked(ready and state.visualLocationEnabled or false)
+        legacy:SetChecked(ready and state.legacyDisplay or false)
+        for _,item in ipairs({export,display,legacy,reset,status,reload}) do item:SetEnabled(ready) end
+        update:SetEnabled(ready and state.collectContext or false)
+        for i,item in ipairs(rates) do
+            local selected=ready and i==A.VisualUpdatesPerSecond()
+            item:SetEnabled(ready)
+            item:SetButtonState(selected and "PUSHED" or "NORMAL",selected)
+            item:SetText(selected and ("|cffffd100"..i.."|r") or tostring(i))
+        end
+        local value=ready and tonumber(state.stripePosition) or 0
+        if automatic then slider:Enable() else slider:Disable() end
+        slider:SetValue(value)
+        showPosition(value)
+        top:SetEnabled(automatic)
+        bottom:SetEnabled(automatic)
+        local visible=automatic and state.collectContext and state.visualLocationEnabled and A.StripeVisible()
+        drag:SetEnabled(visible or false)
+        local unlocked=visible and A.StripeUnlocked()
+        drag:SetText(unlocked and "Lock" or "Unlock")
+        mode:SetText(not ready and "Waiting for character context."
+            or not state.collectContext and "Local export is off. The display is hidden."
+            or not state.visualLocationEnabled and "The visual display is hidden."
+            or state.legacyDisplay and "Original display selected. Clear the checkbox to use the stripe."
+            or unlocked and "Drag the handle, then click it to lock the stripe."
+            or visible and "Single-pixel stripe. Use the original display if reception fails."
+            or "Automatic mode uses the original display below 1,773 pixels.")
+        summary:SetText(ready and ("Events retained: "..#(state.collectorEvents or {})..
+            "     Expired: "..(state.expiredEvents or 0)) or "")
+        syncing=false
+    end
+    local elapsed=0
+    panel:SetScript("OnUpdate",function(_,delta)
+        elapsed=elapsed+delta
+        if elapsed>=.5 then elapsed=0; refresh() end
+    end)
+    return refresh
+end
+
+local function registerCollectorPanel()
+    local modern=Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory
+    if not modern and not InterfaceOptions_AddCategory then return end
+    local panel=CreateFrame("Frame",nil,UIParent)
+    panel.name="AzerothAICompanion"
+    panel:Hide()
+    local refresh
+    panel:SetScript("OnShow",function()
+        refresh=refresh or buildCollectorPanel(panel)
+        refresh()
+    end)
+    if modern then
+        local category=Settings.RegisterCanvasLayoutCategory(panel,panel.name)
+        Settings.RegisterAddOnCategory(category)
+    else
+        InterfaceOptions_AddCategory(panel)
+    end
+end
+registerCollectorPanel()

@@ -120,9 +120,8 @@ public static class SelectedPoiContext
         if (pin.MaximumLevel is > 0) facts.Add("Maximum level " + pin.MaximumLevel);
         if (pin.RequiredSkillId is > 0)
         {
-            var skills = state?.Sections.GetValueOrDefault("professions")?.Data?["observedSkillLines"] as JsonArray;
-            var skill = skills?.FirstOrDefault(row => row?["skillId"]?.ToString() == pin.RequiredSkillId.ToString());
-            facts.Add(skill?["name"] is { } name ? "Profession: " + name + (skill["rank"] is { } rank ? " · rank " + rank : "")
+            var skill = ObservedSkills.Read(state).FirstOrDefault(row=>row.Id==pin.RequiredSkillId);
+            facts.Add(skill?.Name is { } name ? "Profession: " + name + " · rank " + skill.Rank
                 : "Requires the corresponding learned profession");
         }
         if (pin.GatheringRequiredSkill is > 0) facts.Add("Requires skill " + pin.GatheringRequiredSkill);

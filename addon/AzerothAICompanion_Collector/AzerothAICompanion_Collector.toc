@@ -2,7 +2,7 @@
 ## AllowLoadGameType: camelot
 ## Title: AzerothAICompanion — Collector
 ## Notes: Your journey. Your goals. Your AI companion. Lightweight context collector for the portable Windows AzerothAICompanion.
-## Version: 0.6.48
+## Version: 0.9.6
 ## SavedVariables: AzerothAICompanionDB, AzerothAICompanionExport
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 

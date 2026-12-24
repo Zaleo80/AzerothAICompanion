@@ -121,15 +121,18 @@ internal static class BundledAssets
     }
     internal sealed record Installation(string Root, string Product, string Name);
 
-    internal static Installation[] Installed(BridgeSettings settings, IEnumerable<string> discovered)
+    internal static IEnumerable<string> GameChoices(BridgeSettings settings, IEnumerable<string> discovered)
     {
         var saved = settings.GameFolders.Where(p => Product(p.Value) == p.Key).Select(p => p.Value);
-        var configured = saved.Append(settings.GameDirectory).Where(Supported).ToArray();
+        var configured = saved.Prepend(settings.GameDirectory).Where(Supported).ToArray();
         var siblings = FindGames(configured.Select(p => Directory.GetParent(p)?.FullName ?? ""));
         return configured.Concat(siblings).Concat(discovered).Where(Supported)
             .Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p)))
-            .Distinct(StringComparer.OrdinalIgnoreCase).Where(HasAddon).Select(p => Resolve(p)).ToArray();
+            .Distinct(StringComparer.OrdinalIgnoreCase);
     }
+
+    internal static Installation[] Installed(BridgeSettings settings, IEnumerable<string> discovered) =>
+        GameChoices(settings, discovered).Where(HasAddon).Select(p => Resolve(p)).ToArray();
 
     private static Installation Resolve(string gameDirectory)
     {
@@ -145,7 +148,18 @@ internal static class BundledAssets
     public static string InstallAddon(string gameDirectory, string backupDirectory) =>
         Install(Resolve(gameDirectory), backupDirectory, new());
 
-    internal static void UpdateInstalled(Installation[] games, string backupDirectory, Action finish)
+    internal static Version? CollectorVersion(Installation game)
+    {
+        var path = Path.Combine(game.Root, "Interface", "AddOns", game.Name, game.Name + ".toc");
+        var info = new FileInfo(path);
+        if (!info.Exists || info.Length > 65536 || info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return null;
+        const string prefix = "## Version:";
+        var fields = File.ReadLines(path).Where(line => line.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+        return fields.Length == 1 && Version.TryParse(fields[0][prefix.Length..].Trim(), out var version)
+            && version.Build >= 0 && version.Revision < 0 ? version : null;
+    }
+
+    internal static void UpdateInstalled(Installation[] games, string backupDirectory, Action<bool> finish)
     {
         var undo = new Stack<Action>();
         try
@@ -156,7 +170,7 @@ internal static class BundledAssets
                     throw new IOException("Collector installation changed. Restart and try again.");
                 Install(game, backupDirectory, undo);
             }
-            finish();
+            finish(undo.Count > 0);
         }
         catch (Exception failure)
         {

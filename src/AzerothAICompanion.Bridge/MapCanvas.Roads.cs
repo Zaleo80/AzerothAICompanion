@@ -86,6 +86,7 @@ internal sealed partial class MapCanvas
                 roadPath = path;
                 roadHint = (from.Region != cell.Region ? "Choose points in the same map region" :
                     path.Count == 0 ? "No continuous path found" :
+                    path.Any(c=>c.Water) ? "Includes swimming" :
                     path.All(c => c.Painted) ? "Road" : "Includes open terrain") + " · Shift+click to restart";
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }

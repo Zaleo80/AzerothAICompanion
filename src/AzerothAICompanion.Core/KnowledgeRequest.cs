@@ -7,7 +7,7 @@ namespace AzerothAICompanion.Core;
 /// <summary>Frozen shortlist and search receipts for one already authorized turn.</summary>
 internal sealed class KnowledgeRequest
 {
-    private readonly HashSet<string> urls = new(StringComparer.Ordinal);
+    internal ResearchCheck Receipts { get; } = new();
     private readonly Dictionary<string,List<string>> snippets = new(StringComparer.Ordinal);
     private readonly HashSet<string> offered = new(StringComparer.Ordinal);
     private readonly string client;
@@ -111,21 +111,22 @@ internal sealed class KnowledgeRequest
     private static HashSet<string> Words(string text) => Regex.Matches(text,@"[\p{L}\p{N}]{4,}")
         .Select(m=>m.Value.ToUpperInvariant()).ToHashSet(StringComparer.Ordinal);
 
+    internal bool Supports(string url, IReadOnlySet<string> retrieved, long now) =>
+        facts.Any(f => f.Finding.SourceUrl == url && f.Current(client, now)
+            && (offered.Contains(f.Id) || retrieved.Contains(f.Id)));
+
     public void ObserveSearch(JsonNode item)
     {
         searches++;
-        if(item["results"] is JsonArray rows)
-            foreach(var row in rows.OfType<JsonObject>().Take(128))
-                if(row["url"] is JsonValue value && value.TryGetValue<string>(out var url) && url.Length<=500)
-                {
-                    urls.Add(url);
-                    if(row["snippet"] is JsonValue text && text.TryGetValue<string>(out var excerpt)
-                        && excerpt.Length is >0 and <=4096 && snippets.Count<256)
-                    {
-                        if(!snippets.TryGetValue(url,out var results)) snippets[url]=results=[];
-                        if(results.Count<4) results.Add(excerpt);
-                    }
-                }
+        Receipts.Observe(item, (url, row) =>
+        {
+            if (row["snippet"] is JsonValue text && text.TryGetValue<string>(out var excerpt)
+                && excerpt.Length is > 0 and <= 4096 && snippets.Count < 256)
+            {
+                if (!snippets.TryGetValue(url, out var results)) snippets[url] = results = [];
+                if (results.Count < 4) results.Add(excerpt);
+            }
+        });
     }
 
     public List<WorldFact> Collect(JsonNode? answer,List<Citation> citations,long now,Action<string,object> trace,
@@ -138,7 +139,7 @@ internal sealed class KnowledgeRequest
                 try
                 {
                     if(row.Deserialize<WorldFinding>(Protocol.Json) is not {} f || !f.Valid(client)
-                        || !urls.Contains(f.SourceUrl) || !citations.Any(c=>c.Url==f.SourceUrl)
+                        || !Receipts.Contains(f.SourceUrl) || !citations.Any(c=>c.Url==f.SourceUrl)
                         || facts.Any(old=>old.Finding==f) || findings.Any(old=>old.Finding==f)) continue;
                     var fact=new WorldFact(f,captured,0);
                     if(f.PublicSource && f.HasPublicScope && f.Detail.Length>0

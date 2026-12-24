@@ -11,6 +11,7 @@ internal static class GameFiles
     {
         internal string Product => Name.StartsWith("Retail.", StringComparison.Ordinal) ? "Retail" : "Forever";
         internal bool Supplement => Product == "Retail" ? Name != "Retail.references.zip" : Name == "Maps.zone-levels.json";
+        internal bool Overview => Name.StartsWith("Retail.FlightMaps.", StringComparison.Ordinal);
         internal string Url => (Source == "public-references/bundle.zip"
             ? "https://media.githubusercontent.com/media/" : "https://raw.githubusercontent.com/")
             + $"Zaleo80/AzerothAICompanion/{Revision}/vendor/{Source}";
@@ -30,6 +31,7 @@ internal static class GameFiles
     internal static bool Retail => active.ContainsKey("Retail.references.zip");
     internal static bool ZoneLevels => active.ContainsKey("Maps.zone-levels.json");
     internal static bool RetailArtwork => active.ContainsKey("Retail.terrain.zip");
+    internal static bool RetailOverviews => Files.Any(item => item.Overview && active.ContainsKey(item.Name));
     internal static bool Ready(CharacterState? state) => GameProduct.Retail(state) ? Retail : Forever;
 
     internal static Stream? Open(string name)

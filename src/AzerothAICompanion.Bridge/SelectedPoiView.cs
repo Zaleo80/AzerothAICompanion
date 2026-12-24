@@ -65,7 +65,7 @@ internal sealed class SelectedPoiView : UserControl
         var primary = presentation.References.FirstOrDefault();
         var references = presentation.References.Take(1).ToList();
         var instances = InstanceGuideLinks.ForPoi(pin, character);
-        var kind = pin.Category != "Boss" && instances.Count == 1 ? instances[0].Instance!.Kind : pin.Category;
+        var kind = pin.Category != "Boss" && instances.Count == 1 ? instances[0].Instance!.Kind : pin.DisplayCategory;
         var body = new List<string>
         {
             "# " + presentation.Title + (primary is null ? "" : "\u00a0" + NextStepInformation.Icon),
@@ -109,7 +109,7 @@ internal sealed class SelectedPoiView : UserControl
         body.Add("## On this floor\n\n" + (map.Points.Count == 0 ? "No sourced boss positions are available for this floor."
             : string.Join("\n", map.Points.Select(pin => "- " + pin.Name))));
         if (instance.UnplacedBosses is { Count: > 0 } missing)
-            body.Add("## Positions unavailable\n\n" + string.Join(", ", missing));
+            body.Add("## Instance encounters with unknown floor\n\n" + string.Join(", ", missing));
         if (instance.SourceBuild is not null)
             body.Add("The current layout and available encounters may differ from this map.");
         Render(body, references, character, instance.Name, map.SourceUrl, []);

@@ -44,12 +44,10 @@ public static class GameDataReferences
             yield return new("flights", flight.Id, flight.Name + " " + flight.FlightMaster, flight, flightSource,
                 flight.MapId, Category: "Flight");
         if (PublicReferenceAssets.Current(PublicResourceComponent.FishingCatalogue) is { Manifest.Fishing: { } fish } fishing)
-            foreach (var spot in fish.Spots)
-                yield return new("fishing", spot.Zone + "/" + spot.Name, spot.Zone + " · " + spot.Name,
-                    new { fish.PublishedDate, spot.Zone, spot.Name, spot.MapId, spot.Total, spot.WaterKind, spot.Catches,
-                        limitations = "Partial community catch samples, not probabilities. No coordinates, visible pools, skill thresholds or pool-type evidence. Missing records do not establish absence." },
-                    new("Published community catch samples; publisher build unspecified", SourceRevision: fishing.Revision,
-                        RetrievedAt: fishing.Manifest.RetrievedAt, Sources: fishing.Manifest.Sources), spot.MapId, Category: spot.WaterKind);
+            foreach (var record in FishingReferences.Records(fish,
+                new("Published community catch samples; publisher build unspecified", SourceRevision: fishing.Revision,
+                    RetrievedAt: fishing.Manifest.RetrievedAt, Sources: fishing.Manifest.Sources)))
+                yield return record;
         var travel = LocalNavigationPlanner.Travel;
         var nav = PublicNavigationData.Current;
         var travelSource = new GameDataProvenance("Directed public transport; requirements/faction/class remain mandatory; times are estimates; reference costs are not current game quotes",

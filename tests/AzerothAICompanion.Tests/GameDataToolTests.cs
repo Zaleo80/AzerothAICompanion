@@ -25,6 +25,81 @@ public sealed class GameDataToolTests
             [text is null ? "limit" : "text"] = text is null ? JsonValue.Create(50) : JsonValue.Create(text),
             [instance is null ? "offset" : "instance"] = instance is null ? JsonValue.Create(0) : JsonValue.Create(instance) }));
 
+    [Theory]
+    [InlineData(Client)]
+    [InlineData("Retail/12.1.7/71586")]
+    public void ComparableSourcesPreferCurrentRecentEvidenceBeforePaging(string client)
+    {
+        GameDataRecord Fact(string id,long? at,long? expires=null,string? build=null) => Record(id) with
+        {
+            Name="Same object", Provenance=new("Observation",build??client,ObservedAt:at,
+                RetrievedAt:id=="old"?299:280,ExpiresAt:expires)
+        };
+        var tools=new GameDataToolSession(new([
+            Fact("expired",290,300),Fact("future",310),Fact("old",100),Fact("undated",null),
+            Fact("different",295,build:client.Split('/')[0]+"/1/1"),Fact("recent",250),Fact("tie",250)
+        ],client,300));
+        JsonNode Page(int offset)=>Read(tools.Invoke("game_data_query",new()
+            {["dataset"]="pois",["text"]="Same object",["limit"]=2,["offset"]=offset}));
+        var first=Page(0);
+        Assert.Equal(7,first["total"]!.GetValue<int>());
+        Assert.Equal("recent",first["records"]![0]!["id"]!.ToString());
+        Assert.Equal("tie",first["records"]![1]!["id"]!.ToString());
+        Assert.Equal(0,first["records"]![1]!["provenanceFrom"]!.GetValue<int>());
+        Assert.Equal("old",Page(2)["records"]![0]!["id"]!.ToString());
+        Assert.Equal("different",Page(4)["records"]![1]!["id"]!.ToString());
+        Assert.Equal("expired",Page(6)["records"]![0]!["id"]!.ToString());
+        Assert.True(JsonNode.DeepEquals(first,Page(0)));
+    }
+
+    [Theory]
+    [InlineData(Client, "Retail/12.1.7/71586")]
+    [InlineData("Retail/12.1.7/71586", Client)]
+    public void UnionAndRepeatedPagesPreserveSourceIdentityAndSnapshotIsolation(string client, string other)
+    {
+        GameDataRecord Fact(string id, string source) => Record(id) with
+        { Provenance = new("Observation", source, ObservedAt: 123, ExpiresAt: 200) };
+        var snapshot = new GameDataSnapshot([Fact("alpha", client), Fact("beta", client), Fact("alpha-other", other)], client, 300);
+        var tools = new GameDataToolSession(snapshot);
+        JsonObject Page(int offset, params string[] terms) => new()
+        {
+            ["dataset"] = "pois", ["textAny"] = JsonSerializer.SerializeToNode(terms), ["offset"] = offset, ["limit"] = 1
+        };
+        var first = Read(tools.Invoke("game_data_query", Page(0, "alpha", "beta", "alpha")));
+        Assert.Equal(2, first["total"]!.GetValue<int>());
+        Assert.Equal(1, first["nextOffset"]!.GetValue<int>());
+        Assert.True(first["records"]![0]!["provenance"]!["expired"]!.GetValue<bool>());
+        var bytes = tools.ResultBytes;
+        var replay = Read(tools.Invoke("game_data_query", Page(0, "BETA", "ALPHA")));
+        Assert.True(JsonNode.DeepEquals(first, replay));
+        Assert.Equal(1, tools.ReusedPages);
+        Assert.Equal(bytes * 2, tools.ResultBytes);
+        var next = Read(tools.Invoke("game_data_query", Page(1, "alpha", "beta")));
+        Assert.Equal("beta", next["records"]![0]!["id"]!.ToString());
+        Assert.Equal(1, tools.ReusedPages);
+        foreach (var missing in new string?[] { null, other })
+        {
+            var isolated = new GameDataToolSession(new([Fact("alpha", client)], missing, 301));
+            Assert.Equal(0, Read(isolated.Invoke("game_data_query", Page(0, "alpha", "beta")))["total"]!.GetValue<int>());
+            Assert.Equal(0, isolated.ReusedPages);
+        }
+    }
+
+    [Fact]
+    public void MultipleTermsRespectNumericResearchIdentityAndRejectInvalidFilters()
+    {
+        var tools = new GameDataToolSession(new([Record("q1", new { questId = 12 }) with { Dataset = "research" },
+            Record("q2", new { questId = 123 }) with { Dataset = "research" }], Client, Now));
+        JsonObject QueryTerms(string json) => tools.Invoke("game_data_query",
+            new() { ["dataset"] = "research", ["textAny"] = JsonNode.Parse(json) });
+        Assert.Equal(1, Read(QueryTerms("""["12","98"]"""))["total"]!.GetValue<int>());
+        foreach (var invalid in new[] { "[]", "null", "[1]", "[null]", """[" "]""", """["a","b","c","d","e","f","g","h","i"]""" })
+            Assert.False(QueryTerms(invalid)["success"]!.GetValue<bool>());
+        Assert.False(tools.Invoke("game_data_query", new() { ["dataset"] = "research", ["text"] = "12",
+            ["textAny"] = new JsonArray("12") })["success"]!.GetValue<bool>());
+    }
+
+
     [Fact]
     public void LiteralFiltersPagingAndProvenancePreserveSourceIdentityWithoutRenewal()
     {
@@ -271,7 +346,7 @@ public sealed class GameDataToolTests
             Assert.True(Encoding.UTF8.GetByteCount(input.ToJsonString()) < JsonSerializer.SerializeToUtf8Bytes(state.ItemReferences, Protocol.Json).Length);
         }
         var start = rpc.Inner.Calls.Single(call => call.Method == "thread/start").Parameters;
-        Assert.Equal(new[] { "game_data_catalog", "game_data_query", "strategy_read", "strategy_propose_objective", "strategy_propose_preferences", "strategy_propose_development" }, start["dynamicTools"]!.AsArray().Select(tool => tool!["name"]!.GetValue<string>()));
+        Assert.Equal(new[] { "game_data_catalog", "game_data_query", "strategy_read", "strategy_propose_objective", "strategy_propose_preferences", "strategy_propose_development", "check_search_sources" }, start["dynamicTools"]!.AsArray().Select(tool => tool!["name"]!.GetValue<string>()));
         Assert.All(start["dynamicTools"]!.AsArray(), tool => Assert.Equal("function", tool!["type"]!.GetValue<string>()));
         Assert.DoesNotContain("Map name should be queried", start["baseInstructions"]!.GetValue<string>());
         Assert.Contains(trace, entry => entry.Stage == "Local data lookup");

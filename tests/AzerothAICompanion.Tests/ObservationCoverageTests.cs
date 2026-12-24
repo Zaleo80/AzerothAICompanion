@@ -145,7 +145,7 @@ public sealed class ObservationCoverageTests
             A.collectors.location=function() return {zone='Zone',mapId=1455,x=.2,y=.3} end
             """);
         Load(lua, "CollectorCore.lua");
-        lua.DoString("""
+        var reportedVersion = lua.DoString("""
             rootFrame.OnEvent(rootFrame,'PLAYER_LOGIN'); rootFrame.OnEvent(rootFrame,'PLAYER_ENTERING_WORLD',false,true)
             SlashCmdList.AZEROTHAICOMPANION('export')
             rootFrame.OnEvent(rootFrame,'TRAINER_SHOW'); clock=1001; rootFrame.OnUpdate(rootFrame,1)
@@ -160,8 +160,9 @@ public sealed class ObservationCoverageTests
             rootFrame.OnEvent(rootFrame,'AUCTION_HOUSE_CLOSED'); clock=1004; rootFrame.OnUpdate(rootFrame,1)
             local value=A.Json.decode(AzerothAICompanionExport)
             assert(not value.blocked and #value.events==1 and value.sections.auctions.observedAt==1003)
-            assert(value.sections.client.data.collectorVersion=='0.6.48')
+            return value.sections.client.data.collectorVersion
             """);
+        Assert.Equal(Bridge.SoftwareRelease.Current.ToString(), reportedVersion.String);
     }
 
     private sealed class Advisor : IAdvisor

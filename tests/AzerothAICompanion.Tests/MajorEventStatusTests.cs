@@ -35,6 +35,32 @@ public sealed class MajorEventStatusTests
     }
 
     [Theory]
+    [InlineData(4, 1)]
+    [InlineData(10, 2)]
+    public async Task LocalQuestStepsUseObservedPhasesAndManualLookahead(int count, int left)
+    {
+        var state = Checklist(count) with { Advice = new(), AssessedAt = 0,
+            Plan = new(Enumerable.Range(1, count).Select(id => new ObjectiveStep(id, "Delivery " + id,
+                "TurnIn", null, null, "Deliver " + id, "", [])).ToList(), 900) };
+        var progress = new HistoricalEvent(state.SessionId, new(1, "quest_turned_in", "1", 950), 950);
+        state = state with { History = [progress, new(state.SessionId, new(2, "quest_objectives_completed", "2", 951))] };
+        var checks = NextStepChecklist.Current(state, 1000);
+        Assert.Equal(count, checks.Count);
+        Assert.Equal("Observed", checks[0].CompletionSource);
+        Assert.Null(checks[1].CompletedAt);
+        var store = new Store(state);
+        var clock = new Clock();
+        var engine = new ObservationEngine(store, new Provider(), clock);
+        foreach (var check in checks.Skip(1).Take(count - left - 1))
+            await engine.SetNextStepCompleteAsync(state.CharacterId, check.Key, true, default);
+        Assert.Equal(2, store.State.History.Count);
+        Assert.Equal(ChecklistPlanning.Question, AutomaticRefresh.Required(store.State, clock.Seconds)?.Question);
+        var ready = await engine.PrepareAutomaticRefreshAsync(state.CharacterId, default);
+        Assert.True(ObservationEngine.AutomaticReady(ready, clock.Seconds + PriorityScheduling.QuestQuietSeconds));
+        Assert.Equal(left, NextStepChecklist.Current(ready, 1015).Count(check => check.CompletedAt is null));
+    }
+
+    [Theory]
     [InlineData(7,5)]
     [InlineData(3,2)]
     [InlineData(10,8)]

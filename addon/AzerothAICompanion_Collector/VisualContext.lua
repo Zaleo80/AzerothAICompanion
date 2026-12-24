@@ -258,7 +258,7 @@ function V.Prepare(value, fragments, noticePrepared, capturedKey)
         end
     end
     if savedMode and not savedBase then
-        A.diagnostics.visualContext="Use /reload once in the world to save this character. The strip needs a matching SavedVariables baseline."
+        A.diagnostics.visualContext="Use /acc update once in the world to save this character. The strip needs a matching SavedVariables baseline."
         return
     end
     if savedMode then prepareNotice(value)

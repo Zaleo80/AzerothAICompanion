@@ -3,6 +3,8 @@ namespace AzerothAICompanion.Core;
 /// <summary>Operational hints only. Reading status never queues work or edits advice.</summary>
 public static class GuidanceStatus
 {
+    public const string AdviceFailed = "Advice update failed.";
+
     public static string For(CharacterState state,NavigationPresentation navigation,long now,
         AdviceWorkKind activeWork = AdviceWorkKind.None, bool automaticRecovery = false)
     {
@@ -13,7 +15,9 @@ public static class GuidanceStatus
         if(automaticRecovery && state.UncertainBatchId is not null && state.Preferences.LlmRequestsEnabled)
             return state.UncertainWorkKind == AdviceWorkKind.Navigation
                 ? "Navigation interrupted · ChatGPT → Research navigation" : "Advice interrupted · ChatGPT → Update advice";
-        if(PriorityScheduling.FailedBatchUnchanged(state))return PriorityScheduling.FailedBatchMessage(state);
+        if(PriorityScheduling.FailedBatchUnchanged(state))
+            return state is { UncertainBatchId: null, UncertainWorkKind: AdviceWorkKind.Advice }
+                ? AdviceFailed : PriorityScheduling.FailedBatchMessage(state);
         if(state.AutomaticAttempts.Count(at=>at>now-3600&&at<=now)>=PriorityScheduling.RequestsPerHour)return "Automatic request budget reached · manual actions available";
         if(state.UncertainBatchId is not null)return "Request paused · ChatGPT → Recovery";
         if(!state.NavigationOptions.Enabled)return "Pathfinding disabled · View → Map → Enable pathfinding";

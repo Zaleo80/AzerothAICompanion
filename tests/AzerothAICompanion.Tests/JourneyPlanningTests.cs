@@ -103,6 +103,10 @@ public sealed class JourneyPlanningTests
             Assert.Equal(4 + i, Query(rpc.ToolSessions[i], "bags/items/0")["data"]!["value"]!["count"]!.GetValue<int>());
             Assert.Contains("Relaxed efficient", input["playerSuppliedNotes"]![0]!["text"]!.GetValue<string>());
             Assert.Contains(turns[i].Parameters["outputSchema"]!["required"]!.AsArray(), value => value!.ToString() == "journeyReview");
+            var quests = turns[i].Parameters["outputSchema"]!["properties"]!["journeyReview"]!["properties"]!["quests"]!;
+            Assert.Equal(new[] { "101", "202", "303" }, quests["required"]!.AsArray().Select(id => id!.ToString()).Order());
+            Assert.Equal(3, quests["properties"]!.AsObject().Count);
+            Assert.All(quests["properties"]!.AsObject(), pair => Assert.Equal("#/$defs/quests", pair.Value!["$ref"]!.ToString()));
             Assert.DoesNotContain("0.123456789", input.ToJsonString());
             Assert.DoesNotContain("0.987654321", input.ToJsonString());
         }

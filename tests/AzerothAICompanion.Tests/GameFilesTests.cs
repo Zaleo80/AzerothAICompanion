@@ -14,7 +14,14 @@ public sealed class GameFilesTests
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
         private readonly object? previous = field.GetValue(null);
 
-        public IsolatedCache() => field.SetValue(null, System.Collections.Immutable.ImmutableDictionary<string, string>.Empty);
+        public IsolatedCache(bool keepBaseline = false)
+        {
+            var empty = System.Collections.Immutable.ImmutableDictionary<string, string>.Empty;
+            field.SetValue(null, keepBaseline
+                ? ((System.Collections.Immutable.ImmutableDictionary<string, string>)previous!)
+                    .RemoveRange(GameFiles.Files.Where(f => f.Supplement).Select(f => f.Name))
+                : empty);
+        }
         public void Dispose() => field.SetValue(null, previous);
     }
 
@@ -44,6 +51,83 @@ public sealed class GameFilesTests
             Assert.True(item.Length > 0);
             Assert.StartsWith("https://", item.Url);
         });
+    }
+
+    [Fact]
+    public async Task OlderAndNewerReleasesCanShareACacheInEitherOrder()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        using var isolated = new IsolatedCache();
+        try
+        {
+            static GameFiles.Entry Manifest(char revision, byte[] bytes) =>
+                new("PublicReferences.manifest.json", "public-references/manifest.json",
+                    new string(revision, 40), bytes.Length, Convert.ToHexString(SHA256.HashData(bytes)));
+            byte[] previous = [1, 2, 3], current = [1, 2, 4];
+            var old = Manifest('a', previous);
+            var latest = Manifest('b', current);
+            var oldServer = new Service(previous);
+            var newServer = new Service(current);
+            using var oldClient = new HttpClient(oldServer);
+            using var newClient = new HttpClient(newServer);
+            foreach (var item in new[] { latest, old, latest, old })
+            {
+                await GameFiles.Fetch(item == old ? oldClient : newClient, root.FullName, item, default);
+                Assert.True(GameFiles.Activate(root.FullName, [item], () => { }));
+                using var input = GameFiles.Open(item.Name)!;
+                Assert.Equal(item.Hash, Convert.ToHexString(SHA256.HashData(input)));
+            }
+            Assert.Equal(1, oldServer.Calls);
+            Assert.Equal(1, newServer.Calls);
+            Assert.NotEqual(old.Url, latest.Url);
+            Assert.True(GameFiles.Valid(GameFiles.Location(root.FullName, latest), latest));
+            Assert.True(GameFiles.Valid(GameFiles.Location(root.FullName, old), old));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
+    public async Task ForeverRestoresAfterReplacingOnlyTheRejectedManifest()
+    {
+        using var assets = PublicReferenceAssets.Isolate();
+        using var navigation = PublicNavigationData.Use(null);
+        var root = Directory.CreateTempSubdirectory();
+        var group = GameDataStartup.Groups.Single(g => g.Product == "Forever" && !g.Supplement);
+        var manifest = group.Files.Single(f => f.Name == "LocalNavigation.manifest.json");
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(GameFiles.Location(root.FullName, manifest))!);
+            foreach (var file in group.Files)
+            {
+                using var input = GameFiles.Open(file.Name)!;
+                using var output = File.Create(GameFiles.Location(root.FullName, file));
+                input.CopyTo(output);
+            }
+            var path = GameFiles.Location(root.FullName, manifest);
+            var data = File.ReadAllBytes(path);
+            var wrong = data.ToArray();
+            wrong[0] ^= 1;
+            File.WriteAllBytes(path, wrong);
+            using var isolated = new IsolatedCache();
+            GameDataStartup.Restore(root.FullName);
+            Assert.False(GameFiles.Forever);
+            var service = new Service(data);
+            using var http = new HttpClient(service);
+            await GameDataStartup.Download(http, root.FullName, group, default);
+            Assert.Equal(1, service.Calls);
+            Assert.True(GameFiles.Forever);
+            Assert.False(GameFiles.Retail);
+            foreach (var id in new[] { 1431, 1455 })
+            {
+                using var image = MapCatalog.Image(MapCatalog.WorldMaps.Single(map => map.Id == id));
+                Assert.NotNull(image);
+            }
+        }
+        finally
+        {
+            PublicNavigationData.Current?.Terrain.Dispose();
+            root.Delete(true);
+        }
     }
 
     [Fact]

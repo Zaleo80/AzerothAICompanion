@@ -121,6 +121,31 @@ public class RequestBudgetTests(Xunit.Abstractions.ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task WindowIsLearnedFromOrdinaryUsageWithoutProbingAndResetWithTheAccount()
+    {
+        var rpc = new ChatGptAdvisorTests.FakeRpc { Window = 300000 };
+        var logs = new List<LlmCommunication>();
+        var update = ContextTests.Update() with { Purpose = RequestPurpose.Chat };
+        var state = ContextMerger.Apply(null, update);
+        async Task<JsonNode> Send(string model)
+        {
+            await new ChatGptAdvisor(rpc, model, "fixture", reportCommunication: logs.Add).RecommendAsync(state, update, default);
+            return JsonNode.Parse(logs.Last(e => e.Stage == "Context budget").Detail)!;
+        }
+        Assert.Null((await Send("first"))["modelContextWindow"]);
+        var second = await Send("first");
+        Assert.Equal(300000, second["modelContextWindow"]!.GetValue<long>());
+        Assert.True(second["targetInputTokens"]!.GetValue<int>() > 4000);
+        Assert.Null((await Send("other"))["modelContextWindow"]);
+        var old = ModelWindows.For(rpc);
+        SubscriptionModels.Reset(rpc);
+        old.Observe("first", JsonValue.Create(10000));
+        Assert.Null((await Send("first"))["modelContextWindow"]);
+        Assert.Equal(4, rpc.Calls.Count(c => c.Method == "turn/start"));
+        Assert.Equal(4, logs.Count(c => c.Stage == "Model metrics"));
+    }
+
+    [Fact]
     public void PressureMovesOnlyOptionalDetailToLookups()
     {
         var update = ContextTests.Update();
@@ -141,5 +166,10 @@ public class RequestBudgetTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.Equal(900, inventory["observedAt"]!.GetValue<long>());
         Assert.Equal("inventory/contents", inventory["data"]!["contents"]!["observationId"]!.ToString());
         Assert.Equal(detail, state.Sections["inventory"].Data!["contents"]![0]!.ToString());
+        var room = RequestContextBudget.For("chat").Fit(200000, 0, 30000);
+        var crowded = RequestContextBudget.For("chat").Fit(200000, 185000, 30000);
+        Assert.True(room.TargetTokens > crowded.TargetTokens);
+        Assert.Contains(detail, room.Project(input, state, null, plan));
+        Assert.DoesNotContain(detail, crowded.Project(input, state, null, plan));
     }
 }
