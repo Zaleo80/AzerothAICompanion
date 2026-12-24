@@ -15,7 +15,7 @@ public sealed record BankAltPreference(bool HasBankAlt, string Name = "")
 
 public sealed record CharacterPreferences(string SoloRole="Unspecified",string GroupRole="Unspecified",
     string GroupMode="Observed",bool AllowChallenging=false,
-    int MaximumNextSteps=5)
+    int MaximumNextSteps=MainAdvice.MaximumSteps)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsBankAlt { get; init; }

@@ -22,7 +22,7 @@ public sealed class ObjectivePlanTests
     [Fact]
     public void RaisingTheLimitExpandsEligibleNumberedActionsWithoutCountingItemRequirements()
     {
-        var state = State();
+        var state = State() with { Preferences = new(MaximumNextSteps: 5) };
         var active = state.Sections["quests"].Data!["active"]!.AsArray();
         active[0]!["objectives"] = new JsonArray(new JsonObject { ["type"] = "item" });
         for (var id = 5; id <= 10; id++)
