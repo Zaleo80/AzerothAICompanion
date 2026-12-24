@@ -8,7 +8,7 @@ AzerothAICompanion is a Windows companion for **WoW:Forever** and **World of War
 
 The starter guide walks you through downloading the app when available, signing in with ChatGPT, installing the add-on and setting up your first character.
 
-**You need an OpenAI ChatGPT account to use AzerothAICompanion. A free account works, though less capable models may give less accurate advice.** If you play regularly, you'll probably reach the Free plan's usage limit within 30 days.
+**You need an OpenAI ChatGPT account to use AzerothAICompanion. A Free or Go account works, though less capable models may give less accurate advice.** If you play regularly, you'll probably reach the Free plan's usage limit within 30 days.
 
 ## Inside the companion
 
