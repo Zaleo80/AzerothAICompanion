@@ -35,7 +35,22 @@ public static class CompactAdviceContext
 
     public static Dictionary<string, ObservedSection> Sections(CharacterState state,
         IReadOnlyDictionary<string, ObservedSection>? changed = null, int sectionLimit = 768, int scalarLimit = 300) => TravelNavigation.ProviderSections(state, changed)
-        .ToDictionary(pair => pair.Key, pair => Project(pair.Key, pair.Value, sectionLimit, scalarLimit));
+        .ToDictionary(pair => pair.Key, pair => pair.Key == "recipes"
+            ? RecipeSummary(state, pair.Value) : Project(pair.Key, pair.Value, sectionLimit, scalarLimit));
+
+    private static ObservedSection RecipeSummary(CharacterState state, ObservedSection section)
+    {
+        var books = CraftPlanning.RecipeRows(state, section).GroupBy(row => row.Book).Take(32).Select(book => new
+        {
+            name = book.First().Name, learnedCount = book.Count(), lastObservedAt = book.Max(row => row.At),
+            observationId = $"recipes/professions/{book.Key}/knownById"
+        }).ToArray();
+        return section with { Data = JsonSerializer.SerializeToNode(new
+        {
+            books, detailAvailable = books.Length > 0,
+            coverage = "Positive learned recipes only. Closed books retain evidence. Omitted recipes are unknown. Trainer offers are separate."
+        }, Protocol.Json)!.AsObject() };
+    }
 
     // Both Chat and assessments need non-equippable identities. Keep links, tooltips and individual
     // slots in the immutable observation tools. Partial gear stats need not hide a full bag scan.

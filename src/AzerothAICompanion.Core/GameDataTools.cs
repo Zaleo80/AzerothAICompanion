@@ -103,6 +103,24 @@ public sealed class GameDataSnapshot
                 new(flight.Evidence,flight.SourceClientKey,ObservedAt:flight.ObservedAt),Category:"FlightAccess");
         foreach (var (section, value) in TravelNavigation.ProviderSections(state))
         {
+            if (section == "recipes")
+            {
+                foreach (var row in CraftPlanning.RecipeRows(state))
+                {
+                    var path = $"recipes/professions/{row.Book}/knownById/{row.Recipe["recipeId"]}";
+                    var recipe = row.Recipe.DeepClone();
+                    RemoveLocation(recipe);
+                    var source = new GameDataProvenance("Positive learned recipe; book status=" + value.Status,
+                        client, ObservedAt: row.At);
+                    if (recipe.ToJsonString(Protocol.Json).Length <= 8000)
+                        yield return new("observations", path, row.Name ?? path, recipe, source);
+                    else
+                        foreach (var leaf in Leaves(recipe, path))
+                            yield return new("observations", leaf.Path, row.Name ?? leaf.Path,
+                                new { path = leaf.Path, value = leaf.Value }, source);
+                }
+                continue;
+            }
             var provenance = new GameDataProvenance("Supported character observation; status=" + value.Status,
                 client, ObservedAt: value.ObservedAt);
             // Split collections and objects into addressable leaves instead of returning a whole large bank/recipe section.

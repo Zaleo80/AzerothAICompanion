@@ -55,17 +55,21 @@ public static class CraftPlanning
         return lowest;
     }
 
-    internal static IEnumerable<JsonObject> Recipes(CharacterState state)
+    internal static IEnumerable<JsonObject> Recipes(CharacterState state) =>
+        RecipeRows(state).Select(entry => entry.Recipe);
+
+    internal static IEnumerable<(string Book, string? Name, JsonObject Recipe, long At)> RecipeRows(
+        CharacterState state, ObservedSection? observation = null)
     {
-        if (state.Sections.GetValueOrDefault("recipes") is not { Status: "available" or "partial" or "stale", Data: { } data } section
+        if ((observation ?? state.Sections.GetValueOrDefault("recipes")) is not { Status: "available" or "partial" or "stale", Data: { } data } section
             || data["observedClient"] is not JsonObject origin || Client(origin) != SqliteKnowledgeStore.ClientKey(state)
             || data["professions"] is not JsonObject professions) yield break;
-        foreach (var (_, skill) in professions)
+        foreach (var (book, skill) in professions)
             if ((skill as JsonObject)?["knownById"] is JsonObject known)
                 foreach (var (key, entry) in known)
                     if (entry is JsonObject row && Positive(row["recipeId"]).ToString() == key && key != "0"
                         && long.TryParse(row["observedAt"]?.ToString(), out var at) && at > 0 && at <= section.ObservedAt)
-                        yield return row;
+                        yield return (book, skill?["name"]?.ToString(), row, at);
     }
 
     public static ProductionPlan Plan(CharacterState state, int item, long desired, long now)
