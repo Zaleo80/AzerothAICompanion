@@ -127,8 +127,12 @@ public sealed class VisualRowTests
         var packets = new[]{location.Encode(),Page(11),Page(12),Page(13)};
         var args = string.Join(",",packets.Select(bytes=>"{" + string.Join(",",bytes) + "}"));
         using var bitmap = new Bitmap(width,1);
+        // A clipped display maps the first two full-range 5-bit levels to black.
+        int Channel(double value, int gain, int offset) => width == 1920
+            ? Math.Clamp((int)(value * 280) - 10, 0, 254)
+            : (int)(value * gain) + offset;
         lua.Globals["paint"] = (Action<int,double,double,double>)((i,r,g,b) =>
-            bitmap.SetPixel(i-1,0,Color.FromArgb((int)(r*190)+10,(int)(g*200)+8,(int)(b*210)+6)));
+            bitmap.SetPixel(i-1,0,Color.FromArgb(Channel(r,190,10),Channel(g,200,8),Channel(b,210,6))));
         lua.DoString($"assert(A.VisualLocation.PackRow({width},{args},paint))");
         var capture = new DesktopVisualLocationCapture();
         int y = 0;
