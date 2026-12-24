@@ -36,7 +36,11 @@ internal static class AssessmentContract
     private static string TaskGuidance(string task) => task switch
     {
         "advice" => """
-            For quest travel, check game_data_query pois for observed game markers first.
+            Evaluate questAreas.observedStops first. Each listed questId and phase already has a
+            unique game-map hint for the local solver. Treat it as an approximate area. Check
+            actual objectives, readiness and player goals before selecting work. Use game_data_query
+            pois for details. Evaluate handInsWithoutMarker separately and research useful missing
+            endpoints in this turn. An unresolved hand-in does not block independent observed stops.
             When each quest ID and phase has a unique eligible observed marker, supply the
             requirements and leave destinationKeys and mapPins empty for those local stops.
             Windows resolves the positions. Use Model for the proposed activity. A dataset

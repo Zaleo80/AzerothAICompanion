@@ -168,6 +168,9 @@ public static class QuestActions
         }
         return advice;
     }
+    internal static IEnumerable<int> ReadyIds(CharacterState state) => Active(state)
+        .Where(Ready).Select(quest => Number(quest?["id"])).OfType<int>().Where(id => id > 0);
+
     private static IEnumerable<JsonNode?> Active(CharacterState? state) => state?.Sections.GetValueOrDefault("quests")
         is {Status:"available" or "partial",Data:{ } data} && data["active"] is JsonArray rows ? rows : [];
     private static int? Number(JsonNode? value) => value is JsonValue node && node.TryGetValue<int>(out var number)?number:null;

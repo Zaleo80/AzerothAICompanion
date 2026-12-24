@@ -22,15 +22,25 @@ internal static class QuestAreas
     internal static object Context(CharacterState state, long now)
     {
         // Use destination evidence independent of the selected itinerary and player movement.
-        var map = PlayerMapSnapshot.From(state with { Telemetry = null });
+        var strategic = state with { Telemetry = null };
+        var map = PlayerMapSnapshot.From(strategic);
         var pins = ResearchMapPins.Evidence(state, now).Concat(map.Points)
             .Where(p => p.Valid && p.MapId < 1_000_000_000 && p.Category == "Quest"
                 && p.QuestId > 0 && p.QuestPhase is "Objective" or "TurnIn"
                 && p.Geometry is "Point" or "Area" && MapRelevance.Includes(p, state))
             .DistinctBy(p => (p.MapId, p.QuestId, p.X, p.Y))
             .GroupBy(p => p.QuestId).Take(128).SelectMany(g => g.Take(3));
+        var markedHandIns = pins.Where(pin => pin.QuestPhase == "TurnIn").Select(pin => pin.QuestId).ToHashSet();
         return new
         {
+            // Quest clusters alone omit the phase and cannot tell the advisor
+            // whether Windows can already resolve the proposed destination.
+            observedStops = state.Plan.ObservedSteps(strategic).Take(MainAdvice.Limit(state))
+                .Select(step => new { step.QuestId, step.Phase, step.MapId }).ToArray(),
+            handInsWithoutMarker = QuestActions.ReadyIds(state)
+                .Where(id => !markedHandIns.Contains(id) && !ObjectivePlanner.IsOpportunistic(state, id)
+                    && !ObjectivePlanner.IsSuggestedForAbandonment(state, id))
+                .Distinct().Take(MainAdvice.Capacity).ToArray(),
             origin = state.Sections.GetValueOrDefault("zone") is {Status:"available" or "partial", Data: { } data} zone
                 ? new { zone.ObservedAt, mapId = data["mapId"]?.DeepClone(), subzone = data["subzone"]?.DeepClone() } : null,
             groups = Group(pins).Select(area => new
