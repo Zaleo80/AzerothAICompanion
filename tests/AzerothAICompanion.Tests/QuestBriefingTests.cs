@@ -214,6 +214,24 @@ public sealed class QuestBriefingTests
                 var advice = new AdviceSections(NextSteps: "1. Walk to town.", SessionChoices: rows, SessionOpening: "Town is close, and you have two deliveries ready.");
                 var state = new CharacterState { CharacterId = "hero", SessionId = "session", Advice = advice,
                     History = [new("session", new(1, "session_loaded", "login", 1000))] };
+                using (var empty = new AdvicePanels(true) { Dock = DockStyle.Fill })
+                {
+                    form.Controls.Add(empty);
+                    empty.BringToFront();
+                    var notes = new AdviceSections(Quests: "A blocked objective.", Professions: "Skill totals.");
+                    var assessed = state with { Advice = notes, AssessedAt = 1010, History = [] };
+                    CharacterState? selected = null;
+                    empty.FocusRequested += hero => selected = hero;
+                    empty.Display(notes, [], state: assessed);
+                    var focus = Assert.Single(empty.ActivityActions);
+                    Assert.Equal("Choose a focus", focus.Title);
+                    var view = (RichTextBox)empty.Controls.Find("QuestBriefing", true).Single();
+                    Assert.Contains(SessionMenu.Prompt, view.Text);
+                    Assert.DoesNotContain(notes.Quests, view.Text);
+                    Assert.DoesNotContain(notes.Professions, view.Text);
+                    Assert.True(empty.ActivateStepInformation(view.GetPositionFromCharIndex(focus.Start + 2)));
+                    Assert.Same(assessed, selected);
+                }
                 var requests = new List<string>();
                 panels.ActivityRequested += (_, request) => requests.Add(request);
                 panels.Display(advice, [], state: state);

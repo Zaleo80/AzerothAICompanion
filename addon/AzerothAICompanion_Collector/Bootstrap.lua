@@ -2,6 +2,9 @@ local _, A = ...
 A.collectors = {}
 A.diagnostics = {}
 A.collectorVersion = "0.9.6"
+function A.ResetStripeGeometry(s)
+    s.stripeEdge,s.stripePosition,s.stripeSize,s.stripeOffset="left",0,2,0
+end
 local defaultRate = 2
 function A.VisualUpdatesPerSecond()
     local rate=A.state and A.state.visualUpdatesPerSecond

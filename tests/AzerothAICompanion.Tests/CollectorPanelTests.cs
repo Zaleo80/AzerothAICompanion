@@ -89,6 +89,7 @@ public sealed class CollectorPanelTests
             assert(first.stripePosition==1)
             buttons["Reset stripe"]:OnClick()
             assert(first.stripePosition==0 and first.stripeOffset==0)
+            assert(first.stripeEdge=="left" and first.stripeSize==2)
             toggle(2)
             buttons["5"]:OnClick()
             assert(first.visualUpdatesPerSecond==5)
