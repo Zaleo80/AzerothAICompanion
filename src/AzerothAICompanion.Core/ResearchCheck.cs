@@ -18,7 +18,7 @@ internal sealed class ResearchCheck
         A local lookup or check_search_sources is not a web search. Check exact citation URLs
         with check_search_sources when available. Use Live only with a matching result.
         If no search completes, do not claim Inconclusive. Answer the parts established by
-        character observations in the player's language, clearly identify the missing fact,
+        character observations in the player's language, flag only decision-critical gaps,
         omit guesses, pins and external claims, and use Local with empty sources.
         Reserve Inconclusive for completed searches that did not establish the requested fact.
         """;
@@ -32,8 +32,7 @@ internal sealed class ResearchCheck
             .Select(s => $"{s.Name} {s.Rank}/{s.Cap}")
             .Where(value => reply.Contains(value, StringComparison.OrdinalIgnoreCase))
             .Distinct().Take(3).ToArray();
-        var observed = ranks.Length == 0 ? "" : string.Join(", ", ranks) + ". ";
-        return observed + "I couldn't verify the rest of the answer because no web search completed.";
+        return ranks.Length == 0 ? "Try the question again to refresh the search." : string.Join(", ", ranks) + ".";
     }
 
     internal const string Guidance = """

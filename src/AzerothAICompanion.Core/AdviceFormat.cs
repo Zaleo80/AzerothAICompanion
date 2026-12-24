@@ -64,10 +64,12 @@ public static class AdviceFormat
         """)!.AsObject();
         schema["properties"]!["mapPins"]!["items"]!["properties"]!["category"]!["enum"] =
             JsonSerializer.SerializeToNode(MapCategories, Protocol.Json);
+        foreach (var field in new[] { "questAdvice", "professionAdvice", "gearAdvice", "inventoryAdvice" })
+            schema["properties"]![field]!["description"] = "Add only useful guidance beyond nextSteps and other sections. Use [clear] to remove obsolete advice, empty to retain valid distinct advice.";
         schema["properties"]!["sessionOpening"] = new JsonObject
         {
             ["type"] = "string", ["maxLength"] = 200,
-            ["description"] = "In the companion's voice recommend the focus already planned in nextSteps and say why it fits this player's playstyle and current adventure. Plain text, no greeting or status recap."
+            ["description"] = "In the companion's voice give one distinct benefit of the plan for this player, or an empty string. Plain text, no greeting, status recap or repeated step."
         };
         schema["required"]!.AsArray().Add("sessionOpening");
         schema["properties"]!["sessionReview"] = AdventureChoice.ReviewSchema();

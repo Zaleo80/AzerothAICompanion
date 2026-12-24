@@ -4,6 +4,12 @@ namespace AzerothAICompanion.Bridge;
 
 internal sealed class AdvicePanels : UserControl
 {
+    private static string ActionKey(string line)
+    {
+        var plain = System.Text.RegularExpressions.Regex.Replace(line.Trim(), @"^(?:\d+[.)]|[-*•])\s+", "");
+        return System.Text.RegularExpressions.Regex.Replace(plain.Replace("**", ""), @"\s+", " ").TrimEnd(' ', '.');
+    }
+
     internal event Action<string, string>? ActivityRequested;
     internal event Action<CharacterState>? FocusRequested;
     internal event Action<CharacterState>? RecommendationChosen;
@@ -172,9 +178,11 @@ internal sealed class AdvicePanels : UserControl
             requirements=string.Join("\n", plan.Steps.Where(step=>QuestActions.IsRequirementOnly(step,state)).Take(MainAdvice.Limit(state))
                 .Select(step=>"- "+QuestActions.StepLabel(step,state)));
             opening = string.Join("\n\n", plan.NumberedSteps(state).Select((step, i) =>
-                $"{i + 1}. **{QuestActions.StepLabel(step, state)}**."
-                + (step.PinId is null ? " Confirm the destination before travelling." : "")));
+                $"{i + 1}. **{QuestActions.StepLabel(step, state)}**."));
         }
+        var steps = opening.Split('\n').Select(ActionKey).Where(key => key.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        string Additional(string text) => string.Join("\n", text.Split('\n').Where(line => !steps.Contains(ActionKey(line)))).Trim();
+        requirements = Additional(Clean(requirements));
         var checks=state is null || state.Preferences.IsBankAlt ? [] : NextStepChecklist.Current(state,DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         var focus = checks.FirstOrDefault(check => check.CompletedAt is null);
         if(checks.Count>0) opening=System.Text.RegularExpressions.Regex.Replace(opening,@"(?m)^[ \t]*(\d+)[.)][ \t]+([^\r\n]*)",match=>
@@ -229,9 +237,9 @@ internal sealed class AdvicePanels : UserControl
             ("Quests", QuestActions.NeutralAdvice(sections?.Quests ?? "", state)),
             ("Professions", sections?.Professions), ("Gear", sections?.Gear), ("Inventory", sections?.Inventory) })
         {
-            var text = Clean(detail);
+            var text = Additional(Clean(detail));
             if(heading=="Quests" && requirements.Length>0)
-                text="Required items:\n"+Clean(requirements)+(text.Length>0 ? "\n\n"+text : "");
+                text="Required items:\n"+requirements+(text.Length>0 ? "\n\n"+text : "");
             if (text.Length > 0) paragraphs.Add("## " + heading + "\n\n" + text);
         }
         if (state?.Preferences.IsBankAlt == true)
@@ -264,7 +272,7 @@ internal sealed class AdvicePanels : UserControl
             && !intentionsChanged && !PriorityScheduling.ContextPending(state)
             && sections is not null)
         {
-            if (sections.SessionOpening.Length > 0) intro = "\n\n" + sections.SessionOpening;
+            if (Additional(sections.SessionOpening) is { Length: > 0 } benefit) intro = "\n\n" + benefit;
         }
         if (state is { Preferences.LlmRequestsEnabled: true, Preferences.NeedsOnboarding: false,
                 UncertainBatchId: null } && state.CharacterId != ObservationEngine.GeneralChat

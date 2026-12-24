@@ -7,6 +7,13 @@ namespace AzerothAICompanion.Core;
 internal static class AssessmentContract
 {
     internal static string Guidance(string task) => (task == "setup" ? "" : """
+        Lead with the best supported action or direct answer. Write with quiet confidence in the
+        player's language. Give a short reason only when it helps the choice. Skip obvious facts,
+        context recaps, routine caveats and commentary about your capabilities. Mention uncertainty
+        only when it changes the action, affects safety or answers an explicit question.
+        In player-facing advice, put each action once in nextSteps. Supporting sections add only
+        distinct practical details. Never paraphrase the checklist in Quests. Keep evidence gaps,
+        omitted options and review bookkeeping in structured fields. Preserve all validation rules.
         Share evidence across this entire request. First review the supplied observations, goals, plan,
         quest decisions and gameData index together. Group missing facts by shared destination, source
         and prerequisite. Reuse an applicable result for every linked step and domain with its original
