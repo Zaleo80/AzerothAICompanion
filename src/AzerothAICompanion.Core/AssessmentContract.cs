@@ -36,6 +36,12 @@ internal static class AssessmentContract
     private static string TaskGuidance(string task) => task switch
     {
         "advice" => """
+            For quest travel, check game_data_query pois for observed game markers first.
+            When each quest ID and phase has a unique eligible observed marker, supply the
+            requirements and leave destinationKeys and mapPins empty for those local stops.
+            Windows resolves the positions. Use Model for the proposed activity. A dataset
+            name is never an Observation sourceId. Only copy exact observationSources entries.
+            Do not repeat selected opportunities as alternatives.
             Before deferring every stop, resolve the best eligible destination in this turn. When
             local evidence lacks the destination of otherwise useful work, perform live web search
             now for that exact action, phase and game edition. A local tool lookup is not web search.
@@ -321,6 +327,11 @@ internal static class AssessmentContract
                 if (member is null || member.ContainsKey("adviceStep") || !member.ContainsKey("costCopper") ||
                     member["requiredItems"] is not JsonArray || member["source"] is not JsonObject || extras.Count >= 128)
                     throw new ProtocolException("Missing or conflicting selected opportunity accounting.");
+                // Some replies echo the identical selected work as an unselected
+                // alternative. Never deduplicate different costs, criteria or sources.
+                member["adviceStep"] = 0;
+                var echo = extras.OfType<JsonObject>().FirstOrDefault(other => JsonNode.DeepEquals(other, member));
+                if (echo is not null) extras.Remove(echo);
                 member["adviceStep"] = step;
                 extras.Insert(insertAt++, member);
             }

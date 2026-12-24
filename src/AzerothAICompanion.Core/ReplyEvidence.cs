@@ -43,12 +43,24 @@ internal static class ReplyEvidence
         var available = ResearchMapPins.Selected(ResearchMapPins.Candidates(state,answer,now),itinerary)
             .Where(p => p.Valid && p.NextStep && p.Geometry is "Point" or "Area").ToList();
         var missing = new List<int>();
+        var local = new List<ItineraryAction>();
         var actions = itinerary.Actions.Select(action =>
         {
-            if (!action.RequiresDestination || action.DestinationKeys.Count == 0) return action;
+            if (!action.RequiresDestination) return action;
             var bound = available.Where(p => action.DestinationKeys.Contains(p.Id)
                 || p.ItineraryKey is {} key && action.DestinationKeys.Contains(key)).ToList();
             if (ProgressionItineraries.CompleteBindings(action,bound) && bound.All(p => Compatible(action,p))) return action;
+            // Only the captured game markers supply positions. Discard proposed
+            // local keys as a group, never promote model pins to research.
+            if (bound.Count == 0 && action.Requirements.Count > 0 && !answer.WebResearchPerformed
+                && action.DestinationKeys.Count <= action.Requirements.Count
+                && LocalNavigationPlanner.ObservedDestinations(state,action) is { Count: > 0 } observed
+                && observed.Count == action.Requirements.Count && observed.All(d => !d.PartialAction))
+            {
+                local.Add(action);
+                return action with { DestinationKeys = [] };
+            }
+            if (action.DestinationKeys.Count == 0) return action;
             // Keep the entire action unresolved. A subset cannot stand for a compound stop.
             missing.Add(action.Number);
             return action with { DestinationKeys = [] };
@@ -58,6 +70,24 @@ internal static class ReplyEvidence
         if (missing.Count>0 && actions.All(a=>missing.Contains(a.Number) && a.Requirements.Count==0))
             return answer with { Advice=advice };
         if (missing.Count>0) trace("Unresolved destinations",new { steps = missing });
+        if (local.Count > 0 && answer.StrategyResponse is {} strategy && SqliteKnowledgeStore.ClientKey(state) is {} client)
+        {
+            trace("Game map destinations",new { steps = local.Select(a => a.Number).ToArray() });
+            var opportunities = strategy.Opportunities.Select(o =>
+            {
+                var action = local.FirstOrDefault(a => a.Number == o.AdviceStep);
+                if (action is null || !action.Requirements.SequenceEqual(o.SuccessCriteria)
+                    || !action.DestinationKeys.SequenceEqual(o.DestinationKeys)) return o;
+                // A proposed activity based on the POI catalog is an inference.
+                // Never assign an observation hash or trust a mismatched proof.
+                var source = o.Source;
+                if (source is { Origin:"Observation", SourceId:"pois", SearchObserved:false, Citations: null or { Count:0 } }
+                    && source.ClientKey == client && source.ContentHash == new string('0',64))
+                    source = source with { Origin = "Model" };
+                return o with { Source = source, DestinationKeys = [] };
+            }).ToList();
+            answer = answer with { StrategyResponse = strategy with { Opportunities = opportunities } };
+        }
         return answer with { Advice = advice with { Itinerary = itinerary with { Actions = actions } },
             UnresolvedBindings = missing.Count>0 };
     }

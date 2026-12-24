@@ -70,7 +70,11 @@ public sealed class AssessmentContractTests
     {
         var state = RetailTests.State(retail) with { Preferences = new() { Playstyle = new(Goals: "Prepare for group play.") { SavedAt = 900 } } };
         var update = ContextTests.Update() with { CharacterId = state.CharacterId, SessionId = state.SessionId };
-        var rpc = new ChatGptAdvisorTests.FakeRpc { Response = Reply(state, update.ObservedAt).ToJsonString() };
+        var response = Reply(state, update.ObservedAt);
+        var echo = response["itinerary"]![0]!["selectedOpportunity"]!.DeepClone();
+        echo["adviceStep"] = 0;
+        response["strategy"]!["opportunities"]!.AsArray().Add(echo);
+        var rpc = new ChatGptAdvisorTests.FakeRpc { Response = response.ToJsonString() };
         var result = await new ChatGptAdvisor(rpc, "fixture", "fixture").RecommendAsync(state, update, default);
         var fields = Assert.Single(rpc.Calls, c => c.Method == "turn/start").Parameters["outputSchema"]!["properties"]!;
         var pair = fields["independentReview"]!["properties"]!["pairs"]!["items"]!["properties"]!;
