@@ -233,6 +233,11 @@ function A.VisualLocation.PackRow(width,location,recovery,changes,event,paint)
     end
     if not bits then return false end
     local levels=2^bits
+    -- Keep calibration and payload clear of crushed blacks and clipped highlights.
+    -- The six marker pixels retain their full-contrast primaries.
+    local function intensity(value)
+        return 0.125+0.75*value/(levels-1)
+    end
     local index=0
     local function emit(r,g,b)
         index=index+1
@@ -240,7 +245,7 @@ function A.VisualLocation.PackRow(width,location,recovery,changes,event,paint)
     end
     emit(1,0,1); emit(0,1,1); emit(1,1,0); emit(0,0,1); emit(1,0,0); emit(0,1,0)
     for i=0,levels-1 do
-        local v=i/(levels-1)
+        local v=intensity(i)
         emit(v,v,v)
     end
     local parts={location or {},A.VisualContext.DisplayBytes(recovery) or {},
@@ -265,7 +270,7 @@ function A.VisualLocation.PackRow(width,location,recovery,changes,event,paint)
         local value=buffer%levels
         buffer=math.floor(buffer/levels)
         count=count-bits
-        return value/(levels-1)
+        return intensity(value)
     end
     for i=1,math.ceil(#data*8/(3*bits)) do
         local r=nextLevel()
