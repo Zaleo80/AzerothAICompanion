@@ -15,6 +15,9 @@ internal static class AssessmentContract
         the catalog lookup. Query only missing details in nonempty datasets, grouping related filters.
         Use textAny for related names or paths in one dataset. Check nextOffset for incomplete pages.
         Avoid repeating a query, including empty results. Missing records are unknown, never proof of absence.
+        For recipe decisions read recipes.books and query observations by the relevant book's observationId
+        as a text filter. A closed book retains positive learned recipes. Do not equate missing trainer
+        offers with unknown recipes. Verify missing trainer facts separately when needed for a decision.
         For live research combine related questions in a focused search. Read each relevant source once
         for all applicable facts. Verify each claim independently against the exact edition, build, phase
         and current evidence. Preserve mandatory live searches and exact matching citations. Search again

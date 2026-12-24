@@ -7,6 +7,37 @@ namespace AzerothAICompanion.Tests;
 public sealed class CompactAdviceTests
 {
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ClosedRecipeBooksKeepPositiveEvidenceIndependentlyOfTrainerOffers(bool retail)
+    {
+        var state = RetailTests.State(retail);
+        var data = JsonNode.Parse("""
+            {"professions":{"42":{"name":"Sample craft","knownById":{
+                "12":{"recipeId":12,"name":"Fixture recipe","observedAt":90,"x":55},
+                "13":{"recipeId":13,"name":"Future recipe","observedAt":101}}}}}
+            """)!.AsObject();
+        data["observedClient"] = state.Sections["client"].Data!.DeepClone();
+        state.Sections["recipes"] = new("stale", 100, data);
+        state.Sections["trainer"] = new("stale", 100, new() { ["totalRows"] = 0 });
+        JsonArray Books() => CompactAdviceContext.Sections(state)["recipes"].Data!["books"]!.AsArray();
+        var book = Assert.Single(Books())!;
+        Assert.Equal(1, book["learnedCount"]!.GetValue<int>());
+        Assert.Equal(90L, book["lastObservedAt"]!.GetValue<long>());
+        var path = book["observationId"]!.GetValue<string>();
+        var row = Assert.Single(GameDataSnapshot.CharacterRecords(state, 110), r => r.Id.StartsWith(path + "/"));
+        Assert.Equal(path + "/12", row.Id);
+        Assert.Equal(90L, row.Provenance.ObservedAt);
+        var recipe = Assert.IsType<JsonObject>(row.Data);
+        Assert.Equal("Fixture recipe", recipe["name"]!.ToString());
+        Assert.Null(recipe["x"]);
+        Assert.NotNull(data["professions"]!["42"]!["knownById"]!["12"]!["x"]);
+        data["observedClient"]!["build"] = "99999";
+        Assert.Empty(Books());
+        Assert.DoesNotContain(GameDataSnapshot.CharacterRecords(state, 110), r => r.Id.StartsWith("recipes/"));
+    }
+
+    [Theory]
     [InlineData(20, 4, 5, true, false, false)]
     [InlineData(10, 2, 2, false, true, false)]
     [InlineData(40, 4, 4, false, false, true)]
