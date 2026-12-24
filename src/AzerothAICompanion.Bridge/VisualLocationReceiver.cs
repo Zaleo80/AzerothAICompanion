@@ -116,11 +116,32 @@ internal sealed class DesktopVisualLocationCapture : IVisualLocationCapture
     }
 
     private int rowHint = -1;
+    private int columnHint = -1;
     private long nextDiscovery;
 
     internal Bitmap? ReadRow(int width, int height, Func<int,int,bool> visible, Func<Rectangle,Bitmap> copy)
     {
-        if (VisualRow.Depth(width) == 0) return null;
+        if (width <= 0 || height <= 0) return null;
+        Bitmap? TryColumn(int x)
+        {
+            if (VisualRow.Depth(height) == 0 || (x != 0 && x != width - 1)) return null;
+            bool Clear(int y) => visible(x,y);
+            if (!Clear(0) || !Clear(height-1)) return null;
+            for (int y=1; y<VisualRow.MarkerWidth; y++) if (!Clear(y)) return null;
+            using var marker = copy(new Rectangle(x,0,1,VisualRow.MarkerWidth));
+            marker.RotateFlip(RotateFlipType.Rotate270FlipNone);
+            if (!VisualRow.Matches(new VisualPixels(marker),0)) return null;
+            for (int y=64; y<height; y+=64) if (!Clear(y)) return null;
+            var column = copy(new Rectangle(x,0,1,height));
+            column.RotateFlip(RotateFlipType.Rotate270FlipNone);
+            if (VisualRow.Matches(new VisualPixels(column),0))
+            {
+                columnHint = x;
+                return column;
+            }
+            column.Dispose();
+            return null;
+        }
         Bitmap? TryRow(int y)
         {
             if (y < 0 || y >= height || !visible(width - 1,y)) return null;
@@ -131,10 +152,13 @@ internal sealed class DesktopVisualLocationCapture : IVisualLocationCapture
             row.Dispose();
             return null;
         }
-        if (TryRow(rowHint) is { } cached) return cached;
-        if (rowHint < 0 && Environment.TickCount64 < nextDiscovery) return null;
-        rowHint = -1;
+        if (columnHint >= 0 && TryColumn(columnHint) is { } vertical) return vertical;
+        if (VisualRow.Depth(width) > 0 && TryRow(rowHint) is { } cached) return cached;
+        if (columnHint < 0 && rowHint < 0 && Environment.TickCount64 < nextDiscovery) return null;
+        columnHint = rowHint = -1;
         nextDiscovery = Environment.TickCount64 + 500;
+        if ((TryColumn(0) ?? TryColumn(width-1)) is { } edge) return edge;
+        if (VisualRow.Depth(width) == 0) return null;
         // Search only the marker columns. Split partially covered bands so an
         // unrelated window at the top does not hide a stripe further down.
         Bitmap? Search(int top, int size)
@@ -372,7 +396,7 @@ internal sealed class VisualLocationReceiver : BackgroundService
             var row = VisualRow.Decode(pixels);
             if (pixels.Height == 1 && row is null)
             {
-                Status = "Stripe could not be decoded. Use /ai legacy for the original display.";
+                Status = "Stripe could not be decoded. Use /acc legacy for the original display.";
                 capture.ObserveDecodedFrame(false);
                 return;
             }
@@ -390,7 +414,7 @@ internal sealed class VisualLocationReceiver : BackgroundService
             }
             Status = accepted
                 ? "Visual prototype: fresh validated location packet."
-                : "No new valid strip packet. Check /ai visual on; saved location is used after 3 seconds.";
+                : "No new valid strip packet. Check /acc visual on; saved location is used after 3 seconds.";
             if (current.EnableVisualContextImport)
             {
                 var noticePage = row is null ? VisualContextStripCodec.Find(pixels, VisualContextChannel.Event,ref eventGrid) : row.Event;

@@ -21,9 +21,9 @@ public sealed class VisualRowTests
             function CreateFrame(kind,name)
                 local f={shown=true,SetScale=noop,SetFrameStrata=noop,ClearAllPoints=noop,SetAllPoints=noop,
                     SetColorTexture=noop,SetText=noop,RegisterForDrag=noop,CreateTexture=function(self) return {} end}
-                function f:CreateTexture() return {SetPoint=noop,SetSize=noop,SetAllPoints=noop,SetColorTexture=noop,Show=noop,Hide=noop} end
+                function f:CreateTexture() return {ClearAllPoints=noop,SetPoint=noop,SetSize=noop,SetAllPoints=noop,SetColorTexture=noop,Show=noop,Hide=noop} end
                 function f:SetSize(w,h) self.w=w; self.h=h end
-                function f:SetPoint(a,b,c,x,y) self.y=y end
+                function f:SetPoint(a,b,c,x,y) self.x=x; self.y=y end
                 function f:EnableMouse(value) self.mouse=value end
                 function f:IsShown() return self.shown end
                 function f:Show() self.shown=true end
@@ -67,18 +67,39 @@ public sealed class VisualRowTests
             width=540
             local physicalWidth,physicalHeight=3640,1920
             function GetPhysicalScreenSize() return physicalWidth,physicalHeight end
+            function row:SetIgnoreParentScale(value) self.independent=value end
+            function row:SetScale(value) self.scale=value end
+            function row:GetEffectiveScale() return self.scale end
             tick()
+            assert(row.independent and math.abs(row.scale*1920/768-1)<0.000001)
             A.SetStripePosition(.76)
             assert(row.shown and row.w==3640 and row.h==1 and row.y==-1458 and not legacy.shown)
+            A.StripeCommand("left")
+            tick()
+            assert(row.w==1 and row.h==1920 and row.x==0 and row.y==0)
+            A.StripeCommand("right")
+            tick()
+            assert(row.w==1 and row.h==1920 and row.x==3639 and row.y==0)
             physicalWidth,physicalHeight=2560,1440
             tick()
             assert(row.shown and row.w==2560 and row.h==1 and row.y==-1094)
+            assert(math.abs(row.scale*1440/768-1)<0.000001)
+            physicalWidth,physicalHeight=3640,1920
+            tick()
+            assert(row.w==1 and row.x==3639 and row.h==1920)
+            A.StripeCommand("top")
+            physicalWidth=1080
+            tick()
+            assert(row.w==1 and row.x==0 and row.h==1920)
+            physicalWidth,physicalHeight=1920,1080
+            tick()
+            assert(row.w==1920 and row.h==1 and row.y==0)
             function GetPhysicalScreenSize() error("unavailable") end
             tick()
             assert(not row.shown and legacy.shown)
             A.state.visualLocationEnabled=false
             tick()
-            assert(not row.shown and not legacy.shown and updates==8)
+            assert(not row.shown and not legacy.shown and updates==13)
             """);
     }
 
@@ -129,6 +150,24 @@ public sealed class VisualRowTests
             Assert.Equal(packets[1],row.Recovery!.Encode());
             Assert.Equal(packets[2],row.Changes!.Encode());
             Assert.Equal(packets[3],row.Event!.Encode());
+        }
+        if (width == 1920)
+        {
+            var edges = new DesktopVisualLocationCapture();
+            foreach (var edge in new[] { 0,3639 })
+            {
+                using var column = edges.ReadRow(3640,1920,(x,_)=>x==edge,area=>
+                {
+                    Assert.Equal(1,area.Width);
+                    var image=new Bitmap(1,area.Height);
+                    for(int i=0;i<area.Height;i++) image.SetPixel(0,i,bitmap.GetPixel(i,0));
+                    return image;
+                });
+                Assert.NotNull(column);
+                var vertical=VisualRow.Decode(new VisualPixels(column));
+                Assert.Equal(location,vertical!.Location);
+                Assert.Equal(packets[3],vertical.Event!.Encode());
+            }
         }
         bitmap.SetPixel(90,0,bitmap.GetPixel(90,0).R>100 ? Color.Black : Color.White);
         Assert.Null(VisualRow.Decode(new VisualPixels(bitmap)));

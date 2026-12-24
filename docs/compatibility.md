@@ -41,10 +41,10 @@ not replaced by this check.
 Run separately on live Forever and Retail with matching collector and companion builds.
 Record the game build, physical client width, UI scale, HDR setting and display rate.
 
-1. At 1920 pixels or wider, check that the row touches both edges, occupies one physical pixel and passes clicks through. Compare fresh location samples **and** consecutive context page numbers against `/ai legacy` at the same rate. Compare elapsed time for complete transfers of equivalent size at two and five updates per second. A moving map marker alone does not establish context throughput.
-2. Use `/ai stripe`, then `/ai unlock`. Drag to the middle, lock and test both edge commands. Verify reacquisition without restarting Windows. Cover part of the data and confirm damaged packets are rejected. Uncover the row and verify recovery.
-3. Change UI scale and monitor DPI, and repeat with HDR where supported. Resize below 1773 physical pixels and back. Check that the original display takes over and automatic mode returns at the saved position. If colour processing prevents decoding, verify that `/ai legacy` restores reception.
-4. Switch characters and editions. Verify independent positions, rates, visibility and manual mode after a normal logout and login. With `/ai visual off`, neither display nor drag handle should remain visible.
+1. At 1920 pixels or wider, check that the row touches both edges, occupies one physical pixel and passes clicks through. Compare fresh location samples **and** consecutive context page numbers against `/acc legacy` at the same rate. Compare elapsed time for complete transfers of equivalent size at two and five updates per second. A moving map marker alone does not establish context throughput.
+2. Use `/acc stripe`, then `/acc unlock`. Drag to the middle, lock and test both edge commands. Verify reacquisition without restarting Windows. Cover part of the data and confirm damaged packets are rejected. Uncover the row and verify recovery.
+3. Change UI scale and monitor DPI, and repeat with HDR where supported. At 3640 × 1920 test `/acc left` on a fully visible portrait edge and `/acc right` on a fully visible right edge. Check for six marker pixels and one physical column. Restore to 2560 × 1440 and verify horizontal fallback, then span again and verify the saved edge. With both dimensions below 1773 pixels verify the original display. If colour processing prevents decoding, verify that `/acc legacy` restores reception.
+4. Switch characters and editions. Verify independent positions, rates, visibility and manual mode after a normal logout and login. With `/acc visual off`, neither display nor drag handle should remain visible.
 
 # Visual display scaling check (2026-11-30, 0.6.10)
 
