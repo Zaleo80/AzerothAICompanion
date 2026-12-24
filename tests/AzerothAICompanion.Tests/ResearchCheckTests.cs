@@ -104,6 +104,31 @@ public sealed class ResearchCheckTests
     }
 
     [Fact]
+    public async Task ChatWithoutSearchReportsOnlyConfirmedRanksAndRejectsClaims()
+    {
+        var rpc = new ChatGptAdvisorTests.FakeRpc
+        {
+            WebSearch = false,
+            Response = """
+                {"text":"Synthetic 87/150. Unsupported 123/150. An unverified rule.","researchCheck":"Inconclusive",
+                 "sources":[],"replaceMapPins":false,"mapPins":[]}
+                """
+        };
+        var update = ContextTests.Update() with { Purpose = RequestPurpose.Chat, Question = "What rank is needed?" };
+        var state = ContextMerger.Apply(null, update);
+        state.Sections["professions"] = new("available", 100, JsonNode.Parse("""
+            {"observedSkillLines":[{"skillId":42,"name":"Synthetic","rank":87,"maximumRank":150}]}
+            """)!.AsObject());
+        var error = await Assert.ThrowsAsync<RecommendationRejectedException>(() =>
+            new ChatGptAdvisor(rpc, "fixture", "workspace").RecommendAsync(state, update, default));
+        Assert.Contains("Synthetic 87/150", error.Message);
+        Assert.DoesNotContain("Unsupported", error.Message);
+        Assert.DoesNotContain("unverified rule", error.Message);
+        Assert.DoesNotContain("Previous guidance", error.Message);
+        Assert.Single(rpc.Calls, call => call.Method == "turn/start");
+    }
+
+    [Fact]
     public void ReceiptsAreBoundToOneTurnAndCacheRequiresCurrentSupport()
     {
         var check = new ResearchCheck();

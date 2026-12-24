@@ -136,8 +136,9 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
             if (checkEvidence && plan.Tools.Contains("lookup"))
             {
                 dynamicTools.Add(ResearchCheck.VerificationTool());
-                instructions += "\n" + ResearchCheck.Guidance;
+                if (!chat || mapSearch) instructions += "\n" + ResearchCheck.Guidance;
             }
+            if (chat && !mapSearch && checkEvidence) instructions += "\n" + ResearchCheck.ChatGuidance;
             toolBytes = JsonSerializer.SerializeToUtf8Bytes(dynamicTools, Protocol.Json).Length;
             instructionBytes = System.Text.Encoding.UTF8.GetByteCount(instructions);
             var threadRequest = new
@@ -402,6 +403,8 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                     var planned = route ? NavigationReferences.PlanningContext(context, now) : null;
                     var previous = route && ChatJourneys.Current(context, context.ChatJourney, now)
                         ? context.ChatJourney!.Network : null;
+                    if (chat && !mapSearch && !research && evidence == "Inconclusive")
+                        throw new ProtocolException(ResearchCheck.ChatFailure(context, text));
                     receipts.Validate(evidence, sources, url => knowledge?.Supports(url, retrieved, now) == true
                         || (!chat && ResearchMapPins.ForPlan(context, now).Any(pin => pin.SourceUrl == url))
                         || planned?.Sources.Any(c => c.Url == url) == true

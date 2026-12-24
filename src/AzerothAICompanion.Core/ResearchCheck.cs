@@ -12,6 +12,30 @@ internal sealed class ResearchCheck
         {"type":"function","name":"check_search_sources","description":"Check proposed exact URLs against completed web results for this turn. Returns one boolean per URL in order. No network access. A match proves retrieval only, never applicability.","inputSchema":{"type":"object","properties":{"urls":{"type":"array","minItems":1,"maxItems":24,"items":{"type":"string","minLength":1,"maxLength":500}}},"required":["urls"],"additionalProperties":false}}
         """)!.AsObject();
 
+    internal const string ChatGuidance = """
+        For an external game rule, requirement or recommendation not established by current
+        supplied evidence, perform live web search in this turn before composing the answer.
+        A local lookup or check_search_sources is not a web search. Check exact citation URLs
+        with check_search_sources when available. Use Live only with a matching result.
+        If no search completes, do not claim Inconclusive. Answer the parts established by
+        character observations in the player's language, clearly identify the missing fact,
+        omit guesses, pins and external claims, and use Local with empty sources.
+        Reserve Inconclusive for completed searches that did not establish the requested fact.
+        """;
+
+    // A rejected reply may identify a relevant observation, never supply its value or prose.
+    internal static string ChatFailure(CharacterState context, string reply)
+    {
+        var ranks = ObservedSkills.Read(context)
+            .Where(s => s.Name is { Length: > 0 and <= 100 } name && !name.Any(char.IsControl)
+                && s.Cap is > 0 && s.Rank <= s.Cap)
+            .Select(s => $"{s.Name} {s.Rank}/{s.Cap}")
+            .Where(value => reply.Contains(value, StringComparison.OrdinalIgnoreCase))
+            .Distinct().Take(3).ToArray();
+        var observed = ranks.Length == 0 ? "" : string.Join(", ", ranks) + ". ";
+        return observed + "I couldn't verify the rest of the answer because no web search completed.";
+    }
+
     internal const string Guidance = """
         Before finalizing live research, use check_search_sources in batches to verify the exact
         result URLs you intend to cite. Keep URLs verbatim including query strings and fragments.
