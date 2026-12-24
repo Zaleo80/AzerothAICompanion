@@ -133,6 +133,7 @@ public static class AdviceFormat
             fields["strategy"]!["properties"]!["preferenceProposal"] = new JsonObject { ["type"] = "null" };
         else StrategicResponseFormat.ConstrainPreferences(proposal["anyOf"]![0]!["properties"]!, captured);
         AssessmentContract.Compact(schema, intent, JourneyPlanning.ActiveQuestIds(captured));
+        AssessmentContract.BindDomains(schema, captured);
     }
 
     internal static (string Text, AdviceSections Sections) Parse(JsonNode? answer)

@@ -39,16 +39,16 @@ internal static class AssessmentContract
             Build a playable sequence, starting with what to do now and following through to the
             next useful stops within the configured limit. A failed or blocked objective must not
             crowd out other work. Resolve its restart and safety requirements or defer it in review.
-            Check observed pointCurrencies, available choices, class, role and build before travel.
-            Address confirmed unspent points in the itinerary. Recommend a specific allocation only
-            with verified eligibility and fit. Otherwise give a useful concrete decision to make.
-            Compare accessible dungeon objectives and class preparation with independent solo work.
-            Check on-route skill progression against local difficulty, current rank, usable bonuses,
-            supplies and costs. Missing recipe or trainer data alone does not rule out practice.
+            Compare every sessionReview domain against this character's onboarding description,
+            active goals, planning weights, constraints and current observations. Start each domain
+            from its own strongest feasible opportunity. Record a short concrete benefit or blocker.
+            Score benefits before weighting. Compare combined weighted progress per time and cost.
+            No domain has automatic priority. Include useful non-travel work in the itinerary with
+            requiresDestination false. A comparison alone never gives the player an action.
             When useful, explain where, what to use and why now. Omit unsupported or irrelevant topics.
             Supply distinct sessionChoices tied to goals when feasible. Keep the recommended plan
             usable without waiting for an answer. Never fill space with ranks or research gaps.
-            For quest travel, evaluate questAreas.observedStops first. Each listed questId and phase
+            For quest travel, evaluate questAreas.observedStops. Each listed questId and phase
             already has a unique game-map hint for the local solver. Treat it as an approximate area.
             Check actual objectives, readiness and player goals before selecting work. Use
             game_data_query pois for details. Evaluate handInsWithoutMarker separately and research
@@ -212,11 +212,10 @@ internal static class AssessmentContract
                     ["type"] = "boolean",
                     ["description"] = "True if the itinerary is empty because a useful stop lacks verified location evidence. Perform live web search for that stop before concluding it is unresolved."
                 },
-                ["available"] = new JsonObject { ["type"] = "boolean", ["description"] = "Can any supported work proceed independently of unresolved facts? If yes, include it in the itinerary." },
                 ["reason"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 800,
                     ["description"] = "Compare the strongest complementary activity from another domain. Name the shared benefit or blocker, then identify independent work. Distinguish travel uncertainty from action eligibility." }
             },
-            ["required"] = new JsonArray("pairs", "blockedByMissingDestination", "available", "reason")
+            ["required"] = new JsonArray("pairs", "blockedByMissingDestination", "reason")
         };
         var first = new[] { "sessionReview", "independentReview", "itinerary", "nextSteps", "strategicReview", "journeyReview" };
         foreach (var key in first.Reverse())
@@ -225,6 +224,39 @@ internal static class AssessmentContract
             fields.Insert(0, key, value);
         }
         schema["required"] = new JsonArray(fields.Select(field => (JsonNode?)JsonValue.Create(field.Key)).ToArray());
+    }
+
+    internal static void BindDomains(JsonObject schema, CharacterState state)
+    {
+        var fields = schema["properties"]!;
+        var definitions = schema["$defs"]!;
+        var goals = PlanLinks.Active(state).Order(StringComparer.Ordinal).ToArray();
+        var domains = fields["sessionReview"]!["properties"]!.AsObject();
+        var benefits = domains.First().Value!.DeepClone();
+        if (goals.Length > 0)
+        {
+            definitions["activeGoal"] = new JsonObject { ["type"] = "string",
+                ["enum"] = new JsonArray(goals.Select(id => (JsonNode?)JsonValue.Create(id)).ToArray()) };
+            JsonObject Goal() => new() { ["$ref"] = "#/$defs/activeGoal" };
+            benefits["anyOf"]![0]!["items"]!["properties"]!["goalId"] = Goal();
+            fields["sessionChoices"]!["anyOf"]![0]!["items"]!["properties"]!["goalIds"]!["items"] = Goal();
+            fields["itinerary"]!["items"]!["properties"]!["relatedDomains"]!["items"]!["properties"]!["goalId"] = Goal();
+            foreach (var opportunity in new[] { definitions["selected"], fields["strategy"]!["properties"]!["opportunities"]!["items"] })
+                opportunity!["properties"]!["contributions"]!["items"]!["properties"]!["goalId"] = Goal();
+        }
+        definitions["domainReview"] = new JsonObject
+        {
+            ["type"] = "object", ["additionalProperties"] = false,
+            ["properties"] = new JsonObject
+            {
+                ["basis"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 160,
+                    ["description"] = "One observed opportunity or concrete constraint in light of this player's goals." },
+                ["benefits"] = benefits
+            },
+            ["required"] = new JsonArray("basis", "benefits")
+        };
+        foreach (var domain in StrategicOpportunities.Domains)
+            domains[domain] = new JsonObject { ["$ref"] = "#/$defs/domainReview" };
     }
 
     private static void RemoveField(JsonObject schema, string name)
@@ -242,6 +274,17 @@ internal static class AssessmentContract
             answer["nextSteps"]?.ToString() != "[itinerary]" &&
             !(answer["itinerary"] as JsonArray ?? []).OfType<JsonObject>().Any(a => a.ContainsKey("selectedOpportunity"))) return;
 
+        // The raw response retains each basis. Ranking consumes the same benefits
+        // projection as earlier array-based responses.
+        if (answer["sessionReview"] is JsonObject reviews && reviews.Any(pair => pair.Value is JsonObject))
+            foreach (var domain in StrategicOpportunities.Domains)
+            {
+                if (reviews[domain] is not JsonObject row || row["basis"] is not JsonValue basis ||
+                    !basis.TryGetValue<string>(out var text) || string.IsNullOrWhiteSpace(text) || text.Length > 160 ||
+                    !row.Remove("benefits", out var benefits))
+                    throw new ProtocolException("Incomplete domain assessment.");
+                reviews[domain] = benefits;
+            }
         if (answer["sessionReview"] is not JsonObject domains || domains.Count != StrategicOpportunities.Domains.Length ||
             !StrategicOpportunities.Domains.All(key => domains.ContainsKey(key) && domains[key] is null or JsonArray))
             throw new ProtocolException("The assessment must evaluate every gameplay domain.");
@@ -287,8 +330,9 @@ internal static class AssessmentContract
         if (answer["itinerary"] is not JsonArray actions || answer["strategy"]?["opportunities"] is not JsonArray extras)
             throw new ProtocolException("Missing itinerary or shared strategic plan.");
         if (answer.Remove("independentReview", out var check) &&
-            (check is not JsonObject review || review["available"] is not JsonValue flag ||
-             !flag.TryGetValue<bool>(out var available) || available != (actions.Count > 0) ||
+            (check is not JsonObject review ||
+             review.ContainsKey("available") && (review["available"] is not JsonValue flag ||
+                !flag.TryGetValue<bool>(out var available) || !available && actions.Count > 0) ||
              review["reason"] is not JsonValue explanation || !explanation.TryGetValue<string>(out var reason) ||
              string.IsNullOrWhiteSpace(reason) || reason.Length > 800))
             throw new ProtocolException("The independent action review conflicts with the itinerary. Previous advice is retained.");

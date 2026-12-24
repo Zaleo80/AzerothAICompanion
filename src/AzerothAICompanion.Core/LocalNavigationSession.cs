@@ -63,7 +63,7 @@ public sealed class LocalNavigationSession : IDisposable
         NavigationPresentation Show(bool transportCurrent=false)
         {
             var shown=progress.Apply(state,snapshot,now,locationIsCurrent);
-            if(shown.Paths.Count==0||!NavigationPlanner.AwaitingAssessment(state)
+            if(shown.Paths.Count==0||!LocalNavigationPlanner.WaitingForItinerary(state)
                 &&(transportCurrent||!replacingPublished))return shown;
             shown=shown with{Retained=true,Complete=false,DirectionsCurrent=false,NextStop=null,CompletionKey=null,Hearthstone=null};
             return shown with{Text=TransportDirections.For(shown,state,now).Text};
@@ -83,7 +83,7 @@ public sealed class LocalNavigationSession : IDisposable
             RouteScope=currentItinerary,
             state.Advice.NextSteps,state.AssessedAt,state.Preferences,state.NavigationOptions,state.NextStepChecks,
             Reference=state.NavigationNetwork?.UpdatedAt??state.NavigationNetwork?.ResearchedAt,Expired=state.NavigationNetwork?.ExpiresAt<=now,
-            AwaitingAssessment=NavigationPlanner.AwaitingAssessment(state),Destinations=destinations,
+            AwaitingAssessment=LocalNavigationPlanner.WaitingForItinerary(state),Destinations=destinations,
             Access=NavigationPlanner.Access(state,now).Order().ToList(),
             Fares=TravelEvidence.CurrentFares(state,now).Select(fare=>new{fare.From,fare.To,fare.CostCopper}),
             Budget=TravelNavigation.PlanningContext(state).MoneyCopper,
@@ -103,12 +103,12 @@ public sealed class LocalNavigationSession : IDisposable
         if(position is not null)position=position with{Z=height};
         if(sameItinerary&&result is not null&&NavigationLocations.Carried(state,now)==true&&state.NavigationOptions.Enabled
             &&(state.NavigationNetwork is null||state.NavigationNetwork.ExpiresAt>now))
-        {HoldTransport();return Show(transportCurrent:true) with{Retained=result.Retained||NavigationPlanner.AwaitingAssessment(state)};}
+        {HoldTransport();return Show(transportCurrent:true) with{Retained=result.Retained||LocalNavigationPlanner.WaitingForItinerary(state)};}
         if(sameItinerary&&result is not null&&state.NavigationOptions.Enabled)
         {
             var travelling=progress.Apply(state,snapshot,now,locationIsCurrent);
             if(progress.TransportActive&&(state.NavigationNetwork is null||state.NavigationNetwork.ExpiresAt>now))
-            {HoldTransport();return travelling with{Retained=result.Retained||NavigationPlanner.AwaitingAssessment(state)};}
+            {HoldTransport();return travelling with{Retained=result.Retained||LocalNavigationPlanner.WaitingForItinerary(state)};}
         }
         // Publish a finished first plot before movement can discard it and start another search.
         // A map crossing or changed plan still invalidates the old calculation immediately.
