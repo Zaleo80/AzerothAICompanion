@@ -346,7 +346,8 @@ public sealed class AdviceUpdateTests
             form.Controls.Add(view); form.Show(); view.SelectCharacter(id);
             var age = Children(view).OfType<Label>().Single(label => label.Name == "AdviceUpdateAge");
             var paper = Children(view).OfType<RichTextBox>().Single(box => box.Name == "QuestBriefing");
-            Assert.Contains("Confirm the destination before travelling.", paper.Text);
+            Assert.Contains("Delivery", paper.Text);
+            Assert.DoesNotContain("Confirm the destination before travelling.", paper.Text);
             Assert.Contains("☐ 1.", paper.Text);
             Assert.Equal("Last update · Just now", age.Text);
             clock.Seconds += 60;
@@ -356,12 +357,15 @@ public sealed class AdviceUpdateTests
             view.SelectCharacter(id);
             Assert.Equal("Last update · 1m ago", age.Text);
             state = state with { UncertainBatchId = null, AssessedAt = clock.Seconds, LastAdviceBatchId = "first",
-                Advice = new(NextSteps: "Visit the trainer.") };
+                Advice = new(NextSteps: "1. **Visit the trainer**.", Quests: "- Visit the trainer",
+                    Professions: "Visit the trainer.\nBring two tokens.", SessionOpening: "Visit the trainer.") };
             view.SelectCharacter(id);
-            Assert.Contains("Visit the trainer.", paper.Text);
+            Assert.Equal(2, paper.Text.Split("Visit the trainer").Length);
+            Assert.DoesNotContain("Quests", paper.Text);
+            Assert.Contains("Bring two tokens.", paper.Text);
             state = state with { Advice = new(NextSteps: "[clear]"), LastAdviceBatchId = "second" };
             view.SelectCharacter(id);
-            Assert.DoesNotContain("Confirm the destination before travelling.", paper.Text);
+            Assert.DoesNotContain("Delivery", paper.Text);
             Assert.Equal("Last update · Just now", age.Text);
             state = CharacterGuidance.Reset(state);
             view.SelectCharacter(id);
