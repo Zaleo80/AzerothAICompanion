@@ -32,6 +32,7 @@ nav a[aria-current]:after{position:absolute;bottom:-4px;left:calc(50% - 3px)}
 .kicker svg{width:18px;filter:drop-shadow(0 0 6px #00cfff)}
 h1{font:700 clamp(41px,4.55vw,74px)/1.035 Georgia,serif;letter-spacing:-.035em;color:#fff4db;margin:18px 0 20px;filter:drop-shadow(0 3px 6px #0007)}
 h1 span,h2{color:#ffda8b;background:linear-gradient(#fff2c2 14%,#f6cc7d 55%,#d89a45 90%);background-clip:text;-webkit-text-fill-color:transparent}
+.intro .play-promise{display:block;color:var(--gold);margin-bottom:6px;text-wrap:balance}
 .intro p{max-width:490px;font-size:clamp(17px,1.36vw,20px);line-height:1.55;text-shadow:0 1px 3px #000;color:#e1e6ed;text-wrap:pretty}
 .actions{gap:16px;margin:29px 0 14px}
 .meta{gap:11px;color:#bec8d5;font-size:13px;flex-wrap:wrap}

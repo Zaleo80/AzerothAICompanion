@@ -4,6 +4,10 @@
 
 AzerothAICompanion is a Windows companion for **WoW:Forever** and **World of Warcraft Retail**. Tell it how you like to play, then use the advice and map together to decide what to do next.
 
+## The more you play, the better your companion gets.
+
+Your companion remembers your goals and uses your progress to suggest what to do next. With automatic adaptation enabled, it can also adjust its advice to match how you play across sessions.
+
 **[Website](https://azerothaicompanion.com/)** · **[How to get started](https://github.com/Zaleo80/AzerothAICompanion/discussions/2)** · [Community](https://github.com/Zaleo80/AzerothAICompanion/discussions) · [Announcements](https://github.com/Zaleo80/AzerothAICompanion/discussions/categories/announcements)
 
 The starter guide walks you through downloading the app when available, signing in with ChatGPT, installing the add-on and setting up your first character.
