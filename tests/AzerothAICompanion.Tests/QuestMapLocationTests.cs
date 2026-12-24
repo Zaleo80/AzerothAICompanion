@@ -34,6 +34,32 @@ public sealed class QuestMapLocationTests
             Source = "Game quest map API", SourceUrl = null, NextStep = false };
 
     [Fact]
+    public void CatalogProposalUsesOnlyCompleteObservedStopsAndNeverCreatesResearch()
+    {
+        var state = State(Game(),Game(900002)) with { Research = [], AdviceMapPins = [] };
+        var client = SqliteKnowledgeStore.ClientKey(state)!;
+        var action = new ItineraryAction("deliver",1,"Deliver both.",[new(900001,"TurnIn"),new(900002,"TurnIn")],
+            false,["first","second"],[],"",[]);
+        var plan = new ProgressionItinerary([action]);
+        var opportunity = new StrategicOpportunity("deliver","Quests","Deliver both.",[],[],[],[],[],
+            "Delivered",30,0,.8,1,action.DestinationKeys,action.Requirements,[],
+            new("Observation","pois",client,1001,0,new('0',64))) { AdviceStep=1 };
+        var answer = new Recommendation("Deliver both.",[],"fixture",Advice:new(NextSteps:plan.Text,Itinerary:plan))
+            { StrategyResponse = new([opportunity],[],[],[],[],[]) };
+        Recommendation Resolve(CharacterState s) => ReplyEvidence.Reconcile(s,answer,null,1002,(_,_)=>{});
+        var resolved=Resolve(state);
+        Assert.False(resolved.UnresolvedBindings);
+        var bound=StrategicValidation.BindSources(state,resolved.StrategyResponse!,[],false,"fixture",1002);
+        Assert.Equal("Model",Assert.Single(bound.Opportunities).Source.Origin);
+        Assert.Null(resolved.MapPins);
+        var accepted=state with { Advice=resolved.Advice! };
+        Assert.Equal(2,LocalNavigationPlanner.Destinations(accepted,1002).Count);
+        var partial=Resolve(state with { MapObservation=State(Game()).MapObservation });
+        Assert.True(partial.UnresolvedBindings);
+        Assert.Throws<ProtocolException>(()=>StrategicValidation.BindSources(state,partial.StrategyResponse!,[],false,"fixture",1002));
+    }
+
+    [Fact]
     public void GameHandInPositionWinsWithoutChangingResearchIdentitySchedulingOrCompletion()
     {
         var game = Game(); var state = State(game);

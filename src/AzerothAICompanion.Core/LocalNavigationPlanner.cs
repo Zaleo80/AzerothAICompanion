@@ -120,7 +120,7 @@ public static class LocalNavigationPlanner
         }
         return result;
     }
-    private static List<LocalDestination> ObservedDestinations(CharacterState state,ItineraryAction action)
+    internal static List<LocalDestination> ObservedDestinations(CharacterState state,ItineraryAction action)
     {
         if(action.Requirements.Count==0||state.MapObservation is not {Status:"available" or "partial"})return [];
         var points=PlayerMapSnapshot.From(state).Points.Where(pin=>pin.Valid&&pin.Category=="Quest"
