@@ -360,6 +360,10 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 var answer = response is null ? null : JsonNode.Parse(response,
                     documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }) as JsonObject;
                 if (checkEvidence && answer is not null) receipts.CheckActivities(answer, mapSearch, Trace);
+                var unresolved = checkEvidence && !chat && !bank && !navigation && !mapSearch
+                    && answer?["researchCheck"]?.ToString() == "Inconclusive"
+                    && answer["itinerary"] is JsonArray { Count: 0 }
+                    && answer["independentReview"]?["blockedByMissingDestination"]?.GetValue<bool>() == true;
                 if (intent is not null && answer is not null)
                 {
                     domains = answer["sessionReview"] as JsonObject;
@@ -486,6 +490,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                     };
                 }
                 var result = NavigationRequests.Normalize(recommendation,update.Question,context);
+                if (unresolved) result = result with { DestinationUnresolved = true };
                 if (navigation) routeResult=result.NavigationNetwork is null ? "No route" : "Validated network";
                 Measure(result,requestUsage);
                 return result;

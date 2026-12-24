@@ -849,6 +849,7 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
                 {
                     UncertainBatchId = rejected ? null : update.BatchId,
                     FailedAdviceBatchFingerprint = PriorityScheduling.BatchFingerprint(captured),
+                    AdviceAwaitingDestination = false,
                     RetryAfter = Now + 120, Strategy = current.Strategy with { Metrics = current.Strategy.Metrics with { PlansRejected = current.Strategy.Metrics.PlansRejected + 1 } }
                 }, CancellationToken.None);
             }
@@ -946,6 +947,20 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
                     RequestsSinceRefresh = newerAdvice ? current.RequestsSinceRefresh : 0 }, CancellationToken.None);
                 return stale;
             }
+            if (!navigationOnly && answer.DestinationUnresolved)
+            {
+                // A verified search with no usable stop cannot replace the last usable plan.
+                // Preserve pending events and suppress identical automatic attempts across restarts.
+                var deferred = new Receipt(1, id, captured.SessionId, update.BatchId, captured.Version, Now,
+                    GuidanceStatus.DestinationPending, answer.Sources, answer.WebResearchPerformed,
+                    Applied: false, Purpose: RequestPurpose.Assessment);
+                var history = new Dictionary<string, CachedReceipt>(current.Receipts) { [update.BatchId] = new("", deferred) };
+                while (history.Count > 64) history.Remove(history.Keys.First());
+                await SaveRequestAsync(current with { UncertainBatchId = null, Receipts = history,
+                    AdviceAwaitingDestination = true, FailedAdviceBatchFingerprint = PriorityScheduling.BatchFingerprint(captured),
+                    RetryAfter = Now + 120 }, CancellationToken.None);
+                return deferred;
+            }
             var owned = (navigationOnly ? [] : captured.PendingEvents).Select(e => (e.SessionId, e.Event.Sequence)).ToHashSet();
             var remaining = current.PendingEvents.Where(e => !owned.Contains((e.SessionId, e.Event.Sequence))).ToList();
             var panels = navigationOnly ? current.Advice.Merge(new(Navigation: answer.Advice?.Navigation ?? "")) : current.Advice.Merge(answer.Advice);
@@ -962,6 +977,7 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
             {
                 UncertainBatchId = null,
                 RetryAfter = preserveFailure ? current.RetryAfter : 0,
+                AdviceAwaitingDestination = preserveFailure && current.AdviceAwaitingDestination,
                 FailedAdviceBatchFingerprint = preserveFailure
                     ? current.FailedAdviceBatchFingerprint : null,
                 CompletedAutomaticRefreshKey = automatic && captured.PendingAutomaticRefresh?.Question == question
@@ -1057,6 +1073,7 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
             await SaveRequestAsync(chat ? retained with { ChatUncertainBatchId = rejected ? null : update.BatchId }
                 : retained with { UncertainBatchId = rejected ? null : update.BatchId, RetryAfter = Now + 120,
                     FailedAdviceBatchFingerprint = PriorityScheduling.BatchFingerprint(captured),
+                    AdviceAwaitingDestination = false,
                     Strategy = retained.Strategy with { Metrics = retained.Strategy.Metrics with { PlansRejected = retained.Strategy.Metrics.PlansRejected + 1 } } }, CancellationToken.None);
             if (failure is ProtocolException) throw new RecommendationRejectedException(update.BatchId, failure.Message);
             throw;

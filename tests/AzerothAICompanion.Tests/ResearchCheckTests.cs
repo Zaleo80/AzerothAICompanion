@@ -151,6 +151,9 @@ public sealed class ResearchCheckTests
         check.Observe(JsonNode.Parse("""{"results":[{"url":"https://example.com/page"}]}""")!);
         check.Validate("Live", citations, _ => false, false);
         check.Validate("Inconclusive", [], _ => false, true);
+        check.Validate("Inconclusive", citations, _ => false, false);
+        Assert.Throws<ProtocolException>(() => check.Validate("Inconclusive",
+            [.. citations, new("Unseen", "https://example.com/unseen")], _ => false, false));
         Assert.Throws<ProtocolException>(() => check.Validate("Live", [], _ => false, false));
         var next = new ResearchCheck();
         next.Validate("Cached", citations, _ => true, false);
