@@ -53,9 +53,11 @@ Open **Settings → AddOns → AzerothAICompanion** in the game. Choose local ex
 
 **Refresh data** collects a new local snapshot. Choose **Reload UI** or type `/acc update` in WoW chat to reload the interface and save data to disk. **Print diagnostics** shows collector details in game chat.
 
-The collector draws one physical pixel row across the game window at the top by default. Type `/ai unlock`, drag the handle vertically, then type `/ai lock`. The stripe itself lets clicks through. Use `/ai bottom` or `/ai top` to snap to an edge. `/ai reset` restores the top position and automatic mode. Each character keeps its own position. These commands also accept `/aac`.
+The collector draws one physical pixel row across the game window at the top by default. Type `/acc unlock`, drag the handle vertically, then type `/acc lock`. The stripe itself lets clicks through. Use `/acc bottom` or `/acc top` to snap to an edge. `/acc reset` restores the top position and automatic mode. Each character keeps its own position.
 
-Keep the entire row visible. Windows looks for its marker along the left edge and reads the row locally. Below 1,773 physical pixels of game width the collector automatically uses the original top-left display. If colours, scaling or overlays interrupt reception, use `/ai legacy` to force that display. Use `/ai stripe` to return to automatic mode. Windows cannot tell the collector to switch. Both modes use the same `/ai fps:1` through `/ai fps:5` settings and respect `/ai visual off`.
+Choose **Left** or **Right** (`/acc left` or `/acc right`) for a vertical line one physical pixel wide. On a spanned window, choose the edge visible from top to bottom. Below 1,773 pixels in height the collector uses the saved horizontal position until the window is tall enough again. Moving the slider or unlocking the handle selects horizontal mode. A tall window too narrow for a row uses the left edge automatically.
+
+Keep the entire line visible. If the selected line and its horizontal fallback are too short, the original top-left display takes over. Use `/acc legacy` to force that display and `/acc stripe` to resume automatic mode. Both modes use the same `/acc fps:1` through `/acc fps:5` settings and respect `/acc visual off`. Type `/acc` for the command list.
 
 ## Get help or share an idea
 

@@ -8,7 +8,7 @@ public static class ContextMerger
             throw new ProtocolException("Character identity mismatch.");
         if (update.Type == "delta" && (previous is null || previous.SessionId != update.SessionId
             || previous.Version != update.BaseVersion))
-            throw new ProtocolException("Context is out of sync. Export a full snapshot with /ai refresh.");
+            throw new ProtocolException("Context is out of sync. Export a full snapshot with /acc refresh.");
         if (previous?.SessionId == update.SessionId && update.SnapshotVersion <= previous.Version)
             throw new ProtocolException("This update is older than the acknowledged context.");
         var sections = update.Type == "snapshot" ? []

@@ -114,7 +114,7 @@ public static class PriorityScheduling
         var profile=GoalPreferences.Effective(state);
         if(profile.Companion==CompanionMode.OnDemand)return "Advice awaiting manual update · ChatGPT → Update advice";
         if(GoalPreferences.Muted(profile,state,now))return "Companion muted";
-        if(!HasRecentContext(state,now))return "Advice needs fresh character data · Check /ai status in WoW";
+        if(!HasRecentContext(state,now))return "Advice needs fresh character data · Check /acc status in WoW";
         return "";
     }
 

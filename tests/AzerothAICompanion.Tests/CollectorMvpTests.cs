@@ -16,6 +16,7 @@ public sealed class CollectorMvpTests
         lua.DoString("""
             assert(SLASH_AZEROTHAICOMPANIONACC1=="/acc" and SLASH_AZEROTHAICOMPANIONUPDATE1=="/accupdate")
             A.state={collectContext=false}
+            A.Print=function() end
             A.ExportObservation=function() error("Unexpected export") end
             local modern,legacy=0,0
             ReloadUI=function() legacy=legacy+1 end
@@ -29,6 +30,29 @@ public sealed class CollectorMvpTests
                 C_UI=nil
             end
             assert(modern==2 and legacy==2)
+            local acc=SlashCmdList.AZEROTHAICOMPANIONACC
+            A.StripeCommand=function(action) last=action end
+            for _,command in ipairs({"stripe","legacy","top","bottom","left","right","unlock","lock","reset"}) do
+                acc(" "..command.." ")
+                assert(last==command)
+            end
+            acc("fps:4")
+            acc("visual on")
+            assert(A.state.visualUpdatesPerSecond==4 and A.state.visualLocationEnabled)
+            A.state.collectorEvents={}
+            A.diagnostics={}
+            A.VisualUpdatesPerSecond=function() return 4 end
+            A.Print=function(s) message=s end
+            acc("status")
+            assert(message:find("Local export disabled",1,true))
+            local exports=0
+            A.ExportObservation=function() exports=exports+1 end
+            acc("refresh")
+            acc("stop")
+            assert(not A.state.collectContext)
+            acc("export")
+            SlashCmdList.AZEROTHAICOMPANION("update")
+            assert(exports==3 and A.state.collectContext and legacy==2)
             """);
     }
 

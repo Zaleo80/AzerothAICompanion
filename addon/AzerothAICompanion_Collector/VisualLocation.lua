@@ -117,17 +117,49 @@ local function dimensions()
     return math.floor(UIParent:GetWidth()*scale+.5),math.floor(UIParent:GetHeight()*scale+.5)
 end
 
+local vertical,unit=false,1
+local minLength=1773
+local function anchor(cell,index)
+    cell:SetSize(unit,unit)
+    cell:SetPoint("TOPLEFT",stripe,"TOPLEFT",vertical and 0 or (index-1)*unit,vertical and -(index-1)*unit or 0)
+end
 local function position()
     local width,height=dimensions()
+    local edge=A.state.stripeEdge
+    local column=height>=minLength and (width<minLength or edge=="left" or edge=="right")
     local y=math.floor((height-1)*math.max(0,math.min(1,tonumber(A.state.stripePosition) or 0))+.5)
-    stripe:SetScale(1/UIParent:GetEffectiveScale())
-    stripe:SetSize(width,1)
-    stripe:ClearAllPoints()
-    stripe:SetPoint("TOPLEFT",UIParent,"TOPLEFT",0,-y)
-    if handle then
-        handle:ClearAllPoints()
-        handle:SetPoint("CENTER",UIParent,"TOP",0,-math.max(16,math.min(height-16,y+(y<height/2 and 17 or -17))))
+    -- WoW's unscaled coordinate space is 768 units tall. At 1920 pixels,
+    -- an effective scale of 1 would stretch each marker across 2.5 pixels.
+    local scale=768/height
+    if stripe.SetIgnoreParentScale then
+        stripe:SetIgnoreParentScale(true)
+        stripe:SetScale(scale)
+    else
+        stripe:SetScale(scale/UIParent:GetEffectiveScale())
     end
+    local pixel=stripe.GetEffectiveScale and scale/stripe:GetEffectiveScale() or 1
+    if math.abs(pixel-1)<0.000001 then pixel=1 end
+    if vertical~=column or pixel~=unit then
+        vertical,unit=column,pixel
+        for i,cell in ipairs(pixels) do
+            cell:ClearAllPoints()
+            anchor(cell,i)
+        end
+    end
+    stripe:SetSize((column and 1 or width)*unit,(column and height or 1)*unit)
+    stripe:ClearAllPoints()
+    stripe:SetPoint("TOPLEFT",UIParent,"TOPLEFT",column and edge=="right" and (width-1)*unit or 0,column and 0 or -y*unit)
+    if handle and column then
+        handle:Hide()
+    elseif handle then
+        handle:ClearAllPoints()
+        handle:SetPoint("CENTER",UIParent,"TOP",0,-math.max(16,math.min(height-16,y+(y<height/2 and 17 or -17)))*unit)
+    end
+    return column and height or width
+end
+
+function A.VerticalStripe()
+    return vertical
 end
 
 function A.StripeVisible()
@@ -140,6 +172,7 @@ end
 
 function A.SetStripePosition(fraction)
     if not A.state then return end
+    A.state.stripeEdge=nil
     A.state.stripePosition=math.max(0,math.min(1,fraction))
     if stripe then position() end
 end
@@ -147,11 +180,20 @@ end
 function A.StripeCommand(command)
     if command=="legacy" or command=="stripe" then
         A.state.legacyDisplay=command=="legacy"
+    elseif command=="left" or command=="right" then
+        A.state.legacyDisplay=false
+        A.state.stripeEdge=command
     elseif command=="unlock" then
-        if not stripe or not stripe:IsShown() then
-            A.Print("Enable /ai visual on and /ai stripe in a wide enough window first.")
+        local width=dimensions()
+        if width<minLength then
+            A.Print("Use /acc left or /acc right for a tall window. Dragging needs 1,773 pixels of width.")
             return
         end
+        if not stripe or not stripe:IsShown() then
+            A.Print("Enable /acc visual on and /acc stripe in a wide enough window first.")
+            return
+        end
+        A.state.stripeEdge=nil
         if not handle then
             handle=CreateFrame("Button",nil,stripe,"UIPanelButtonTemplate")
             handle:SetSize(220,30)
@@ -180,7 +222,7 @@ function A.StripeCommand(command)
         A.state.legacyDisplay=false
     end
     if handle then handle:Hide() end
-    A.Print(A.state.legacyDisplay and "Original visual display selected." or "Automatic stripe selected. Use /ai legacy if reception fails.")
+    A.Print(A.state.legacyDisplay and "Original visual display selected." or "Automatic stripe selected. Use /acc legacy if reception fails.")
 end
 
 -- Six colour sentinels, a grey calibration ramp, then little-endian packed RGB.
@@ -237,8 +279,9 @@ local function paint(index,r,g,b)
     local cell=pixels[index]
     if not cell then
         cell=stripe:CreateTexture(nil,"ARTWORK")
-        cell:SetSize(1,1)
-        cell:SetPoint("TOPLEFT",stripe,"TOPLEFT",index-1,0)
+        if cell.SetSnapToPixelGrid then cell:SetSnapToPixelGrid(false) end
+        if cell.SetTexelSnappingBias then cell:SetTexelSnappingBias(0) end
+        anchor(cell,index)
         pixels[index]=cell
     end
     local key=r*4096+g*64+b
@@ -251,7 +294,6 @@ end
 
 local function renderRow(location,recovery,changes,event)
     if A.state.legacyDisplay or not UIParent.GetWidth or not A.VisualContext then return false end
-    local width=dimensions()
     if not stripe then
         stripe=CreateFrame("Frame",nil,UIParent)
         stripe:Hide()
@@ -261,8 +303,8 @@ local function renderRow(location,recovery,changes,event)
         background:SetAllPoints()
         background:SetColorTexture(0,0,0,1)
     end
-    position()
-    local used=A.VisualLocation.PackRow(width,location,recovery,changes,event,paint)
+    local length=position()
+    local used=A.VisualLocation.PackRow(length,location,recovery,changes,event,paint)
     if not used then return false end
     for i=used+1,#pixels do
         if not previous[i] then break end
