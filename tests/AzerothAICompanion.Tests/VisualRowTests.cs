@@ -2,6 +2,10 @@ using System.Drawing;
 using AzerothAICompanion.Bridge;
 using AzerothAICompanion.Core;
 
+namespace AzerothAICompanion.Tests;
+
+public sealed class VisualRowTests
+{
     [Fact]
     public void MovedOriginalUsesOnlyTheIndicatedVisibleBlock()
     {
@@ -20,10 +24,8 @@ using AzerothAICompanion.Core;
         }
         using var display=DesktopVisualLocationCapture.ReadPlaced(1920,1080,(_,_)=>true,Copy);
         Assert.Equal(block.Size,display!.Size);
-namespace AzerothAICompanion.Tests;
+    }
 
-public sealed class VisualRowTests
-{
     [Fact]
     public void CollectorMovesLocksAndFallsBackWithoutAdvancingPacketsTwice()
     {
