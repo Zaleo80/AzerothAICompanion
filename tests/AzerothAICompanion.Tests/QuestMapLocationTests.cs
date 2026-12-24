@@ -52,6 +52,11 @@ public sealed class QuestMapLocationTests
         Assert.Equal(new MapPoint(marker.X, marker.Y), stop.Position);
         Assert.Equal(NavigationNetworks.ObservedQuestMapSource, stop.SourceUrl);
         Assert.Equal(1001, stop.ObservedAt);
+        var pending = state with { UncertainBatchId = "pending", UncertainWorkKind = AdviceWorkKind.Advice };
+        Assert.True(NavigationPlanner.AwaitingAssessment(pending));
+        Assert.False(LocalNavigationPlanner.WaitingForItinerary(pending));
+        Assert.True(LocalNavigationPlanner.WaitingForItinerary(pending with { MapObservation = null }));
+        Assert.True(LocalNavigationPlanner.WaitingForItinerary(pending with { Advice = new(NextSteps:"1. Previous plan.") }));
         Assert.False(LocalNavigationPlanner.NeedsFactResearch(state, 1003));
         Assert.Empty(ProgressionItineraries.For(state).Actions);
         Assert.Equal(before, JsonSerializer.Serialize(state, Protocol.Json));

@@ -268,6 +268,16 @@ public static class LocalNavigationPlanner
         }
         return false;
     }
+    internal static bool WaitingForItinerary(CharacterState state)
+    {
+        // A fresh local checklist is independent of historical AI geometry.
+        // Keep the assessment gate for retained trips and unresolved context.
+        if (state.AssessedAt > 0 && NextStepChecklist.UsesLocalPlan(state)
+            && state.Strategy.PendingPresentation is null && !PlayerObjectives.PlanChanged(state)
+            && state.Plan.ObservedSteps(state).Any()) return false;
+        return NavigationPlanner.AwaitingAssessment(state);
+    }
+
     public static NavigationPresentation Build(CharacterState state,PlayerMapSnapshot snapshot,long now,CancellationToken token=default,bool allowPrevious=false)
     {
         using var measurement=RuntimeMeasurements.Measure("Local route solve");
@@ -276,7 +286,7 @@ public static class LocalNavigationPlanner
             NeedsResearch:needs,Complete:complete,UpdatedAt:state.AssessedAt,LocalDirections:true,RouteDestinationKey:MainAdvice.DestinationKey(state));
         if(!state.NavigationOptions.Enabled)return Empty("Pathfinding disabled.");
         if(!RouteSources.Available(state))return Empty("Native terrain is unavailable for this client.",true);
-        var retained=NavigationPlanner.AwaitingAssessment(state);
+        var retained=WaitingForItinerary(state);
         if(retained&&!allowPrevious)return Empty("Waiting for the assessed itinerary. Refresh locally to draw the previous itinerary.");
         var terrain=RouteSources.Terrain(state);
         if(snapshot.MapId is not { } originMap||snapshot.Position is not { } originPoint

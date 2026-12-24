@@ -16,8 +16,8 @@ internal sealed class ResearchCheck
         In progression advice and directly relevant Chat answers, use development as the current
         observation summary. For each confirmed unspent talent balance, compare purchasable choices
         against allocated ranks, role and goals. Look up talents/allocatedNodes and talents/purchasableEntries
-        for costs and prerequisites, verify effects for the current client, then recommend one eligible
-        next rank and a short reason. Surface it in gearAdvice even when the itinerary stays the same.
+        for costs and prerequisites and verify effects for the current client. When selected by
+        the weighted review, give one eligible rank and its benefit once in the relevant action.
         Never infer a balance from choice counts or spend points with staged or conflicting evidence.
         For every learned profession, compare skill, training cap and local requirements with the route.
         Suggest nearby practice only when reachable, suitable and capable of improving the observed skill.
@@ -71,11 +71,11 @@ internal sealed class ResearchCheck
     internal static bool RetainDestinations(CharacterState state, JsonObject? answer, long now)
     {
         if (answer?["itinerary"] is not JsonArray { Count: 0 }) return false;
-        if (answer["researchCheck"]?.ToString() == "Inconclusive")
-            return answer["independentReview"]?["blockedByMissingDestination"]?.GetValue<bool>() == true;
+        if (answer["researchCheck"]?.ToString() == "Inconclusive"
+            && answer["independentReview"]?["blockedByMissingDestination"]?.GetValue<bool>() == true) return true;
         // A local-only review may overlook a usable quest stop even when it reports
         // no blockers. Keep the prior result only for unfinished, still observed work.
-        if (answer["researchCheck"]?.ToString() != "Local" || state.RequestedSteps.Count != 0
+        if (answer["researchCheck"]?.ToString() is not ("Local" or "Inconclusive") || state.RequestedSteps.Count != 0
             || string.IsNullOrWhiteSpace(state.Advice.NextSteps)) return false;
         var observed = state.Plan.ObservedSteps(state).Select(step => new StepQuestRequirement(step.QuestId, step.Phase)).ToHashSet();
         return observed.Count > 0 && NextStepChecklist.Current(state, now).Any(check =>

@@ -29,6 +29,53 @@ public sealed class AssessmentContractTests
             .AsArray().Select(id => id!.ToString()));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EveryDomainUsesTheCurrentCharactersActiveGoalIds(bool retail)
+    {
+        var state = RetailTests.State(retail) with
+        {
+            Preferences = new() { GoalPreferences = new() { Goals =
+                [new("journey", "Journey", 6000), new("craft", "Craft", 4000), new("excluded", "Excluded", 0, Rejected:true)] } }
+        };
+        var schema = AdviceFormat.Schema(false);
+        AdviceFormat.ConstrainAssessment(schema, state, StrategicPlanning.Capture(state, 1000));
+        var fields = schema["properties"]!;
+        Assert.Equal(new[]{"craft", "journey"}, schema["$defs"]!["activeGoal"]!["enum"]!.AsArray().Select(v=>v!.ToString()));
+        Assert.Null(fields["independentReview"]!["properties"]!["available"]);
+        var answer = Reply(state, 1000);
+        foreach (var domain in StrategicOpportunities.Domains)
+        {
+            Assert.Equal("#/$defs/domainReview", fields["sessionReview"]!["properties"]![domain]!["$ref"]!.ToString());
+            answer["sessionReview"]![domain] = new JsonObject { ["basis"]="Current eligibility checked.",
+                ["benefits"]=domain=="Professions" ? JsonNode.Parse("""[{"goalId":"craft","value":35}]""") : null };
+        }
+        var incomplete = answer.DeepClone().AsObject();
+        incomplete["sessionReview"]!["Quests"]!.AsObject().Remove("basis");
+        Assert.Throws<ProtocolException>(()=>AssessmentContract.Expand(incomplete,schema));
+        AssessmentContract.Expand(answer, schema);
+        Assert.Equal("craft", answer["sessionReview"]!["Professions"]![0]!["goalId"]!.ToString());
+        Assert.Null(answer["sessionReview"]!["Quests"]);
+    }
+
+    [Fact]
+    public void LegacyComparisonDoesNotInventAnActionOrOverrideAnExplicitEmptyItinerary()
+    {
+        var state = RetailTests.State();
+        var schema = AdviceFormat.Schema(false);
+        AdviceFormat.ConstrainAssessment(schema, state, StrategicPlanning.Capture(state, 1000));
+        var answer = Reply(state, 1000);
+        answer["independentReview"] = new JsonObject { ["available"] = true, ["reason"] = "One choice needs verification." };
+        answer["itinerary"] = new JsonArray();
+        answer["nextSteps"] = "[clear]";
+        answer["journeyReview"]!["horizon"] = new JsonArray();
+        answer["strategicReview"]!["goals"] = new JsonObject();
+        AssessmentContract.Expand(answer, schema);
+        Assert.Empty(answer["itinerary"]!.AsArray());
+        Assert.Equal("[clear]", answer["nextSteps"]!.ToString());
+    }
+
     private static JsonObject Reply(CharacterState state, long now)
     {
         var intent = StrategicPlanning.Capture(state, now);
