@@ -21,7 +21,7 @@ def pack(root, listfile):
         raise ValueError("Mismatched terrain area sources")
     source["roads"](listfile)  # Check the classification input, omit unrelated filenames.
     index = dict(client=client, worlds=[], frames=[], listHash=source["LIST_HASH"],
-                 observed="2026-12-24",cellMasks=True,modelBounds=True,subdividedBounds=True,corridorYards=1,waterMask=True)
+                 observed="2026-12-25",edgeClearance=True,modernDecorations=True,planeClearance=True,cellMasks=True,modelBounds=True,subdividedBounds=True,corridorYards=1,directionalClearance=True,waterMask=True)
     report = ["# Retail world and zone terrain coverage", "", client,
               "", "Counts are candidate cells, the subset with road-like paint and neighbour links. The final column counts links with road paint at both ends. "
               "Map rectangles overlap. Links describe adjacent pairs. They do not establish end-to-end access.",
@@ -45,6 +45,8 @@ def pack(root, listfile):
             if (info["client"] != client or info["world"] != wid or info["missing"] or info.get("cellMasks") is not True
                     or by_world[wid]["sha256"] != info["sha256"]
                     or info.get("modelBounds") is not True or info.get("liquidHashes") != source["LIQUID_HASHES"]
+                    or info.get("edgeClearance") is not True or info.get("modernDecorations") is not True
+                    or info.get("directionalClearance") is not True or info.get("planeClearance") is not True
                     or info.get("coastalMask") is not True or info.get("directionalSlopes") is not True
                     or info.get("subdividedBounds") is not True or info.get("corridorYards") != 1
                     or len(heights) != 2*info["cells"] or info.get("heightSha256") != digest(heights)

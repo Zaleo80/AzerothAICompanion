@@ -134,7 +134,7 @@ internal static class BundledAssets
     internal static Installation[] Installed(BridgeSettings settings, IEnumerable<string> discovered) =>
         GameChoices(settings, discovered).Where(HasAddon).Select(p => Resolve(p)).ToArray();
 
-    private static Installation Resolve(string gameDirectory)
+    internal static Installation Resolve(string gameDirectory)
     {
         var root = Path.GetFullPath(gameDirectory).TrimEnd(Path.DirectorySeparatorChar);
         var product = Product(root) ?? throw new InvalidOperationException("Choose the installed _forever_ or _retail_ game folder.");
@@ -159,14 +159,18 @@ internal static class BundledAssets
             && version.Build >= 0 && version.Revision < 0 ? version : null;
     }
 
-    internal static void UpdateInstalled(Installation[] games, string backupDirectory, Action<bool> finish)
+    internal static void UpdateInstalled(Installation[] games, string backupDirectory, Action<bool> finish) =>
+        InstallSelected(games, backupDirectory, finish, requireInstalled: true);
+
+    internal static void InstallSelected(Installation[] games, string backupDirectory, Action<bool> finish,
+        bool requireInstalled = false)
     {
         var undo = new Stack<Action>();
         try
         {
             foreach (var game in games)
             {
-                if (Product(game.Root) != game.Product || !HasAddon(game.Root) || Resolve(game.Root) != game)
+                if (Product(game.Root) != game.Product || (requireInstalled && !HasAddon(game.Root)) || Resolve(game.Root) != game)
                     throw new IOException("Collector installation changed. Restart and try again.");
                 Install(game, backupDirectory, undo);
             }

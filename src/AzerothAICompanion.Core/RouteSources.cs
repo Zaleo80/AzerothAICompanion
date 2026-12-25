@@ -5,7 +5,9 @@ internal interface IRouteTerrain
 {
     const int OriginApproachYards=80;
     const int AreaApproachYards=40;
-    static bool FlightApproachRange(double squaredYards) =>
+    static bool StationWalkRange(double squaredYards) =>
+        squaredYards>AreaApproachYards*AreaApproachYards && squaredYards<=1200*1200;
+    static bool PartialApproachRange(double squaredYards) =>
         squaredYards>4*AreaApproachYards*AreaApproachYards && squaredYards<=1200*1200;
     const int SwimCost=3;
     const int EndpointHeightTolerance=10;
@@ -34,6 +36,7 @@ internal interface IRouteTerrain
     double SurfaceUncertainty => 0;
     TerrainWalk? OnwardApproach(TerrainPoint origin,TerrainWalk walk,CancellationToken token) =>
         TerrainApproaches.Onward(this,origin,walk,token);
+    (TerrainWalk Before,TerrainWalk After)? SeparatedWalk(TerrainPoint from,TerrainPoint to,CancellationToken token,bool allowNearby=false) => null;
     (TerrainWalk Before,TerrainWalk After)? SplitDetour(TerrainWalk walk,CancellationToken token) => null;
 }
 
@@ -142,7 +145,7 @@ internal sealed class RetailTerrain : IRouteTerrain
     }
 
     private static bool Full(RetailRoads.Frame f) => f.Bounds is [_,_,_,_,0,0,1,1];
-    private static MapPoint? Project(RetailRoads.Frame f,TerrainPoint p)
+    internal static MapPoint? Project(RetailRoads.Frame f,TerrainPoint p)
     {
         var b = f.Bounds;
         if (p.Map != f.World || p.X < b[0] || p.X > b[2] || p.Y < b[1] || p.Y > b[3]) return null;
@@ -176,12 +179,15 @@ internal sealed class RetailTerrain : IRouteTerrain
     public bool MissingFlightApproach(TerrainPoint origin,TerrainPoint station)
     {
         if (origin.Map!=station.Map || station.Z is null || origin.Z!=null) return false;
+        var mapped=false;
         foreach (var frame in frames[origin.Map])
         {
             if (Project(frame,origin) is not {} a || Project(frame,station) is not {} b) continue;
-            return frame.Nearest(a,true)==null || frame.Nearest(b,true,station.Z)==null;
+            mapped=true;
+            if (frame.Nearest(a,true) is {} first && frame.Linked(first.X,first.Y)
+                && frame.Nearest(b,true,station.Z) is {} last && frame.Linked(last.X,last.Y)) return false;
         }
-        return false;
+        return mapped;
     }
     public double WalkingLowerBound(TerrainPoint a,TerrainPoint b) =>
         Math.Max(0, Math.Sqrt(Math.Pow(a.X-b.X,2)+Math.Pow(a.Y-b.Y,2))-10*Step)/7;
@@ -198,51 +204,133 @@ internal sealed class RetailTerrain : IRouteTerrain
     public TerrainWalk? FindFlightApproach(TerrainPoint origin,TerrainPoint station,CancellationToken token)
     {
         var distance=Math.Pow(origin.X-station.X,2)+Math.Pow(origin.Y-station.Y,2);
-        if (station.Z==null || !IRouteTerrain.FlightApproachRange(distance)) return null;
+        if (station.Z==null || !IRouteTerrain.StationWalkRange(distance)) return null;
         var walk=FindPath(origin,station,false,token,nearbyEnd:true);
+        if (!IRouteTerrain.PartialApproachRange(distance))
+        {
+            // At short range require a real approach from the snapped origin.
+            // Neither snapping toward the station nor an open start counts as progress.
+            if (walk is not {Points.Count:>=2}) return null;
+            double Gap(TerrainPoint p)=>Math.Sqrt(Math.Pow(p.X-station.X,2)+Math.Pow(p.Y-station.Y,2));
+            var progress=Math.Min(Math.Sqrt(distance),Gap(walk.Points[0]))-Gap(walk.Points[^1]);
+            return progress>=IRouteTerrain.AreaApproachYards/2d ? walk : null;
+        }
         if (walk is {Points.Count:>=2}) return walk;
-        // Leave at least half an approach radius between the two search discs.
-        // Never join this middle section to a ride or to the player's position.
-        var radius=Math.Min(IRouteTerrain.OriginApproachYards,
-            (int)Math.Floor(Math.Sqrt(distance))-IRouteTerrain.AreaApproachYards*3/2);
-        if (radius<=0) return null;
-        var middle=FindPath(origin,station,true,token,nearbyEnd:true,startRadius:radius);
-        return middle is {Points.Count:>=2} ? middle : null;
+        return MiddleWalk(origin,station,distance,token);
     }
 
     public TerrainWalk? BetweenAreas(TerrainPoint from,TerrainPoint to,CancellationToken token)
     {
-        const int span=IRouteTerrain.OriginApproachYards+IRouteTerrain.AreaApproachYards;
         var distanceSquared=Math.Pow(from.X-to.X,2)+Math.Pow(from.Y-to.Y,2);
-        if (to.Z!=null || distanceSquared<=span*span || distanceSquared>1200*1200)
-            return null;
-        return FindPath(from,to,true,token,nearbyEnd:true);
+        if (to.Z!=null || !IRouteTerrain.PartialApproachRange(distanceSquared)) return null;
+        return MiddleWalk(from,to,distanceSquared,token);
     }
 
-    private TerrainWalk? FindPath(TerrainPoint from,TerrainPoint to,bool nearby,CancellationToken token,bool nearbyEnd=false,
-        int startRadius=IRouteTerrain.OriginApproachYards)
+    // Leave at least half an approach radius between the two search discs.
+    // The middle section never connects directly to the player or destination.
+    private TerrainWalk? MiddleWalk(TerrainPoint origin,TerrainPoint target,double distanceSquared,CancellationToken token)
+    {
+        var remaining=RetailRoads.SearchLimit;
+        var available=(int)Math.Floor(Math.Sqrt(distanceSquared))-IRouteTerrain.AreaApproachYards/2;
+        // First keep the full destination radius. When that fails, a patch
+        // closer to the target may allow a wider search around the origin
+        // without reducing the verified section between the two discs.
+        const int area=IRouteTerrain.AreaApproachYards;
+        for (int endRadius=area;endRadius>=area/2;endRadius-=area/4)
+        {
+            var radius=Math.Min(IRouteTerrain.OriginApproachYards,available-endRadius);
+            if (radius<=0) continue;
+            var middle=FindPath(origin,target,true,token,true,radius,endRadius,ref remaining);
+            if (middle is {Points.Count:>=2}) return middle;
+            if (radius==IRouteTerrain.OriginApproachYards || remaining==0) break;
+        }
+        return null;
+    }
+
+    private TerrainWalk? FindPath(TerrainPoint from,TerrainPoint to,bool nearby,CancellationToken token,bool nearbyEnd=false)
+    {
+        var remaining=RetailRoads.SearchLimit;
+        return FindPath(from,to,nearby,token,nearbyEnd,IRouteTerrain.OriginApproachYards,
+            IRouteTerrain.AreaApproachYards,ref remaining);
+    }
+
+    private TerrainWalk? FindPath(TerrainPoint from,TerrainPoint to,bool nearby,CancellationToken token,bool nearbyEnd,
+        int startRadius,int endRadius,ref int remaining)
     {
         if (from.Map != to.Map) return null;
+        RetailRoads.Frame? previous=null;
         foreach (var frame in frames[from.Map])
         {
             token.ThrowIfCancellationRequested();
             if (Project(frame,from) is not {} a || Project(frame,to) is not {} b) continue;
+            if (previous!=null && previous.Contains(frame.Left,frame.Top)
+                && previous.Contains(frame.Right,frame.Bottom)) continue;
+            previous=frame;
             var map = RetailRoads.Catalogue[frame.MapId];
             var last=frame.Nearest(b,true,to.Z);
             var first=frame.Nearest(a,true,from.Z);
             if (!nearby && first==null || !nearbyEnd && last==null) continue;
+            // Snapping two distinct positions to one isolated surface supplies
+            // no walk to a measured station. Exact handoffs are handled separately.
+            if (!nearbyEnd && to.Z!=null && last!=null && !frame.Linked(last.X,last.Y)
+                && (Math.Abs(from.X-to.X)>=.01 || Math.Abs(from.Y-to.Y)>=.01)) continue;
             // A measured floor conflict cannot be resolved by moving the player.
             if (nearby && from.Z!=null && first==null && frame.Nearest(a,true)!=null) return null;
             List<RetailRoads.Cell> starts=nearby ? frame.NearbyStarts(a,first,last,token,startRadius,from.Z) : [first!];
-            if (starts.Count==0) return null;
+            if (starts.Count==0) continue;
             List<RetailRoads.Cell> goals=nearbyEnd ?
-                frame.NearbyStarts(b,last,first,token,IRouteTerrain.AreaApproachYards,to.Z) : [last!];
-            var path=map.RouteBetween(starts,goals,true,token);
-            if (path.Count is 0 or > 32768) return null;
-            int waterSteps=path.Skip(1).Count(cell=>cell.Water);
-            return new(path.Select(cell => new TerrainPoint(frame.World,(4095.5-cell.Y)*Step,
-                (4095.5-cell.X)*Step)).ToList(),(path.Count-1+waterSteps*(IRouteTerrain.SwimCost-1))*Step,
-                waterSteps>0 || path[0].Water) { NearbyStart=nearby };
+                frame.NearbyStarts(b,last,first,token,endRadius,to.Z) : [last!];
+            // A frame boundary can cut a connected patch in two. Try another
+            // projection of the same world without renewing the search budget.
+            if (remaining<starts.Count) return null;
+            var path=map.RouteBetween(starts,goals,true,token,ref remaining,nearby ? a : null);
+            if (path.Count==0) continue;
+            if (path.Count>32768) return null;
+            return BuildWalk(frame,path,nearby);
+        }
+        return null;
+    }
+
+    private static TerrainWalk BuildWalk(RetailRoads.Frame frame,List<RetailRoads.Cell> path,bool nearby)
+    {
+        int waterSteps=path.Skip(1).Count(cell=>cell.Water);
+        return new(path.Select(cell => new TerrainPoint(frame.World,(4095.5-cell.Y)*Step,
+            (4095.5-cell.X)*Step)).ToList(),(path.Count-1+waterSteps*(IRouteTerrain.SwimCost-1))*Step,
+            waterSteps>0 || path[0].Water) { NearbyStart=nearby, PathMapId=frame.MapId };
+    }
+
+    // Display only. The two components never create an edge in the travel graph.
+    public (TerrainWalk Before,TerrainWalk After)? SeparatedWalk(TerrainPoint from,TerrainPoint to,CancellationToken token,bool allowNearby=false)
+    {
+        var span=Math.Sqrt(Math.Pow(from.X-to.X,2)+Math.Pow(from.Y-to.Y,2));
+        if (from.Map!=to.Map || !double.IsFinite(span) || span is <80 or >1200) return null;
+        foreach (var frame in frames[from.Map])
+        {
+            token.ThrowIfCancellationRequested();
+            if (Project(frame,from) is not {} a || Project(frame,to) is not {} b) continue;
+            var start=frame.Nearest(a,true,from.Z);
+            var end=frame.Nearest(b,true,to.Z);
+            if (start!=null && end!=null && frame.SeparatedPaths([start],[end],span,token) is {} exact)
+                return (BuildWalk(frame,exact.Before,false),BuildWalk(frame,exact.After,false));
+            // Only a missing walk can use nearby sections. Keep a measured
+            // destination on its exact height-compatible cell. The sum of
+            // endpoint offsets and the interior gap may not exceed half the span.
+            if (!allowNearby || from.Z!=null || to.Z!=null && end==null ||
+                !IRouteTerrain.PartialApproachRange(span*span))
+            {
+                if (start==null || end==null) continue;
+                return null;
+            }
+            int radius=(int)Math.Floor(span/2);
+            var starts=frame.NearbyStarts(a,start,end,token,Math.Min(radius,IRouteTerrain.OriginApproachYards));
+            List<RetailRoads.Cell> ends=to.Z==null ? frame.NearbyStarts(b,end,start,token,
+                Math.Min(radius,IRouteTerrain.AreaApproachYards)) : [];
+            if (starts.Count==0 && ends.Count==0) return null;
+            if (start!=null) starts.Insert(0,start);
+            if (end!=null) ends.Insert(0,end);
+            if (frame.SeparatedPaths(starts,ends,span,token,a,b) is not {} paths) return null;
+            return (BuildWalk(frame,paths.Before,paths.Before[0]!=start),
+                BuildWalk(frame,paths.After,false) with {NearbyEnd=paths.After[^1]!=end});
         }
         return null;
     }

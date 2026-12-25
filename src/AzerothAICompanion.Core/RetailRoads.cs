@@ -209,12 +209,109 @@ internal sealed class RetailRoads
             return count;
         }
 
+        private const int ComponentLimit=8192;
+
+        // A missing connection is never inferred from reaching a search limit.
+        // Require one fully explored component clear of the map boundary.
+        internal (List<Cell> Before,List<Cell> After)? SeparatedPaths(
+            IReadOnlyList<Cell> starts,IReadOnlyList<Cell> ends,double span,CancellationToken token,
+            MapPoint? origin=null,MapPoint? destination=null)
+        {
+            if (starts.Count is 0 or > IRouteTerrain.ApproachCandidates+1 ||
+                ends.Count is 0 or > IRouteTerrain.ApproachCandidates+1) return null;
+            Dictionary<int,(int Parent,int Depth,int Root)> Explore(IReadOnlyList<Cell> roots,out bool complete)
+            {
+                var seen=new Dictionary<int,(int Parent,int Depth,int Root)>();
+                var queue=new Queue<int>();
+                for (int i=0;i<roots.Count;i++)
+                {
+                    int key=roots[i].Y*8192+roots[i].X;
+                    if (seen.TryAdd(key,(-1,0,i))) queue.Enqueue(key);
+                }
+                Span<int> neighbours=stackalloc int[4];
+                complete=true;
+                while (queue.TryDequeue(out var here))
+                {
+                    token.ThrowIfCancellationRequested();
+                    int x=here%8192,y=here/8192;
+                    if (x==Left || x==Right || y==Top || y==Bottom) complete=false;
+                    var count=Neighbours(x,y,neighbours,1);
+                    var node=seen[here];
+                    for (int i=0;i<count;i++)
+                    {
+                        if (seen.Count>=ComponentLimit) { complete=false; return seen; }
+                        if (seen.TryAdd(neighbours[i],(here,node.Depth+1,node.Root))) queue.Enqueue(neighbours[i]);
+                    }
+                }
+                return seen;
+            }
+            double Offset(Cell cell,MapPoint? point)
+            {
+                if (point==null) return 0;
+                var dx=(cell.Position.X-point.X)/xScale;
+                var dy=(cell.Position.Y-point.Y)/yScale;
+                return Math.Sqrt(dx*dx+dy*dy)*Step;
+            }
+            var initial=starts.Select(c=>Offset(c,origin)).ToArray();
+            var final=ends.Select(c=>Offset(c,destination)).ToArray();
+            var left=Explore(starts,out var leftComplete);
+            if (ends.Any(end=>left.ContainsKey(end.Y*8192+end.X)) || left.Count<6) return null;
+            var right=Explore(ends,out var rightComplete);
+            if ((!leftComplete && !rightComplete) || right.Count<6 || right.Keys.Any(left.ContainsKey)) return null;
+            var grid=Data.Value;
+            int first=-1,last=-1;
+            double best=2*span;
+            foreach (var (key,node) in left)
+            {
+                token.ThrowIfCancellationRequested();
+                if (node.Depth<5 || node.Depth*Step>=best) continue;
+                int x=key%8192,y=key/8192;
+                if ((grid.Flags(x,y)&16)!=0) continue;
+                for (int dy=-2;dy<=2;dy++)
+                for (int dx=-2;dx<=2;dx++)
+                {
+                    if (!Contains(x+dx,y+dy)) continue;
+                    var other=key+dy*8192+dx;
+                    if (!right.TryGetValue(other,out var target) || target.Depth<5) continue;
+                    var gap=Step*Math.Sqrt(dx*dx+dy*dy);
+                    var missing=initial[node.Root]+final[target.Root]+gap;
+                    // With a nearby endpoint, leave at least half the original
+                    // span accounted for and rank missing distance explicitly.
+                    if (missing>span/2) continue;
+                    var score=(node.Depth+target.Depth)*Step+missing;
+                    if (gap>12 || score>=best || (grid.Flags(x+dx,y+dy)&16)!=0 ||
+                        grid.Height(x,y) is not {} z || grid.Height(x+dx,y+dy) is not {} otherZ ||
+                        Math.Abs(z-otherZ)+2*Grid.HeightUncertainty>4) continue;
+                    first=key;last=other;best=score;
+                }
+            }
+            if (first<0) return null;
+            // Reconstruct only links actually traversed on the undirected grid.
+            List<Cell> Trace(int key,Dictionary<int,(int Parent,int Depth,int Root)> seen)
+            {
+                var cells=new List<Cell>();
+                for (;key>=0;key=seen[key].Parent) cells.Add(At(key%8192,key/8192));
+                return cells;
+            }
+            var before=Trace(first,left);
+            before.Reverse();
+            return (before,Trace(last,right));
+        }
+
+        internal int ApproachCost(MapPoint origin,Cell start)
+        {
+            var dx=(start.Position.X-origin.X)/xScale;
+            var dy=(start.Position.Y-origin.Y)/yScale;
+            return (int)Math.Ceiling(Math.Sqrt(dx*dx+dy*dy)*2*IRouteTerrain.SwimCost);
+        }
+
         internal List<Cell> NearbyStarts(MapPoint p,Cell? anchor,Cell? goal,CancellationToken token,
             int yards=IRouteTerrain.OriginApproachYards,double? height=null)
         {
             double x0=(p.X-U(0))/xScale, y0=(p.Y-V(0))/yScale;
             double range=yards/Step;
             var candidates=new List<(double Distance,int X,int Y)>();
+            var remaining=new HashSet<int>();
             for (var y=(int)Math.Ceiling(y0-range);y<=y0+range;y++)
             {
                 token.ThrowIfCancellationRequested();
@@ -223,6 +320,10 @@ internal sealed class RetailRoads
                     var d=(x-x0)*(x-x0)+(y-y0)*(y-y0);
                     if (d>range*range || !Contains(x,y) || x==goal?.X && y==goal.Y ||
                         (Data.Value.Flags(x,y)&1)==0 || !Linked(x,y)) continue;
+                    // Height constrains the endpoint, not the intervening links.
+                    // A climb within the disc must neither split one patch nor
+                    // make a fully enclosed component appear to have an exit.
+                    remaining.Add(y*8192+x);
                     if (height is {} observed && (Data.Value.Height(x,y) is not {} surface ||
                         !IRouteTerrain.MatchesHeight(surface,observed,Grid.HeightUncertainty))) continue;
                     candidates.Add((d,x,y));
@@ -230,13 +331,14 @@ internal sealed class RetailRoads
             }
             // Keep the closest cell in each connected patch within the search disc.
             // A cluster of adjacent cells must not consume every alternative start.
-            var remaining=candidates.Select(c=>c.Y*8192+c.X).ToHashSet();
+            if (candidates.Count==0) return [];
             var starts=new List<Cell>();
             var queue=new Queue<int>();
             Span<int> neighbours=stackalloc int[4];
-            // A search limit is not evidence that the start is disconnected.
-            // Only leave an existing patch if all of it lies inside the disc,
-            // with no link to the goal or an adjacent map frame.
+            // Limit the omitted distance with the disc. To prove isolation,
+            // explore an entire patch even if an arm leaves and re-enters
+            // the disc. Reaching the goal, a frame boundary or the work
+            // limit leaves the original endpoint fixed.
             if (anchor!=null)
             {
                 var root=anchor.Y*8192+anchor.X;
@@ -246,28 +348,40 @@ internal sealed class RetailRoads
                 {
                     token.ThrowIfCancellationRequested();
                     int x=here%8192,y=here/8192;
-                    if (x==goal?.X && y==goal.Y || x==Left || x==Right || y==Top || y==Bottom ||
-                        (x-x0)*(x-x0)+(y-y0)*(y-y0)>range*range) return [];
-                    remaining.Remove(here);
+                    if (x==goal?.X && y==goal.Y || x==Left || x==Right || y==Top || y==Bottom) return [];
+                    if (remaining.Remove(here) && remaining.Count==0) return [];
                     int count=Neighbours(x,y,neighbours,1);
                     for (int i=0;i<count;i++)
-                        if (visited.Add(neighbours[i])) queue.Enqueue(neighbours[i]);
+                    {
+                        if (!visited.Add(neighbours[i])) continue;
+                        if (visited.Count>ComponentLimit) return [];
+                        queue.Enqueue(neighbours[i]);
+                    }
                 }
             }
+            // The opposite exact cell is excluded above. In a two-ended search
+            // the opposite disc is disjoint. A patch with no outgoing link to
+            // a non-candidate therefore cannot reach any possible destination.
+            var eligible=new HashSet<int>(remaining);
             foreach (var candidate in candidates.Order())
             {
                 var key=candidate.Y*8192+candidate.X;
                 if (!remaining.Remove(key)) continue;
-                starts.Add(At(candidate.X,candidate.Y));
-                if (starts.Count==IRouteTerrain.ApproachCandidates) break;
+                bool exits=false;
                 queue.Enqueue(key);
                 while (queue.TryDequeue(out var here))
                 {
                     token.ThrowIfCancellationRequested();
                     int count=Neighbours(here%8192,here/8192,neighbours,1);
                     for (int i=0;i<count;i++)
+                    {
                         if (remaining.Remove(neighbours[i])) queue.Enqueue(neighbours[i]);
+                        else if (!eligible.Contains(neighbours[i])) exits=true;
+                    }
                 }
+                if (!exits) continue;
+                starts.Add(At(candidate.X,candidate.Y));
+                if (starts.Count==IRouteTerrain.ApproachCandidates) break;
             }
             return starts;
         }
@@ -346,12 +460,20 @@ internal sealed class RetailRoads
     internal List<Cell> RouteFrom(IReadOnlyList<Cell> starts,Cell goal,bool terrain,CancellationToken token) =>
         RouteBetween(starts,[goal],terrain,token);
 
+    internal const int SearchLimit=750_000;
     internal List<Cell> RouteBetween(IReadOnlyList<Cell> starts,IReadOnlyList<Cell> goals,bool terrain,CancellationToken token)
+    {
+        var remaining=SearchLimit;
+        return RouteBetween(starts,goals,terrain,token,ref remaining);
+    }
+
+    internal List<Cell> RouteBetween(IReadOnlyList<Cell> starts,IReadOnlyList<Cell> goals,bool terrain,
+        CancellationToken token,ref int remaining,MapPoint? openOrigin=null)
     {
         token.ThrowIfCancellationRequested();
         if (goals.Count is 0 or > IRouteTerrain.ApproachCandidates) return [];
         var frame = goals[0].Region;
-        if (starts.Count is 0 or > IRouteTerrain.ApproachCandidates || !frames.Contains(frame)) return [];
+        if (starts.Count is 0 or > IRouteTerrain.ApproachCandidates || remaining<starts.Count || !frames.Contains(frame)) return [];
         var grid = frame.Data.Value;
         int mask = terrain ? 1 : 2;
         bool Valid(Cell cell) => frame.Contains(cell.X,cell.Y) && (grid.Flags(cell.X,cell.Y)&mask) != 0 &&
@@ -370,7 +492,16 @@ internal sealed class RetailRoads
         {
             if (start.Region!=frame || !Valid(start)) return [];
             var key=start.Y*8192+start.X;
-            if (seen.TryAdd(key,(-1,0))) queue.Enqueue(key,Estimate(start.X,start.Y));
+            // With several possible starts a zero-cost gap favours the root
+            // closest to the goal. Rank omitted cells at the highest terrain
+            // cost. Never add them to the path, its length or its duration.
+            int initial=openOrigin!=null && starts.Count>1
+                ? frame.ApproachCost(openOrigin,start) : 0;
+            if (seen.TryAdd(key,(-1,initial)))
+            {
+                remaining--;
+                queue.Enqueue(key,initial+Estimate(start.X,start.Y));
+            }
         }
         // A small isolated destination can otherwise cause a full continent search.
         // Only reject when the entire connected component has been exhausted.
@@ -378,18 +509,33 @@ internal sealed class RetailRoads
         var targets=goals.Select(goal=>goal.Y*8192+goal.X).ToHashSet();
         var local=new HashSet<int>(targets);
         var fringe=new Queue<int>(targets);
-        while (local.Count<256 && fringe.TryDequeue(out var cell))
-        {
-            token.ThrowIfCancellationRequested();
-            if (seen.ContainsKey(cell)) break;
-            var count=frame.Neighbours(cell%8192,cell/8192,neighbours,mask);
-            for (int i=0;i<count;i++)
-                if (local.Add(neighbours[i])) fringe.Enqueue(neighbours[i]);
-            if (fringe.Count==0) return [];
-        }
+        // Grow the reverse check only as the forward search grows. Reaching
+        // a discovered start-side cell proves connectivity, never optimality.
+        // Leave path costs and reconstruction entirely to the forward search.
+        int nextCheck=0;
         while (queue.TryDequeue(out var here,out var score))
         {
             token.ThrowIfCancellationRequested();
+            if (seen.Count>=nextCheck)
+            {
+                var limit=nextCheck==0 ? 256 : nextCheck*2;
+                // On continent frames an enclosed destination can span
+                // thousands of cells. Scale only when forward work warrants it.
+                nextCheck=limit>=131072 ? int.MaxValue : limit;
+                while (local.Count<limit && fringe.TryDequeue(out var cell))
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (seen.ContainsKey(cell))
+                    {
+                        nextCheck=int.MaxValue;
+                        break;
+                    }
+                    var degree=frame.Neighbours(cell%8192,cell/8192,neighbours,mask);
+                    for (int i=0;i<degree;i++)
+                        if (local.Add(neighbours[i])) fringe.Enqueue(neighbours[i]);
+                    if (fringe.Count==0) return [];
+                }
+            }
             int x = here%8192, y = here/8192, cost = seen[here].Cost;
             if (score != cost+Estimate(x,y)) continue;
             if (targets.Contains(here))
@@ -399,13 +545,18 @@ internal sealed class RetailRoads
                 path.Reverse();
                 return path;
             }
-            if (seen.Count >= 750_000) return [];
+            if (remaining<=0) return [];
             int count=frame.Neighbours(x,y,neighbours,mask);
             for (int i=0;i<count;i++)
             {
                 int next=neighbours[i],nx=next%8192,ny=next/8192,bits=grid.Flags(nx,ny);
                 int total = cost + ((bits&2) != 0 ? 1 : (bits&16)!=0 ? 2*IRouteTerrain.SwimCost : 2);
-                if (seen.TryGetValue(next,out var old) && old.Cost <= total) continue;
+                if (seen.TryGetValue(next,out var old))
+                {
+                    if (old.Cost<=total) continue;
+                }
+                else if (remaining<=0) return [];
+                else remaining--;
                 seen[next] = (here,total);
                 queue.Enqueue(next,total+Estimate(nx,ny));
             }

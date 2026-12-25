@@ -37,8 +37,25 @@ internal sealed partial class MapCanvas : Control
         using var shadow = new Pen(Color.FromArgb(48, 26, 10), 6 * scale);
         if (target.SeparateSites)
         {
+            using var wash=new SolidBrush(Color.FromArgb(56,Color.Gold));
             foreach (var site in target.Sources)
             {
+                if (site.Geometry=="Area")
+                {
+                    if (site.ShapePoints is {Count:>=3})
+                    {
+                        using var outline=Shape(site);
+                        g.FillPath(wash,outline);
+                        g.DrawPath(gold,outline);
+                    }
+                    else
+                    {
+                        var bounds=AreaBounds(site);
+                        g.FillEllipse(wash,bounds);
+                        g.DrawEllipse(gold,bounds);
+                    }
+                    continue;
+                }
                 var location=Project(new(site.X,site.Y));
                 var radius=8*scale;
                 var ring=new RectangleF(location.X-radius,location.Y-radius,2*radius,2*radius);
@@ -366,14 +383,15 @@ internal sealed partial class MapCanvas : Control
         return false;
         });
     }
-    private GraphicsPath Shape(MapPoi pin)
+    private GraphicsPath Shape(MapPoi pin)=>Shape(pin,Project);
+    internal static GraphicsPath Shape(MapPoi pin,Func<MapPoint,PointF> project)
     {
-        var shape = new GraphicsPath(); var vertices = pin.ShapePoints!.Select(Project).ToArray();
+        var shape = new GraphicsPath(); var vertices = pin.ShapePoints!.Select(project).ToArray();
         if (pin.Geometry == "Area") shape.AddPolygon(vertices); else shape.AddLines(vertices); return shape;
     }
     private RectangleF AreaBounds(MapPoi pin)
     {
-        var radius = pin.Radius is > 0 ? pin.Radius.Value : .025; // Schematic search halo when no source boundary exists.
+        var radius = Place.AreaRadius(pin); // Schematic search halo when no source boundary exists.
         var first = Project(new(pin.X - radius, pin.Y - radius)); var last = Project(new(pin.X + radius, pin.Y + radius));
         return new(first.X, first.Y, last.X - first.X, last.Y - first.Y);
     }

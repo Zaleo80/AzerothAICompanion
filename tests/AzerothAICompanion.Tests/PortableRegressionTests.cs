@@ -6,8 +6,11 @@ using AzerothAICompanion.Core;
 namespace AzerothAICompanion.Tests;
 public sealed class PortableRegressionTests
 {
-    [Fact]
-    public void GuidedInstallationWaitsForAnImportedCharacterAfterExplicitLoginInstallAndLaunch()
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void GuidedInstallationWaitsForAnImportedCharacterAfterExplicitLoginInstallAndLaunch(bool useForever, bool useRetail)
     {
         Exception? failure = null;
         var thread = new Thread(() =>
@@ -60,17 +63,22 @@ public sealed class PortableRegressionTests
                         pages.Add(heading.Text);
                         if (pages.Count == 1)
                         {
-                            var choice = (RadioButton)form.Controls.Find("SetupRetail", true).Single();
-                            Assert.True(choice.Visible);
-                            choice.PerformClick();
+                            var choice = (CheckBox)form.Controls.Find("SetupRetail", true).Single();
+                            var first = (CheckBox)form.Controls.Find("SetupForever", true).Single();
+                            Assert.True(choice.Visible && choice.Checked && first.Checked);
                             Assert.Contains(retail, form.Controls.Find("SetupStatus", true).Single().Text);
+                            first.Checked = choice.Checked = false;
+                            Assert.False(next.Enabled);
+                            first.Checked = useForever;
+                            choice.Checked = useRetail;
                         }
                         if (pages.Count == 3)
                         {
-                            Assert.Equal(retail, saved?.GameDirectory);
+                            Assert.Equal(useForever ? game : retail, saved?.GameDirectory);
                             Assert.Contains("entire strip visible", form.Controls.Find("SetupInstructions", true).Single().Text);
-                            ((RadioButton)form.Controls.Find("SetupForever", true).Single()).PerformClick();
-                            Assert.Contains(game, form.Controls.Find("SetupStatus", true).Single().Text);
+                            Assert.Equal(useForever, ((CheckBox)form.Controls.Find("SetupForever", true).Single()).Checked);
+                            Assert.Equal(useRetail, ((CheckBox)form.Controls.Find("SetupRetail", true).Single()).Checked);
+                            if (useForever && useRetail) Assert.Contains("both", next.Text);
                         }
                         if (!next.Visible)
                         {
@@ -98,8 +106,8 @@ public sealed class PortableRegressionTests
                             form.DrawToBitmap(image, new(System.Drawing.Point.Empty, image.Size));
                             image.Save(Path.Combine(folder, $"install-{pages.Count}.png"));
                         }
-                        if (pages.Count <= 3) Assert.False(File.Exists(toc));
-                        if (pages.Count == 4) { Assert.True(File.Exists(toc)); Assert.Equal(0, launches); }
+                        if (pages.Count <= 3) Assert.False(File.Exists(toc) || BundledAssets.HasAddon(retail));
+                        if (pages.Count == 4) { Assert.Equal(useForever, File.Exists(toc)); Assert.Equal(0, launches); }
                         if (next.Visible) next.PerformClick();
                     }
                     catch (Exception error) { failure = error; timer.Stop(); form.Close(); }
@@ -131,8 +139,10 @@ public sealed class PortableRegressionTests
                 Assert.Equal("first", form.CharacterId);
                 Assert.Equal("auth.openai.com", opened?.Host);
                 Assert.Equal(1, launches);
-                Assert.Equal(game, saved?.GameDirectory);
-                Assert.False(BundledAssets.HasAddon(retail));
+                Assert.Equal(useForever ? game : retail, saved?.GameDirectory);
+                Assert.Equal(useRetail, BundledAssets.HasAddon(retail));
+                if (useRetail) Assert.Equal(retail, saved!.GameFolders["Retail"]);
+                if (useForever) Assert.Equal(game, saved!.GameFolders["Forever"]);
             }
             catch (Exception error) { failure = error; }
             finally { if (Directory.Exists(root)) Directory.Delete(root, true); }

@@ -4,19 +4,19 @@ namespace AzerothAICompanion.Bridge;
 
 internal sealed class RetailMaterialsForm : Form
 {
-    internal RetailMaterialsForm(string directory, Action<int> showMap, Action<string>? openBrowser)
+    internal RetailMaterialsForm(string directory, Action<int> showMap, Action<string>? openBrowser, bool matchingClient)
     {
-        Text = "Retail gathering and fishing";
+        Text = "Retail gathering, fishing and vendors";
         Size = new(1080, 620);
         StartPosition = FormStartPosition.CenterParent;
         var atlas = RetailAtlas.For(null);
         var entries = RetailMaterials.Load(directory, atlas);
-        var search = new TextBox { Dock = DockStyle.Top, PlaceholderText = "Search item, zone, node, pool or profession" };
+        var search = new TextBox { Dock = DockStyle.Top, PlaceholderText = "Search item, zone, vendor, node, pool or profession" };
         var grid = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false,
             RowHeadersVisible = false, MultiSelect = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
             AutoGenerateColumns = false };
         foreach (var (field, title, width) in new[] { ("Kind","Type",90), ("Item","Material",180), ("Zone","Map",160),
-            ("Location","Node, pool or area",200), ("Requirement","Reported skill line",300), ("ReportedPercent","Catch %",85) })
+            ("Location","Vendor, node or area",200), ("ReportedCost","Listed cost",100), ("Requirement","Reported requirement",215), ("ReportedPercent","Catch %",85) })
             grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = field, HeaderText = title, Width = width });
         var note = new Label { Dock = DockStyle.Bottom, Height = 68, Padding = new(6) };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 82 };
@@ -45,19 +45,21 @@ internal sealed class RetailMaterialsForm : Form
             }
         };
         var open = new Button { AutoSize = true, Text = "Open selected map" };
+        grid.CurrentCellChanged+=(_,_)=>open.Enabled=matchingClient && grid.CurrentRow?.DataBoundItem is RetailMaterials.Entry {MapId:not null};
         void RefreshResults()
         {
             var rows = entries.Where(e => string.Join(" ", e.Item, e.Zone, e.Location, e.Kind, e.Requirement)
                 .Contains(search.Text.Trim(), StringComparison.OrdinalIgnoreCase)).OrderBy(e => e.Item).ThenBy(e => e.Zone).ToList();
             grid.DataSource = rows;
-            open.Enabled = rows.Count > 0;
+            open.Enabled = matchingClient && grid.CurrentRow?.DataBoundItem is RetailMaterials.Entry {MapId:not null};
             note.Text = entries.Count == 0
                 ? "Download MatFinder file 10215943 from CurseForge and import the original MatFinder-1.1.zip. No addon installation required."
-                : $"{rows.Count} results · MatFinder / Wowhead · Retail 12.1.7 · December 2026. Exact build and sample sizes unknown.\nZone references only. Verify your expansion skill and current availability. Percentages describe reported catches.";
+                : $"{rows.Count} results · MatFinder / Wowhead · Retail 12.1.7 · December 2026. Exact build and sample sizes unknown.\nSome reports have no map. Verify vendor access, prices, stock and expansion skills. Percentages describe reported catches.";
+            if (!matchingClient) note.Text+=" Map links require "+RetailAtlas.Client+".";
         }
         void OpenMap()
         {
-            if (grid.CurrentRow?.DataBoundItem is RetailMaterials.Entry row) showMap(row.MapId);
+            if (matchingClient && grid.CurrentRow?.DataBoundItem is RetailMaterials.Entry {MapId:{} map}) showMap(map);
         }
         source.Click += (_, _) => HelpLinks.Open(this, RetailMaterials.Source, openBrowser);
         import.Click += async (_, _) =>

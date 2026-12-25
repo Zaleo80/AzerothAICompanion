@@ -845,6 +845,8 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
             if (selection is not null) requestState = requestState with { Activity = selection };
             answer = await RecommendWithRepairAsync(requestState, update, automatic, token);
             responseReceived = true;
+            if (answer.MapPins is { Count: > 0 } pinsFromProvider)
+                answer = answer with { MapPins = pinsFromProvider.Where(pin => ResearchCoordinates.Accepts(captured, pin)).ToList() };
             if (answer.ToolDevelopment is { } development)
                 answer = answer with { ToolDevelopment = StrategicValidation.BindSources(captured, development, answer.Sources, answer.WebResearchPerformed, update.BatchId, update.ObservedAt) };
             token.ThrowIfCancellationRequested();

@@ -46,7 +46,7 @@ public static class AdviceFormat
           "opportunisticQuestIds":{"type":"array","items":{"type":"integer"}},
           "abandonQuestIds":{"type":"array","items":{"type":"integer"}},
           "mapPins":{"type":"array","items":{"type":"object","additionalProperties":false,
-            "properties":{"mapId":{"type":"integer"},"name":{"type":"string"},"category":{"type":"string"},
+            "properties":{"mapId":{"type":"integer"},"sourceMapName":{"type":"string","description":"Canonical map name for the cited coordinates on this client. Verify the same entity, quest ID and phase where applicable. Match mapId to this coordinate frame, never default to the player zone or reuse coordinates across maps. Omit the pin if uncertain."},"name":{"type":"string"},"category":{"type":"string"},
               "x":{"type":"number","minimum":0,"maximum":1},"y":{"type":"number","minimum":0,"maximum":1},"sourceTitle":{"type":"string"},
               "sourceUrl":{"type":"string"},"notes":{"type":"string"},"requiredSkillId":{"type":"integer"},
               "faction":{"type":"string"},"classToken":{"type":"string"},"minimumLevel":{"type":"integer"},"maximumLevel":{"type":"integer"},
@@ -57,7 +57,7 @@ public static class AdviceFormat
               "geometry":{"type":"string","enum":["Point","Area","Path"]},"radius":{"type":"number"},
               "shapePoints":{"type":"array","items":{"type":"object","additionalProperties":false,
                 "properties":{"x":{"type":"number","minimum":0,"maximum":1},"y":{"type":"number","minimum":0,"maximum":1}},"required":["x","y"]}}},
-            "required":["mapId","name","category","x","y","sourceTitle","sourceUrl","notes","requiredSkillId","faction","classToken","minimumLevel","maximumLevel","gatheringRequiredSkill","gatheringNoSkillUpAt","geometry","shapePoints","radius","questId","questLevel","groupQuest","questPhase","objectiveKind","nextStep","routeDestination"]}},
+            "required":["mapId","sourceMapName","name","category","x","y","sourceTitle","sourceUrl","notes","requiredSkillId","faction","classToken","minimumLevel","maximumLevel","gatheringRequiredSkill","gatheringNoSkillUpAt","geometry","shapePoints","radius","questId","questLevel","groupQuest","questPhase","objectiveKind","nextStep","routeDestination"]}},
           "sources":{"type":"array","items":{"type":"object","additionalProperties":false,
             "properties":{"title":{"type":"string"},"url":{"type":"string"}},"required":["title","url"]}}},
           "required":["text","nextSteps","questAdvice","professionAdvice","gearAdvice","inventoryAdvice","navigationAdvice","sources","replaceMapPins","mapPins","planQuestIds","opportunisticQuestIds","abandonQuestIds"]}
@@ -199,7 +199,7 @@ public static class AdviceFormat
                     ObjectiveKind: row["objectiveKind"]?.GetValue<string>() ?? "Unknown",
                     NextStep: row["nextStep"]?.GetValue<bool>() == true && !string.IsNullOrWhiteSpace(answer?["nextSteps"]?.GetValue<string>()),
                     RouteDestination: row["geometry"]?.GetValue<string>() == "Path" && row["routeDestination"]?.GetValue<bool>() == true)
-                    {ItineraryKey=row["key"] is JsonValue key&&key.TryGetValue<string>(out var value)&&value.Length is >0 and <=200?value:null};
+                    {SourceMapName=row["sourceMapName"]?.GetValue<string>(), ItineraryKey=row["key"] is JsonValue key&&key.TryGetValue<string>(out var value)&&value.Length is >0 and <=200?value:null};
                 if (pin.Valid && (mapSearch ? pin.Geometry != "Path" && SearchCategories.Contains(pin.Category)
                     : MapCategories.Contains(pin.Category))) result.Add(pin);
             }

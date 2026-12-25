@@ -15,7 +15,7 @@ internal sealed class FishingCatalogueForm : Form
                     result.Add(new(spot.MapId,spot.Zone,spot.Name,item.Name,item.Count,spot.Total,spot.WaterKind,"The Salty Bobber"));
         foreach (var entry in materials.Where(e=>e.Kind=="Fishing"))
             result.Add(new(entry.MapId,entry.Zone,entry.Location,entry.Item,null,null,
-                entry.ObjectId.HasValue ? "Pool" : "Zone","MatFinder",entry.ReportedPercent));
+                entry.ObjectId.HasValue ? "Object" : "Zone","MatFinder",entry.ReportedPercent));
         return result;
     }
     private readonly List<Row> rows;
@@ -36,8 +36,9 @@ internal sealed class FishingCatalogueForm : Form
         table.Columns[6].Visible = table.Columns[7].Visible = references.Count>0;
         var open=new Button{Text="Open selected map",Dock=DockStyle.Bottom,Height=34};
         void Open(){if(table.CurrentRow?.DataBoundItem is Row {MapId:{} id})showMap(id);}
+        table.CurrentCellChanged+=(_,_)=>open.Enabled=table.CurrentRow?.DataBoundItem is Row {MapId:not null};
         open.Click+=(_,_)=>Open();table.CellDoubleClick+=(_,_)=>Open();
-        var note=new Label{Dock=DockStyle.Bottom,Height=90,Padding=new(8),Text=retail && catalogue is null?"Retail samples unavailable. For optional zone and pool data open View → Map → Retail gathering and fishing.":catalogue is null
+        var note=new Label{Dock=DockStyle.Bottom,Height=90,Padding=new(8),Text=retail && catalogue is null?"Retail samples unavailable. For optional zone and pool data open View → Map → Retail gathering, fishing and vendors.":catalogue is null
             ?"No fishing catalogue fetched. Open Help → About → External updates, then Check / Fetch Fishing catch catalogue."
             :$"The Salty Bobber · published {catalogue.PublishedDate} · {catalogue.Total} community catches. Publisher build unspecified.\nCounts describe partial samples, not guaranteed rates or the best catch for your skill. Pool types and coordinates are not supplied; named spots are not plotted at invented positions. Missing rows do not mean a fish cannot be caught there.\nSelect a row to open its sourced map; use search to compare spots for a fish."};
         Controls.Add(table);
@@ -47,7 +48,7 @@ internal sealed class FishingCatalogueForm : Form
         {
             note.Text = (catalogue == null ? "No measured catch samples." :
                 $"The Salty Bobber · {catalogue.PublishedDate} · {catalogue.Total} recorded catches.") +
-                "\nMatFinder / Wowhead · Retail 12.1.7 · exact build and sample sizes unknown. Reported percentages are separate from recorded samples. Select a row to open the zone.";
+                "\nMatFinder / Wowhead · Retail 12.1.7 · exact build and sample sizes unknown. Reported percentages are separate from recorded samples. Only mapped rows can open a zone.";
             var imported = new LinkLabel { Text="MatFinder · zone and pool references",Dock=DockStyle.Bottom,Height=26 };
             imported.LinkClicked+=(_,_)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(RetailMaterials.Source){UseShellExecute=true});
             Controls.Add(imported);

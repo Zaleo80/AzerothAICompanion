@@ -13,13 +13,16 @@ public sealed record GameDataProvenance(string Evidence, string? SourceClientKey
     internal string? SourceEdition => Edition ?? SourceClientKey?.Split('/')[0];
 }
 public sealed record GameDataRecord(string Dataset, string Id, string Name, object Data,
-    GameDataProvenance Provenance, int? MapId = null, string? Instance = null, string? Category = null);
+    GameDataProvenance Provenance, int? MapId = null, string? Instance = null, string? Category = null)
+{
+    internal int? HistoricalQuestId { get; init; }
+}
 
 /// <summary>Frozen, request-owned data. Tool arguments never select a file, URL, database or character.</summary>
 public sealed class GameDataSnapshot
 {
     internal sealed record Row(string Dataset, string Id, string Name, int? MapId, string? Instance,
-        string? Category, string Json, string Search, ZoneLevelRange? Range);
+        string? Category, string Json, string Search, ZoneLevelRange? Range, int? HistoricalQuestId);
     internal IReadOnlyList<Row> Rows { get; }
     public string? ClientKey { get; }
     public long CapturedAt { get; }
@@ -64,7 +67,7 @@ public sealed class GameDataSnapshot
                     observedClientKey = clientKey,
                     requiresCurrentBuildVerification = verify, expired } }, Protocol.Json);
             var row = new Row(record.Dataset, record.Id, record.Name, record.MapId, record.Instance, record.Category,
-                json, json.ToUpperInvariant(), record.Data as ZoneLevelRange);
+                json, json.ToUpperInvariant(), record.Data as ZoneLevelRange, record.HistoricalQuestId);
             var observed = record.Provenance.ObservedAt is long at && at>0 && at<=capturedAt ? at : 0L;
             return (row,expired,verify,observed);
         }).OrderBy(x => x.row.Dataset, StringComparer.Ordinal).ThenBy(x => x.row.Id, StringComparer.Ordinal).ToArray();
@@ -128,9 +131,21 @@ public sealed class GameDataSnapshot
             var provenance = new GameDataProvenance("Supported character observation; status=" + value.Status,
                 client, ObservedAt: value.ObservedAt);
             // Split collections and objects into addressable leaves instead of returning a whole large bank/recipe section.
+            const string history="completedQuests/historicalCompletedIds/";
+            var historyProof=provenance with { Evidence="Historical quest flag only. Personal turn-in and current progress unknown. Status="+value.Status };
             foreach (var row in Leaves(value.Data, section))
+            {
+                int? questId=null;
+                if (section=="completedQuests" && value.Status is "available" or "partial"
+                    && value.Data?["historicalCompletedIds"] is JsonArray && row.Path.StartsWith(history,StringComparison.Ordinal)
+                    && int.TryParse(row.Path.AsSpan(history.Length),out _) && row.Value is JsonValue flag
+                    && flag.TryGetValue<int>(out var number) && number>0) questId=number;
+                var proof=questId!=null ? historyProof : provenance;
                 yield return new("observations", row.Path, section + " " + row.Path,
-                    new { section, path = row.Path, value.Status, value.Diagnostic, value = row.Value }, provenance);
+                    new { section, path = row.Path, value.Status, value.Diagnostic, value = row.Value },
+                    row.ExpiresAt is {} until ? proof with { ExpiresAt=until } : proof,
+                    Category:questId!=null ? "QuestHistory" : null) { HistoricalQuestId=questId };
+            }
         }
         foreach (var item in state.ItemReferences)
             if (item.ClientKey == client && item.ExpiresAt > now && item.ResearchedAt <= now
@@ -146,10 +161,10 @@ public sealed class GameDataSnapshot
                 new("Historical supported gameplay event; not evidence of present state", ObservedAt: entry.Event.ObservedAt)
                     { Edition = GameProduct.Retail(state) ? "Retail" : "Forever" });
         }
-        foreach (var point in PlayerMapSnapshot.From(state).Points)
+        foreach (var point in PlayerMapSnapshot.From(state,now).Points)
             yield return new("pois", "observed:" + point.Id, point.Name, point,
                 new("Supported exported map POI; not player location or a current spawn guarantee", client,
-                    ObservedAt: state.MapObservation?.ObservedAt), point.MapId, Category: point.Category);
+                    ObservedAt: state.MapObservation?.ObservedAt,ExpiresAt:point.MarkerExpiry), point.MapId, Category: point.Category);
         foreach (var entry in CharacterResearch.Read(state).Concat(ChatMapAnnotations.Read(state, now)
             .Select(entry => entry with { OwnerCharacterId = state.CharacterId })))
             if (entry.OwnerCharacterId == state.CharacterId && entry.ClientKey == client
@@ -172,25 +187,38 @@ public sealed class GameDataSnapshot
         }
     }
 
-    private static IEnumerable<(string Path, JsonNode? Value)> Leaves(JsonNode? node, string path)
+    private static IEnumerable<(string Path, JsonNode? Value,long? ExpiresAt)> Leaves(
+        JsonNode? node, string path, long? expiry=null)
     {
+        // A nested offer can shorten its parent window, never extend it.
+        static long? Window(JsonNode? item,long? parent)
+        {
+            if (item is not JsonObject obj || obj["expiresAt"] is not JsonValue end) return parent;
+            if (!end.TryGetValue<long>(out var at))
+            {
+                if (!end.TryGetValue<int>(out var seconds)) return parent;
+                at=seconds;
+            }
+            return at>0 ? Math.Min(parent??long.MaxValue,at) : parent;
+        }
+        expiry=Window(node,expiry);
         // These are player-location fields, never public reference coordinates. Explicit Chat already has its authorized location field.
         if (node is JsonObject obj)
         {
-            if (obj.Count == 0) yield return (path, new JsonObject());
+            if (obj.Count == 0) yield return (path, new JsonObject(),expiry);
             foreach (var (key, value) in obj)
             {
                 if (key.Equals("x", StringComparison.OrdinalIgnoreCase) || key.Equals("y", StringComparison.OrdinalIgnoreCase)
                     || key.Equals("facing", StringComparison.OrdinalIgnoreCase) || key.Contains("position", StringComparison.OrdinalIgnoreCase)
                     || key.Contains("coordinate", StringComparison.OrdinalIgnoreCase)) continue;
                 if (value is JsonArray or JsonObject)
-                    foreach (var leaf in Leaves(value, path + "/" + key)) yield return leaf;
-                else yield return (path + "/" + key, value);
+                    foreach (var leaf in Leaves(value, path + "/" + key,expiry)) yield return leaf;
+                else yield return (path + "/" + key, value,expiry);
             }
         }
         else if (node is JsonArray array)
         {
-            if (array.Count == 0) yield return (path, new JsonArray());
+            if (array.Count == 0) yield return (path, new JsonArray(),expiry);
             for (var i = 0; i < array.Count; i++)
             {
                 // Keep one coherent row (an item, recipe or quest) with its identity and requirements.
@@ -200,12 +228,12 @@ public sealed class GameDataSnapshot
                 {
                     // Large nested trees/recipe books must remain addressable with the smaller reply
                     // budget; omitting them from the initial prompt must not make their detail unreadable.
-                    foreach (var leaf in Leaves(value, path + "/" + i)) yield return leaf;
+                    foreach (var leaf in Leaves(value, path + "/" + i,expiry)) yield return leaf;
                 }
-                else yield return (path + "/" + i, value);
+                else yield return (path + "/" + i, value,Window(value,expiry));
             }
         }
-        else yield return (path, node);
+        else yield return (path, node,expiry);
     }
 
     private static void RemoveLocation(JsonNode? node)
@@ -237,7 +265,7 @@ public sealed class GameDataToolSession(GameDataSnapshot snapshot, Action<string
     private readonly object gate = new();
     public static JsonArray Definitions() => JsonNode.Parse("""
         [{"type":"function","name":"game_data_catalog","description":"List queryable local game-data datasets and record counts for this immutable request snapshot. Read-only; no downloads.","inputSchema":{"type":"object","properties":{},"required":[],"additionalProperties":false}},
-         {"type":"function","name":"game_data_query","description":"Search imported game facts and selected-character observations with provenance. Use gameData.datasets directly. Only request the catalog if missing. Use textAny instead of text for the union of up to eight related literal filters. Reuse results across steps. For bosses filter instance by slug or name. For observations filter text by section/path or item/quest name. Artwork is metadata, not binary pixels. Read-only; no arbitrary filesystem, SQL, HTTP or game access.","inputSchema":{"type":"object","properties":{"dataset":{"type":"string"},"text":{"type":"string","maxLength":200},"textAny":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"string","minLength":1,"maxLength":200}},"id":{"type":"string","maxLength":300},"mapId":{"type":"integer","minimum":1},"instance":{"type":"string","maxLength":200},"category":{"type":"string","maxLength":80},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":50}},"required":["dataset"],"additionalProperties":false}}]
+         {"type":"function","name":"game_data_query","description":"Search imported game facts and selected-character observations with provenance. Use gameData.datasets directly. Only request the catalog if missing. Use textAny instead of text for the union of up to eight related literal filters. Reuse results across steps. For bosses filter instance by slug or name. For observations filter text by section/path or item/quest name. With category QuestHistory use text or textAny for exact numeric historical quest IDs. Missing flags are unknown. Artwork is metadata, not binary pixels. Read-only; no arbitrary filesystem, SQL, HTTP or game access.","inputSchema":{"type":"object","properties":{"dataset":{"type":"string"},"text":{"type":"string","maxLength":200},"textAny":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"string","minLength":1,"maxLength":200}},"id":{"type":"string","maxLength":300},"mapId":{"type":"integer","minimum":1},"instance":{"type":"string","maxLength":200},"category":{"type":"string","maxLength":80},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":50}},"required":["dataset"],"additionalProperties":false}}]
         """)!.AsArray();
 
     public JsonObject Invoke(string tool, JsonObject arguments)
@@ -309,12 +337,20 @@ public sealed class GameDataToolSession(GameDataSnapshot snapshot, Action<string
         key = JsonSerializer.Serialize(new { dataset, terms, id, map, instance, category, offset, limit });
         reused = pages.TryGetValue(key, out var cached);
         if (reused) return cached!;
+        var historyIds=new HashSet<int>();
+        var history=dataset=="observations" && string.Equals(category,"QuestHistory",StringComparison.OrdinalIgnoreCase);
         var quests = new HashSet<string>();
         var levels = new List<int>();
         var literals = new List<string>();
         foreach (var term in terms)
         {
-            if (dataset == "research" && int.TryParse(term, out var number) && number > 0) quests.Add(number.ToString());
+            if (history)
+            {
+                if (!int.TryParse(term,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,
+                        out var flag) || flag<=0) throw new ArgumentException();
+                historyIds.Add(flag);
+            }
+            else if (dataset == "research" && int.TryParse(term, out var number) && number > 0) quests.Add(number.ToString());
             else if (dataset == "zoneLevels" && int.TryParse(term, out var level)) levels.Add(level);
             else literals.Add(term);
         }
@@ -324,7 +360,8 @@ public sealed class GameDataToolSession(GameDataSnapshot snapshot, Action<string
             && (instance is null || (dataset == "questPlanning"
                 ? string.Equals(row.Instance, instance, StringComparison.OrdinalIgnoreCase)
                 : (row.Instance ?? "").Contains(instance, StringComparison.OrdinalIgnoreCase)))
-            && (terms.Length == 0 || literals.Any(term => row.Search.Contains(term, StringComparison.Ordinal))
+            && (terms.Length == 0 || row.HistoricalQuestId is {} flag && historyIds.Contains(flag)
+                || literals.Any(term => row.Search.Contains(term, StringComparison.Ordinal))
                 || levels.Any(level => row.Range?.Includes(level) == true)
                 || quests.Count > 0 && JsonNode.Parse(row.Json)?["data"]?["questId"] is { } quest
                     && quests.Contains(quest.ToString()))).ToList();

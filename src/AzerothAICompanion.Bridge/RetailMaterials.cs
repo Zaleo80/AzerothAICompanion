@@ -12,9 +12,14 @@ internal static partial class RetailMaterials
 {
     internal const string Source = "https://www.curseforge.com/wow/addons/matfinder/files/10215943";
     internal const string Digest = "24B814068C4FF6ADC7F7B2A681DEC708C8B6FC8F96162468BEB8E3F258D4370B";
-    internal sealed record Entry(int ItemId, string Item, int MapId, string Zone, string Kind,
+    internal sealed record Entry(int ItemId, string Item, int? MapId, string Zone, string Kind,
         string Location, int? ObjectId, string? Requirement, double? ReportedPercent)
     {
+        // An unknown publisher ID is evidence only and cannot open a map.
+        public int? ReportedMapId { get; init; }
+        public int? VendorId { get; init; }
+        public string? ReportedCost { get; init; }
+        internal bool HasSite => ObjectId>0 || VendorId>0;
         internal int? Line { get; init; }
         internal int? Minimum { get; init; }
         internal MapPoint? ReportedPoint { get; init; }
@@ -27,13 +32,18 @@ internal static partial class RetailMaterials
         return stream==null ? null : System.Text.Json.JsonSerializer.Deserialize<Limits>(stream,Protocol.Json);
     });
     private static readonly TimeSpan Limit = TimeSpan.FromMilliseconds(100);
-    private static readonly Regex Item = new("""^\[(\d+)\]=\{n="([^"]{1,160})",""", RegexOptions.CultureInvariant, Limit);
+    private static readonly Regex Item = new("""^\[(\d+)\]=\{n="((?:[^"\\]|\\"){1,160})",""", RegexOptions.CultureInvariant, Limit);
     private static readonly Regex Node = new(
         """\{"([^"]{1,160})",(\d+),\{([\d,]+)\},(?<x>[\d.]+|nil),(?<y>[\d.]+|nil),"((Mining|Herbalism) (?<min>[1-9]\d*) \((?<line>[^";]{1,120}) skill line\))(?:;[^"]*)?"\}""",
         RegexOptions.CultureInvariant, Limit);
-    private static readonly Regex Fish = new("""\{"([^"]{1,160})",(\d+),(\d+(?:\.\d+)?)\}""", RegexOptions.CultureInvariant, Limit);
-    private static readonly Regex Pool = new("""\{"([^"]{1,160})",(\d+),(\d+),[\d.]+,[\d.]+,(?:nil|[\d.]+),"[^"]*"\}""",
+    private static readonly Regex Fish = new("""\{"([^"]{1,160})",(\d+|nil),(\d+(?:\.\d+)?)\}""", RegexOptions.CultureInvariant, Limit);
+    private static readonly Regex Pool = new("""\{"([^"]{1,160})",(\d+),(\d+|nil),([\d.]+),([\d.]+),(?:nil|[\d.]+),"([^"]*)"\}""",
         RegexOptions.CultureInvariant, Limit);
+
+    private static readonly Regex ZoneLabel = new("""^\[(\d+)\]=\{"([^"\\]{1,160})",\d+\},""",RegexOptions.CultureInvariant,Limit);
+    private static readonly Regex Vendor = new(
+        """\{"((?:[^"\\]|\\"){1,160})",([1-9]\d*),(\d+|nil),(\d+(?:\.\d+)?|nil),(\d+(?:\.\d+)?|nil),(?:nil|"([0-9gsc ]{1,40})")(?:,"([^"\\]{1,180})")?\}""",
+        RegexOptions.CultureInvariant,Limit);
 
     private static string FileName(string root) => Path.Combine(root, "RetailReferences", "MatFinder-1.1.zip");
     private static byte[] Verified(string path,int length=856827,string digest=Digest)
@@ -80,6 +90,8 @@ internal static partial class RetailMaterials
         var maps = atlas.World.ToDictionary(m => m.Id);
         var lines = atlas.SkillLines.Values.ToLookup(s=>(s.Parent,s.Name));
         var result = new HashSet<Entry>();
+        var labels=new Dictionary<int,string>();
+        bool inZones=false;
         foreach (var fishing in new[] { false, true })
         {
             var file = zip.GetEntry("MatFinder/Data/" + (fishing ? "Fishing/FishingData.lua" : "Materials/MaterialData.lua"));
@@ -87,26 +99,65 @@ internal static partial class RetailMaterials
             using var reader = new StreamReader(file.Open(), Encoding.UTF8);
             while (reader.ReadLine() is { } line)
             {
+                if (!fishing && line=="D.zones = {") { inZones=true; continue; }
+                if (inZones)
+                {
+                    if (line.Trim()=="}") { inZones=false; continue; }
+                    var zone=ZoneLabel.Match(line);
+                    if (zone.Success && !labels.TryAdd(int.Parse(zone.Groups[1].Value),zone.Groups[2].Value))
+                        throw new InvalidDataException("Duplicate material zone.");
+                    continue;
+                }
                 var item = Item.Match(line);
                 if (!item.Success) continue;
                 int id = int.Parse(item.Groups[1].Value, CultureInfo.InvariantCulture);
-                var name = item.Groups[2].Value;
+                var name = item.Groups[2].Value.Replace("\\\"","\"");
                 if (fishing)
                 {
                     foreach (Match spot in Fish.Matches(line))
                     {
                         var g = spot.Groups;
-                        if (maps.TryGetValue(int.Parse(g[2].Value), out var map)
-                            && double.Parse(g[3].Value, CultureInfo.InvariantCulture) is >= 0 and <= 100 and var percent)
-                            result.Add(new(id, name, map.Id, map.Name, "Fishing", g[1].Value, null, null, percent));
+                        // A named report without a usable map remains text only.
+                        var map=int.TryParse(g[2].Value,out var key) ? maps.GetValueOrDefault(key) : null;
+                        if (double.Parse(g[3].Value, CultureInfo.InvariantCulture) is >= 0 and <= 100 and var percent)
+                            result.Add(new(id, name, map?.Id, map?.Name ?? g[1].Value, "Fishing", g[1].Value, null, null, percent)
+                                {ReportedMapId=map==null && key>0 ? key : null});
                     }
                     foreach (Match pool in Pool.Matches(line))
                     {
                         var g = pool.Groups;
-                        if (maps.TryGetValue(int.Parse(g[3].Value), out var map))
-                            result.Add(new(id, name, map.Id, map.Name, "Fishing", g[1].Value, int.Parse(g[2].Value), null, null));
+                        if (int.TryParse(g[3].Value,out var key) && maps.TryGetValue(key,out var map))
+                        {
+                            var point=g[6].Value==map.Name && !map.Name.Contains(',') &&
+                                double.TryParse(g[4].Value,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out var x) &&
+                                double.TryParse(g[5].Value,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out var y) &&
+                                x is >0 and <100 && y is >0 and <100 ? new MapPoint(x/100,y/100) : null;
+                            result.Add(new(id, name, map.Id, map.Name, "Fishing", g[1].Value, int.Parse(g[2].Value), null, null)
+                                {ReportedPoint=point});
+                        }
+                        else result.Add(new(id,name,null,g[6].Value,"Fishing",g[1].Value,int.Parse(g[2].Value),null,null)
+                            {ReportedMapId=key>0 ? key : null});
                     }
                     continue;
+                }
+                // Only parse literal vendor tuples in the reviewed materials table.
+                // A vendor NPC ID and a gathering object ID are separate namespaces.
+                var start=line.IndexOf("vendors={{",StringComparison.Ordinal);
+                if (atlas.SourceClient==RetailAtlas.Client && start>=0 && line.IndexOf("}}",start,StringComparison.Ordinal) is >=0 and var end)
+                foreach (Match sale in Vendor.Matches(line[start..(end+1)]))
+                {
+                    var g=sale.Groups;
+                    int.TryParse(g[3].Value,out var key);
+                    var label=labels.GetValueOrDefault(key);
+                    var map=atlas.WorldZones.Contains(key) && maps[key].Name==label ? maps[key] : null;
+                    var position=map!=null && atlas.UnconditionalZones.Contains(key)
+                        && double.TryParse(g[4].Value,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out var vx)
+                        && double.TryParse(g[5].Value,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out var vy)
+                        && vx is >0 and <100 && vy is >0 and <100 ? new MapPoint(vx/100,vy/100) : null;
+                    result.Add(new(id,name,map?.Id,label ?? "Unknown zone","Vendor",g[1].Value.Replace("\\\"","\""),
+                        null,g[7].Success?g[7].Value:null,null) {
+                        VendorId=int.Parse(g[2].Value),ReportedCost=g[6].Success?g[6].Value:null,
+                        ReportedMapId=map==null && key>0 ? key:null,ReportedPoint=position });
                 }
                 // A coordinate shared by multiple zones cannot identify an individual node.
                 foreach (Match node in Node.Matches(line))
@@ -130,9 +181,10 @@ internal static partial class RetailMaterials
     internal static IEnumerable<Entry> Eligible(IEnumerable<Entry> entries, CharacterState state)
     {
         if (!GameProduct.Retail(state)) yield break;
+        var pinned=SqliteKnowledgeStore.ClientKey(state)==RetailAtlas.Client;
         var skills=ObservedSkills.Read(state).ToDictionary(s=>s.Id);
         foreach (var e in entries)
-            if (e.Kind=="Fishing" || e.Kind is "Mining" or "Herbalism" && e.Line is {} line
+            if (e.Kind=="Fishing" || e.Kind=="Vendor" && pinned || e.Kind is "Mining" or "Herbalism" && e.Line is {} line
                 && skills.TryGetValue(line,out var skill) && skill.Rank>=e.Minimum
                 && (skill.Parent==null || skill.Parent==(e.Kind=="Mining"?186:182)))
                 yield return e;
@@ -140,17 +192,35 @@ internal static partial class RetailMaterials
 
     internal static IEnumerable<MapPoi> Candidates(IEnumerable<Entry> entries,RetailAtlas atlas)
     {
-        if (atlas.SourceClient!=RetailAtlas.Client || !GameFiles.RetailArtwork
-            || thresholds.Value is not {} data || data.Build!=atlas.Build) yield break;
-        var limits=data.LimitsBySpell.ToLookup(r=>(r.Skill,r.Name));
-        foreach (var group in entries.Where(e=>e.Kind is "Mining" or "Herbalism" && e.ObjectId>0).GroupBy(e=>e.ObjectId))
+        if (atlas.SourceClient!=RetailAtlas.Client) yield break;
+        foreach (var group in entries.Where(e=>e.Kind=="Vendor" && e.VendorId>0).GroupBy(e=>e.VendorId))
         {
-            var matches=group.DistinctBy(e=>(e.MapId,e.Line,e.Location,e.Minimum,e.ReportedPoint)).Take(2).ToArray();
-            if (matches is not [var e] || e.ReportedPoint is not {} point || e.Line is not {} line
-                || !atlas.WorldZones.Contains(e.MapId) || !atlas.FlightArt.ContainsKey(e.MapId)) continue;
+            var vendor=group.First();
+            if (vendor.MapId is not {} map || !atlas.UnconditionalZones.Contains(map) || vendor.ReportedPoint is not {} site
+                || group.Any(e=>e.Location!=vendor.Location || e.MapId!=map || e.ReportedPoint!=site)) continue;
+            var pin=new MapPoi("matfinder:vendor:"+group.Key,map,vendor.Location,"Vendor",site.X,site.Y,
+                "MatFinder / Wowhead · Retail",Source,"Reported vendor. Verify access, stock, price and requirements.");
+            if (pin.Valid) yield return pin;
+        }
+        if (!GameFiles.RetailArtwork || thresholds.Value is not {} data || data.Build!=atlas.Build) yield break;
+        var limits=data.LimitsBySpell.ToLookup(r=>(r.Skill,r.Name));
+        foreach (var group in entries.Where(e=>e.ObjectId>0).GroupBy(e=>e.ObjectId))
+        {
+            var matches=group.DistinctBy(e=>(e.Kind,e.MapId,e.Line,e.Location,e.Minimum,e.ReportedPoint)).Take(2).ToArray();
+            if (matches is not [var e] || e.ReportedPoint is not {} point
+                || e.MapId is not {} mapId || !atlas.WorldZones.Contains(mapId) || !atlas.FlightArt.ContainsKey(mapId)) continue;
+            if (e.Kind=="Fishing")
+            {
+                var fishing=new MapPoi("matfinder:node:"+e.ObjectId,mapId,e.Location,"Landmark",point.X,point.Y,
+                    "MatFinder / Wowhead · Retail",Source,
+                    "Reported fishing object. Availability, phase and catch counts unknown.",RequiredSkillId:356);
+                if (fishing.Valid) yield return fishing;
+                continue;
+            }
+            if (e.Kind is not ("Mining" or "Herbalism") || e.Line is not {} line) continue;
             var spells=limits[(line,e.Location)].Take(2).ToArray();
             if (spells is not [var spell] || spell.Minimum!=e.Minimum || spell.Trivial<=spell.Minimum) continue;
-            var pin = new MapPoi("matfinder:node:"+e.ObjectId,e.MapId,e.Location,e.Kind,point.X,point.Y,
+            var pin = new MapPoi("matfinder:node:"+e.ObjectId,mapId,e.Location,e.Kind,point.X,point.Y,
                 "MatFinder / Wowhead · Retail",Source,
                 $"Reported location only. Spawn and phase unknown. {atlas.SkillLines[line].Name} · DB2 spell {spell.Spell} · {data.Build}.",
                 RequiredSkillId:line,GatheringRequiredSkill:spell.Minimum,GatheringNoSkillUpAt:spell.Trivial);
@@ -159,15 +229,23 @@ internal static partial class RetailMaterials
     }
 
     private static bool MatchesSite(Entry e,MapPoi pin) =>
-        e.ObjectId>0 && pin.MapId==e.MapId && pin.Name==e.Location &&
+        pin.MapId==e.MapId && pin.Name==e.Location &&
+        (e.Kind=="Vendor" ? e.VendorId>0 && pin.Category=="Vendor" && pin.SourceUrl==Source &&
+            pin.Id=="matfinder:vendor:"+e.VendorId && e.ReportedPoint==new MapPoint(pin.X,pin.Y) :
+        e.ObjectId>0 &&
         (pin.SourceUrl==DataUrl || pin.SourceUrl==Source && pin.Id=="matfinder:node:"+e.ObjectId) &&
         (e.Kind=="Fishing" ? pin.Category=="Landmark" && pin.RequiredSkillId==356 :
-            pin.Category==e.Kind && pin.RequiredSkillId==e.Line && pin.GatheringRequiredSkill==e.Minimum);
+            pin.Category==e.Kind && pin.RequiredSkillId==e.Line && pin.GatheringRequiredSkill==e.Minimum));
 
     private static object? Associations(MapPoi pin,IEnumerable<Entry> entries)
     {
-        var items=entries.Where(e=>MatchesSite(e,pin))
-            .Select(e=>new {e.ItemId,e.Item,e.ObjectId}).Distinct().ToArray();
+        var matches=entries.Where(e=>MatchesSite(e,pin));
+        if (pin.Category=="Vendor")
+        {
+            var sales=matches.Select(e=>new {e.ItemId,e.Item,e.VendorId,e.ReportedCost,e.Requirement}).Distinct().ToArray();
+            return sales.Length==0 ? null : new {source=Source,sha256=Digest,items=sales};
+        }
+        var items=matches.Select(e=>new {e.ItemId,e.Item,e.ObjectId}).Distinct().ToArray();
         return items.Length==0 ? null : new {source=Source,sha256=Digest,items};
     }
 
@@ -176,27 +254,29 @@ internal static partial class RetailMaterials
     {
         if (!GameProduct.Retail(state) || RetailAtlas.For(state).SourceClient!=SqliteKnowledgeStore.ClientKey(state))
             yield break;
-        var eligible=Eligible(entries,state).ToArray();
+        var eligible=Eligible(entries,state).Where(e=>e.MapId.HasValue).ToArray();
         var seen=new HashSet<(string Name,string Kind,int Map)>();
         // Use the already filtered search results. A zone association alone has no geometry.
-        var sites=(locations ?? []).Where(p=>p.Sources.Count>0 && p.Center!=null)
-            .ToLookup(p=>(p.MapId,p.Name));
-        var aliases=new HashSet<(string Item,string Location,string Kind,int Map)>();
-        foreach (var e in eligible.Where(e=>e.ObjectId>0))
+        var sites=(locations ?? []).Where(p=>p.Center!=null).SelectMany(p=>p.Sources)
+            .Where(pin=>pin.SourceUrl is DataUrl or Source)
+            .ToLookup(pin=>(pin.MapId,pin.Name));
+        // A grouped place may contain other objects with the same name.
+        // Recompute the extent and sources from just the matching observations.
+        foreach (var group in eligible.Where(e=>e.HasSite)
+            .GroupBy(e=>(e.Item,e.Location,e.Kind,Map:e.MapId!.Value,e.Zone)))
         {
-            foreach (var place in sites[(e.MapId,e.Location)])
-            {
-                if (!place.Sources.All(pin=>MatchesSite(e,pin))) continue;
-                seen.Add((e.Location,e.Kind,e.MapId));
-                seen.Add((e.Item,e.Kind,e.MapId));
-                if (e.Item==e.Location || !aliases.Add((e.Item,e.Location,e.Kind,e.MapId))) continue;
-                yield return place with { Name=e.Item, Detail=$"{e.Kind} · {e.Zone} · {e.Location} (reported sites)",
-                    AreaSource=Source };
-            }
+            var (item,location,kind,mapId,zone)=group.Key;
+            var matching=sites[(mapId,location)].Where(pin=>group.Any(e=>MatchesSite(e,pin))).DistinctBy(pin=>pin.Id).ToArray();
+            if (matching.Length==0) continue;
+            seen.Add((location,kind,mapId));
+            seen.Add((item,kind,mapId));
+            if (item==location) continue;
+            yield return Place.FromSites(item,$"{kind} · {zone} · {location} (reported sites)",matching)
+                with { AreaSource=Source };
         }
         if (reports!=null && GameFiles.RetailArtwork && SqliteKnowledgeStore.ClientKey(state)==RetailAtlas.Client)
         foreach (var group in eligible.SelectMany(e=>reports.For(e).SelectMany(a=>
-            new[]{(Name:e.Item,e.Kind,e.MapId,e.Zone,a.Region),(Name:e.Location,e.Kind,e.MapId,e.Zone,a.Region)}))
+            new[]{(Name:e.Item,e.Kind,MapId:e.MapId!.Value,e.Zone,a.Region),(Name:e.Location,e.Kind,MapId:e.MapId!.Value,e.Zone,a.Region)}))
             .GroupBy(a=>(a.Name,a.Kind,a.MapId,a.Zone)))
         {
             var (name,kind,map,zone)=group.Key;
@@ -211,10 +291,11 @@ internal static partial class RetailMaterials
         }
         foreach (var e in eligible)
         {
+            var mapId=e.MapId!.Value;
             var detail=$"{e.Kind} · {e.Zone} (zone only) · MatFinder";
-            if (seen.Add((e.Item,e.Kind,e.MapId))) yield return new(e.Item,e.MapId,detail);
-            if (e.ObjectId>0 && !string.IsNullOrWhiteSpace(e.Location) && seen.Add((e.Location,e.Kind,e.MapId)))
-                yield return new(e.Location,e.MapId,detail);
+            if (seen.Add((e.Item,e.Kind,mapId))) yield return new(e.Item,mapId,detail);
+            if (e.HasSite && !string.IsNullOrWhiteSpace(e.Location) && seen.Add((e.Location,e.Kind,mapId)))
+                yield return new(e.Location,mapId,detail);
         }
     }
 
@@ -232,11 +313,27 @@ internal static partial class RetailMaterials
             var data=System.Text.Json.JsonSerializer.SerializeToNode(pin,Protocol.Json)!.AsObject();
             if (Associations(pin,eligible) is {} associations)
                 data["reportedAssociations"]=System.Text.Json.JsonSerializer.SerializeToNode(associations,Protocol.Json);
-            yield return new("pois",pin.Id,pin.Name,data,new("Reported MatFinder position with Retail DB2 skill thresholds. Spawn and phase unknown.",
-                SourceRevision:Digest,Sources:thresholds.Value!.Sources) { Edition="Retail" },pin.MapId,Category:pin.Category);
+            if (pin.Category=="Vendor")
+            {
+                yield return new("pois",pin.Id,pin.Name,data,new("Reported Retail vendor. Verify stock, price, requirements, phase and build.",
+                    SourceRevision:Source+"#"+Digest) { Edition="Retail" },pin.MapId,Category:pin.Category);
+                continue;
+            }
+            var fishing=pin.RequiredSkillId==356;
+            yield return new("pois",pin.Id,pin.Name,data,new(fishing
+                ? "Reported MatFinder fishing object. No measured catches. Build, availability and phase unknown."
+                : "Reported MatFinder position with Retail DB2 skill thresholds. Spawn and phase unknown.",
+                SourceRevision:Digest,Sources:fishing?null:thresholds.Value!.Sources) { Edition="Retail" },pin.MapId,Category:pin.Category);
         }
         foreach (var e in eligible)
         {
+            if (e.Kind=="Vendor")
+            {
+                yield return new("pois",$"matfinder:sale:{e.VendorId}:{e.ItemId}",e.Item+" · "+e.Location,e,
+                    source with {Evidence="Reported Retail material vendor. Stock, access and currency costs unverified. No current price quote."},
+                    e.MapId,Category:"Vendor");
+                continue;
+            }
             object data=e;
             var names=reports?.For(e).Select(a=>a.Name).Distinct().Order(StringComparer.Ordinal).ToArray();
             if (names is {Length:>0})
@@ -251,8 +348,13 @@ internal static partial class RetailMaterials
                 },Protocol.Json);
                 data=node;
             }
+            // Some unmapped locations have multiple undated percentages for
+            // the same fish. Preserve each report without implying recency.
+            var id=$"matfinder:{e.ItemId}:{e.MapId}:{e.ObjectId}:{e.Location}";
+            if (e.MapId==null)
+                id+=FormattableString.Invariant($":{e.ReportedMapId}:{e.ReportedPercent:R}:{e.Zone}");
             yield return new(e.Kind == "Fishing" ? "fishing" : "pois",
-                $"matfinder:{e.ItemId}:{e.MapId}:{e.ObjectId}:{e.Location}", e.Item + " · " + e.Location, data, source, e.MapId, Category:e.Kind);
+                id, e.Item + " · " + e.Location, data, source, e.MapId, Category:e.Kind);
         }
     }
 }

@@ -6,6 +6,7 @@ public sealed partial class RetailAtlas
 {
     internal sealed record AreaView(int MapId, string Zone, string Name, MapBounds? SearchBounds, string Source)
     {
+        internal bool Conditional { get; init; }
         internal int? InteriorMap { get; init; }
         internal int TerrainArea { get; init; }
         internal int TerrainWorld { get; init; }
@@ -13,7 +14,7 @@ public sealed partial class RetailAtlas
     private AreaView[] areaViews=[];
     private readonly Dictionary<(int,string),AreaView> interiorViews=[];
     internal IEnumerable<AreaView> AreaViews => areaViews.Select(view=>
-        view.SearchBounds==null && interiorViews.TryGetValue((view.MapId,view.Name),out var extent)
+        !view.Conditional && view.SearchBounds==null && interiorViews.TryGetValue((view.MapId,view.Name),out var extent)
         && TerrainFocus(view)==null ? extent : view);
     private readonly List<AreaView> terrainCandidates = [];
     internal IEnumerable<AreaView> SearchAreas => AreaViews.Concat(terrainCandidates.Where(view=>TerrainFocus(view)!=null));
@@ -82,8 +83,14 @@ public sealed partial class RetailAtlas
     }
 
     internal RetailRoads.AreaRegion? TerrainFocus(AreaView view)
+        => view.SearchBounds==null ? TerrainRegion(view) : null;
+
+    // A search hit rectangle may frame the map, but only actual terrain strips
+    // can associate independently reported sites with an area.
+    internal RetailRoads.AreaRegion? TerrainRegion(AreaView view)
     {
-        if (view.TerrainArea<=0 || view.SearchBounds!=null || SourceClient!=Client || !GameFiles.RetailArtwork ||
+        if (view.TerrainArea<=0 || view.InteriorMap!=null || view.Conditional ||
+            SourceClient!=Client || !GameFiles.RetailArtwork ||
             !RetailRoads.Catalogue.TryGetValue(view.MapId,out var roads)) return null;
         var frames=roads.Regions.Take(2).ToArray();
         return frames.Length==1 && frames[0].World==view.TerrainWorld
@@ -208,9 +215,16 @@ public sealed partial class RetailAtlas
             var game = Int(area,"ContinentID");
             if (ParentZone(id,game,areasById,owners) is not {} map
                 || !WorldZones.Contains(map) || !FlightArt.ContainsKey(map)
-                || Int(ui[map],"VisibilityPlayerConditionID")!=0
                 || (owners.Contains(id) ? !assignments.Contains((map,game,id))
                     : !games.Contains((map,game)) && (!frames.TryGetValue(map,out var frame) || frame.GameMap!=game))) continue;
+            // Conditional maps can be browsed by name. Keep their areas out of
+            // spatial ownership, terrain projections and unconditional lookup records.
+            if (Int(ui[map],"VisibilityPlayerConditionID")!=0)
+            {
+                if (Named(name) && Int(area,"ParentAreaID")>0 && name!=world[map].Name && known.Add((map,name)))
+                    views.Add(new(map,world[map].Name,name,null,inputs["AreaTable.csv"].Url) { Conditional=true });
+                continue;
+            }
             if (frames.TryGetValue(map,out var full) && full.GameMap==game)
             {
                 if (!zoneAreas.TryGetValue(map,out var ids)) zoneAreas[map]=ids=[];
@@ -264,13 +278,13 @@ public sealed partial class RetailAtlas
         {
             var view=g.First();
             if (g.Select(v=>v.SearchBounds).Distinct().Count()!=1) return view with {SearchBounds=null};
-            if (view.SearchBounds!=null || !FlightArt.ContainsKey(view.MapId)
+            if (view.InteriorMap!=null || !FlightArt.ContainsKey(view.MapId)
                 || Int(ui[view.MapId],"VisibilityPlayerConditionID")!=0
                 || !frames.TryGetValue(view.MapId,out var frame)) return view;
             var ids=identities[(frame.GameMap,view.Name)].Take(2).ToArray();
             return ids.Length==1 ? view with {TerrainArea=ids[0],TerrainWorld=frame.GameMap} : view;
         }).ToArray();
-        foreach (var view in areaViews)
+        foreach (var view in areaViews.Where(v=>!v.Conditional))
             records.Add(new("pois","overlay:"+view.MapId+":"+NavigationNetworks.Fingerprint(view.Name)[..20],view.Name,
                 new { view.Zone, view.Source, view.InteriorMap, scope=view.InteriorMap!=null
                     ? "Interior map in this zone. Entrance, access and player floor unknown."

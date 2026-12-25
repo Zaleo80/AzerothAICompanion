@@ -156,3 +156,19 @@ footer .wrap{gap:15px}
 
 #community{text-align:center;padding-bottom:0}
 #community .actions{justify-content:center}
+
+/* Community and trust pages */
+.join{margin-top:16px;font-size:16px}
+.mast{padding:clamp(42px,6vw,90px) 0;background:linear-gradient(90deg,#050c18f5,#061022bc 52%,#07102155),url(assets/journey.png) center 44%/cover;border-bottom:1px solid var(--line)}
+.mast p{max-width:49ch;font-size:clamp(17px,1.5vw,21px);color:white}
+.paths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5%;padding-block:32px}
+.paths>*{border-top:1px solid var(--line);padding-top:24px;overflow-wrap:anywhere}
+.paths h3{color:var(--gold);font-size:21px}
+.paths p,.record p{margin:16px 0}
+.paths a:not(.btn),.guide a:not(.btn){color:var(--blue);text-decoration:underline;text-underline-offset:4px}
+.guide .btn{display:inline-flex;margin:5px 0 32px}
+.record,.cross{padding:24px 0 64px;overflow-wrap:anywhere}
+.record{max-width:780px}
+.record section{padding:28px 0 16px;border-top:1px solid #514735}
+.record h2{font-size:clamp(22px,3vw,30px)}
+@media(max-width:800px){.paths{grid-template-columns:1fr;gap:30px}.mast{background-position:66% center}.mast p{text-shadow:0 1px 5px black}}

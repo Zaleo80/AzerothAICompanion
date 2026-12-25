@@ -36,6 +36,8 @@ public static class MapRelevance
     public static bool Includes(MapPoi pin, CharacterState? character) => Includes(pin, character, false);
     public static bool Includes(MapPoi pin, CharacterState? character, bool explicitSearch)
     {
+        if (pin.MarkerExpiry is {} until && (until<=DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+            || !GameProduct.Retail(character) || SqliteKnowledgeStore.ClientKey(character!)!=RetailAtlas.Client)) return false;
         if (pin.CharacterId is not null && pin.CharacterId != character?.CharacterId) return false;
         bool ServiceVisible() => explicitSearch || ServiceStopNeeded(pin, character) || character is not null
             && ChatMapAnnotations.Read(character, DateTimeOffset.UtcNow.ToUnixTimeSeconds()).Any(entry => entry.Location.Id == pin.Id

@@ -37,6 +37,53 @@ The shared registry has 28 collectors. Mainline retains 27, including location i
 
 The [regression tests](../tests/AzerothAICompanion.Tests/RetailCollectorTests.cs) use simulated public APIs. They exercise the registry, export, Windows parsing, compact summary, dated detail lookup, unavailable fields and event isolation. Refresh notifications do not introduce advice triggers. Existing event handling, export size limits and original evidence remain in effect.
 
+## Specialized map layers
+
+The [Retail area POI interface](https://github.com/Gethe/wow-ui-source/blob/1b7e7107d1f403ecbffa334516e711861f8eb15e/Interface/AddOns/Blizzard_APIDocumentationGenerated/AreaPoiInfoDocumentation.lua)
+returns separate ID lists for events, Delves, dragonriding races and quest
+hubs. Check up to 64 rows per list and 256 general landmarks on the current
+map. Read each matching POI once across these layers. Skip locked markers,
+unreadable fields and invalid positions. Require a positive observed lifetime
+for timed pins. Event markers also require the current-event flag and a
+known expiry. This conservative rule omits events without a readable timer.
+Each list has its own availability status. A failed layer does not discard
+other successful layers. Forever retains the original general landmark API.
+
+Use the Landmark filter and preserve the specific type in the displayed name.
+A current observation takes priority over a matching public landmark on the
+same map. A journal entrance takes priority over a generic marker with the
+same area POI ID. These positions do not establish quest acceptance, activity
+completion or travel access. They create no new advice triggers.
+
+## Observed instance entrances
+
+The [Retail Encounter Journal API](https://github.com/Gethe/wow-ui-source/blob/1b7e7107d1f403ecbffa334516e711861f8eb15e/Interface/AddOns/Blizzard_APIDocumentationGenerated/EncounterJournalDocumentation.lua)
+supplies individual entrance IDs, names, map positions and journal IDs.
+Check up to 64 current-map entries. Skip unreadable or out-of-frame rows.
+Only the map export carries these markers. Windows resolves the journal
+identity through the current build's JournalInstance and Map tables.
+The selected entrance can open the first catalogued floor locally.
+This selection cannot establish the player's floor, access or progress.
+An observed entrance supersedes a matching public pin in map display
+and search. Other confirmed entrances with distinct IDs remain separate.
+
+## Timed map offers
+
+[QuestTaskInfo](https://github.com/Gethe/wow-ui-source/blob/1b7e7107d1f403ecbffa334516e711861f8eb15e/Interface/AddOns/Blizzard_APIDocumentationGenerated/QuestTaskInfoDocumentation.lua)
+returns [QuestPOIMapInfo](https://github.com/Gethe/wow-ui-source/blob/1b7e7107d1f403ecbffa334516e711861f8eb15e/Interface/AddOns/Blizzard_APIDocumentationGenerated/QuestInfoSharedDocumentation.lua)
+rows for the requested map. Only the map channel retains task positions.
+Require a matching current map, world quest classification, readable name,
+normalized coordinates and positive remaining seconds. The map layer and
+observation section share a 64-row scan limit per read. Missing or restricted
+locations do not suppress a readable strategic offer.
+
+The Windows map treats timed offers as landmarks. A regular quest marker
+with the same ID takes priority. An offer has no actionable quest ID,
+route destination or completion effect. Expired offers disappear on refresh
+and from newly captured map lookups. A selected search marker clears if
+the offer expires or disappears. Original observations remain available
+with their own expiry and timestamps.
+
 ## Live checks still needed
 
 1. With an authorized installation, compare a fresh login, reload, visual changes and saved logout against the actual UI. Verify export size and frame time with a large quest and recipe history.

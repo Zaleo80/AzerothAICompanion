@@ -124,6 +124,11 @@ public sealed partial class RetailAtlas
                 using var input=new MemoryStream(bytes);
                 var atlas=new RetailAtlas(input,bytes);
                 if(Version.Parse(atlas.Build)<Version.Parse(bundled.Value.Build))continue;
+                try { atlas=atlas.WithBundledTables(); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+                {
+                    // A missing or unreadable local supplement must not hide a valid download.
+                }
                 Volatile.Write(ref installed,atlas);
                 return;
             }
@@ -132,6 +137,42 @@ public sealed partial class RetailAtlas
                 or NullReferenceException or IndexOutOfRangeException or RegexMatchTimeoutException){ }
         }
         Volatile.Write(ref installed,null);
+    }
+
+    // Older same-build downloads can own newer travel or catch data but lack
+    // entire DB2 tables. Keep the saved generation intact and compose in memory.
+    private RetailAtlas WithBundledTables()
+    {
+        var package=bundled.Value;
+        if (archive==null || Build!=package.Build) return this;
+        var missing=package.inputs.Values.Where(r=>r.File.EndsWith(".csv",StringComparison.Ordinal)
+            && !inputs.ContainsKey(r.File)).ToArray();
+        if (missing.Length==0 || inputs.Values.Any(r=>r.File.EndsWith(".csv",StringComparison.Ordinal)
+            && (!package.inputs.TryGetValue(r.File,out var same) || r.Sha256!=same.Sha256))) return this;
+        using var source=GameFiles.Open("Retail.references.zip");
+        if (source==null) return this;
+        using var original=new ZipArchive(source,ZipArchiveMode.Read);
+        using var memory=new MemoryStream();
+        memory.Write(archive);
+        memory.Position=0;
+        using (var combined=new ZipArchive(memory,ZipArchiveMode.Update,true))
+        {
+            foreach (var receipt in missing)
+            {
+                var entry=original.GetEntry(receipt.File);
+                if (entry==null || entry.Length is <1 or >8388608) return this;
+                using var input=entry.Open();
+                using var output=combined.CreateEntry(receipt.File).Open();
+                input.CopyTo(output);
+            }
+            combined.GetEntry("manifest.json")!.Delete();
+            using var manifest=combined.CreateEntry("manifest.json").Open();
+            JsonSerializer.Serialize(manifest,inputs.Values.Concat(missing),Protocol.Json);
+        }
+        if (memory.Length>16777216) return this;
+        var bytes=memory.ToArray();
+        using var merged=new MemoryStream(bytes);
+        return new RetailAtlas(merged,bytes);
     }
 
     public async Task RefreshAsync(HttpClient http,string directory,Changes changes,CancellationToken token)

@@ -211,21 +211,30 @@ internal sealed partial class MapForm
                 yield return new(instance.Name, map.Id, instance.Kind);
         }
         foreach (var result in Place.Unplaced(catalog)) yield return result;
-        var points = catalog.SelectMany(m => m.Points)
+        var points = RetailAtlas.PreferObservedPoints(catalog.SelectMany(m => m.Points),snapshot.Points)
             .Where(p => publicPoiCache?.UpdatedMaps.Contains(p.MapId) != true ||
                 !p.Source.StartsWith("Forever reference · Undying", StringComparison.Ordinal))
             .Concat(publicPoiCache?.Points ?? []).Concat(snapshot.Points)
-            .Concat(GameProduct.Retail(character) ? RetailAtlas.For(character).LearnedPoints(character, snapshot.Points) : FlightReferences.Catalogue.Flights.Where(f => f.MapId != null && f.X != null && f.Y != null && f.FlightMaster.Length > 0)
+            .Concat(GameProduct.Retail(character) ? RetailAtlas.For(character).ObservedFlightPoints(character, snapshot.Points) : FlightReferences.Catalogue.Flights.Where(f => f.MapId != null && f.X != null && f.Y != null && f.FlightMaster.Length > 0)
                 .Select(f => new MapPoi(f.Id, f.MapId!.Value, f.Name, "Flight", f.X!.Value, f.Y!.Value,
                     "Flight catalogue", f.CoordinateSourceUrl ?? f.SourceUrl, Faction: f.Faction, ClassToken: f.ClassToken)));
+        var now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        // Keep dates attached to their own evidence, even for equal-valued pins.
+        var observed=new Dictionary<MapPoi,long>(ReferenceEqualityComparer.Instance);
+        if (snapshot.PointsObservedAt is >0 and var at && at<=now)
+            foreach (var pin in snapshot.Points) observed[pin]=at;
         if (character is not null)
-            points = points.Concat(ResearchMapPins.Searchable(character, DateTimeOffset.UtcNow.ToUnixTimeSeconds()))
+        {
+            var research=ResearchMapPins.SearchEvidence(character,now).ToArray();
+            foreach (var entry in research) observed[entry.Location]=entry.ResearchedAt;
+            points = points.Concat(research.Select(entry=>entry.Location))
                 .Concat(GameProduct.Retail(character) ? [] : TransportMapReferences.CataloguePoints(character).ExceptBy(
                     publicPoiCache?.Points.Select(p => p.Id) ?? [], p => p.Id));
+        }
         var locations=new List<Place>();
-        foreach (var place in Place.Locations(points.Concat(MaterialPoints()), character))
+        foreach (var place in Place.Locations(points.Concat(MaterialPoints()), character,observed))
         {
-            if (place.Sources[0].SourceUrl is RetailMaterials.Source or RetailMaterials.DataUrl) locations.Add(place);
+            if (place.Sources.Any(p=>p.SourceUrl is RetailMaterials.Source or RetailMaterials.DataUrl)) locations.Add(place);
             yield return place;
         }
         foreach (var place in Place.Catches(FishingReferences.For(character))) yield return place;
@@ -270,6 +279,11 @@ internal sealed partial class MapForm
     {
         if (item is Place place)
         {
+            if (place.LostOffer(snapshot,DateTimeOffset.UtcNow.ToUnixTimeSeconds()))
+            {
+                matches.Hide();
+                return;
+            }
             searchRevision++;
             query.SuggestName(null);
             selecting = true;

@@ -46,7 +46,7 @@ public sealed class CharacterOnboardingTests
             var home = new Button { Text = "Home" };
             shell.Controls.Add(home);
             shell.Show();
-            using var guide = new InstallationWizard(new(), _ => { }, () => null);
+            using var guide = new InstallationWizard(new(), _ => { }, () => null, games: []);
             WowTheme.Apply(shell);
             var setup = guide.ShowInsideAsync(shell);
             var shade = Assert.Single(shell.Controls.OfType<DialogShade>());

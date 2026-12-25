@@ -15,7 +15,7 @@ import numpy as np
 
 from RetailTerrainChunks import alpha, chunks, excluded_cells, swim_cells, visual_only
 from RetailTerrainSource import Mainline, CLIENT, BUILD
-from RetailTerrainSlopes import LIMITED, land_faces, passable_edges
+from RetailTerrainSlopes import NORTH, EAST, SOUTH, WEST, LIMITED, land_faces, passable_edges
 
 VENDOR = Path(__file__).resolve().parents[1] / "vendor" / "retail"
 LIST_HASH = "39e7d0aab1e32a9303b0ccbb628a22870342d9fbc0233d9178c5fdf589aaf37f"
@@ -105,15 +105,26 @@ def paving(paint, road_indices):
     return weights.reshape(8,8,8,8).sum(axis=(1,3)) >= 64 * 135
 
 
-def triangle_bounds(tris):
+def triangle_planes(tris):
+    """Unit normals in yard coordinates. A degenerate face keeps its whole box."""
+    normal = np.cross(tris[:,1]-tris[:,0], tris[:,2]-tris[:,0])
+    length = np.linalg.norm(normal,axis=1)
+    normal[length <= 1e-8] = 0
+    normal /= np.where(length > 1e-8,length,1)[:,None]
+    return np.column_stack((normal,np.sum(normal*tris[:,0],axis=1)))
+
+
+def triangle_bounds(tris, planes=False):
     """Cover a long sloping wall with smaller conservative boxes."""
     for depth in range(4):
         boxes = np.column_stack((tris.min(1),tris.max(1)))
+        if planes:
+            boxes = np.column_stack((boxes,triangle_planes(tris),tris.reshape(len(tris),9)))
         # Bound work per group. Keep the entire unsplit box at the limit.
         if depth == 3 or len(tris) > 65536:
             yield boxes
             return
-        large = np.max(boxes[:,3:]-boxes[:,:3],axis=1) > STEP
+        large = np.max(boxes[:,3:6]-boxes[:,:3],axis=1) > STEP
         if not large.any():
             yield boxes
             return
@@ -152,7 +163,7 @@ def structure_bounds(read, record):
         vertices = transform(np.frombuffer(fields["MOVT"][0],"<f4").reshape(-1,3))
         indices = np.frombuffer(fields["MOVI"][0],"<u2").reshape(-1,3)
         tris = vertices[indices]
-        result.extend(triangle_bounds(tris))
+        result.extend(triangle_bounds(tris,planes=True))
     boxes = np.concatenate(result)
     if not len(boxes) or not np.isfinite(boxes).all():
         return None
@@ -160,11 +171,72 @@ def structure_bounds(read, record):
     return boxes
 
 
-def corridor_hits(boxes, rows, x, y):
-    """Boxes overlap the cell. Keep a yard on each side of both cardinal axes."""
+def blocked_arms(boxes, rows, x, y):
+    """Mask the centre-to-edge corridors intersected by a box in this cell."""
     margin = 1 / STEP
-    return (((boxes[rows,0] <= x+.5+margin) & (boxes[rows,3] >= x+.5-margin))
-            | ((boxes[rows,2] <= y+.5+margin) & (boxes[rows,5] >= y+.5-margin)))
+    left = boxes[rows,0] <= x+.5+margin
+    right = boxes[rows,3] >= x+.5-margin
+    top = boxes[rows,2] <= y+.5+margin
+    bottom = boxes[rows,5] >= y+.5-margin
+    vertical, horizontal = left & right, top & bottom
+    return ((vertical & top).astype(np.uint8)*NORTH | (horizontal & right).astype(np.uint8)*EAST
+            | (vertical & bottom).astype(np.uint8)*SOUTH | (horizontal & left).astype(np.uint8)*WEST)
+
+
+def refine_arms(arms, pieces, rows, x, y, floor, head):
+    """Reject a candidate obstacle only on a strictly separating axis."""
+    # The box test already rejected distant faces. Keep the same one-yard
+    # clearance, including the square surrounding the centre, at every height.
+    hit = np.flatnonzero(arms)
+    if not len(hit):
+        return
+    nx, nz, ny, offset = pieces[rows[hit],6:10].T
+    low, high = floor[hit].astype(float), head[hit].astype(float)
+    distance = nx*((x[hit]+.5)*STEP) + ny*((y[hit]+.5)*STEP) + nz*((low+high)*.5) - offset
+    # Project each half-corridor onto the unit normal. Strict separation
+    # with a small rounding margin is sufficient, overlap keeps the block.
+    margin = 1.0
+    shift = (STEP/2-margin)/2
+    radius = margin*(np.abs(nx)+np.abs(ny)) + np.abs(nz)*(high-low)*.5 + .001
+    for bit, delta in ((NORTH,-ny),(EAST,nx),(SOUTH,ny),(WEST,-nx)):
+        clear = np.abs(distance+delta*shift) > radius + np.abs(delta)*shift
+        arms[hit[clear]] &= np.uint8(15 ^ bit)
+
+
+    # A finite face may stop short even when its infinite plane cuts an arm.
+    # Test the three edges against each coordinate axis. Degenerate triangles
+    # keep the box and each chunk bounds the temporary projection arrays.
+    pending = hit[(arms[hit] != 0) & ((nx != 0) | (ny != 0) | (nz != 0))]
+    for start in range(0,len(pending),8192):
+        take = pending[start:start+8192]
+        vertices = pieces[rows[take],10:19].reshape(-1,3,3)
+        lower,upper = floor[take].astype(float),head[take].astype(float)
+        centre = np.column_stack(((x[take]+.5)*STEP,(lower+upper)*.5,(y[take]+.5)*STEP))
+        extents = np.column_stack((np.ones(len(take)),(upper-lower)*.5,np.ones(len(take))))
+        edge = vertices[:,[1,2,0]]-vertices
+        delta = vertices-centre[:,None,:]
+        opposite = vertices[:,[2,0,1]]-centre[:,None,:]
+        # In each 2D projection both edge vertices have the same dot product.
+        # Compare that value and the opposite vertex with the box interval.
+        for u,v in ((0,2),(0,1),(2,1)):
+            a,b = edge[:,:,v],-edge[:,:,u]
+            first = delta[:,:,u]*a + delta[:,:,v]*b
+            last = opposite[:,:,u]*a + opposite[:,:,v]*b
+            lo,hi = np.minimum(first,last),np.maximum(first,last)
+            radius = np.abs(a)*extents[:,u,None] + np.abs(b)*extents[:,v,None] + .001*np.hypot(a,b)
+            for bit,axis,sign in ((NORTH,2,-1),(EAST,0,1),(SOUTH,2,1),(WEST,0,-1)):
+                extra = sign*2*shift*(a if axis==u else b if axis==v else 0)
+                clear = (lo > radius+np.maximum(extra,0)) | (hi < -radius+np.minimum(extra,0))
+                arms[take[np.any(clear,axis=1)]] &= np.uint8(15 ^ bit)
+
+
+def restrict_arms(valid, faces, swim, obstacles):
+    # A new through-cell must have two clear, slope-qualified arms. Water
+    # retains its whole-cross clearance requirement. Never re-enable a hole.
+    touched = obstacles != 0
+    faces[touched] &= ~obstacles[touched]
+    faces[touched] |= LIMITED
+    valid[touched] &= ~swim[touched] & (np.bitwise_count(faces[touched] & 15) >= 2)
 
 
 LIQUID_HASHES = {
@@ -247,6 +319,7 @@ def tile(read, tx, ty, ids, textures, large_alpha, structures, decoration, objec
                      max(0,int(left)-tx*128):min(128,int(right)-tx*128+1)]
         valid[area] &= (head[area] < low) | (floor[area] > high)
 
+    obstacles = np.zeros_like(faces)
     for group in models["MODF"]:
         for offset in range(0,len(group),64):
             x,low,y,x2,high,y2 = struct.unpack_from("<6f",group,offset+32)
@@ -271,7 +344,7 @@ def tile(read, tx, ty, ids, textures, large_alpha, structures, decoration, objec
                     widths = ends-starts+1
                     lengths = widths.prod(axis=1)
                     for bounds in pieces[lengths>1024]:
-                        block(*bounds)
+                        block(*bounds[:6])
                     small = lengths<=1024
                     lengths = lengths[small]
                     steps = np.arange(lengths.sum()) - np.repeat(lengths.cumsum()-lengths,lengths)
@@ -279,8 +352,11 @@ def tile(read, tx, ty, ids, textures, large_alpha, structures, decoration, objec
                     px = starts[rows,0]+steps%widths[rows,0]
                     py = starts[rows,1]+steps//widths[rows,0]
                     hit = (head[py,px] >= pieces[rows,1]) & (floor[py,px] <= pieces[rows,4])
-                    hit &= corridor_hits(pieces,rows,px+tx*128,py+ty*128)
-                    valid[py[hit],px[hit]] = False
+                    px, py = px[hit], py[hit]
+                    arms = blocked_arms(pieces,rows[hit],px+tx*128,py+ty*128)
+                    refine_arms(arms,pieces,rows[hit],px+tx*128,py+ty*128,floor[py,px],head[py,px])
+                    np.bitwise_or.at(obstacles,(py,px),arms)
+    restrict_arms(valid,faces,swim,obstacles)
     for group in models["MDDF"]:
         positions = np.frombuffer(group,dtype=np.dtype("u4,u4,f4,f4,f4,f4,f4,f4,u2,u2"))
         x = (positions["f2"].astype(float)/STEP).astype(int)-tx*128
@@ -289,7 +365,7 @@ def tile(read, tx, ty, ids, textures, large_alpha, structures, decoration, objec
         for i in np.flatnonzero(take):
             if not valid[y[i],x[i]]:
                 continue
-            if int(positions["f9"][i]) == 0x40 and decoration(int(positions["f0"][i])):
+            if int(positions["f9"][i]) in (0x40,0x240) and decoration(int(positions["f0"][i])):
                 continue
             valid[y[i],x[i]] = False
     if not valid.any():
@@ -384,7 +460,7 @@ def extract(store, wid, wdt_id, names, out, objects):
             raise ValueError(f"Unrepresentable surface height in world {wid}")
         elevations += bands.astype("<i2").tobytes()
     meta = dict(client=CLIENT,world=wid,wdt=wdt_id,tiles=len(tiles),cells=count,roads=paved_count,cellMasks=True,
-                modelBounds=True,subdividedBounds=True,corridorYards=1,water=wet_count,coastalMask=True,directionalSlopes=True,
+                modelBounds=True,subdividedBounds=True,corridorYards=1,directionalClearance=True,planeClearance=True,modernDecorations=True,edgeClearance=True,water=wet_count,coastalMask=True,directionalSlopes=True,
                 heightSha256=digest(elevations),liquidHashes=LIQUID_HASHES,missing=missing,sha256=digest(raw),sources=sources)
     (out / f"{wid}.bin").write_bytes(raw)
     (out / f"{wid}.height").write_bytes(elevations)

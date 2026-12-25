@@ -7,8 +7,10 @@ namespace AzerothAICompanion.Core;
 public sealed record TerrainPoint(int Map, double X, double Y, double? Z = null);
 public sealed record TerrainWalk(List<TerrainPoint> Points, double Yards, bool Swimming)
 {
+    internal int? PathMapId { get; init; }
     internal bool PartialFloorApproach { get; init; }
     internal bool NearbyStart { get; init; }
+    internal bool NearbyEnd { get; init; }
 }
 internal sealed record TerrainFrame(int Id, int Map, double MinX, double MinY, double MaxX, double MaxY);
 internal sealed record TerrainMap(int Id, int Cx0, int Cy0, int Nx, int Ny, int Cells, int Clusters);

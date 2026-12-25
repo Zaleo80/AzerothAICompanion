@@ -3,7 +3,12 @@ using System.Text.Json.Nodes;
 namespace AzerothAICompanion.Core;
 
 public sealed record FlightObservation(string Id, string Name, int MapId, bool? Undiscovered, long ObservedAt, string Evidence="",
-    string? SourceClientKey=null);
+    string? SourceClientKey=null)
+{
+    public string? Faction {get;init;}
+    internal static string? KnownFaction(JsonNode? value) =>
+        value?.ToString() is "Alliance" or "Horde" or "Neutral" ? value.ToString() : null;
+}
 public sealed record TravelPlanningContext(long? MoneyCopper, string MoneyStatus,
     long? MoneyObservedAt, string FlightCoverage, List<FlightObservation> Flights,List<FlightFareObservation>? Fares=null,
     HearthstonePlanningContext? Hearthstone=null);
@@ -67,7 +72,7 @@ public static class TravelNavigation
         {
             foreach (var entry in points.Take(5000))
             {
-                if (flights.Count == 256) break;
+                if (flights.Count == TravelEvidence.FlightLimit) break;
                 if (entry is not JsonObject point) continue;
                 if (point?["category"]?.ToString() != "Flight" || point["mapId"]?.ToString() != mapId.ToString()
                     || point["name"] is not JsonValue nameValue || !nameValue.TryGetValue<string>(out var name)
@@ -75,7 +80,7 @@ public static class TravelNavigation
                     || point["id"] is not JsonValue idValue || !idValue.TryGetValue<string>(out var id)
                     || !id.StartsWith("flight:", StringComparison.Ordinal) || id.Length > 80) continue;
                 bool? undiscovered = point["flightUndiscovered"] is JsonValue flag && flag.TryGetValue<bool>(out var value) && value ? true : null;
-                flights.Add(new(id, name, mapId, undiscovered, observed.ObservedAt,"MapHint"));
+                flights.Add(new(id, name, mapId, undiscovered, observed.ObservedAt,"MapHint"){Faction=FlightObservation.KnownFaction(point["faction"])});
             }
         }
         return flights;

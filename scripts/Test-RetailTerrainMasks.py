@@ -34,6 +34,36 @@ class ModelBounds(unittest.TestCase):
             changed[offset] ^= 1
             self.assertFalse(visual_only(changed), offset)
 
+    def test_modern_decoration_requires_an_empty_collision_section(self):
+        for flags in (0x202080, 0x242080):
+            data = self.data.copy()
+            struct.pack_into("<4I", data, 12, 274, 0, 0, flags)
+            struct.pack_into("<6f", data, 196, 1e7, 1e7, 1e7, -1e7, -1e7, -1e7)
+            self.assertFalse(visual_only(data))
+            data[317:317] = struct.pack("<4sIH", b"TXAC", 2, 0)
+            self.assertTrue(visual_only(data))
+            data[327:327] = struct.pack("<4sI16x", b"LDV1", 16)
+            self.assertTrue(visual_only(data))
+            for length in range(len(data)):
+                self.assertFalse(visual_only(data[:length]))
+            for offset in (12, 16, 20, 24, 196, 208, 220, 224, 228, 232, 236, 240, 244, 321, 331):
+                changed = data.copy()
+                changed[offset] ^= 1
+                self.assertFalse(visual_only(changed), offset)
+            for code in (b"PCOL", b"PFID", b"TXAC", b"LDV1", b"XXXX"):
+                self.assertFalse(visual_only(data + struct.pack("<4sI16x", code, 16)))
+            struct.pack_into("<4I", data, 12, 274, 5, 304, flags)
+            self.assertTrue(visual_only(data))
+
+    def test_modern_zero_bounds_reject_unreviewed_layouts(self):
+        data = self.data.copy()
+        struct.pack_into("<I", data, 12, 274)
+        struct.pack_into("<I", data, 24, 0x2080)
+        self.assertTrue(visual_only(data))
+        self.assertFalse(visual_only(data + struct.pack("<4sI16x", b"LDV1", 16)))
+        struct.pack_into("<6f", data, 196, 1e7, 1e7, 1e7, -1e7, -1e7, -1e7)
+        self.assertFalse(visual_only(data))
+
     def test_extra_or_incomplete_data_retains_blocker(self):
         for length in range(len(self.data)):
             self.assertFalse(visual_only(self.data[:length]))

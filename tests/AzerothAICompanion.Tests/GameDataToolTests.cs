@@ -54,6 +54,64 @@ public sealed class GameDataToolTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LargeQuestHistoryUsesExactFlagValuesAndKeepsOriginalPaths(bool retail)
+    {
+        var state=RetailTests.State(retail);
+        var key=SqliteKnowledgeStore.ClientKey(state)!;
+        var flags=JsonSerializer.SerializeToNode(Enumerable.Range(10000,12000),Protocol.Json)!.AsArray();
+        flags.Add("42");
+        flags.Add(0);
+        state.Sections["completedQuests"]=new("partial",12345,new(){["historicalCompletedIds"]=flags});
+        var tools=new GameDataToolSession(new(GameDataSnapshot.CharacterRecords(state,12346),key,12346));
+        flags.Clear();
+        JsonObject Request(params string[] ids)=>tools.Invoke("game_data_query",new(){
+            ["dataset"]="observations",["category"]="QuestHistory",["textAny"]=JsonSerializer.SerializeToNode(ids)});
+        var page=Read(Request("10001","21999","42","123","10001"));
+        Assert.Equal(2,page["total"]!.GetValue<int>());
+        Assert.Equal("completedQuests/historicalCompletedIds/1",page["records"]![0]!["id"]!.ToString());
+        Assert.Equal(21999,page["records"]![1]!["data"]!["value"]!.GetValue<int>());
+        Assert.Contains("Personal turn-in",page["records"]![0]!["provenance"]!["evidence"]!.ToString());
+        Assert.Equal(0,Read(Request("42","123"))["total"]!.GetValue<int>());
+        Assert.False(Request("0")["success"]!.GetValue<bool>());
+        Assert.False(Request("10001x")["success"]!.GetValue<bool>());
+        var single=Read(tools.Invoke("game_data_query",new(){
+            ["dataset"]="observations",["category"]="questhistory",["text"]="12345"}));
+        Assert.Equal(1,single["total"]!.GetValue<int>());
+        Assert.Equal(12345,single["records"]![0]!["data"]!["value"]!.GetValue<int>());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DetailQueriesKeepTheEarliestApplicableObservationExpiry(bool retail)
+    {
+        var state=RetailTests.State(retail);
+        var client=SqliteKnowledgeStore.ClientKey(state)!;
+        state.Sections["activities"]=new("partial",100,new(){
+            ["window"]=new JsonObject {
+                ["expiresAt"]=200,
+                ["objectives"]=JsonNode.Parse("""[{"id":1},{"expiresAt":180},{"expiresAt":250},{"expiresAt":"bad"}]""")
+            },
+            ["other"]=new JsonArray(new JsonObject {["id"]=5})
+        });
+        var rows=GameDataSnapshot.CharacterRecords(state,200).Where(r=>r.Id.StartsWith("activities/")).ToArray();
+        JsonNode Detail(string id,long at)
+        {
+            var tools=new GameDataToolSession(new(rows,client,at));
+            return Query(tools,"observations","activities/"+id)["records"]![0]!["provenance"]!;
+        }
+        Assert.False(Detail("window/objectives/0",199)["expired"]!.GetValue<bool>());
+        Assert.True(Detail("window/objectives/0",200)["expired"]!.GetValue<bool>());
+        Assert.Equal(180,Detail("window/objectives/1",200)["expiresAt"]!.GetValue<long>());
+        Assert.Equal(200,Detail("window/objectives/2",200)["expiresAt"]!.GetValue<long>());
+        Assert.Equal(200,Detail("window/objectives/3",200)["expiresAt"]!.GetValue<long>());
+        Assert.Null(Detail("other/0",200)["expiresAt"]);
+        Assert.Empty(new GameDataSnapshot(rows,retail?Client:RetailAtlas.Client,200).Rows);
+    }
+
+    [Theory]
     [InlineData(Client)]
     [InlineData("Retail/12.1.7/71586")]
     public void ComparableSourcesPreferCurrentRecentEvidenceBeforePaging(string client)

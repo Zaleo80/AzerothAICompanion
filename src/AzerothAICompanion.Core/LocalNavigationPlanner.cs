@@ -388,6 +388,23 @@ public static class LocalNavigationPlanner
             edges.Add(new(id,a,b,"Transition",Math.Max(.01,lowerBound),0,"Any",[],[],terrain.SourceUrl,
                 "Internal walking lower bound"){LocalJoin=true});
         }
+        // The origin's display frame can end before the walk does. Keep all
+        // samples on one reversible frame, including on partial approaches.
+        (int Map,List<MapPoint> Shape)? ProjectWalk(TerrainWalk walk,int originFrame,int? preferred)
+        {
+            if(walk.Points.Count==0)return null;
+            foreach(var candidate in new int?[]{preferred,originFrame,walk.PathMapId}.OfType<int>().Distinct())
+            {
+                var points=new List<MapPoint>(walk.Points.Count);
+                foreach(var sample in walk.Points)
+                {
+                    if(terrain.OnMap(sample,candidate) is not {} mapped)break;
+                    points.Add(mapped.Point);
+                }
+                if(points.Count==walk.Points.Count)return (candidate,points);
+            }
+            return null;
+        }
         void Walk(string a,string b)
         {
             token.ThrowIfCancellationRequested();
@@ -412,11 +429,9 @@ public static class LocalNavigationPlanner
             {found=middle;originApproachUsed=true;areaApproachUsed=true;}
             if(found is null)return;
             var startNode=nodes.Single(node=>node.Id==a);var to=nodes.Single(node=>node.Id==b);
-            var walkMap=startNode.MapId;
-            if(terrain.PreferZoneFrame&&startNode.OriginMapId is {} zone&&zone==to.OriginMapId
-                &&found.Points.All(p=>terrain.OnMap(p,zone)!=null))walkMap=zone;
-            var shape=found.Points.Select(point=>terrain.OnMap(point,walkMap)?.Point).OfType<MapPoint>().ToList();
-            if(shape.Count==0||shape.Count!=found.Points.Count)return;
+            var preferred=terrain.PreferZoneFrame&&startNode.OriginMapId==to.OriginMapId?startNode.OriginMapId:null;
+            if(ProjectWalk(found,startNode.MapId,preferred) is not {} projected)return;
+            var (walkMap,shape)=projected;
             // Route nodes are actual snapped surfaces, keeping graph endpoints on their path.
             var first=shape[0];var last=shape[^1];
             var startId="access:"+a+":"+b;var endId="landing:"+a+":"+b;
@@ -507,24 +522,37 @@ public static class LocalNavigationPlanner
         }
         // Keep a partial approach out of the graph. It cannot connect to a ride.
         string? flightApproach=null;
+        bool CanContinueByFlight(LocalTravelNode station)
+        {
+            var onward=SolveFrom(station.Id);
+            return onward.CompletedStops>0 && onward.Legs.FirstOrDefault() is {Edge.Mode:"Flight"} ride
+                && ride.From.Id==station.Id;
+        }
+        var splitCandidates=new List<(TerrainPoint Target,LocalTravelNode? Station)>();
         if(route.Legs.Count==0 && route.CompletedStops==0)
         {
             double Distance(TerrainPoint p)=>Math.Pow(p.X-origin.X,2)+Math.Pow(p.Y-origin.Y,2);
             var goal=world[stops[0].NodeId];
+            if (AllowsArea(stops[0].NodeId)) splitCandidates.Add((goal,null));
             var departures=connections.Where(e=>e.Mode=="Flight").Select(e=>e.From).ToHashSet();
             foreach(var station in available.Where(n=>departures.Contains(n.Id)&&world.ContainsKey(n.Id)&&
-                n.Position.Map==origin.Map && IRouteTerrain.FlightApproachRange(Distance(n.Position)) &&
+                n.Position.Map==origin.Map && IRouteTerrain.StationWalkRange(Distance(n.Position)) &&
                 (goal.Map!=origin.Map||Distance(n.Position)<Distance(goal)))
-                .OrderBy(n=>Distance(n.Position)).Take(2))
+                .OrderBy(n=>Distance(n.Position))
+                // A short, unusable approach must not displace a longer eligible one.
+                .GroupBy(n=>IRouteTerrain.PartialApproachRange(Distance(n.Position)))
+                .SelectMany(group=>group.Take(2)))
             {
-                if(terrain.FindFlightApproach(origin,station.Position,token) is not {} walk)continue;
-                var onward=SolveFrom(station.Id);
-                if(onward.CompletedStops==0||onward.Legs.FirstOrDefault() is not {Edge.Mode:"Flight"} ride
-                    ||ride.From.Id!=station.Id)continue;
-                var map=nodes.First(n=>n.Id=="local:position").MapId;
-                if(walk.Points.All(p=>terrain.OnMap(p,originMap)!=null))map=originMap;
-                var shape=walk.Points.Select(p=>terrain.OnMap(p,map)?.Point).OfType<MapPoint>().ToList();
-                if(shape.Count!=walk.Points.Count)continue;
+                if(terrain.FindFlightApproach(origin,station.Position,token) is not {} walk)
+                {
+                    if (station.Position.Z!=null && IRouteTerrain.PartialApproachRange(Distance(station.Position)))
+                        splitCandidates.Add((station.Position,station));
+                    continue;
+                }
+                if (!CanContinueByFlight(station)) continue;
+                var originFrame=nodes.First(n=>n.Id=="local:position").MapId;
+                if(ProjectWalk(walk,originFrame,originMap) is not {} projected)continue;
+                var (map,shape)=projected;
                 uncertainStart=walk.NearbyStart;
                 var start=new NavigationNode("approach:start",uncertainStart?"Nearby path start":"Current route origin",map,shape[0].X,shape[0].Y,terrain.SourceUrl);
                 var end=new NavigationNode("approach:end",station.Name+" — approach",map,shape[^1].X,shape[^1].Y,terrain.SourceUrl);
@@ -537,7 +565,59 @@ public static class LocalNavigationPlanner
                 break;
             }
         }
+        var gap=false;
+        string? splitNotice=null;
         var unresolvedApproach=flightApproach!=null;
+        // A newly available partial walk can hide two independently
+        // connected sections with a much smaller missing stretch. Compare
+        // only a single walk to one objective, never a ride or later stop.
+        double? omitted=null;
+        static double Separation(TerrainPoint a,TerrainPoint b) =>
+            Math.Sqrt(Math.Pow(a.X-b.X,2)+Math.Pow(a.Y-b.Y,2));
+        if (stops.Count==1 && AllowsArea(stops[0].NodeId)
+            && route.Legs is [{Edge.LocalJoin:true} firstJoin, {Edge.Mode:"Walk"} legToGoal, {Edge.LocalJoin:true} lastJoin]
+            && lastJoin.To.Id==stops[0].NodeId
+            && (originApproaches.Contains(firstJoin.Edge.Id) || areaApproaches.Contains(lastJoin.Edge.Id))
+            && initialWalks.TryGetValue(legToGoal.Edge.Id,out var partial))
+        {
+            var target=world[stops[0].NodeId];
+            omitted=(originApproaches.Contains(firstJoin.Edge.Id)?Separation(origin,partial.Points[0]):0)
+                +(areaApproaches.Contains(lastJoin.Edge.Id)?Separation(target,partial.Points[^1]):0);
+            splitCandidates.Add((target,null));
+        }
+        // Neither section is an edge in the transport graph.
+        foreach (var (target,station) in splitCandidates)
+        {
+            if (omitted==null && (route.Legs.Count!=0 || route.CompletedStops!=0)) break;
+            if (terrain.SeparatedWalk(origin,target,token,allowNearby:omitted==null) is not {} pieces
+                || omitted is {} length && Separation(pieces.Before.Points[^1],pieces.After.Points[0])>=length
+                || ProjectWalk(pieces.Before,originMap,null) is not {} beforeView
+                || ProjectWalk(pieces.After,beforeView.Map,null) is not {} afterView || beforeView.Map!=afterView.Map
+                || station!=null && !CanContinueByFlight(station)) continue;
+            NavigationLeg Part(string id,string from,string to,TerrainWalk part,List<MapPoint> shape)
+            {
+                var a=new NavigationNode(id+":start",from,beforeView.Map,shape[0].X,shape[0].Y,terrain.SourceUrl);
+                var b=new NavigationNode(id+":end",to,beforeView.Map,shape[^1].X,shape[^1].Y,terrain.SourceUrl);
+                var edge=new NavigationEdge(id,a.Id,b.Id,"Walk",part.Yards/7,0,"Any",[],shape,
+                    terrain.SourceUrl,"Partial walk. Connection between sections unknown.",GeometryKind:"Access")
+                    {IncludesSwimming=part.Swimming};
+                return new(edge,a,b,1);
+            }
+            uncertainStart=pieces.Before.NearbyStart;
+            var before=Part("gap:before",uncertainStart?"Nearby path start":"Current route origin","End of path",pieces.Before,beforeView.Shape);
+            var after=Part("gap:after","Path resumes",station?.Name ?? "Objective area",pieces.After,afterView.Shape);
+            splitNotice=station!=null
+                ? (uncertainStart?"Check the start of the walk toward ":"Walk toward ")+station.Name+
+                    ". Check the gap between the paths and the final approach to the flight master."
+                : uncertainStart && pieces.After.NearbyEnd ? "Check both ends of the walk and the gap between the paths."
+                : uncertainStart ? "Check the start of the walk and the gap between the paths."
+                : pieces.After.NearbyEnd ? "Check the gap between the paths and the final approach to the objective."
+                : null;
+            route=new([before,after],before.Edge.Seconds+after.Edge.Seconds,0,0,stops.Count,
+                "Partial walking route. Time excludes the unverified section.",true);
+            gap=unresolvedApproach=true;
+            break;
+        }
         var approachEnd=route.Legs.FindIndex(leg=>leg.Edge.LocalJoin&&areaApproaches.Contains(leg.Edge.Id));
         if(approachEnd>=0)
         {
@@ -557,7 +637,6 @@ public static class LocalNavigationPlanner
         var unresolvedOrigin=uncertainStart||route.Legs.Any(leg=>originApproaches.Contains(leg.Edge.Id));
         // Only adjust the selected walk after solving. A missing step must never
         // make a transport connection cheaper or newly eligible in the graph.
-        var gap=false;
         var nearbyStart=false;
         var indexOfWalk=route.Legs.FindIndex(leg=>initialWalks.ContainsKey(leg.Edge.Id));
         if(indexOfWalk>=0)
@@ -644,7 +723,7 @@ public static class LocalNavigationPlanner
             DirectionsCurrent:!retained,LocalDirections:true,RouteDestinationKey:MainAdvice.DestinationKey(state))
             {OnlyMissingBind=onlyMissingBind,UnresolvedApproach=unresolvedApproach,UnresolvedOriginApproach=unresolvedOrigin,
                 BlockedByOriginFloor=blockedOrigin||route.Legs.Count==0&&route.CompletedStops<stops.Count&&terrain.MissingOriginSurface(origin),
-                WalkingGap=gap,LocalRouteNotice=(swimNotice+(gap?"Walking path has a gap · check the way ahead."
+                WalkingGap=gap,LocalRouteNotice=(swimNotice+(gap?splitNotice ?? "Walking path has a gap · check the way ahead."
                 :nearbyStart&&unresolvedApproach&&route.CompletedStops==0?"Only the middle of the walk is shown. Check both ends of the path."
                 :nearbyStart?"Start at the nearby end of the plotted path."
                 :flightApproach!=null?flightApproach

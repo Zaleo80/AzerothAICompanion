@@ -11,23 +11,50 @@ def visual_only(data):
     if size < 304 or size+8 > len(data):
         return False
     version, length, offset, flags = struct.unpack_from('<4I', data, 12)
-    if version != 272 or flags != 128 or not 1 < length <= 512 or offset < 304 or offset+length > size:
+    if version == 272 and flags == 0x80:
+        modern = False
+    elif version == 274 and flags in (0x2080, 0x202080, 0x242080):
+        modern = True
+    else:
         return False
-    if data[7+offset+length] or any(data[8+188:8+240]):
+    # Some newer models omit the name entirely. Never treat a broken
+    # name pointer as an absent string.
+    if not (modern and length == offset == 0):
+        if not 1 < length <= 512 or offset < 304 or offset+length > size or data[7+offset+length]:
+            return False
+    # The inverted empty box occurs in Mainline 274. Require a zero
+    # radius and empty triangle, vertex and normal tables in either layout.
+    if any(data[8+212:8+240]):
         return False
-    # Only the skin and texture ID tables may follow. In particular a physics
-    # reference, another model header or an unknown extension keeps the blocker.
-    remaining = {b'SFID', b'TXID'}
+    bounds = data[8+188:8+212]
+    if any(bounds) and not (modern and flags != 0x2080 and
+            bounds == struct.pack('<6f', 1e7, 1e7, 1e7, -1e7, -1e7, -1e7)):
+        return False
+    # Accept only reviewed skin, texture and detail tables. In particular
+    # physics, collision, duplicate and unknown chunks keep the blocker.
+    required = {b'SFID', b'TXID'}
+    if modern and flags != 0x2080:
+        required.add(b'TXAC')
+    remaining = required.copy()
+    if modern:
+        remaining.add(b'TXAC')
+        if flags != 0x2080:
+            remaining.add(b'LDV1')
     pos = size+8
     while pos < len(data):
         if pos+8 > len(data):
             return False
         code, count = struct.unpack_from('<4sI', data, pos)
-        if code not in remaining or not count or count % 4 or pos+8+count > len(data):
+        if code not in remaining or not count or pos+8+count > len(data):
+            return False
+        if code == b'LDV1':
+            if count != 16:
+                return False
+        elif count % (2 if code == b'TXAC' else 4):
             return False
         remaining.remove(code)
         pos += 8+count
-    return not remaining
+    return required.isdisjoint(remaining)
 
 
 def holes_mask(mc):

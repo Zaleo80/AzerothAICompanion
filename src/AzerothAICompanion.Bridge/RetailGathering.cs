@@ -22,7 +22,7 @@ internal static partial class RetailMaterials
         IEnumerable<Entry>? eligible=null,AreaReports? reports=null)
     {
         if (!GameProduct.Retail(state) || SqliteKnowledgeStore.ClientKey(state)!=RetailAtlas.Client) yield break;
-        var materials=(eligible ?? []).ToLookup(e=>(e.MapId,e.Location));
+        var materials=(eligible ?? []).Where(e=>e.MapId.HasValue).ToLookup(e=>(e.MapId!.Value,e.Location));
         foreach (var group in Gathering(root,atlas,reports).GroupBy(p=>(p.MapId,p.Name,p.Category,p.RequiredSkillId)))
         {
             var pin=group.First();
@@ -52,8 +52,8 @@ internal static partial class RetailMaterials
     internal sealed class AreaReports(IEnumerable<Entry> entries)
     {
         private readonly Dictionary<(int,string,string),Entry> rules=entries
-            .Where(e=>e.Kind is "Mining" or "Herbalism" && e.ObjectId>0)
-            .GroupBy(e=>(e.MapId,e.Kind,e.Location))
+            .Where(e=>e.Kind is "Mining" or "Herbalism" && e.ObjectId>0 && e.MapId.HasValue)
+            .GroupBy(e=>(e.MapId!.Value,e.Kind,e.Location))
             .Where(g=>g.Select(e=>(e.Line,e.Minimum)).Distinct().Count()==1 && g.First() is {Line:>0,Minimum:>0})
             .ToDictionary(g=>g.Key,g=>g.First());
         private readonly Dictionary<(int,string,string),List<(string Name,RetailRoads.AreaRegion Region)>> areas=[];
@@ -61,7 +61,7 @@ internal static partial class RetailMaterials
         internal void Collect(RetailAtlas atlas,Dictionary<(int,string,string),HashSet<MapPoint>> samples)
         {
             if (samples.Count==0) return;
-            var regions=atlas.SearchAreas.Where(v=>v.TerrainArea>0).Select(v=>(v.MapId,v.Name,Region:atlas.TerrainFocus(v)))
+            var regions=atlas.SearchAreas.Where(v=>v.TerrainArea>0).Select(v=>(v.MapId,v.Name,Region:atlas.TerrainRegion(v)))
                 .Where(v=>v.Region!=null).ToLookup(v=>v.MapId);
             foreach (var (key,points) in samples)
             {
@@ -77,7 +77,8 @@ internal static partial class RetailMaterials
 
         internal IEnumerable<(string Name,RetailRoads.AreaRegion Region)> For(Entry entry)
         {
-            var key=(entry.MapId,entry.Kind,entry.Location);
+            if (entry.MapId is not {} map) return [];
+            var key=(map,entry.Kind,entry.Location);
             return rules.TryGetValue(key,out var rule) && entry.Line==rule.Line && entry.Minimum==rule.Minimum
                 && entry.ObjectId>0 && areas.TryGetValue(key,out var list) ? list : [];
         }

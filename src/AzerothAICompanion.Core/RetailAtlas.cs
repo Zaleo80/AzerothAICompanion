@@ -34,34 +34,46 @@ public sealed partial class RetailAtlas
     }
     public static RetailAtlas For(CharacterState? state) =>
         routeView.Value ?? Volatile.Read(ref installed) ?? (GameFiles.Retail ? bundled.Value : unavailable);
-    internal IEnumerable<FlightReference> LearnedFlights(CharacterState? state, IEnumerable<MapPoi> visible)
+    internal IEnumerable<(FlightReference Flight,FlightObservation Proof)> ObservedFlights(
+        CharacterState? state,IEnumerable<MapPoi> visible)
     {
         if (state is null || !GameProduct.Retail(state) || SourceClient != SqliteKnowledgeStore.ClientKey(state)) yield break;
-        var known = TravelEvidence.Merge(state).Flights
-            .Where(f => f is { Undiscovered: false, Evidence: "TaxiWindow" or "TaxiQuote" })
-            .Select(f => f.Id).Except(visible.Select(p => p.Id)).ToHashSet(StringComparer.Ordinal);
-        if (known.Count == 0) yield break;
-        foreach (var f in Flights.Flights)
-            if (known.Contains(f.Id)) yield return f;
+        var known=TravelEvidence.Merge(state).Flights.ToDictionary(f=>f.Id,StringComparer.Ordinal);
+        foreach (var pin in visible) known.Remove(pin.Id);
+        if (known.Count==0) yield break;
+        var faction=state.Sections.GetValueOrDefault("character") is {Status:"partial" or "available",Data:{} data}
+            ? data["faction"]?.ToString() : null;
+        foreach (var flight in Flights.Flights)
+        {
+            if (!known.TryGetValue(flight.Id,out var proof)) continue;
+            if (proof is { Undiscovered:false, Evidence:"TaxiWindow" or "TaxiQuote" }
+                || proof is { Undiscovered:true, Evidence:"MapHint", Faction:"Neutral" or "Alliance" or "Horde" }
+                && proof.SourceClientKey==SourceClient && !restrictedTaxis.Contains(flight.Id)
+                && (proof.Faction=="Neutral" || proof.Faction==faction))
+                yield return (flight,proof);
+        }
     }
 
-    public IEnumerable<MapPoi> LearnedPoints(CharacterState? state, IEnumerable<MapPoi> visible)
+    public IEnumerable<MapPoi> LearnedPoints(CharacterState? state, IEnumerable<MapPoi> visible) =>
+        ObservedFlightPoints(state,visible).Where(p=>p.LearnedRetailFlight);
+
+    internal IEnumerable<MapPoi> ObservedFlightPoints(CharacterState? state,IEnumerable<MapPoi> visible)
     {
         if (state==null) yield break;
-        foreach (var f in LearnedFlights(state,visible))
+        foreach (var (f,proof) in ObservedFlights(state,visible))
         {
-            if (f.MapId is not int map || f.X is not double x || f.Y is not double y)
-            {
-                // Preserve the chart's own frame. A continent pin cannot establish a zone position.
-                if (FlightMapNodes.Contains(f.Id)
-                    && FlightChart.TryGetValue(f.Id,out var chart) && Maps.Any(m => m.Id == chart.MapId))
-                    yield return chart with { CharacterId = state.CharacterId, FlightUndiscovered = false,
-                        LearnedRetailFlight = true };
-                continue;
-            }
-            yield return new(f.Id, map, f.Name, "Flight", x, y, "Mapzeroth Modern",
-                f.CoordinateSourceUrl, "Reference coordinates for a learned flight point.", CharacterId: state.CharacterId,
-                FlightUndiscovered: false) { LearnedRetailFlight = true };
+            MapPoi pin;
+            if (f.MapId is int map && f.X is double x && f.Y is double y)
+                pin=new(f.Id,map,f.Name,"Flight",x,y,"Mapzeroth Modern",f.CoordinateSourceUrl);
+            else if (FlightMapNodes.Contains(f.Id) && FlightChart.TryGetValue(f.Id,out var chart)
+                && Maps.Any(m=>m.Id==chart.MapId)) pin=chart;
+            else continue;
+            var learned=proof.Undiscovered==false;
+            yield return pin with { CharacterId=state.CharacterId, FlightUndiscovered=proof.Undiscovered,
+                Faction=learned ? pin.Faction : proof.Faction, LearnedRetailFlight=learned,
+                Notes=(learned ? "Reference coordinates for a learned flight point."
+                    : "Previously observed as undiscovered. Reference coordinates only. No flight access established.")
+                    +(pin.Notes==null ? "" : " "+pin.Notes) };
         }
     }
 
@@ -80,6 +92,7 @@ public sealed partial class RetailAtlas
     internal Dictionary<string, MapPoi> FlightChart { get; } = [];
     internal Dictionary<string,int> FlightMapOnly { get; } = [];
     internal HashSet<string> FlightMapNodes { get; } = [];
+    internal HashSet<int> UnconditionalZones { get; } = [];
     internal Dictionary<int, int> FlightArt { get; } = [];
     internal Dictionary<int, int> PhasedBaseArt { get; } = [];
     internal HashSet<int> FlightContinents { get; } = [];
@@ -87,6 +100,22 @@ public sealed partial class RetailAtlas
     public IReadOnlyList<MapDefinition> Floors { get; }
     internal sealed record JournalEntry(int JournalEncounterId,int JournalInstanceId,int? DungeonEncounterId,
         string Name,string Journal,string SourceUrl);
+    private readonly Dictionary<int,(int GameMap,string Kind)> journalMaps=[];
+    internal (int GameMap,string Kind)? Entrance(int journalId) =>
+        journalMaps.TryGetValue(journalId,out var match) ? match : null;
+
+    internal static IEnumerable<MapPoi> PreferObservedPoints(IEnumerable<MapPoi> references,IEnumerable<MapPoi> observations)
+    {
+        var areas=observations.Where(p=>p.AreaKind!=null).Select(p=>(p.MapId,Id:"retail:"+p.Id)).ToHashSet();
+        if (areas.Count>0) references=references.Where(p=>p.JournalInstanceId!=null || !areas.Contains((p.MapId,p.Id)));
+        var seen=observations.Where(p=>p.JournalInstanceId>0).Select(p=>(p.MapId,p.Id,p.JournalInstanceId)).ToHashSet();
+        if (seen.Count==0) return references;
+        var journals=seen.Select(p=>(p.MapId,p.JournalInstanceId)).ToHashSet();
+        return references.Where(p=>p.JournalInstanceId==null || (p.Source=="Mapzeroth Modern"
+            ? !journals.Contains((p.MapId,p.JournalInstanceId))
+            : !seen.Contains((p.MapId,p.Id,p.JournalInstanceId))));
+    }
+
     internal List<JournalEntry> UnmappedJournal { get; } = [];
     public IReadOnlyList<MapDefinition> Maps { get; }
     private readonly Dictionary<int,int> areas = [];
@@ -233,6 +262,7 @@ public sealed partial class RetailAtlas
             else PhasedBaseArt[group.Key] = Int(bases[0], "UiMapArtID");
         }
         var unphased=FlightArt.Keys.ToHashSet();
+        UnconditionalZones.UnionWith(WorldZones.Where(id=>unphased.Contains(id) && Int(ui[id],"VisibilityPlayerConditionID")==0));
         FlightContinents.UnionWith(ui.Where(p => Int(p.Value,"System") == 0 && Int(p.Value,"Type") == 2
             && unphased.Contains(p.Key)).Select(p => p.Key));
         foreach(var group in assignments.Where(r=>Int(r,"AreaID")>0 && Number(r,"UiMin_0")==0 && Number(r,"UiMin_1")==0
@@ -263,6 +293,12 @@ public sealed partial class RetailAtlas
         WorldLinks = links.ToArray();
         var instances=Table("JournalInstance").ToDictionary(r=>Int(r,"ID"));
         var gameMaps = Table("Map").ToDictionary(r => Int(r,"ID"));
+        foreach (var (journalId,instance) in instances)
+        {
+            var gameId=Int(instance,"MapID");
+            if (gameMaps.TryGetValue(gameId,out var game) && Int(game,"InstanceType") is 1 or 2)
+                journalMaps[journalId]=(gameId,Int(game,"InstanceType")==2?"Raid":"Dungeon");
+        }
         var groups=Table("UiMapGroupMember").GroupBy(r=>Int(r,"UiMapID")).ToDictionary(g=>g.Key,g=>g.First());
         var encounters=Table("JournalEncounter").ToDictionary(r=>Int(r,"ID"));
         var placed=new Dictionary<string,JournalEntry>();
@@ -344,7 +380,31 @@ public sealed partial class RetailAtlas
         var nodes=Table("TaxiNodes").ToDictionary(r=>Int(r,"ID"));
         var paths=Table("TaxiPath").Where(r=>Int(r,"FromTaxiNode")>0 && Int(r,"ToTaxiNode")>0 && nodes.ContainsKey(Int(r,"ToTaxiNode")))
             .ToLookup(r=>Int(r,"FromTaxiNode"));
-        var transport=ReadNodes(files,world,instances,nodes,community);
+        var portalFrames=new Dictionary<int,PortalFrame>();
+        var byMap=assignments.ToLookup(row=>Int(row,"UiMapID"));
+        foreach (var group in byMap)
+        {
+            if (SourceClient!=Client || SourceCommit!=Commit) break;
+            var id=group.Key;
+            if (!ui.TryGetValue(id,out var child) || Int(child,"System")!=0 || Int(child,"Type") is not (4 or 5 or 6)
+                || Int(child,"VisibilityPlayerConditionID")!=0 || !unphased.Contains(id)
+                || !frames.TryGetValue(id,out var inner) || !gameMaps.TryGetValue(inner.GameMap,out var game)
+                || Int(game,"InstanceType")!=0 || group.Any(row=>Int(row,"MapID")!=inner.GameMap ||
+                    Number(row,"Region_3")<=Number(row,"Region_0") || Number(row,"Region_4")<=Number(row,"Region_1") ||
+                    Number(row,"UiMin_0")!=0 || Number(row,"UiMin_1")!=0 ||
+                    Number(row,"UiMax_0")!=1 || Number(row,"UiMax_1")!=1)) continue;
+            var parent=Int(child,"ParentUiMapID");
+            if (!world.ContainsKey(parent) || Int(ui[parent],"System")!=0 || Int(ui[parent],"Type") is not (2 or 3)
+                || Int(ui[parent],"VisibilityPlayerConditionID")!=0 || !unphased.Contains(parent)
+                || !frames.TryGetValue(parent,out var outer) || inner.GameMap!=outer.GameMap) continue;
+            // Underground and multi-floor maps supply a horizontal reference only.
+            var outdoor=Int(child,"Type")==6 && WorldZones.Contains(parent) && group.Count()==1 &&
+                Int(group.First(),"AreaID")>0 && Int(group.First(),"WMODoodadPlacementID")==0 && Int(group.First(),"WMOGroupID")==0;
+            var insets=byMap[parent].Where(row=>Number(row,"UiMin_0")!=0 || Number(row,"UiMin_1")!=0 ||
+                Number(row,"UiMax_0")!=1 || Number(row,"UiMax_1")!=1).ToArray();
+            portalFrames[id]=new(parent,child["Name_lang"],inner,outer,outdoor,insets);
+        }
+        var transport=ReadNodes(files,world,instances,nodes,community,portalFrames);
         var charts = assignments.Where(r => world.ContainsKey(Int(r,"UiMapID")) && unphased.Contains(Int(r,"UiMapID"))
             && Int(ui[Int(r,"UiMapID")],"System") == 0 && Int(ui[Int(r,"UiMapID")],"Type") is 2 or 3
             && Number(r,"Region_3") > Number(r,"Region_0") && Number(r,"Region_4") > Number(r,"Region_1"))
@@ -410,17 +470,27 @@ public sealed partial class RetailAtlas
             if (pin.Category == "Landmark")
                 world[pin.MapId].Points.Add(pin with { ShipDeparture = shipDepartures.Contains(pin.Id),
                     PortalDeparture = portalDepartures.Contains(pin.Id) && !pin.Id.StartsWith("retail:DOCK_", StringComparison.Ordinal) });
-        foreach(var row in Table("AreaPOI").Where(r=>Named(r["Name_lang"])))
+        var areaRows=Table("AreaPOI");
+        foreach(var row in areaRows.Where(r=>Named(r["Name_lang"])))
         {
             MapPoi? landmark = null;
             var terrain=false;
             var areaId=Int(row,"AreaID");
+            int? journalId=null;
+            var category="Landmark";
+            if (Int(row,"PoiDataType")==1 && Int(row,"PoiData") is >0 and var key &&
+                Entrance(key) is {} instance && instance.Kind==row["Description_lang"] &&
+                instances[key]["Name_lang"]==row["Name_lang"])
+            {
+                journalId=key;
+                category=instance.Kind;
+            }
             // An unassigned icon needs its own description and an uncontested frame.
             var unassigned=areaId==0 && Int(row,"UiTextureAtlasMemberID")>0 && Named(row["Description_lang"]);
             // Search static landmarks only. Layered zones require an exact area
             // assignment or independent nearby evidence for the same place.
             if (Int(row,"PlayerConditionID")==0 && Int(row,"WorldStateID")==0 && Int(row,"UiWidgetSetID")==0
-                && Int(row,"WMOGroupID")==0 && Int(row,"PoiDataType")==0 && (areaId>0 || unassigned))
+                && Int(row,"WMOGroupID")==0 && (Int(row,"PoiDataType")==0 || journalId!=null) && (areaId>0 || unassigned))
             {
                 var name = row["Name_lang"];
                 var x = Number(row,"Pos_0"); var y = Number(row,"Pos_1");
@@ -450,9 +520,10 @@ public sealed partial class RetailAtlas
                     matches=possible.Where(p=>OwnsTerrainPoint(p.Map,frames[p.Map],p.Point)).ToArray();
                     terrain=matches.Length==1;
                 }
-                if (matches is [var match])
+                if (matches is [var match] && (journalId==null || WorldZones.Contains(match.Map)
+                    && Int(ui[match.Map],"VisibilityPlayerConditionID")==0))
                 {
-                    landmark = new("retail:area:"+row["ID"],match.Map,name,"Landmark",match.Point.X,match.Point.Y,
+                    landmark = new("retail:area:"+row["ID"],match.Map,name,category,match.Point.X,match.Point.Y,
                         "Retail AreaPOI",urls["AreaPOI.csv"],unassigned
                             ? row["Description_lang"] + (terrain
                                 ? ". Zone identified by Mainline terrain without an area ID. Availability unknown."
@@ -460,14 +531,23 @@ public sealed partial class RetailAtlas
                             : spatial
                             ? "Projected from a single Retail zone frame. Availability may vary by phase."
                             : "Public landmark. Availability may vary by phase.");
+                    if (journalId!=null) landmark=landmark with {JournalInstanceId=journalId,
+                        Notes=$"Encounter Journal #{journalId}. Public entrance marker. Access and floor unknown. "+landmark.Notes};
                     world[match.Map].Points.Add(landmark);
                 }
             }
-            records.Add(new("pois","area:"+row["ID"],row["Name_lang"],new {areaID=row["AreaID"],gameMap=row["ContinentID"],
+            records.Add(new("pois","area:"+row["ID"],row["Name_lang"],new {areaID=row["AreaID"],gameMap=row["ContinentID"],journalInstanceId=journalId,
                 location=landmark is null ? null : new { landmark.X, landmark.Y, landmark.SourceUrl, landmark.Notes,
                     terrainHash=terrain ? GameFiles.Files.Single(item=>item.Name=="Retail.terrain.zip").Hash : null },
-                condition=row["PlayerConditionID"],worldState=row["WorldStateID"],availability="Unknown. Check observed map."},db,landmark?.MapId,Category:"Landmark"));
+                condition=row["PlayerConditionID"],worldState=row["WorldStateID"],availability="Unknown. Check observed map."},db,landmark?.MapId,Category:category));
         }
+        // A journal can have several entrances. Prefer the DB2 position only
+        // on its own map. Independent community pins remain unverified.
+        var placedEntrances=world.Values.SelectMany(m=>m.Points).Where(p=>p.JournalInstanceId!=null)
+            .Select(p=>(p.MapId,p.JournalInstanceId)).ToHashSet();
+        foreach (var entrance in transport.Values.Where(p=>p.Category is "Dungeon" or "Raid"))
+            if (!placedEntrances.Contains((entrance.MapId,entrance.JournalInstanceId)))
+                world[entrance.MapId].Points.Add(entrance);
         foreach(var link in links)
         {
             records.Add(new("maps",link.MapId.ToString(),link.Name,link,db,link.MapId,Category:link.Kind));
@@ -604,55 +684,145 @@ public sealed partial class RetailAtlas
     }
 
     // Only read literal, normalized node declarations. No Lua evaluation or inherited access.
+    private sealed record PortalFrame(int Parent,string Name,Frame Inner,Frame Outer,bool Outdoor,Row[] Insets);
+
     private Dictionary<string,MapPoi> ReadNodes(Dictionary<string,byte[]> files,Dictionary<int,MapDefinition> world,
-        Dictionary<int,Row> instances,Dictionary<int,Row> taxis,GameDataProvenance source)
+        Dictionary<int,Row> instances,Dictionary<int,Row> taxis,GameDataProvenance source,Dictionary<int,PortalFrame> portalFrames)
     {
         var pins=new Dictionary<string,MapPoi>();
+        var projected=new HashSet<string>();
+        var displayOnly=new HashSet<string>();
+        var projectionSource=source with {Sources=Sources.Where(s=>s.Url==inputs["UiMapAssignment.csv"].Url ||
+            s.Url==inputs["Map.csv"].Url ||
+            s.Url==inputs["UiMap.csv"].Url || s.Url==inputs["UiMapXMapArt.csv"].Url).ToArray()};
+        var unnamed=new Dictionary<string,MapPoi>();
+        var duplicates=new HashSet<string>();
+        var edge=new Regex("""^\s*\{ from = "([A-Z0-9_]+)", to = "([A-Z0-9_]+)", method = "([a-z]+)"(.*)\},""",
+            RegexOptions.CultureInvariant,TimeSpan.FromMilliseconds(100));
+        var matches=Encoding.UTF8.GetString(files["Edges.lua"]).Split('\n')
+            .Select(line=>edge.Match(line)).Where(match=>match.Success).ToArray();
+        var portalIds=matches.Where(m=>m.Groups[3].Value=="portal")
+            .SelectMany(m=>new[]{m.Groups[1].Value,m.Groups[2].Value}).ToHashSet();
         var pattern=new Regex("""^\s*\{ id = "([A-Z0-9_]+)", container = "([^"]+)", mapID = (\d+), x = ([0-9.]+), y = ([0-9.]+)(.*)$""",
             RegexOptions.CultureInvariant,TimeSpan.FromMilliseconds(100));
         foreach(var file in files.Where(p=>p.Key.StartsWith("Nodes_",StringComparison.Ordinal)))
         foreach(var line in Encoding.UTF8.GetString(file.Value).Split('\n'))
         {
             var m=pattern.Match(line);
-            if(!m.Success || m.Groups[2].Value.Contains("_art") || !world.TryGetValue(int.Parse(m.Groups[3].Value),out var map))continue;
+            if(!m.Success || m.Groups[2].Value.Contains("_art"))continue;
             var id=m.Groups[1].Value;
+            var mapId=int.Parse(m.Groups[3].Value);
+            if (!world.TryGetValue(mapId,out var map))
+            {
+                if (!portalFrames.TryGetValue(mapId,out var frame) || !portalIds.Contains(id)) continue;
+                var comment=line.IndexOf("-- ",StringComparison.Ordinal);
+                if (comment<0) continue;
+                var local=new MapPoint(double.Parse(m.Groups[4].Value,CultureInfo.InvariantCulture),
+                    double.Parse(m.Groups[5].Value,CultureInfo.InvariantCulture));
+                if (!local.Valid) continue;
+                var inner=frame.Inner;
+                var point=frame.Outer.Project(inner.North-local.Y*(inner.North-inner.South),
+                    inner.West-local.X*(inner.West-inner.East));
+                if (frame.Insets.Any(r=>point.X>=Number(r,"UiMin_0") && point.X<=Number(r,"UiMax_0") &&
+                    point.Y>=Number(r,"UiMin_1") && point.Y<=Number(r,"UiMax_1"))) continue;
+                var projectedPin=new MapPoi("retail:"+id,frame.Parent,line[(comment+3)..].Trim(),"Landmark",
+                    point.X,point.Y,"Mapzeroth Modern",TravelUrl,
+                    $"Projected from {frame.Name} (map {mapId}). Access unconfirmed."+
+                    (frame.Outdoor?"":" Interior reference only. Floor and walking access unknown."));
+                if (!projectedPin.Valid || !pins.TryAdd(id,projectedPin)) continue;
+                projected.Add(projectedPin.Id);
+                if (!frame.Outdoor) displayOnly.Add(projectedPin.Id);
+                var data=JsonSerializer.SerializeToNode(projectedPin,Protocol.Json)!.AsObject();
+                data["sourceMap"]=mapId;
+                data["sourcePosition"]=JsonSerializer.SerializeToNode(local,Protocol.Json);
+                records.Add(new("pois",id,projectedPin.Name,data,
+                    projectionSource,frame.Parent,Category:projectedPin.Category));
+                continue;
+            }
             var journal=Regex.Match(m.Groups[6].Value,@"journal = (\d+)");
             var category="Landmark";string name;
+            int? journalId=null;
             if(journal.Success && instances.TryGetValue(int.Parse(journal.Groups[1].Value),out var instance))
-            { name=instance["Name_lang"];category="Dungeon"; }
+            {
+                name=instance["Name_lang"];
+                category="Dungeon";
+                if (m.Groups[6].Value.Contains("kind = \"instance\"") && Entrance(Int(instance,"ID")) is {} entry)
+                {
+                    journalId=Int(instance,"ID");
+                    category=entry.Kind;
+                }
+            }
             else if(id.StartsWith("TAXI_") && int.TryParse(id[5..],out var taxi) && taxis.TryGetValue(taxi,out var node))
             { name=node["Name_lang"];category="Flight"; }
             else
             {
                 var comment=line.IndexOf("-- ",StringComparison.Ordinal);
-                if(comment<0)continue;
+                if(comment<0)
+                {
+                    if (SourceCommit==Commit && id.StartsWith("PORTAL_",StringComparison.Ordinal))
+                    {
+                        var portal=new MapPoi("retail:"+id,map.Id,"Portal","Landmark",
+                            double.Parse(m.Groups[4].Value,CultureInfo.InvariantCulture),
+                            double.Parse(m.Groups[5].Value,CultureInfo.InvariantCulture),
+                            "Mapzeroth Modern",TravelUrl,"Named by the published destination map. Access unconfirmed.");
+                        if (portal.Valid && !unnamed.TryAdd(id,portal)) duplicates.Add(id);
+                    }
+                    continue;
+                }
                 name=line[(comment+3)..].Trim();
             }
             var pin=new MapPoi("retail:"+id,map.Id,name,category,double.Parse(m.Groups[4].Value,CultureInfo.InvariantCulture),
-                double.Parse(m.Groups[5].Value,CultureInfo.InvariantCulture),"Mapzeroth Modern",TravelUrl,"Public endpoint. Access unconfirmed.");
+                double.Parse(m.Groups[5].Value,CultureInfo.InvariantCulture),"Mapzeroth Modern",TravelUrl,"Public endpoint. Access unconfirmed.") {JournalInstanceId=journalId};
             if(!pin.Valid || !pins.TryAdd(id,pin))continue;
             records.Add(new("pois",id,name,pin,source,map.Id,Category:category));
-            if(category=="Dungeon")map.Points.Add(pin);
         }
-        var edge=new Regex("""^\s*\{ from = "([A-Z0-9_]+)", to = "([A-Z0-9_]+)", method = "([a-z]+)"(.*)\},""",
-            RegexOptions.CultureInvariant,TimeSpan.FromMilliseconds(100));
-        foreach(var line in Encoding.UTF8.GetString(files["Edges.lua"]).Split('\n'))
+        // An unnamed departure needs one literal portal edge and independent
+        // agreement between the destination node and the edge's map metadata.
+        foreach (var group in matches.GroupBy(m=>m.Groups[1].Value))
         {
-            var match=edge.Match(line);
-            if(!match.Success || !pins.TryGetValue(match.Groups[1].Value,out var a) || !pins.TryGetValue(match.Groups[2].Value,out var b))continue;
+            var id=group.Key;
+            if (!unnamed.TryGetValue(id,out var departure) || duplicates.Contains(id) || pins.ContainsKey(id)
+                || group.Count()!=1) continue;
+            var fields=group.First().Groups;
+            if (fields[3].Value!="portal" || !pins.TryGetValue(fields[2].Value,out var arrival)
+                || !world.TryGetValue(arrival.MapId,out var destination) || !Named(destination.Name)) continue;
+            var target=Regex.Match(fields[4].Value,@", portal = \{ map = ([1-9]\d{0,7}) \}");
+            if (!target.Success || int.Parse(target.Groups[1].Value)!=arrival.MapId) continue;
+            var pin=departure with { Name="Portal to "+destination.Name };
+            if (!pin.Valid) continue;
+            pins.Add(id,pin);
+            records.Add(new("pois",id,pin.Name,pin,source,pin.MapId,Category:pin.Category));
+        }
+        foreach(var match in matches)
+        {
+            if(!pins.TryGetValue(match.Groups[1].Value,out var a) || !pins.TryGetValue(match.Groups[2].Value,out var b))continue;
             var method=match.Groups[3].Value;
-            if(method == "phaseswitch")continue;
+            var reprojected=projected.Contains(a.Id) || projected.Contains(b.Id);
+            if(method == "phaseswitch" || reprojected && method!="portal")continue;
             if(method == "walk")
             {
                 AddCrossing(a,b,match.Groups[4].Value,source);
                 continue;
             }
             if (method is not ("taxi" or "ship")) transfers.Add((a, b, method));
-            ReadTransfer(a,b,method,match.Groups[4].Value);
+            var routable=!displayOnly.Contains(a.Id) && !displayOnly.Contains(b.Id);
+            foreach (var direction in ReadTransfer(a,b,method,match.Groups[4].Value))
+            {
+                if (routable) routes.Add(direction);
+                // Public charts also need the verified return, including indoor
+                // references. Ship markers acquire their departure flags later.
+                if (direction.A.Id!=b.Id || method=="ship") continue;
+                transfers.Add((b,a,method));
+                records.Add(new("transport",b.Id+"/"+a.Id+"/return",b.Name+" → "+a.Name,
+                    new {method,from=b,to=a,reverseOf=a.Id+"/"+b.Id,conditions=new {direction.Side,direction.Level,direction.Quest},
+                        availability="Public return direction. Verify all conditions separately. No proof of unlock."},
+                    reprojected?projectionSource:source,b.MapId,Category:method));
+            }
             records.Add(new("transport",a.Id+"/"+b.Id, a.Name+" → "+b.Name,
                 new {method,from=a,to=b,conditions=match.Groups[4].Value.Trim(),availability="Verify all conditions separately. No proof of unlock."},
-                source,a.MapId,Category:method));
+                reprojected?projectionSource:source,a.MapId,Category:method));
         }
-        return pins;
+        // Projected portal coordinates must not establish ownership for other landmarks.
+        return pins.Where(p=>!projected.Contains(p.Value.Id)).ToDictionary();
     }
 }

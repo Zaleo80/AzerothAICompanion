@@ -23,7 +23,13 @@ for this case. Read the positive ordered MinLevelSquish and MaxLevelSquish
 fields only when both scaling offsets are zero. Do not derive a character's
 scaled levels or access from these base values.
 
-Older archives remain readable without ContentTuning. The manual update check
+Older archives remain readable without ContentTuning. On restore, a validated
+download may lack area, expansion skill or level tables present in the local
+Retail package. Add only missing tables in memory when the build and every
+shared DB2 file digest match. Preserve the download's travel revision, fishing
+samples and all source receipts. Validate the composed archive before use.
+The current and previous downloads remain unchanged until a normal refresh.
+The manual update check
 can identify the missing table for the same build. A new DB2 build refreshes
 the table alongside UiMap. Travel-only and fishing-only changes retain the
 existing table selection. A client mismatch suppresses the ranges in map
@@ -41,7 +47,22 @@ Retail uses the Mainline terrain archive, directed TaxiPath links, TaxiNodes coo
 and reviewed literal Modern transport records. Both flight endpoints require learned access.
 A conditional taxi also needs a current directed quote. A public base price is not a fare.
 Flight time is estimated at 32 yards per second or 120 seconds across worlds. Modern costs
-are time weights. Unsupported phase, event and other restrictions exclude the service.
+are time weights. An unnamed portal departure in the pinned revision can
+use a destination map label only with a unique departure record, a single
+outgoing portal and matching destination node and portal map IDs. Coordinates
+come from the original node. Minimum level and quest conditions are checked
+independently of faction on each direction. Unsupported phase, event and other restrictions exclude the service.
+Public charts and local lookup expose return directions for portals, trams
+and zeppelins only when the pinned Modern edge parser confirms both directions.
+A return inherits the same faction, level and quest conditions. The
+original record retains the source fields and each return references it.
+For the pinned Modern revision and matching client, portal nodes on child
+maps can appear on a parent chart with a unique, unphased frame in the
+same outdoor world. Parent insets are excluded. Local records retain the
+source map, original coordinates and projection receipts. Only a type 6
+child with a single area assignment, no WMO group or placement and a zone
+parent can supply a routing endpoint. Interior projections describe horizontal
+position only. No projected portal serves as a spatial anchor for other data.
 The planner does not invent a walk across unconnected terrain. Retail routes retain an
 access warning. Validate them in game, especially around buildings, portals and phased areas.
 
@@ -69,14 +90,52 @@ model origins and overlapping structure bounds. A directly identified decorative
 [M2 model](https://github.com/wowemulation-dev/warcraft-rs/blob/main/docs/src/formats/graphics/m2.md)
 can leave its origin open only for the recognized layout with empty collision bounds,
 no collision arrays and no external physics or unknown chunks.
-Structures spanning more than 32 yards can be refined with transformed
+Use only reviewed MDDF placements 0x40 and 0x240 with the direct file
+identifier bit. See the [placement reader](https://github.com/TrinityCore/TrinityCore/blob/master/src/tools/vmap4_extractor/adtfile.cpp)
+and [model triangle reader](https://github.com/TrinityCore/TrinityCore/blob/master/src/tools/vmap4_extractor/model.cpp)
+for the field conventions. Check the original model bytes in build 71586.
+For version 272 require the original all-zero bounds and reviewed flags.
+For version 274 accept zero bounds or, on the two reviewed layouts with
+TXAC, the exact inverted empty box with minima +10,000,000 and maxima
+−10,000,000. Require zero radius and zero counts and offsets for triangle,
+vertex and normal data. A missing model name is allowed only with both
+offset and length zero on version 274. Require complete SFID and TXID
+tables. Reject duplicate chunks and unrecognized layouts, including PCOL
+or PFID. This test can only remove an origin blocker. It cannot provide a
+surface, open a terrain hole or remove another model's obstruction.
+Structures of all sizes can be refined with transformed
 triangle bounds when their position matches the placement. For triangles
 spanning more than one terrain step along any axis, split all three edges
 at their midpoints and retain the bounding boxes of all four pieces.
 Stop after three subdivisions or when a group exceeds 65,536 triangles
-in a pass. Unsplit triangles keep their entire box. This can release empty
+in a pass. Unsplit triangles keep their full extent for the initial test. This can release empty
 corners while retaining the complete surface. Incomplete model geometry retains
-the conservative box. The standard dry cell requires at most 2.5 yards of relief
+the conservative box. For transformed boxes covering at most 1,024 cells
+in a tile, keep the fractional coordinates. For each overlapping cell
+check its entire vertical span including headroom. For dry terrain, block each affected
+centre-to-edge corridor with a one-yard margin on each side. Combine
+obstructions from all pieces before requiring at least two clear,
+slope-qualified directions. An obstruction in the central square closes
+all four directions. The opposite face in the next cell must also pass.
+Swimming still requires the entire cross to be clear.
+The margin is an offline modelling choice and does not prove clearance
+in game. Larger boxes still block every overlapping cell.
+
+A slanted triangle's box can reach an arm without its surface reaching
+that arm. Project the whole arm volume onto the triangle's unit normal
+in world yards. Include the central square, floor and headroom. Keep the
+block unless the interval misses the plane by more than 0.001 yards.
+This is a sufficient separation test. A degenerate face, tangency or
+uncertain overlap retains the original box test. Every triangle must
+clear an arm before the slope and neighbour checks can admit that link.
+
+For finite faces, also test each triangle edge against the arm box in
+the XY, XZ and YZ projections. A separating axis in any projection with
+more than 0.001 yards of clearance rules out contact even if the extended
+plane crosses the box. Ignore zero-length projected axes. This releases
+space beyond wall and roof corners while preserving contact at the edge.
+
+The standard dry cell requires at most 2.5 yards of relief
 across the centre and four corners. For greater relief, evaluate the four
 triangles from the centre to each side. The two perpendicular rises over a
 cell width are the height difference along the side and twice the rise
@@ -86,7 +145,11 @@ Every new link needs eligible triangles on both sides of the shared edge,
 including across tile seams. Water cannot supply a dry triangle.
 Only cardinal neighbours with a centre height difference of at most
 250 cm have a land edge. A* scores a road cell at one, other land at two and water at six, with a limit of
-750,000 discovered cells. A missing result can mean a disconnected component or the search limit.
+750,000 forward discoveries. A separate destination-side check starts with
+256 cells and doubles as the forward search grows, up to 131,072 cells.
+Only exhaustion of the entire reverse frontier can rule out connectivity.
+An intersection leaves route selection, costs and reconstruction to A*.
+A missing result can mean a disconnected component or the search limit.
 The preview does not verify collision clearance, bridges, interiors, phase, access or walkability.
 Terrain beneath a platform can differ from the visible surface. Validate in game before using
 these candidates for guidance. This preview is independent of progression, Chat and automatic routing.
@@ -115,10 +178,26 @@ start has no nearby terrain cell or lies in a small disconnected patch.
 If the position includes a measured height, each candidate must match it
 within the shared elevation tolerance including rounding uncertainty. Retail
 rejects the fallback if a surface exists in the normal snap radius but no
-surface there matches the height. Keep the start fixed unless its entire connected patch
-fits inside 80 yards, excludes the destination and touches no frame edge.
+surface there matches the height. Keep the start fixed unless the search exhausts
+its connected component within 8,192 cells, excludes the destination and
+touches no frame edge. The component may extend outside the search disc
+and re-enter it. Exclude all of its cells from alternative starting points.
+The radius still bounds the actual gap to the first drawn cell.
 Up to eight distinct local patches within 80 yards share one bounded
 search on the same game map. A candidate may never be the goal itself.
+Before counting a patch against that limit, check its links. A patch
+completely enclosed in the candidate set has no path to the opposite
+endpoint. Drop it only after visiting every cell in the patch. A link to
+the excluded exact goal counts as an exit, even inside the same search
+disc. For two open endpoints the discs are disjoint. The candidate cell must
+match any measured endpoint height. When identifying connected patches,
+follow all valid links inside the disc, including climbs and descents
+outside that height band. Such a link cannot prove an exit. Leaving a disc
+qualifies a patch for the normal terrain search without establishing a route.
+When several starting patches qualify, initialize each search root with
+the straight-line gap in grid units weighted at the highest cell cost
+and rounded up. This prevents a long omitted approach from ranking as
+free. The value ranks alternatives within the same terrain search only.
 The first plotted point is the chosen cell. The missing initial approach
 has no geometry or travel time and the itinerary remains incomplete.
 Exact destinations retain their normal location checks. Only a quest with
@@ -127,9 +206,38 @@ If the normal walk and nearby start fail, search up to eight connected
 patches within 40 yards of the objective. Apply the same isolation checks
 to that endpoint and skip the fallback when the objective has a known height.
 When both ends need an approach, require disjoint search discs and a span
-of at most 1,200 yards. One bounded search handles all candidate pairs.
+above 80 and at most 1,200 yards. Leave at least 20 yards between discs.
+Try a 40-yard destination radius first. If the origin radius is still below
+80 yards and no path was found, try 30 and then 20 yards for the destination,
+moving the saved distance to the origin within its 80-yard cap. All pairs
+and projections for this middle walk share the same 750,000-cell budget.
 Draw only the connected segment, keep the sourced pin and stop before the
 unresolved interaction. Boarding, turn-in and pickup points remain exact.
+When a single quest objective has only a partial walk, compare its omitted
+endpoint distances with the gap between two independently connected sections.
+Prefer the two sections only for a strictly smaller gap on the same display
+map. Preserve the approach when a ride or subsequent stop is involved.
+If a single approach fails, the same independent-section display used for
+quest objectives can also show the walk toward a learned flight departure
+over 80 and at most 1,200 yards away. Prefer the objective when both are
+available. Require a measured station height and an eligible onward ride
+that reaches a planned stop within budget. The two sections share no
+edge and have no ride attached. Report the gap and exclude its time.
+Reaching either section cannot establish boarding or complete a stop.
+
+If neither a single walk nor two sections using the normal endpoints are
+available, a display-only search can consider nearby endpoints on walks
+over 80 through 1,200 yards. Require an unmeasured origin. A measured
+station must keep its height-compatible cell. Only an unmeasured quest
+objective may use an alternative destination. Retain the normal radius
+and isolation checks. Search all candidate roots together, with at most
+8,192 cells per side in this pass. Reject intersecting searches and require
+at least one entire side exhausted away from the map edge. Count the
+distances from both requested endpoints to their selected cells and the
+internal gap together. Reject a sum greater than half the requested span.
+Keep the same dry gap, elevation, section length and projection checks as
+for two sections with ordinary endpoints. Show where the walk is incomplete
+and count only the drawn sections in its duration.
 A failed terrain search cannot trigger additional research. When no route
 starts because of a missing or ambiguous surface, movement over eight yards
 can trigger a local recalculation after ten seconds. Require a current
@@ -352,7 +460,7 @@ opens a zone only for a unique map match. A catch record retains the
 publication date, retrieval time, source URL and digest. The publisher's
 client build remains unknown.
 
-View → Map → Retail gathering and fishing imports a local copy of
+View → Map → Retail gathering, fishing and vendors imports a local copy of
 [CurseForge file 10215943](https://www.curseforge.com/wow/addons/matfinder/files/10215943).
 The listing, ZIP filename and internal version differ. The exact digest and Retail
 interface 120107 identify the reviewed input. The original ZIP stays local. Only the two
@@ -364,11 +472,22 @@ Material and pool associations are zone references. Coordinates shared by multip
 cannot identify individual nodes. Skill-line requirements are retained without Classic Era
 suffixes. Unverified skill-up thresholds cannot produce eligible gathering markers.
 Reported percentages have no sample sizes and remain separate from measured catch counts.
+Keep named fishing reports even when the publisher omits a map or supplies
+an ID absent from the world atlas. Preserve an unmatched positive ID as
+reported metadata only. Both catalogues disable map opening on these rows.
+The local fishing lookup retains their names without attaching a map ID,
+position, measured count or inferred floor.
+
 The fishing catalogue lists imported zones and pools alongside any measured
 samples. Only measured rows have Recorded and Spot sample values. The map
 search opens a zone when only an association is known. A MatFinder gathering
 object can also supply a pin when its zone and coordinates are unique and
 its name, expansion and required rank match a single skill rule.
+A fishing object can supply a reported position if its area text matches
+one zone name exactly, its ID maps to one name and position, and the zone
+has a single unphased artwork. Coordinate conflicts and multi-zone labels
+remain unplotted. The same observed Fishing requirement applies to these
+landmarks and GatherMate2 schools. The zone records expose no coordinates.
 Search accepts the reported object or pool name as well as the item name.
 An association opens the zone without creating an eligible gathering pin.
 Profession, Skill and ProfessionMastery objectives check the exact skill ID
@@ -376,6 +495,16 @@ and retain the timestamp and hash of the section that supplied its rank.
 Equally recent conflicting ranks cannot supply proof.
 Check the observed expansion skill, availability and actual catches in game. The exact source
 build is unknown. A new archive requires review.
+
+The same optional archive supplies material vendor reports. Keep vendor NPC
+IDs separate from gathering object IDs. An item can have several sellers.
+Use a zone only when the publisher map ID and label match the Retail atlas.
+A pin additionally requires an unconditional zone with a single unphased
+artwork and a consistent name, map and coordinate across all reports for
+that NPC. Missing positions and disagreements prevent a pin. Keep reported
+prices and access requirements as text. They establish neither current stock
+nor affordability. The local lookup retains the source digest and requires
+current build verification. Map links require the matching Retail client.
 
 The same dialog accepts both original GatherMate2 ZIPs listed in the
 [notices](../THIRD-PARTY-NOTICES.md). Select them together in either order.
@@ -398,6 +527,9 @@ character filter before showing results. Require at least three distinct
 reported positions inside the same named area on the matching terrain build.
 This conservative threshold limits isolated reports and does not establish
 independent observations. Search shades only the matching terrain strips.
+A normal place search may still use the artwork hit rectangle. That
+rectangle cannot establish that a material report falls in the area.
+Conditional maps and interior extents cannot supply a terrain match.
 The material lookup returns up to 20 distinct area names, their total and
 source receipts without exposing those positions. A site result takes priority
 over areas in search, followed by zone-only evidence.

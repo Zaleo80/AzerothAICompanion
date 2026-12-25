@@ -6,34 +6,252 @@ namespace AzerothAICompanion.Tests;
 public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     [Fact]
-    public async Task EarlierArchivesRemainReadableButPartialAreaGroupsAreRejected()
+    public void RetailPublicChartsShowVerifiedReturnsWithoutGrantingNewRoutes()
     {
-        static MemoryStream Without(params string[] files)
+        var state=RetailTests.State();
+        var atlas=RetailAtlas.For(state);
+        var pins=atlas.World.SelectMany(m=>m.Points).ToLookup(p=>p.Id);
+        var returns=atlas.Records().Where(r=>r.Dataset=="transport" && r.Id.EndsWith("/return")).ToArray();
+        output.WriteLine($"Public returns={returns.Length}, maps={returns.Select(r=>r.MapId).Distinct().Count()}");
+        Assert.Equal(40,returns.Length);
+        Assert.Equal(32,returns.Select(r=>r.MapId).Distinct().Count());
+        foreach (var row in returns)
         {
-            using var source = GameFiles.Open("Retail.references.zip")!;
-            var result = new MemoryStream();
-            source.CopyTo(result);
-            result.Position=0;
-            using (var zip = new System.IO.Compression.ZipArchive(result,System.IO.Compression.ZipArchiveMode.Update,true))
+            var ids=row.Id.Split('/');
+            var origin=Assert.Single(pins[ids[0]]);
+            Assert.Equal(row.MapId,origin.MapId);
+            Assert.Contains(atlas.TransfersFrom(origin),t=>t.Method==row.Category && t.To.Id==ids[1]);
+        }
+        var korthia=Assert.Single(pins["retail:KORTHIA"]);
+        Assert.True(korthia.PortalDeparture);
+        Assert.Contains(atlas.TransfersFrom(korthia),t=>t.To.Id=="retail:ORIBOS");
+        Assert.DoesNotContain(RouteSources.Travel(state).Nodes,n=>n.MapPoiId==korthia.Id);
+        var ashran=Assert.Single(pins["retail:STORMSHIELD_ASHRAN"]);
+        Assert.DoesNotContain(atlas.TransfersFrom(ashran),t=>t.To.Id=="retail:PORTAL_STORMWIND_STORMSHIELD");
+        Assert.DoesNotContain(returns,r=>r.Category is "taxi" or "phaseswitch" or "walk");
+    }
+
+    [Fact]
+    public void RetailPortalProjectionPreservesSourceAndExcludesInteriorRouting()
+    {
+        var state=RetailTests.State();
+        var atlas=RetailAtlas.For(state);
+        var travel=RouteSources.Travel(state);
+        var projected=atlas.World.SelectMany(m=>m.Points).Where(p=>p.Notes?.StartsWith("Projected from ")==true && p.PortalDeparture).ToArray();
+        output.WriteLine($"Projected {projected.Length} departures {string.Join(",",projected.Select(p=>p.Id))}");
+        var nodes=travel.Nodes.Where(n=>projected.Any(p=>p.Id==n.MapPoiId)).ToList();
+        output.WriteLine($"Projected stations {string.Join(",",nodes.Select(n=>n.MapPoiId))}");
+        foreach (var id in new[]{"STORMSHIELD_ASHRAN","WARSPEAR_ASHRAN"})
+        {
+            var pin=Assert.Single(projected,p=>p.Id=="retail:"+id);
+            Assert.Equal(588,pin.MapId);
+            var record=Assert.Single(atlas.Records(),r=>r.Dataset=="pois" && r.Id==id);
+            Assert.Equal(4,record.Provenance.Sources!.Count);
+            var data=Assert.IsType<System.Text.Json.Nodes.JsonObject>(record.Data);
+            var alliance=id=="STORMSHIELD_ASHRAN";
+            Assert.Equal(alliance?622:624,data["sourceMap"]!.GetValue<int>());
+            Assert.Equal(pin.X,data["x"]!.GetValue<double>());
+            var node=Assert.Single(nodes,n=>n.MapPoiId==pin.Id);
+            Assert.Equal(1116,node.Position.Map);
+            var links=travel.Edges.Where(e=>e.From==node.Id || e.To==node.Id).ToArray();
+            Assert.Equal(alliance?4:2,links.Length);
+            Assert.All(links,e=>{
+                Assert.Equal(alliance?"Alliance":"Horde",e.Faction);
+                Assert.Equal("Portal",e.Mode);
+                Assert.NotEmpty(e.Requirements);
+            });
+        }
+        var indoor=projected.Where(p=>p.Notes!.Contains("Interior reference only")).ToArray();
+        Assert.Contains(indoor,p=>p.Id=="retail:ORIBOS");
+        Assert.All(indoor,p=>Assert.DoesNotContain(nodes,n=>n.MapPoiId==p.Id));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SearchSeparatesQuestIdentitiesAndChecksActualSites(bool retail)
+    {
+        var state=RetailTests.State(retail);
+        var map=retail?37:1453;
+        var pickup=new MapPoi("a",map,"Harbour","Quest",.2,.2,"Fixture",QuestId:901,QuestPhase:"Pickup");
+        var other=pickup with {Id="b",QuestId=902};
+        var second=pickup with {Id="c",X=.8,Y=.8};
+        var objective=pickup with {Id="d",QuestId=null,QuestPhase="Objective"};
+        var choices=Place.Locations([pickup,other,second,objective,objective with {Id="e",QuestStart=true}],state).ToList();
+        Assert.Equal(4,choices.Count);
+        var result=Assert.Single(choices,p=>p.Detail.Contains("#901"));
+        Assert.Contains("Pick up",result.Detail);
+        Assert.True(result.SeparateSites);
+        Assert.False(result.Reached(map,new(.5,.5)));
+        Assert.True(result.Reached(map,new(.8,.8)));
+        Assert.True(result.Reached(map,new(.2,.2)));
+        Assert.Contains(choices,p=>p.Detail.EndsWith("Objective"));
+        var triangle=objective with {Geometry="Area",ShapePoints=[new(.1,.1),new(.4,.1),new(.1,.4)]};
+        var circle=objective with {Id="f",Geometry="Area",X=.8,Y=.8,Radius=.1};
+        var areas=Assert.Single(Place.Locations([triangle,circle],state));
+        Assert.True(areas.Reached(map,new(.15,.15)));
+        Assert.False(areas.Reached(map,new(.35,.35)));
+        Assert.False(areas.Reached(map,new(.5,.5)));
+        Assert.True(areas.Reached(map,new(.85,.85)));
+        Assert.False(areas.Reached(map,new(.89,.89)));
+        Assert.False(areas.Reached(map+1,new(.85,.85)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void MapSearchRanksVerifiedDatesBeforeLimitingEquivalentNames(bool retail)
+    {
+        var state=RetailTests.State(retail);
+        var key=SqliteKnowledgeStore.ClientKey(state)!;
+        var map=retail?37:1453;
+        var pin=new MapPoi("old",map,"Harbour","Landmark",.25,.25,"Source","https://example.com/old");
+        ResearchKnowledge Source(string id,long at)=>new(key,at,2000,pin with
+            {Id=id,SourceUrl="https://example.com/"+id},OwnerCharacterId:state.CharacterId);
+        state=state with {
+            Research=[Source("old",100),Source("future",1100),Source("expired",800) with {ExpiresAt=999},
+                Source("foreign",900) with {ClientKey=SqliteKnowledgeStore.ClientKey(RetailTests.State(!retail))!}],
+            ChatMapReferences=[Source("chat",500)],
+            RequestedSteps=[new("visit","Visit","Visit",600,true,Source("request",600),null)]
+        };
+        var evidence=ResearchMapPins.SearchEvidence(state,1000).ToArray();
+        Assert.Equal(new[]{"request","chat","old"},evidence.Select(e=>e.Location.Id));
+        Assert.True(evidence[0].Location.NextStep);
+        var dates=evidence.ToDictionary(e=>e.Location,e=>e.ResearchedAt);
+        var result=Assert.Single(Place.Locations(evidence.Reverse().Select(e=>e.Location).Prepend(pin with {Id="undated"}),state,dates));
+        Assert.Equal(new[]{"request","chat","old","undated"},result.Sources.Select(p=>p.Id));
+        var others=Enumerable.Range(1,10).Select(i=>new Place("Harbour",10000+i,"Landmark"));
+        var hits=Place.Find(others.Append(result).Append(new Place("Harbour road",1,"Map"){SourceObservedAt=999}),"Harbour");
+        Assert.Equal(8,hits.Count);
+        Assert.Equal(map,hits[0].MapId);
+        Assert.Equal(10001,hits[1].MapId);
+        Assert.False(state.RequestedSteps[0].Destination!.Location.NextStep);
+        var snapshot=PlayerMapSnapshot.From(state with {
+            MapObservation=new("available",300,new(){["mapId"]=(double)map,
+                ["points"]=new System.Text.Json.Nodes.JsonArray(System.Text.Json.JsonSerializer.SerializeToNode(pin,Protocol.Json))}),
+            Telemetry=new("available",900,new(){["mapId"]=(double)map,["x"]=.1,["y"]=.2})
+        },1000);
+        Assert.Single(snapshot.Points);
+        Assert.Equal(900,snapshot.ObservedAt);
+        Assert.Equal(300,snapshot.PointsObservedAt);
+        Assert.Equal(300,(snapshot with {ObservedAt=999}).PointsObservedAt);
+    }
+
+    private static MemoryStream Without(Stream source,params string[] files)
+    {
+        using var input=source;
+        var result = new MemoryStream();
+        input.CopyTo(result);
+        result.Position=0;
+        using (var zip = new System.IO.Compression.ZipArchive(result,System.IO.Compression.ZipArchiveMode.Update,true))
+        {
+            var manifest = zip.GetEntry("manifest.json")!;
+            System.Text.Json.Nodes.JsonArray rows;
+            using(var stream=manifest.Open()) rows=System.Text.Json.Nodes.JsonNode.Parse(stream)!.AsArray();
+            foreach (var file in files)
             {
-                var manifest = zip.GetEntry("manifest.json")!;
+                zip.GetEntry(file)!.Delete();
+                rows.Remove(rows.Single(r=>r!["file"]!.ToString()==file));
+            }
+            manifest.Delete();
+            using var output=zip.CreateEntry("manifest.json").Open();
+            System.Text.Json.JsonSerializer.Serialize(output,rows);
+        }
+        result.Position=0;
+        return result;
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RestoreDoesNotMixDifferentBuildsOrDifferentMapInputs(bool newerBuild)
+    {
+        var root=Directory.CreateTempSubdirectory();
+        try
+        {
+            using var old=Without(GameFiles.Open("Retail.references.zip")!,"ContentTuning.csv");
+            using (var zip=new System.IO.Compression.ZipArchive(old,System.IO.Compression.ZipArchiveMode.Update,true))
+            {
+                var manifest=zip.GetEntry("manifest.json")!;
                 System.Text.Json.Nodes.JsonArray rows;
-                using(var stream=manifest.Open()) rows=System.Text.Json.Nodes.JsonNode.Parse(stream)!.AsArray();
-                foreach (var file in files)
+                using (var stream=manifest.Open()) rows=System.Text.Json.Nodes.JsonNode.Parse(stream)!.AsArray();
+                if (newerBuild)
                 {
-                    zip.GetEntry(file)!.Delete();
-                    rows.Remove(rows.Single(r=>r!["file"]!.ToString()==file));
+                    foreach (var row in rows.Where(r=>r!["file"]!.ToString().EndsWith(".csv")))
+                        row!["url"]=row["url"]!.ToString().Replace("12.1.7.71586","12.1.7.71587");
+                }
+                else
+                {
+                    var entry=zip.GetEntry("UiMap.csv")!;
+                    using var bytes=new MemoryStream();
+                    using (var read=entry.Open()) read.CopyTo(bytes);
+                    bytes.WriteByte(10);
+                    entry.Delete();
+                    using (var write=zip.CreateEntry("UiMap.csv").Open()) write.Write(bytes.ToArray());
+                    rows.Single(r=>r!["file"]!.ToString()=="UiMap.csv")!["sha256"]=
+                        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes.ToArray()));
                 }
                 manifest.Delete();
                 using var output=zip.CreateEntry("manifest.json").Open();
                 System.Text.Json.JsonSerializer.Serialize(output,rows);
             }
-            result.Position=0;
-            return result;
+            var directory=root.CreateSubdirectory("RetailReferences");
+            File.WriteAllBytes(Path.Combine(directory.FullName,"current.zip"),old.ToArray());
+            RetailAtlas.Restore(root.FullName);
+            var active=RetailAtlas.For(RetailTests.State());
+            Assert.Equal(newerBuild?"12.1.7.71587":"12.1.7.71586",active.Build);
+            Assert.Empty(active.BaseLevels);
+            Assert.NotEmpty(active.SkillLines);
         }
-        using var incomplete=Without("AreaTable.csv");
+        finally {root.Delete(true);RetailAtlas.Restore(root.FullName);}
+    }
+
+    [Fact]
+    public async Task SameBuildRestoreKeepsDownloadedFishingAndAddsMissingReferenceTables()
+    {
+        var root=Directory.CreateTempSubdirectory();
+        using var scope=PublicReferenceAssets.Isolate();
+        try
+        {
+            var state=RetailTests.State();
+            var package=RetailAtlas.For(state);
+            var handler=new RetailTests.Revisions { Tag="\"first\"",
+                Body="""{"updated":"2026-12-17","total":3,"zones":[{"zone":"Elwynn Forest","total":3,"spots":[{"spot":"Open water","total":3,"fish":[{"id":1,"name":"Fixture fish","count":3}]}]}]}""" };
+            using var http=new HttpClient(handler);
+            await package.RefreshAsync(http,root.FullName,new(null,null,true,""),default);
+            var path=Path.Combine(root.FullName,"RetailReferences","current.zip");
+            using var old=Without(File.OpenRead(path),"AreaTable.csv","UiMapArt.csv","UiMapArtStyleLayer.csv",
+                "WorldMapOverlay.csv","SkillLine.csv","ContentTuning.csv");
+            var original=old.ToArray();
+            File.WriteAllBytes(path,original);
+            RetailAtlas.Restore(root.FullName);
+            var restored=RetailAtlas.For(state);
+            Assert.Equal(3,FishingReferences.For(state)!.Total);
+            Assert.Null(FishingReferences.For(RetailTests.State(false)));
+            Assert.Equal(package.BaseLevels.Count,restored.BaseLevels.Count);
+            Assert.Equal(package.SkillLines.Count,restored.SkillLines.Count);
+            Assert.Equal(package.AreaViews.Count(),restored.AreaViews.Count());
+            Assert.Equal(original,File.ReadAllBytes(path));
+            Assert.False((await restored.CheckAsync(http,RetailAtlas.Client,default,manual:true)).Available);
+            RetailAtlas.Restore(root.FullName);
+            Assert.Equal(restored.Revision,RetailAtlas.For(state).Revision);
+            handler.Body=handler.Body.Replace("2026-12-17","2026-12-18");
+            await RetailAtlas.For(state).RefreshAsync(http,root.FullName,new(null,null,true,""),default);
+            Assert.Equal(original,File.ReadAllBytes(path+".previous"));
+            Assert.Equal(5,handler.Calls);
+            RetailAtlas.Restore(root.FullName);
+            Assert.Equal("2026-12-18",FishingReferences.For(state)!.PublishedDate);
+            Assert.Equal(package.BaseLevels.Count,RetailAtlas.For(state).BaseLevels.Count);
+        }
+        finally {root.Delete(true);RetailAtlas.Restore(root.FullName);}
+    }
+
+    [Fact]
+    public async Task EarlierArchivesRemainReadableButPartialAreaGroupsAreRejected()
+    {
+        using var incomplete=Without(GameFiles.Open("Retail.references.zip")!,"AreaTable.csv");
         Assert.Throws<InvalidDataException>(()=>new RetailAtlas(incomplete));
-        using var old=Without("AreaTable.csv","UiMapArt.csv","UiMapArtStyleLayer.csv","WorldMapOverlay.csv","SkillLine.csv","ContentTuning.csv");
+        using var old=Without(GameFiles.Open("Retail.references.zip")!,"AreaTable.csv","UiMapArt.csv","UiMapArtStyleLayer.csv","WorldMapOverlay.csv","SkillLine.csv","ContentTuning.csv");
         var previous=new RetailAtlas(old);
         Assert.Empty(previous.BaseLevels);
         Assert.Empty(previous.AreaViews);
@@ -47,7 +265,7 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
         var after=current.World.SelectMany(m=>m.Points).Where(p=>p.Id.StartsWith("retail:area:")).ToList();
         output.WriteLine($"Landmarks before={before.Count}, after={after.Count}, added maps={after.Select(p=>p.MapId).Except(before.Select(p=>p.MapId)).Count()}");
         Assert.True(after.Count>before.Count);
-        var icons=after.Where(p=>p.Notes?.Contains("without an area ID")==true).ToArray();
+        var icons=after.Where(p=>p.Category=="Landmark" && p.Notes?.Contains("without an area ID")==true).ToArray();
         output.WriteLine($"Unassigned icons={icons.Length}, maps={icons.Select(p=>p.MapId).Distinct().Count()}, terrain={icons.Count(p=>p.Notes!.Contains("Mainline terrain"))}");
         Assert.Contains(icons,p=>p.Id=="retail:area:3025" && p.Notes!.Contains("unique zone frame"));
         Assert.Contains(icons,p=>p.Id=="retail:area:7916" && p.Notes!.Contains("Mainline terrain"));
@@ -138,7 +356,29 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
         Assert.DoesNotContain(extra,a=>a.MapId==2369);
         var zones = atlas.World.Where(m=>atlas.WorldZones.Contains(m.Id)).ToList();
         var covered = zones.Where(m=>m.Points.Count>0).Select(m=>m.Id).ToHashSet();
+        var conditional=atlas.SearchAreas.Where(v=>v.Conditional).ToArray();
+        output.WriteLine($"Conditional names={conditional.Length}, zones={conditional.Select(v=>v.MapId).Distinct().Count()}");
+        Assert.Contains(conditional,v=>v.MapId==89 && v.Name=="Cenarion Enclave");
+        var byName=places.ToDictionary(p=>(p.MapId,p.Name));
+        Assert.All(conditional,v=>
+        {
+            var place=byName[(v.MapId,v.Name)];
+            Assert.Null(place.Center);
+            Assert.Empty(place.TerrainParts);
+            Assert.Contains($"conditional map {v.MapId}",place.Detail);
+        });
+        var entrances=zones.SelectMany(z=>z.Points).Where(p=>p.JournalInstanceId!=null).ToArray();
+        var state=RetailTests.State();
+        var linked=entrances.Where(p=>InstanceGuideLinks.ForPoi(p,state).Count==1).ToArray();
+        output.WriteLine($"Entrances={entrances.Length}, DB2={entrances.Count(p=>p.Source=="Retail AreaPOI")}, zones={entrances.Select(p=>p.MapId).Distinct().Count()}, linked={linked.Length}, instances={linked.Select(p=>InstanceGuideLinks.ForPoi(p,state)[0].Instance!.GameMapId).Distinct().Count()}");
+        Assert.Equal(entrances.Length,entrances.DistinctBy(p=>p.Id).Count());
+        Assert.DoesNotContain(entrances.GroupBy(p=>(p.MapId,p.JournalInstanceId)),g=>g.Select(p=>p.Source).Distinct().Count()>1);
+        Assert.True(covered.Count>=154);
+        Assert.Contains(linked,p=>p.Category=="Dungeon");
+        Assert.Contains(linked,p=>p.Category=="Raid");
+        Assert.All(linked,p=>Assert.Equal(p.Category,InstanceGuideLinks.ForPoi(p,state)[0].Instance!.Kind));
         var views = places.Select(p=>p.MapId).ToHashSet();
+        Assert.True(views.Union(covered).Count()>=194);
         output.WriteLine($"Areas={places.Count}, focused={places.Count(p=>p.Center!=null)}, zones={zones.Count}, with pins={covered.Count}, with views={views.Count}, either={views.Union(covered).Count()}, landmarks={zones.Sum(m=>m.Points.Count(p=>p.Id.StartsWith("retail:area:")))}");
         Assert.Contains(places,p=>p.Center==null);
         Assert.Contains(places,p=>p.Center!=null);
@@ -343,8 +583,10 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
         Assert.Null(frame.AreaBounds(2,clipForBrowsing:true));
     }
 
-    [Fact]
-    public void CompareNativeWalksOnEqualLengthZoneSamples()
+    [Theory]
+    [InlineData(100)]
+    [InlineData(200)]
+    public void CompareNativeWalksOnEqualLengthZoneSamples(int yards)
     {
         foreach (var retail in new[]{false,true})
         {
@@ -353,12 +595,12 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
             var zones=retail ? RetailAtlas.For(state).WorldZones.Order().ToArray()
                 : MapCatalog.WorldMaps.Where(m=>MapCatalog.ReferenceHierarchy.Maps.Any(l=>l.MapId==m.Id &&
                     l.Kind is "Region" or "City")).Select(m=>m.Id).Order().ToArray();
-            int framed=0,direct=0,partial=0,areaOnly=0,middleOnly=0,swimming=0;
+            int framed=0,direct=0,partial=0,areaOnly=0,middleOnly=0,swimming=0,separated=0;
             foreach (var id in zones)
             {
                 if (terrain.World(id,new(.5,.5)) is not {} middle) continue;
-                var start=middle with { Y=middle.Y+100 };
-                var end=middle with { Y=middle.Y-100 };
+                var start=middle with { Y=middle.Y+yards/2d };
+                var end=middle with { Y=middle.Y-yards/2d };
                 bool InFrame(TerrainPoint p) => terrain.OnMap(p,id) is {} view && view.Map==id && view.Point.Valid;
                 if (!InFrame(start) || !InFrame(end)) continue;
                 framed++;
@@ -380,7 +622,26 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
                         else
                         {
                             walk=terrain.BetweenAreas(start,end,default);
-                            if (walk==null) continue;
+                            if (walk==null)
+                            {
+                                if (terrain.SeparatedWalk(start,end,default,allowNearby:true) is {} pieces)
+                                {
+                                    output.WriteLine($"Separated map={id}, yards={yards}, open={pieces.Before.NearbyStart}/{pieces.After.NearbyEnd}");
+                                    separated++;
+                                    Assert.True(pieces.Before.Points.Count>=6 && pieces.After.Points.Count>=6);
+                                    static double Gap(TerrainPoint p,TerrainPoint q)=>
+                                        Math.Sqrt(Math.Pow(p.X-q.X,2)+Math.Pow(p.Y-q.Y,2));
+                                    var firstGap=Gap(start,pieces.Before.Points[0]);
+                                    var lastGap=Gap(end,pieces.After.Points[^1]);
+                                    var interior=Gap(pieces.Before.Points[^1],pieces.After.Points[0]);
+                                    Assert.InRange(firstGap,0,IRouteTerrain.OriginApproachYards+.001);
+                                    Assert.InRange(lastGap,0,IRouteTerrain.AreaApproachYards+.001);
+                                    Assert.InRange(interior,1,12);
+                                    if (pieces.Before.NearbyStart || pieces.After.NearbyEnd)
+                                        Assert.InRange(firstGap+lastGap+interior,0,yards/2d+.001);
+                                }
+                                continue;
+                            }
                             middleOnly++;
                             var first=walk.Points[0];
                             Assert.InRange(Math.Sqrt(Math.Pow(first.X-start.X,2)+Math.Pow(first.Y-start.Y,2)),0,80.001);
@@ -393,7 +654,7 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
                 Assert.True(walk.Yards>0);
                 Assert.All(walk.Points,p=>Assert.Equal(middle.Map,p.Map));
             }
-            output.WriteLine($"Native sample Retail={retail}, zones={zones.Length}, framed={framed}, direct={direct}, partial={partial}, areaOnly={areaOnly}, middleOnly={middleOnly}, swimming={swimming}");
+            output.WriteLine($"Native sample Retail={retail}, yards={yards}, zones={zones.Length}, framed={framed}, direct={direct}, partial={partial}, areaOnly={areaOnly}, middleOnly={middleOnly}, swimming={swimming}, separated={separated}");
             Assert.True(direct>0);
             Assert.InRange(direct+partial+areaOnly+middleOnly,1,framed);
         }
@@ -415,6 +676,15 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
             if (atlas != null)
             {
                 output.WriteLine($"Flight maps without coordinates={atlas.FlightMapOnly.Count}");
+                var derived=maps.SelectMany(m=>m.Points).Where(p=>p.Notes?.StartsWith("Named by the published destination map.")==true)
+                    .Select(p=>p.Id).ToHashSet();
+                var travel=RouteSources.Travel(state);
+                var stations=travel.Nodes.Where(n=>n.Mode=="Portal" && n.MapPoiId!=null && derived.Contains(n.MapPoiId))
+                    .Select(n=>n.Id).ToHashSet();
+                var directions=travel.Edges.Where(e=>stations.Contains(e.From) || stations.Contains(e.To)).ToArray();
+                output.WriteLine($"Derived portal labels={derived.Count}, routed={stations.Count}, directions={directions.Length}, total portal directions={travel.Edges.Count(e=>e.Mode=="Portal")}");
+                Assert.NotEmpty(stations);
+                Assert.All(directions,e=>Assert.Equal("Portal",e.Mode));
                 var landmarks = maps.SelectMany(m=>m.Points).Where(p=>p.Id.StartsWith("retail:area:")).ToList();
                 Assert.True(landmarks.Count>=326);
                 Assert.All(landmarks,p=>{
@@ -443,11 +713,14 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
     {
         RetailMaterials.Entry[] entries = [
             new(1,"Test fish",37,"Example","Fishing","Pool",14,null,null),
+            new(1,"Test fish",null,"Unmapped","Fishing","Stream",null,null,null),
             new(1,"Test fish",37,"Example","Fishing","Lake",null,null,26.5),
             new(2,"Test ore",37,"Example","Mining","Vein",3,null,null) { Line=2916,Minimum=1 }];
         var rows=FishingCatalogueForm.References(new("2026-12-01",10,
             [new("Example",37,"Lake",10,"OpenWater",[new(1,"Test fish",10)])]),entries);
-        Assert.Equal(3,rows.Count);
+        Assert.Equal(4,rows.Count);
+        Assert.Equal("Unmapped",Assert.Single(rows,r=>r.MapId==null).Zone);
+        Assert.Empty(RetailMaterials.Zones(entries.Where(e=>e.MapId==null),RetailTests.State()));
         Assert.Equal(10,rows.Sum(r=>r.Count));
         Assert.Equal(10,rows.Sum(r=>r.Total));
         Assert.Equal(26.5,Assert.Single(rows,r=>r.ReportedPercent.HasValue).ReportedPercent);
@@ -492,6 +765,34 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
     }
 
     [Fact]
+    public void RetailMaterialVendorsKeepNpcAndObjectIdentitiesSeparate()
+    {
+        var state=RetailTests.State();
+        var atlas=RetailAtlas.For(state);
+        var sale=new RetailMaterials.Entry(901,"Fixture ore",37,"Forest","Vendor","Trader",null,"Requires access",null)
+            { VendorId=7,ReportedPoint=new(.2,.3),ReportedCost="10g" };
+        var other=sale with {VendorId=8,ReportedPoint=new(.8,.3)};
+        var node=sale with {Kind="Mining",VendorId=null,ObjectId=7};
+        var vendors=RetailMaterials.Candidates([sale,other,node],atlas).ToList();
+        Assert.Equal(2,vendors.Count);
+        Assert.All(vendors,p=>Assert.Equal("Vendor",p.Category));
+        Assert.Empty(RetailMaterials.Candidates([sale,sale with {ReportedPoint=null}],atlas));
+        Assert.Empty(RetailMaterials.Candidates([sale,sale with {MapId=1}],atlas));
+        var entries=new[]{sale,other,node};
+        var places=Place.Locations(vendors,state);
+        var offer=Assert.Single(RetailMaterials.Zones(entries,state,places));
+        Assert.Equal(sale.Item,offer.Name);
+        Assert.True(offer.SeparateSites);
+        Assert.False(offer.Reached(37,new(.5,.3)));
+        Assert.True(offer.Reached(37,new(.8,.3)));
+        Assert.Single(RetailMaterials.Zones([sale],state,places).Single().Sources);
+        Assert.All(RetailMaterials.Zones([sale with {ReportedPoint=null}],state,places),p=>Assert.Null(p.Center));
+        Assert.Empty(RetailMaterials.Zones(entries,RetailTests.State(false),places));
+        state.Sections["client"].Data!["build"]="71587";
+        Assert.Empty(RetailMaterials.Zones(entries,state,places));
+    }
+
+    [Fact]
     public void MaterialSearchUsesZonesWithoutInventingNodes()
     {
         var state = RetailTests.State();
@@ -528,6 +829,12 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
         Assert.Equal(new MapPoint(.2,.3),linked.Center);
         Assert.Equal(pin,Assert.Single(linked.Sources));
         Assert.Equal(RetailMaterials.Source,linked.AreaSource);
+        var mixed=Place.Locations([pin with {Id="other",X=.9,SourceUrl="https://example.com/vein"},
+            pin with {Id="matfinder:node:999999",X=.7,SourceUrl=RetailMaterials.Source},pin],state);
+        var filtered=Assert.Single(Place.Find(RetailMaterials.Zones(entries,state,mixed),"Test ore"));
+        Assert.Equal(pin,Assert.Single(filtered.Sources));
+        Assert.Equal(linked.Center,filtered.Center);
+        Assert.False(filtered.Reached(37,new(.7,.3)));
         var cluster=Place.Locations([pin,pin with {Id="gather:37:2",X=.8}],state);
         var combined=Assert.Single(Place.Find(RetailMaterials.Zones(entries,state,cluster),"Test ore"));
         Assert.True(combined.SeparateSites);
@@ -665,8 +972,41 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
         Assert.Null(roads.Nearest(new(0,0)));
     }
 
-    [Fact]
-    public void CompareWalksToFlightPointsWithPublishedPositions()
+    // Check both components independently from the production A* search.
+    // Finding no path within the audit limit is inconclusive unless one
+    // frontier empties. A clipped component proves isolation only in-frame.
+    private static string AuditComponents(RetailRoads.Frame frame,RetailRoads.Cell start,RetailRoads.Cell end)
+    {
+        int a=start.Y*8192+start.X,b=end.Y*8192+end.X;
+        if (a==b) return "shared cell";
+        var left=new HashSet<int>{a};
+        var right=new HashSet<int>{b};
+        var outgoing=new Queue<int>(left);
+        var incoming=new Queue<int>(right);
+        Span<int> neighbours=stackalloc int[4];
+        while (left.Count+right.Count<RetailRoads.SearchLimit)
+        {
+            if (outgoing.Count==0 || incoming.Count==0) return "disconnected";
+            var forward=left.Count<=right.Count;
+            var queue=forward ? outgoing : incoming;
+            var seen=forward ? left : right;
+            var opposite=forward ? right : left;
+            int key=queue.Dequeue();
+            int count=frame.Neighbours(key%8192,key/8192,neighbours,1);
+            for (int i=0;i<count;i++)
+            {
+                if (opposite.Contains(neighbours[i])) return "connected";
+                if (seen.Add(neighbours[i])) queue.Enqueue(neighbours[i]);
+            }
+        }
+        return "undetermined";
+    }
+
+    [Theory]
+    [InlineData(70)]
+    [InlineData(100)]
+    [InlineData(200)]
+    public void CompareWalksToFlightPointsWithPublishedPositions(int yards)
     {
         foreach (var retail in new[]{false,true})
         {
@@ -675,10 +1015,15 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
             var flights=RouteSources.Travel(state).Nodes.Where(n=>n.Mode=="Flight")
                 .DistinctBy(n=>n.Position).ToArray();
             int framed=0,direct=0,partial=0,isolated=0,stationOnly=0,middle=0;
+            var openStarts=new List<(double Missing,double Drawn)>();
+            var failures=new Dictionary<string,int>();
+            var split=0;
+            long expanded=0;
+            int exhausted=0;
             foreach (var flight in flights)
             {
                 var end=flight.Position;
-                var start=end with {Y=end.Y+100,Z=null};
+                var start=end with {Y=end.Y+yards,Z=null};
                 if (terrain.OnMap(end) is not {} view || terrain.OnMap(start,view.Map)==null) continue;
                 framed++;
                 if (retail && RetailRoads.For(state,view.Map)?.Nearest(view.Point,true) is {} cell &&
@@ -689,16 +1034,83 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
                 else
                 {
                     path=terrain.FindOriginApproach(start,end,default);
-                    if (path!=null) partial++;
+                    if (path!=null)
+                    {
+                        partial++;
+                        var first=path.Points[0];
+                        var missing=Math.Sqrt(Math.Pow(first.X-start.X,2)+Math.Pow(first.Y-start.Y,2));
+                        Assert.InRange(missing,0,IRouteTerrain.OriginApproachYards+.001);
+                        var drawn=path.Points.Zip(path.Points.Skip(1),(a,b)=>
+                            Math.Sqrt(Math.Pow(a.X-b.X,2)+Math.Pow(a.Y-b.Y,2))).Sum();
+                        openStarts.Add((missing,drawn));
+                    }
                     else
                     {
                         path=terrain.FindFlightApproach(start,end,default);
-                        if (path==null) continue;
+                        if (path==null)
+                        {
+                            if (retail && terrain.OnMap(start,view.Map) is {} source &&
+                                RetailRoads.Catalogue[view.Map].Regions.FirstOrDefault(f=>
+                                    RetailTerrain.Project(f,end)==view.Point && RetailTerrain.Project(f,start)==source.Point) is {} frame)
+                            {
+                                var high=frame.Nearest(view.Point,true,end.Z);
+                                var low=frame.Nearest(source.Point,true);
+                                string reason=high==null ? "missing station surface" : !frame.Linked(high.X,high.Y) ?
+                                    "isolated station" : low==null ? "missing start" : !frame.Linked(low.X,low.Y) ?
+                                    "isolated start" : AuditComponents(frame,low,high);
+                                if (reason=="disconnected")
+                                {
+                                    var budget=RetailRoads.SearchLimit;
+                                    Assert.Empty(RetailRoads.Catalogue[view.Map].RouteBetween([low!],[high!],true,default,ref budget));
+                                    expanded+=RetailRoads.SearchLimit-budget;
+                                    if (budget==0) exhausted++;
+                                }
+                                if (IRouteTerrain.PartialApproachRange(yards*yards) &&
+                                    terrain.SeparatedWalk(start,end,default,allowNearby:true) is {} pieces)
+                                {
+                                    split++;
+                                    var left=pieces.Before.Points[^1];
+                                    var right=pieces.After.Points[0];
+                                    Assert.InRange(Math.Sqrt(Math.Pow(left.X-right.X,2)+Math.Pow(left.Y-right.Y,2)),1,12);
+                                    Assert.False(pieces.After.NearbyEnd);
+                                    Assert.True(IRouteTerrain.MatchesHeight(terrain.SurfaceHeight(pieces.After.Points[^1])!.Value,
+                                        end.Z!.Value,terrain.SurfaceUncertainty));
+                                    output.WriteLine($"Split flight {flight.Id}, nearby={pieces.Before.NearbyStart}");
+                                }
+                                failures[reason]=failures.GetValueOrDefault(reason)+1;
+                            }
+                            else if (retail)
+                            {
+                                var map=RetailRoads.Catalogue[view.Map];
+                                // On an inset, raw projection onto the background may
+                                // exist but reverse to a different world position.
+                                var at=terrain.OnMap(start,view.Map)!.Value.Point;
+                                var sourceFrame=map.Regions.First(f=>RetailTerrain.Project(f,start)==at);
+                                var targetFrame=map.Regions.First(f=>RetailTerrain.Project(f,end)==view.Point);
+                                Assert.NotSame(sourceFrame,targetFrame);
+                                Assert.Equal(sourceFrame.World,targetFrame.World);
+                                const string reason="separate frames";
+                                failures[reason]=failures.GetValueOrDefault(reason)+1;
+                                output.WriteLine($"Separate frames for {flight.Id}, map={view.Map}, world={end.Map}");
+                            }
+                            continue;
+                        }
+                        if (yards<=80)
+                        {
+                            Assert.False(path.NearbyStart);
+                            double Gap(TerrainPoint p)=>Math.Sqrt(Math.Pow(p.X-end.X,2)+Math.Pow(p.Y-end.Y,2));
+                            Assert.True(Math.Min(yards,Gap(path.Points[0]))-Gap(path.Points[^1])>=19.999);
+                        }
                         if (path.NearbyStart)
                         {
                             middle++;
                             var first=path.Points[0];
-                            Assert.InRange(Math.Sqrt(Math.Pow(first.X-start.X,2)+Math.Pow(first.Y-start.Y,2)),0,40.001);
+                            var initial=Math.Sqrt(Math.Pow(first.X-start.X,2)+Math.Pow(first.Y-start.Y,2));
+                            var final=Math.Sqrt(Math.Pow(path.Points[^1].X-end.X,2)+Math.Pow(path.Points[^1].Y-end.Y,2));
+                            Assert.InRange(initial,0,IRouteTerrain.OriginApproachYards+.001);
+                            Assert.InRange(initial+final,0,yards-20+.001);
+                            if (yards==100 && initial>40.001)
+                                output.WriteLine($"Redistributed flight approach {flight.Id} initial={initial:F1} final={final:F1}");
                             Assert.NotNull(terrain.SurfaceHeight(first));
                             Assert.True(path.Yards>=19.999);
                         }
@@ -712,7 +1124,27 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
                 if (end.Z is {} elevation && terrain.SurfaceHeight(path.Points[^1]) is {} surface)
                     Assert.True(IRouteTerrain.MatchesHeight(surface,elevation,terrain.SurfaceUncertainty));
             }
-            output.WriteLine($"Flight walk Retail={retail}, positions={flights.Length}, framed={framed}, direct={direct}, partial={partial}, isolated={isolated}, stationOnly={stationOnly}, middle={middle}");
+            if (retail)
+            {
+                output.WriteLine($"First projection failures {yards} "+string.Join(", ",failures));
+                output.WriteLine($"Disconnected flight probes {yards}: split={split}, discoveries={expanded}, exhausted={exhausted}");
+                Assert.Equal(framed-direct-partial-stationOnly-middle,failures.Values.Sum());
+                Assert.Equal(0,exhausted);
+                Assert.InRange(expanded,1,RetailRoads.SearchLimit);
+                var (minDirect,minConnected)=yards switch
+                {
+                    70 => (378,670),
+                    100 => (330,611),
+                    200 => (294,472),
+                    _ => throw new ArgumentOutOfRangeException(nameof(yards))
+                };
+                Assert.True(direct>=minDirect);
+                Assert.True(direct+partial+stationOnly+middle>=minConnected);
+                if (yards==200) Assert.True(direct+partial+stationOnly+middle+split>=484);
+            }
+            if (openStarts.Count>0)
+                output.WriteLine(FormattableString.Invariant($"Flight partial Retail={retail}, yards={yards}, mean gap={openStarts.Average(p=>p.Missing):F1}, median length={openStarts.Select(p=>p.Drawn).Order().ElementAt(openStarts.Count/2):F1}, shorter than 20={openStarts.Count(p=>p.Drawn<20)}, under half shown={openStarts.Count(p=>p.Drawn<p.Missing)}"));
+            output.WriteLine($"Flight walk Retail={retail}, yards={yards}, positions={flights.Length}, framed={framed}, direct={direct}, partial={partial}, isolated={isolated}, stationOnly={stationOnly}, middle={middle}");
             Assert.InRange(direct,1,framed);
             Assert.InRange(direct+partial,direct,flights.Length);
         }
@@ -1076,6 +1508,26 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
     }
 
     [Fact]
+    public void GatheringUsesTerrainEvenWhenSearchFramesAnOverlay()
+    {
+        var atlas=RetailAtlas.For(RetailTests.State());
+        var views=atlas.SearchAreas.Where(v=>v.SearchBounds!=null && atlas.TerrainRegion(v)!=null).ToArray();
+        output.WriteLine($"Overlay terrain regions={views.Length}, maps={views.Select(v=>v.MapId).Distinct().Count()}");
+        var view=views.First(v=>atlas.TerrainRegion(v)!.Parts.Any(part=>!v.SearchBounds!.Contains(part.Apply(new(.5,.5)))));
+        var region=atlas.TerrainRegion(view)!;
+        Assert.Null(atlas.TerrainFocus(view));
+        Assert.Null(atlas.TerrainRegion(view with {Conditional=true}));
+        Assert.Null(atlas.TerrainRegion(view with {InteriorMap=1}));
+        Assert.Null(atlas.TerrainRegion(view with {TerrainWorld=-1}));
+        var strip=region.Parts.First(part=>!view.SearchBounds!.Contains(part.Apply(new(.5,.5))));
+        var entry=new RetailMaterials.Entry(1,"Material",view.MapId,view.Zone,"Mining","Node",1,null,null){Line=186,Minimum=1};
+        var reports=new RetailMaterials.AreaReports([entry]);
+        reports.Collect(atlas,new() {[(view.MapId,"Mining","Node")]=
+            [strip.Apply(new(.25,.5)),strip.Apply(new(.5,.5)),strip.Apply(new(.75,.5))]});
+        Assert.Contains(reports.For(entry),a=>a.Name==view.Name && a.Region==region);
+    }
+
+    [Fact]
     public void ReportedAreasRequireThreeDistinctSitesAndOneSkillRule()
     {
         var atlas=RetailAtlas.For(RetailTests.State());
@@ -1143,6 +1595,10 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
                 RetailMaterials.Import(root.FullName,archive);
                 var entries=RetailMaterials.Load(root.FullName,atlas);
                 var reports=new RetailMaterials.AreaReports(entries);
+                var fishingMaps=RetailMaterials.Candidates(entries,atlas).Where(p=>p.RequiredSkillId==356).Select(p=>p.MapId)
+                    .Union(pins.Where(p=>p.RequiredSkillId==356).Select(p=>p.MapId)).Count();
+                output.WriteLine($"Combined fishing object maps={fishingMaps}");
+                Assert.True(fishingMaps>=80);
                 var retained=RetailMaterials.Gathering(root.FullName,atlas,reports);
                 Assert.Equal(pins.Count,retained.Count);
                 var allSkills=RetailTests.State();
@@ -1234,26 +1690,117 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
             Assert.Contains(data,e=>e.Kind=="Fishing" && e.MapId==2395 && e.ReportedPercent>0);
             Assert.Contains(data,e=>e.Kind=="Fishing" && e.ObjectId>0);
             Assert.Empty(RetailMaterials.Records(root.FullName,RetailTests.State(false),atlas));
-            Assert.All(RetailMaterials.Records(root.FullName,state,atlas),r=>Assert.Equal("fishing",r.Dataset));
+            var withoutSkills=RetailMaterials.Records(root.FullName,state,atlas).ToArray();
+            Assert.All(withoutSkills.Where(r=>r.Category!="Vendor"),r=>{
+                Assert.Equal("fishing",r.Dataset);
+                var row=System.Text.Json.JsonSerializer.SerializeToNode(r.Data,Protocol.Json)!;
+                Assert.Null(row["reportedPoint"]);
+            });
             Assert.Equal(3768,data.Count(e=>e.Kind=="Mining"));
             var searchable=atlas.World.Where(m=>m.Points.Count>0).Select(m=>m.Id)
                 .Union(atlas.SearchAreas.Select(v=>v.MapId))
-                .Union(data.Where(e=>e.Kind=="Fishing" || e.Line.HasValue).Select(e=>e.MapId))
+                .Union(data.Where(e=>e.Kind=="Fishing" || e.Line.HasValue).Select(e=>e.MapId).OfType<int>())
                 .Count(atlas.WorldZones.Contains);
             output.WriteLine($"MatFinder plus static zones={searchable}");
             Assert.True(searchable>=185);
             foreach (var kind in new[]{"Mining","Herbalism","Fishing"})
             {
                 var maps=data.Where(e=>e.Kind==kind && (kind=="Fishing" || e.Line.HasValue))
-                    .Select(e=>e.MapId).Where(atlas.WorldZones.Contains).Distinct().Count();
+                    .Select(e=>e.MapId).OfType<int>().Where(atlas.WorldZones.Contains).Distinct().Count();
                 output.WriteLine($"MatFinder {kind} standard zones={maps}");
                 Assert.True(maps>0);
             }
             Assert.Equal(1645,data.Count(e=>e.Kind=="Herbalism"));
-            Assert.Equal(1287,data.Count(e=>e.Kind=="Fishing" && e.ReportedPercent.HasValue));
-            Assert.Equal(259,data.Count(e=>e.Kind=="Fishing" && e.ObjectId.HasValue));
-            Assert.Equal(1546,FishingCatalogueForm.References(null,data).Count);
-            var pins=RetailMaterials.Candidates(data,atlas).ToList();
+            Assert.Equal(1287,data.Count(e=>e.Kind=="Fishing" && e.MapId!=null && e.ReportedPercent.HasValue));
+            Assert.Equal(259,data.Count(e=>e.Kind=="Fishing" && e.MapId!=null && e.ObjectId.HasValue));
+            var references=FishingCatalogueForm.References(null,data);
+            Assert.Equal(1546,references.Count(r=>r.MapId!=null));
+            var textOnly=data.Where(e=>e.Kind=="Fishing" && e.MapId==null).ToArray();
+            output.WriteLine($"Unmapped reports={textOnly.Length}, named places={textOnly.Select(e=>e.Zone).Distinct().Count()}");
+            Assert.Equal(589,textOnly.Length);
+            Assert.Contains(textOnly,e=>e.ReportedMapId>0);
+            Assert.Contains(textOnly,e=>e.ReportedMapId==null);
+            var records=withoutSkills.Where(r=>r.MapId==null && r.Dataset=="fishing").ToArray();
+            Assert.Equal(textOnly.Length,records.Length);
+            Assert.Equal(records.Length,records.DistinctBy(r=>r.Id).Count());
+            Assert.All(records,r=>Assert.Equal("fishing",r.Dataset));
+            var frozen=new GameDataSnapshot(records,RetailAtlas.Client,111);
+            Assert.Equal(records.Length,frozen.Rows.Count);
+            Assert.Empty(new GameDataSnapshot(records,SqliteKnowledgeStore.ClientKey(RetailTests.State(false)),111).Rows);
+            Assert.Empty(RetailMaterials.Zones(textOnly,state));
+            Assert.Empty(RetailMaterials.Candidates(textOnly,atlas));
+            Assert.Contains(references,r=>r.MapId==null && r.Zone=="Frostwall" && r.Count==null);
+            Assert.Contains(references,r=>r.MapId==null && r.Spot=="Strange Pool" && r.Total==null);
+            var candidates=RetailMaterials.Candidates(data,atlas).ToArray();
+            var vendors=candidates.Where(p=>p.Category=="Vendor").ToArray();
+            var sales=data.Where(e=>e.Kind=="Vendor").ToArray();
+            var priced=sales.Count(e=>e.ReportedCost!=null);
+            var locations=Place.Locations(vendors,state);
+            var offers=RetailMaterials.Zones(sales,state,locations).Where(p=>p.Center!=null).ToArray();
+            output.WriteLine($"MatFinder sales={sales.Length}, items={sales.Select(e=>e.ItemId).Distinct().Count()}, priced={priced}, mapped={sales.Count(e=>e.MapId!=null)}, zones={sales.Select(e=>e.MapId).OfType<int>().Distinct().Count()}, vendor pins={vendors.Length}, pin maps={vendors.Select(p=>p.MapId).Distinct().Count()}, aliases={offers.Length}");
+            var foreverZones=MapCatalog.WorldMaps.Where(m=>MapCatalog.ReferenceHierarchy.Maps.Any(l=>l.MapId==m.Id && l.Kind is "Region" or "City")).ToArray();
+            var covered=atlas.World.Where(m=>m.Points.Count>0).Select(m=>m.Id)
+                .Union(atlas.SearchAreas.Select(v=>v.MapId))
+                .Union(data.Where(e=>e.Kind is "Fishing" or "Vendor" || e.Line.HasValue).Select(e=>e.MapId).OfType<int>())
+                .Count(atlas.WorldZones.Contains);
+            output.WriteLine($"With vendor zones={covered}, Forever static vendor maps={foreverZones.Count(m=>m.Points.Any(p=>p.Category=="Vendor"))}/{foreverZones.Length}");
+            Assert.Equal(1425,sales.Length);
+            Assert.Equal(1002,sales.Count(e=>e.MapId.HasValue));
+            Assert.Equal(251,vendors.Length);
+            Assert.Contains(sales,e=>e.Item.Contains('"') && !e.Item.Contains('\\'));
+            Assert.Equal(845,priced);
+            Assert.Equal(399,sales.Select(e=>e.VendorId).Distinct().Count());
+            Assert.Equal(335,sales.Select(e=>e.ItemId).Distinct().Count());
+            Assert.NotEmpty(offers);
+            Assert.Contains(sales,e=>e.Location.Contains('"') && e.MapId!=null);
+            Assert.Contains(sales,e=>e.ReportedCost!=null);
+            Assert.Contains(sales,e=>e.Requirement!=null);
+            Assert.Contains(sales,e=>e.MapId==null && e.ReportedMapId!=null);
+            Assert.All(sales.Where(e=>e.MapId==null),e=>Assert.Null(e.ReportedPoint));
+            Assert.All(vendors,p=>{
+                Assert.Contains(p.MapId,atlas.UnconditionalZones);
+                Assert.True(p.Valid);
+                Assert.Null(p.RequiredSkillId);
+                Assert.False(p.NextStep);
+                Assert.Contains(sales,e=>e.Location==p.Name && e.MapId==p.MapId && e.ReportedPoint==new MapPoint(p.X,p.Y));
+            });
+            var vendorRows=withoutSkills.Where(r=>r.Category=="Vendor").ToArray();
+            Assert.Equal(vendors.Length+sales.Length,vendorRows.Length);
+            Assert.Equal(vendorRows.Length,vendorRows.DistinctBy(r=>r.Id).Count());
+            var vendorSnapshot=new GameDataSnapshot(vendorRows,RetailAtlas.Client,111);
+            Assert.Contains(vendorSnapshot.Rows,r=>r.Json.Contains("reportedCost") && r.Json.Contains("requiresCurrentBuildVerification"));
+            Assert.Empty(new GameDataSnapshot(vendorRows,SqliteKnowledgeStore.ClientKey(RetailTests.State(false)),111).Rows);
+            var fishing=candidates.Where(p=>p.RequiredSkillId==356).ToArray();
+            output.WriteLine($"MatFinder fishing objects={fishing.Length}, maps={fishing.Select(p=>p.MapId).Distinct().Count()}");
+            Assert.NotEmpty(fishing);
+            Assert.All(fishing,p=>{
+                Assert.False(MapRelevance.Includes(p,state));
+                Assert.Equal("Landmark",p.Category);
+                Assert.Null(p.GatheringNoSkillUpAt);
+                var rows=data.Where(e=>"matfinder:node:"+e.ObjectId==p.Id).ToArray();
+                Assert.NotEmpty(rows);
+                Assert.All(rows,e=>Assert.Equal((p.MapId,new MapPoint(p.X,p.Y)),(e.MapId,e.ReportedPoint)));
+            });
+            var fish=data.First(e=>e.Kind=="Fishing" && e.ReportedPoint!=null && fishing.Any(p=>p.Id=="matfinder:node:"+e.ObjectId));
+            Assert.Empty(RetailMaterials.Candidates([fish,fish with {ReportedPoint=null}],atlas));
+            Assert.Empty(RetailMaterials.Candidates([fish,fish with {MapId=fish.MapId+1}],atlas));
+            var angler=RetailTests.State();
+            var skill=atlas.SkillLines.Values.First(s=>s.Parent==356);
+            angler.Sections["professionSpecializations"]=new("partial",110,new()
+            {
+                ["professions"]=new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject
+                {
+                    ["professionID"]=skill.Id,["parentProfessionID"]=356,["skillLevel"]=1,["maxSkillLevel"]=100
+                })
+            });
+            Assert.Contains(RetailMaterials.Zones(data,angler,Place.Locations(fishing,angler)),
+                p=>p.Name==fish.Item && p.MapId==fish.MapId && p.Center==fish.ReportedPoint);
+            Assert.Contains(RetailMaterials.Records(root.FullName,angler,atlas),
+                r=>r.Id=="matfinder:node:"+fish.ObjectId && r.Dataset=="pois");
+            angler.Sections["client"].Data!["build"]="71587";
+            Assert.Empty(RetailMaterials.Records(root.FullName,angler,atlas));
+            Assert.Empty(RetailMaterials.Zones(data,angler,Place.Locations(fishing,angler)));
+            var pins=candidates.Where(p=>p.Category is "Mining" or "Herbalism").ToList();
             output.WriteLine($"MatFinder gathering references={pins.Count}, maps={pins.Select(p=>p.MapId).Distinct().Count()}, mining={pins.Count(p=>p.Category=="Mining")}, herbs={pins.Count(p=>p.Category=="Herbalism")}");
             Assert.Contains(pins,p=>p.Category=="Mining");
             Assert.Contains(pins,p=>p.Category=="Herbalism");

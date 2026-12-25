@@ -97,7 +97,8 @@ public static class SelectedPoiContext
             var related = CharacterResearch.Read(state).Where(entry => entry.ClientKey == client && entry.ResearchedAt <= now
                 && entry.ExpiresAt > now && entry.ExpiresAt <= entry.ResearchedAt + 7 * 86400 && entry.Location.Valid && !entry.Location.Personal
                 && entry.Location.QuestId == questId && entry.Location.QuestPhase == pin.QuestPhase
-                && entry.Location.MapId == pin.MapId && Web(entry.Location.SourceUrl, out _) && !string.IsNullOrWhiteSpace(entry.Location.Notes))
+                && entry.Location.MapId == pin.MapId && Web(entry.Location.SourceUrl, out var source)
+                && !GameProduct.ConflictingSource(source!, GameProduct.Retail(state)) && !string.IsNullOrWhiteSpace(entry.Location.Notes))
                 .OrderByDescending(entry => entry.ResearchedAt).FirstOrDefault();
             if (related is not null && progression.Length == 0)
             {
@@ -136,8 +137,8 @@ public static class SelectedPoiContext
                 references.Add(new(title, uri!.AbsoluteUri));
         }
         Add("Location reference", pin.SourceUrl);
-        if (questId is > 0) Add("Quest page", QuestCatalog.WowheadUrl(questId.Value, GameProduct.Retail(state)).AbsoluteUri);
         if (relatedReference is not null) Add(relatedReference.Title, relatedReference.Url);
+        if (questId is > 0) Add("Quest page", QuestCatalog.WowheadUrl(questId.Value, GameProduct.Retail(state)).AbsoluteUri);
         foreach (Match match in Links.Matches(string.Join("\n", pin.Notes, progression)))
             Add(AdviceFormat.DisplayText(match.Groups["title"].Value), match.Groups["url"].Value);
         return new(pin.Name, context, actionText, progression, facts, references, pin.Source, relatedReference is not null);

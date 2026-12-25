@@ -240,7 +240,7 @@ internal sealed partial class MapForm : Form
         };
         roads.Click += (_, _) => canvas.SetRoads(roads.Checked ? RetailRoads.For(character,
             (maps.SelectedItem as MapDefinition)?.Id) : null, character?.CharacterId);
-        var materials = new ToolStripMenuItem("Retail gathering and fishing…");
+        var materials = new ToolStripMenuItem("Retail gathering, fishing and vendors…");
         mapMenu.DropDownItems.Add(materials);
         mapMenu.DropDownOpening += (_, _) => materials.Visible = GameProduct.Retail(character);
         materials.Click += async (_, _) =>
@@ -248,7 +248,10 @@ internal sealed partial class MapForm : Form
             if (!GameProduct.Retail(character)) return;
             var owner = character?.CharacterId;
             using var dialog = new RetailMaterialsForm(publicPoiDirectory,
-                id => { if (owner == character?.CharacterId) ShowMap(id); }, openBrowser);
+                id => {
+                    if (character!=null && owner==character.CharacterId && GameProduct.Retail(character)
+                        && SqliteKnowledgeStore.ClientKey(character)==RetailAtlas.Client) ShowMap(id);
+                }, openBrowser, character!=null && SqliteKnowledgeStore.ClientKey(character)==RetailAtlas.Client);
             await dialog.ShowInsideAsync(this);
             materialIndex = null;
             if (!IsDisposed && owner==character?.CharacterId) RefreshMap();
@@ -573,6 +576,8 @@ internal sealed partial class MapForm : Form
         }
         else visual = null;
         lastVisualPosition = visual;
+        if (canvas.SearchPlace?.LostOffer(snapshot,DateTimeOffset.UtcNow.ToUnixTimeSeconds())==true)
+            ClearSearchMarker();
         if (visual is not null) CheckSearchArrival(visual);
         var receiving = UpdateGameDataIndicator(visual);
         // Context pages can continue through a crossing without any position packet.
@@ -1005,14 +1010,15 @@ internal sealed partial class MapForm : Form
         var currentMap=GameProduct.Retail(character) ? map : MapCatalog.DisplayMap(map,hierarchy);
         var mapReferences=publicPoiCache?.UpdatedMaps.Contains(map.Id)==true
             ?currentMap.Points.Where(point=>!point.Source.StartsWith("Forever reference · Undying",StringComparison.Ordinal)):currentMap.Points;
+        if (GameProduct.Retail(character)) mapReferences=RetailAtlas.PreferObservedPoints(mapReferences,snapshot.Points);
         allPoints = map.Instance is not null ? [.. map.Points,
-            .. (GameProduct.Retail(character) ? RetailAtlas.For(character).LearnedPoints(character,snapshot.Points)
+            .. (GameProduct.Retail(character) ? RetailAtlas.For(character).ObservedFlightPoints(character,snapshot.Points)
                 .Where(point=>point.MapId==map.Id).ToArray() : []),
             .. InstanceMapCatalog.QuestPoints(character, map, DateTimeOffset.UtcNow.ToUnixTimeSeconds()),
             .. InstanceMapCatalog.ChatPoints(character, map, DateTimeOffset.UtcNow.ToUnixTimeSeconds())] : [.. mapReferences,
             ..publicPoints.Where(point=>point.MapId==map.Id&&point.Category is "Landmark" or "Dungeon"),
             ..MaterialPoints(map.Id),
-            .. (GameProduct.Retail(character) ? RetailAtlas.For(character).LearnedPoints(character, snapshot.Points)
+            .. (GameProduct.Retail(character) ? RetailAtlas.For(character).ObservedFlightPoints(character, snapshot.Points)
                 .Where(point => point.MapId == map.Id).ToArray() : TransportMapReferences.MapPoints(character, map.Id,publicPoints).ToArray()),
             .. QuestMapLocations.Combine(character,
                 (character is null ? [] : ResearchMapPins.Resolve(character))

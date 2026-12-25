@@ -24,7 +24,10 @@ internal sealed class InstallationWizard : Form
     private readonly Action launch;
     private BridgeSettings settings;
     private bool signedIn;
-    private string? installed;
+    private readonly Dictionary<string, string> selected = new();
+    private readonly HashSet<string> excluded = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> installed = new(StringComparer.OrdinalIgnoreCase);
+    private string SelectedFolders => string.Join("\r\n", selected.Values);
     private readonly FlowLayoutPanel editions = new() { AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
     private readonly IEnumerable<string> discovered;
     private string accountSummary = "";
@@ -88,27 +91,35 @@ internal sealed class InstallationWizard : Form
 
     private void ShowEditions()
     {
+        selected.Clear();
         while (editions.Controls.Count > 0) editions.Controls[0].Dispose();
         foreach (var group in BundledAssets.GameChoices(settings, discovered).GroupBy(BundledAssets.Product))
         {
             if (group.Key is not { } product) continue;
             var folder = group.First();
-            var option = new RadioButton
+            var option = new CheckBox
             {
                 Name = "Setup" + product, Text = product, AutoSize = true, ForeColor = body.ForeColor,
-                Checked = product == BundledAssets.Product(settings.GameDirectory), AccessibleDescription = folder
+                Checked = !excluded.Contains(folder), AccessibleDescription = folder
             };
+            if (option.Checked) selected[product] = folder;
             option.CheckedChanged += (_, _) =>
             {
-                if (!option.Checked) return;
-                var export = settings.GameFolders.GetValueOrDefault(product) == folder
-                    ? settings.AccountFiles.GetValueOrDefault(product) : null;
-                settings = settings.WithGame(folder, export ?? BundledAssets.FindExports(folder).FirstOrDefault() ?? "");
+                if (option.Checked)
+                {
+                    excluded.Remove(folder);
+                    selected[product] = folder;
+                }
+                else
+                {
+                    excluded.Add(folder);
+                    selected.Remove(product);
+                }
                 ShowStage(stage, refreshChoices: false);
             };
             editions.Controls.Add(option);
         }
-        editions.Visible = editions.Controls.Count > 1;
+        editions.Visible = editions.Controls.Count > 0;
     }
 
     private void ShowStage(Stage value, bool refreshChoices = true)
@@ -134,10 +145,11 @@ internal sealed class InstallationWizard : Form
             case Stage.Welcome:
                 heading.Text = "Welcome, adventurer";
                 body.Text = "Let’s connect World of Warcraft and ChatGPT. Then we’ll help you set up your first character.";
-                next.Enabled = BundledAssets.Supported(settings.GameDirectory);
-                status.Text = next.Enabled ? $"WoW {BundledAssets.Product(settings.GameDirectory)} found\r\n" + settings.GameDirectory
+                next.Enabled = selected.Count > 0;
+                status.Text = next.Enabled ? SelectedFolders
+                    : editions.Controls.Count > 0 ? "Select at least one game to continue."
                     : "We couldn’t find WoW. Choose your _forever_ or _retail_ folder to continue.";
-                if (!next.Enabled) alternate.Text = "Choose WoW folder";
+                if (editions.Controls.Count == 0) alternate.Text = "Choose WoW folder";
                 next.Text = "Continue";
                 break;
             case Stage.Account:
@@ -148,13 +160,15 @@ internal sealed class InstallationWizard : Form
                 break;
             case Stage.Addon:
                 heading.Text = "Install the addon";
-                body.Text = "Install the addon for the selected game? The companion reads your character’s updates from a strip in WoW. New characters start at 2 FPS. Keep the entire strip visible on screen, clear of other windows and overlays.";
-                status.Text = accountSummary + settings.GameDirectory + "\r\nExisting addon files will be backed up. Saved characters stay intact.";
-                next.Text = installed == settings.GameDirectory ? "Continue" : "Install / update addon";
+                body.Text = "The companion reads updates from a strip in WoW (2 FPS for new characters). Keep the entire strip visible on screen. Don’t cover it with windows or overlays.";
+                next.Enabled = selected.Count > 0;
+                status.Text = accountSummary + (next.Enabled ? SelectedFolders : "Select at least one game.") + "\r\nExisting addon files will be backed up. Saved characters stay intact.";
+                next.Text = next.Enabled && selected.Values.All(installed.Contains) ? "Continue"
+                    : selected.Count > 1 ? "Install / update both" : "Install / update addon";
                 break;
             case Stage.Launch:
                 heading.Text = "Start World of Warcraft";
-                body.Text = "The addon is installed. Open Battle.net, select the configured game and click Play. If WoW was already open, restart it to load the addon.";
+                body.Text = $"Addon installed for {string.Join(" and ", selected.Keys)}. Open Battle.net, select {(selected.Count > 1 ? "either game" : selected.Keys.Single())} and click Play. Restart WoW if it was already open.";
                 status.Text = "Keep the companion open for updates while you play. If it’s closed, the addon still collects data. Use /acc update to save, or log out.";
                 next.Text = "Start World of Warcraft";
                 break;
@@ -175,6 +189,19 @@ internal sealed class InstallationWizard : Form
         alternate.BackColor = next.Enabled ? WowTheme.Surface : WowTheme.Gold;
     }
 
+    private BridgeSettings SelectedSettings()
+    {
+        var result = settings;
+        // Apply the current game last to preserve the startup preference when both are selected.
+        foreach (var (product, folder) in selected.OrderBy(pair => pair.Value.Equals(settings.GameDirectory, StringComparison.OrdinalIgnoreCase)))
+        {
+            var export = folder == settings.GameDirectory ? settings.SavedVariablesPath
+                : settings.GameFolders.GetValueOrDefault(product) == folder ? settings.AccountFiles.GetValueOrDefault(product) : null;
+            result = result.WithGame(folder, export ?? BundledAssets.FindExports(folder).FirstOrDefault() ?? "");
+        }
+        return result;
+    }
+
     private async Task AdvanceAsync()
     {
         next.Enabled = back.Enabled = alternate.Enabled = false;
@@ -184,6 +211,7 @@ internal sealed class InstallationWizard : Form
             switch (stage)
             {
                 case Stage.Welcome:
+                    settings = SelectedSettings();
                     save(settings);
                     ShowStage(Stage.Account);
                     break;
@@ -198,12 +226,16 @@ internal sealed class InstallationWizard : Form
                     ShowStage(Stage.Addon);
                     break;
                 case Stage.Addon:
-                    save(settings);
-                    if (installed != settings.GameDirectory)
+                    var targets = selected.Select(pair =>
                     {
-                        BundledAssets.InstallAddon(settings.GameDirectory, settings.StateDirectory);
-                        installed = settings.GameDirectory;
-                    }
+                        var game = BundledAssets.Resolve(pair.Value);
+                        if (game.Product != pair.Key) throw new IOException("Game folder changed. Go back and check the selection.");
+                        return game;
+                    }).ToArray();
+                    var updated = SelectedSettings();
+                    BundledAssets.InstallSelected(targets, settings.StateDirectory, _ => save(updated));
+                    settings = updated;
+                    installed.UnionWith(selected.Values);
                     ShowStage(Stage.Launch);
                     break;
                 case Stage.Launch:

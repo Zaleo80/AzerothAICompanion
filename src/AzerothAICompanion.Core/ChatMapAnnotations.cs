@@ -17,7 +17,7 @@ public static class ChatMapAnnotations
             : Legacy(state, key);
         return entries.Where(entry => (entry.OwnerCharacterId is null || entry.OwnerCharacterId == state.CharacterId)
             && entry.ClientKey == key && entry.ResearchedAt > 0 && entry.ResearchedAt <= now
-            && entry.ExpiresAt > now && entry.ExpiresAt <= entry.ResearchedAt + Lifetime && entry.Location.Valid
+            && entry.ExpiresAt > now && entry.ExpiresAt <= entry.ResearchedAt + Lifetime && ResearchCoordinates.Accepts(state, entry.Location)
             && !entry.Location.Personal && entry.Location.CharacterId is null && !string.IsNullOrWhiteSpace(entry.Evidence)
             && Uri.TryCreate(entry.Location.SourceUrl, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
             && !GameProduct.ConflictingSource(uri, GameProduct.Retail(state)))
@@ -48,7 +48,7 @@ public static class ChatMapAnnotations
     {
         var existing = Read(state, now);
         if (SqliteKnowledgeStore.ClientKey(state) is not { } key || incoming.Count == 0) return existing;
-        incoming = incoming.Where(pin => Uri.TryCreate(pin.SourceUrl, UriKind.Absolute, out var source)
+        incoming = incoming.Where(pin => ResearchCoordinates.Accepts(state, pin) && Uri.TryCreate(pin.SourceUrl, UriKind.Absolute, out var source)
             && !GameProduct.ConflictingSource(source, GameProduct.Retail(state))).ToList();
         var replaced = incoming.Select(Subject).ToHashSet(StringComparer.Ordinal);
         return incoming.Select(pin => new ResearchKnowledge(key, now, now + Lifetime, pin,
