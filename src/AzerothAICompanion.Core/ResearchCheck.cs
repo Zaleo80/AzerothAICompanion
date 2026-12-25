@@ -109,6 +109,16 @@ internal sealed class ResearchCheck
         if (answer["sources"] is not JsonArray citations) return;
         if (!mapSearch && answer["sessionReview"] is JsonObject domains)
         {
+            if (answer["abandonQuestIds"] is JsonArray { Count: > 0 } abandon)
+            {
+                var evidence = answer["independentReview"]?["cleanupSources"] as JsonArray;
+                if (answer["questAdvice"]?.ToString().Trim() is null or "" or "[clear]" ||
+                    evidence is null || abandon.Any(id => !evidence.OfType<JsonObject>().Any(link =>
+                        JsonNode.DeepEquals(id, link["questId"]) && link["sourceNumber"] is JsonValue number &&
+                        number.TryGetValue<int>(out var i) && i > 0 && i <= citations.Count &&
+                        Contains(citations[i - 1]?["url"]?.ToString() ?? ""))))
+                    throw new ProtocolException("Quest cleanup requires an explanation and verified research for each quest.");
+            }
             foreach (var (domain, row) in domains)
             {
                 if (row is not JsonObject assessment || !assessment.ContainsKey("decisionSource")) continue;
@@ -163,12 +173,20 @@ internal sealed class ResearchCheck
 
     internal static void AddSchema(JsonObject schema)
     {
+        if (schema["properties"]?["independentReview"] is JsonObject independent)
+        {
+            independent["properties"]!["cleanupSources"] = JsonNode.Parse("""
+                {"type":"array","maxItems":128,"description":"Empty unless advising abandonment. For each Abandon ID link the exact live citation verifying standalone status and consequences. Defer uncertain cases.",
+                 "items":{"type":"object","additionalProperties":false,"properties":{"questId":{"type":"integer","minimum":1},"sourceNumber":{"type":"integer","minimum":1}},"required":["questId","sourceNumber"]}}
+                """);
+            independent["required"]!.AsArray().Add("cleanupSources");
+        }
         if (schema["$defs"]?["domainReview"] is JsonObject review)
         {
             review["properties"]!["decisionSource"] = new JsonObject
             {
                 ["type"] = "integer", ["minimum"] = -1,
-                ["description"] = "One-based sources index for the decisive public fact (reuse applicable evidence). Use 0 only when no external fact is needed. If a missing public fact could change this decision, search now. Use -1 only after an observed search left that fact unresolved. Never use 0 for an unverified external blocker."
+                ["description"] = "One-based sources index for the decisive public fact (reuse applicable evidence). Use 0 only when no external fact is needed. If a missing public fact could change this decision, search now. Use -1 only after an observed search left that fact unresolved. Use 0 for a pending PublicGap only until the missing search is performed."
             };
             review["required"]!.AsArray().Add("decisionSource");
         }

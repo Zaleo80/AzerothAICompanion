@@ -35,10 +35,9 @@ public sealed record AdventureChoice(string Label, string Icon)
             ["type"] = "object", ["additionalProperties"] = false, ["properties"] = fields, ["required"] = required,
             ["description"] = """
                 Evaluate every domain for this character before routing. Apply hard constraints,
-                exclusions and exclusive interests first, including indirect activities. Set benefits
-                to null for forbidden or infeasible domains. Check access, group needs, time, cost and readiness.
+                exclusions and exclusive interests first, including indirect activities. Use Excluded only for explicit prohibitions. Check access, group needs, time, cost and readiness.
                 Look beyond current steps and cached opportunities using observations and lookups.
-                For each feasible domain assess every active strategicContext.preferences.progress
+                For each remaining domain assess every active strategicContext.preferences.progress
                 goal with expected benefit independent of weight. Use only active goal IDs for
                 contributions. Reserve intention IDs for strategicReview. With no active goals use []. A goal can benefit from several domains. Rank by summed benefit times
                 planningWeight. Respect explicit session focus. Social participation can itself be the goal.

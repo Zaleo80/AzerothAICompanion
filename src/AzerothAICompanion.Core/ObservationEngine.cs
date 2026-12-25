@@ -617,20 +617,43 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
         }
     }
 
-    private async Task<Recommendation> RecommendWithNavigationRepairAsync(CharacterState captured, ContextUpdate update,
+    private async Task<Recommendation> RecommendWithRepairAsync(CharacterState captured, ContextUpdate update,
         bool automatic, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var first = await advisor.RecommendAsync(captured, update, token);
         token.ThrowIfCancellationRequested();
-        if (captured.Preferences.IsBankAlt || update.Purpose == RequestPurpose.Chat || !NavigationRequests.IsNavigationOnly(update.Question, captured)
-            || first.NoRouteEvidence || RouteSources.Available(captured)
+        if (captured.Preferences.IsBankAlt || update.Purpose == RequestPurpose.Chat || update.CharacterSetup is not null)
+            return first;
+        if (!NavigationRequests.IsNavigationOnly(update.Question, captured))
+        {
+            if (first.ReviewGaps.Length == 0 || advisor is not INavigationRepairPolicy permitted ||
+                !permitted.CanRepairNavigation(automatic) ||
+                !await ReserveRepairAsync(captured, update, automatic, permitted, token)) return first;
+
+            // One fresh structured answer for the original immutable job. Never recursively
+            // schedule a follow-up or accept a partial mixture of two evidence sets.
+            var revision = update with { Type = "snapshot", Sections = captured.Sections,
+                RevisionRequest = new(first.ReviewGaps, first.Advice?.NextSteps) };
+            try
+            {
+                var replacement = await advisor.RecommendAsync(captured, revision, token);
+                token.ThrowIfCancellationRequested();
+                return AdviceCoverage.Prefer(first, replacement);
+            }
+            catch (Exception error) when (!token.IsCancellationRequested &&
+                error is ProviderRejectedException or ProtocolException or JsonException)
+            {
+                return first;
+            }
+        }
+        if (first.NoRouteEvidence || RouteSources.Available(captured)
             || advisor is not INavigationRepairPolicy policy || !policy.CanRepairNavigation(automatic)
             || !NavigationRequests.NeedsRepair(captured, first, Now)) return first;
 
         // One repair belongs to this immutable navigation job. It never creates a new ticket,
         // acknowledges an event or lets routine movement/staleness start another research cycle.
-        if (!await ReserveNavigationRepairAsync(captured, update, automatic, policy, token)) return first;
+        if (!await ReserveRepairAsync(captured, update, automatic, policy, token)) return first;
         var candidate = captured with { NavigationNetwork = NavigationNetworkUpdates.Apply(
             NavigationReferences.PlanningContext(captured, Now), first.NavigationNetwork, Now) };
         var repair = update with { BatchId = Guid.NewGuid().ToString("N"), Type = "snapshot", Sections = captured.Sections,
@@ -648,15 +671,18 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
         };
     }
 
-    private async Task<bool> ReserveNavigationRepairAsync(CharacterState captured, ContextUpdate update, bool automatic,
+    private async Task<bool> ReserveRepairAsync(CharacterState captured, ContextUpdate update, bool automatic,
         INavigationRepairPolicy policy, CancellationToken token)
     {
+        var navigation = NavigationRequests.IsNavigationOnly(update.Question, captured);
+        string? Owner(CharacterState state) => navigation
+            ? state.ConcurrentNavigationBatchId ?? state.UncertainBatchId : state.UncertainBatchId;
         long earliest;
         await gate.WaitAsync(token);
         try
         {
             var current = await LoadStateAsync(captured.CharacterId, token);
-            if (current is null || automatic && PriorityScheduling.IsUnloadedSnapshot(current) || !current.Preferences.LlmRequestsEnabled || (current.ConcurrentNavigationBatchId ?? current.UncertainBatchId) != update.BatchId || !SamePlanInputs(captured, current)
+            if (current is null || automatic && PriorityScheduling.IsUnloadedSnapshot(current) || !current.Preferences.LlmRequestsEnabled || Owner(current) != update.BatchId || !SamePlanInputs(captured, current)
                 || StrategicPlanning.Capture(captured, update.ObservedAt).Revision != StrategicPlanning.Capture(current, Now).Revision
                 || RequestedSteps.Text(current) != RequestedSteps.Text(captured)
                 || current.AutomaticAttempts.Count(at => at > Now - 3600 && at <= Now) >= PriorityScheduling.RequestsPerHour) return false;
@@ -668,7 +694,7 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
         try
         {
             var current = await LoadStateAsync(captured.CharacterId, token);
-            if (current is null || automatic && PriorityScheduling.IsUnloadedSnapshot(current) || !current.Preferences.LlmRequestsEnabled || !policy.CanRepairNavigation(automatic) || (current.ConcurrentNavigationBatchId ?? current.UncertainBatchId) != update.BatchId
+            if (current is null || automatic && PriorityScheduling.IsUnloadedSnapshot(current) || !current.Preferences.LlmRequestsEnabled || !policy.CanRepairNavigation(automatic) || Owner(current) != update.BatchId
                 || !SamePlanInputs(captured, current) || RequestedSteps.Text(current) != RequestedSteps.Text(captured)
                 || StrategicPlanning.Capture(captured, update.ObservedAt).Revision != StrategicPlanning.Capture(current, Now).Revision
                 || current.AutomaticAttempts.Count(at => at > Now - 3600 && at <= Now) >= PriorityScheduling.RequestsPerHour) return false;
@@ -817,7 +843,7 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
             if (!chat) WorkStarted?.Invoke(id, NavigationRequests.IsNavigationOnly(question, captured) ? AdviceWorkKind.Navigation : AdviceWorkKind.Advice);
             var requestState = captured with { ChatWindows = [ChatWindow.Default], ActiveChatWindow = ChatWindow.Default.Id };
             if (selection is not null) requestState = requestState with { Activity = selection };
-            answer = await RecommendWithNavigationRepairAsync(requestState, update, automatic, token);
+            answer = await RecommendWithRepairAsync(requestState, update, automatic, token);
             responseReceived = true;
             if (answer.ToolDevelopment is { } development)
                 answer = answer with { ToolDevelopment = StrategicValidation.BindSources(captured, development, answer.Sources, answer.WebResearchPerformed, update.BatchId, update.ObservedAt) };

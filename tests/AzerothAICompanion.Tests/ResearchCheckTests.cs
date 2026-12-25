@@ -6,6 +6,25 @@ namespace AzerothAICompanion.Tests;
 public sealed class ResearchCheckTests
 {
     [Fact]
+    public void CleanupRequiresLiveCitationForEachSuggestedQuestAndPlayerFacingAdvice()
+    {
+        var check = new ResearchCheck();
+        var answer = JsonNode.Parse("""
+            {"sessionReview":{},"questAdvice":"Standalone quest with no remaining benefit.",
+             "abandonQuestIds":[81],"independentReview":{"cleanupSources":[{"questId":81,"sourceNumber":1}]},
+             "sources":[{"url":"https://example.com/standalone"}]}
+            """)!.AsObject();
+        Assert.Throws<ProtocolException>(() => check.CheckActivities(answer, false));
+        check.Observe(JsonNode.Parse("""{"results":[{"url":"https://example.com/standalone"}]}""")!);
+        check.CheckActivities(answer, false);
+        answer["abandonQuestIds"]!.AsArray().Add(82);
+        Assert.Throws<ProtocolException>(() => check.CheckActivities(answer, false));
+        answer["abandonQuestIds"]!.AsArray().RemoveAt(1);
+        answer["questAdvice"] = "[clear]";
+        Assert.Throws<ProtocolException>(() => check.CheckActivities(answer, false));
+    }
+
+    [Fact]
     public void DomainChecksAllowLocalDecisionsAndRequireReceiptsForExternalEvidence()
     {
         var check = new ResearchCheck();

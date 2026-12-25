@@ -222,7 +222,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
             nextStepChecklist = chat ? NextStepChecklist.Current(context, Now).Select(check => new
                 { check.Number, check.Text, check.CreatedAt, check.CompletedAt, check.CompletionSource, check.ManualOnly, check.Requirements })
                 : CompactAdviceContext.Checklist(context,Now), travelPlanning = CompactAdviceContext.Travel(context,gameData),
-            pathfindingEnabled = context.NavigationOptions.Enabled, update.Question
+            pathfindingEnabled = context.NavigationOptions.Enabled, update.Question, update.RevisionRequest
         }, Protocol.Json) : DeltaInput(context, update, gameData, knowledge, intent!, plan, gameContext);
         JsonNode? measuredScope=null;
         if (navigation)
@@ -360,6 +360,9 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 var answer = response is null ? null : JsonNode.Parse(response,
                     documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }) as JsonObject;
                 if (checkEvidence && answer is not null) receipts.CheckActivities(answer, mapSearch, Trace);
+                var reviewGaps = task == "advice" && answer is not null
+                    ? AdviceCoverage.Inspect(answer, context, research) : Array.Empty<string>();
+
                 var unresolved = task == "advice" && ResearchCheck.RetainDestinations(context, answer, Now);
                 if (intent is not null && answer is not null)
                 {
@@ -487,6 +490,14 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                     };
                 }
                 var result = NavigationRequests.Normalize(recommendation,update.Question,context);
+                if (task == "advice" && !research && result.Advice?.Itinerary?.Actions
+                    .Any(action => AdviceCoverage.MissingDestination(context, action)) == true)
+                    reviewGaps = [..reviewGaps, "Verify missing destinations for travel actions or retain independent steps."];
+                if (reviewGaps.Length > 0)
+                {
+                    Trace("Advice coverage gaps", new { reviewGaps, repair = update.RevisionRequest is not null });
+                    result = result with { ReviewGaps = reviewGaps };
+                }
                 if (unresolved) result = result with { DestinationUnresolved = true };
                 if (navigation) routeResult=result.NavigationNetwork is null ? "No route" : "Validated network";
                 Measure(result,requestUsage);
