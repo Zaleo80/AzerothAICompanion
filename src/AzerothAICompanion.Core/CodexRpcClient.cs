@@ -139,8 +139,7 @@ public sealed class CodexRpcClient(string executable, string workspace) : ICodex
                     }
                     else if (message["method"]!.GetValue<string>() == "account/login/completed")
                         accountNotifications.Publish(message);
-                    else if (message["method"]!.GetValue<string>() is "item/completed" or "turn/completed" or "thread/tokenUsage/updated")
-                        notifications.Publish(message);
+                    else notifications.PublishTurnEvent(message);
                 }
                 else if (message["id"]?.GetValue<long>() is { } id && pending.TryRemove(id, out var completion))
                 {

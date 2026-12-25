@@ -62,6 +62,7 @@ internal sealed class AdviceView : UserControl
             """;
     private readonly System.Windows.Forms.Timer refresh = new() { Interval = 1000 };
     private readonly CancellationTokenSource lifetime = new();
+    private readonly System.Windows.Forms.Timer chatTyping = new() { Interval = 30 };
     private bool resourcesDisposed;
     private readonly ComboBox characters = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 240 };
     private readonly long openedAt;
@@ -196,6 +197,13 @@ internal sealed class AdviceView : UserControl
         var chatNotice = new Label { Name = "ChatStatus", Dock = DockStyle.Bottom, Visible = false,
             AutoEllipsis = true, UseMnemonic = false, TextAlign = ContentAlignment.MiddleLeft };
         general.Controls.Add(chatNotice);
+        void ShowWait(ChatSession session, bool typingOnly = false)
+        {
+            var now = clock.GetUtcNow().ToUnixTimeMilliseconds();
+            chatNotice.Text = typingOnly ? session.Wait.Frame(now) : session.Wait.Text(now);
+            chatTyping.Enabled = session.Wait.IsTyping;
+        }
+
         split.Panel1.Controls.Add(general); split.Panel2.Controls.Add(panels); content.Controls.Add(split);
         var composerPanel = new ChatSurface { Dock = DockStyle.Bottom, Height = 32 };
         var composer = new ChatComposerTextBox { Name = "ChatInput", AccessibleName = "Message to AzerothAICompanion", Dock = DockStyle.Fill, Multiline = true, AcceptsReturn = true, ScrollBars = ScrollBars.None,
@@ -381,7 +389,7 @@ internal sealed class AdviceView : UserControl
             var originalChannel = composer.Channel;
             var saveNote = chat && composer.KeepNote && !string.IsNullOrWhiteSpace(text);
             var session = CurrentChat();
-            if (chat) { session.Sending = true; session.Wait.Start(clock.GetUtcNow().ToUnixTimeSeconds()); }
+            if (chat) { session.Sending = true; session.Wait.Start(clock.GetUtcNow().ToUnixTimeMilliseconds()); }
             else { sendingCharacter = requestCharacter; reviewingRecovery = true; }
             characters.Enabled = false;
             if (chat) session.Error = null;
@@ -850,7 +858,12 @@ internal sealed class AdviceView : UserControl
             panels.SetUpdating(activelyUpdating && Running(AdviceWorkKind.Advice));
             if (navigationSpinner is not null) navigationSpinner.Updating = activelyUpdating && Running(AdviceWorkKind.Navigation);
             var workText = AdviceWorkStatus.Text(kind);
-            chatNotice.Text = chatError ?? (chatting ? currentChat.Wait.Text(clock.GetUtcNow().ToUnixTimeSeconds()) : chatRecovery ? "Chat paused · ChatGPT → Recovery…" : "");
+            if (chatting && chatError is null) ShowWait(currentChat);
+            else
+            {
+                chatTyping.Stop();
+                chatNotice.Text = chatError ?? (chatRecovery ? "Chat paused · ChatGPT → Recovery…" : "");
+            }
             chatNotice.Height = chatNotice.Font.Height * (chatError is null ? 1 : 2) + LogicalToDeviceUnits(4);
             chatNotice.ForeColor = chatError is null && !chatRecovery ? ChatSurface.Muted : WowTheme.Warning;
             chatNotice.Visible = chatNotice.Text.Length > 0;
@@ -883,6 +896,12 @@ internal sealed class AdviceView : UserControl
                 "Last advice update");
             UpdateNavigationAge();
         }
+        chatTyping.Tick += (_, _) =>
+        {
+            var session = CurrentChat();
+            if (session.Busy && session.Error is null && session.Wait.IsTyping) ShowWait(session, typingOnly: true);
+            else chatTyping.Stop();
+        };
         refresh.Tick += (_, _) => RefreshAdvice();
         Load += (_, _) => RefreshAdvice();
         refreshNow = RefreshAdvice;
@@ -1037,7 +1056,7 @@ internal sealed class AdviceView : UserControl
         if (disposing && !resourcesDisposed)
         {
             resourcesDisposed = true;
-            lifetime.Cancel(); lifetime.Dispose(); refresh.Dispose(); reloadTip.Dispose();
+            lifetime.Cancel(); lifetime.Dispose(); refresh.Dispose(); chatTyping.Dispose(); reloadTip.Dispose();
             navigationPage?.Dispose();
             if(navigationAge.Parent is null) navigationAge.Dispose();
         }

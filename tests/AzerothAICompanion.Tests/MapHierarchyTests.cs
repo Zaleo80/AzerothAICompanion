@@ -9,6 +9,31 @@ namespace AzerothAICompanion.Tests;
 public sealed class MapHierarchyTests
 {
     [Fact]
+    public void RealmPathsUseOnlyTheSelectedAtlas()
+    {
+        using var bar = new MapBreadcrumb();
+        var atlas = RetailAtlas.For(RetailTests.State());
+        void Check(int id, string expected)
+        {
+            bar.Display(atlas.Maps.Single(m => m.Id == id), atlas.Maps, atlas.Hierarchy);
+            Assert.Equal(expected, bar.AccessibleName);
+        }
+        Check(84, "Cosmos > Azeroth > Eastern Kingdoms > Elwynn Forest > Stormwind City");
+        Check(882, "Cosmos > Argus > Eredath");
+        Check(101, "Cosmos > Outland");
+        Check(572, "Cosmos > Draenor");
+        Check(1550, "Cosmos > Shadowlands");
+        Check(2200, "Cosmos > Emerald Dream");
+        Check(2371, "Cosmos > Káresh");
+        Check(645, "Cosmos > The Twisting Nether");
+        Check(2202, "Cosmos > The Great Dark Beyond > Azewrath");
+        bar.Display(MapCatalog.Maps.Single(m => m.Id == 1453), MapCatalog.Maps);
+        Assert.Equal("Cosmos > Azeroth > Eastern Kingdoms > Elwynn Forest > Stormwind City", bar.AccessibleName);
+        var unknown = new MapDefinition(905, "Unknown", "", "", "", []);
+        bar.Display(unknown, [unknown], new MapHierarchy([]));
+        Assert.Equal("Unknown", bar.AccessibleName);
+    }
+    [Fact]
     public void OffsetLabelArrowHasARedHeadAtTheLandAndADarkShadow()
     {
         using var bitmap = new Bitmap(64, 48);
@@ -195,9 +220,12 @@ public sealed class MapHierarchyTests
                 Assert.False(button.Visible);
                 var path = Descendants(form).OfType<MapBreadcrumb>().Single();
                 Assert.True(path.Visible);
-                Assert.Equal("World > Eastern Kingdoms > Ironforge", path.AccessibleName);
+                Assert.Equal("Cosmos > Azeroth > Eastern Kingdoms > Dun Morogh > Ironforge", path.AccessibleName);
                 void Press(Keys key) => typeof(MapBreadcrumb).GetMethod("OnKeyDown", BindingFlags.Instance | BindingFlags.NonPublic)!
                     .Invoke(path, [new KeyEventArgs(key)]);
+                form.Width = 1750;
+                form.PerformLayout();
+                Press(Keys.Left);
                 Press(Keys.Left);
                 Press(Keys.Down);
                 var menu = (ContextMenuStrip)typeof(MapBreadcrumb).GetField("menu", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(path)!;
@@ -207,13 +235,15 @@ public sealed class MapHierarchyTests
                 Assert.False(button.Visible);
                 Press(Keys.Right);
                 Press(Keys.Down);
-                Assert.Contains(menu.Items.OfType<ToolStripMenuItem>(), item => item.Text == "Ironforge");
+                menu.Items.OfType<ToolStripMenuItem>().Single(item => item.Text == "Elwynn Forest").PerformClick();
+                Assert.Equal(1429, canvas.Tag);
+                Assert.EndsWith("Elwynn Forest", path.AccessibleName);
+                Press(Keys.Down);
                 menu.Items.OfType<ToolStripMenuItem>().Single(item => item.Text == "Stormwind City").PerformClick();
                 Assert.Equal(1453, canvas.Tag);
-                Assert.Equal("World > Eastern Kingdoms > Stormwind City", path.AccessibleName);
+                Assert.Equal("Cosmos > Azeroth > Eastern Kingdoms > Elwynn Forest > Stormwind City", path.AccessibleName);
                 Assert.True(button.Visible);
-                typeof(MapBreadcrumb).GetMethod("OnMouseClick", BindingFlags.Instance | BindingFlags.NonPublic)!
-                    .Invoke(path, [new MouseEventArgs(MouseButtons.Left, 1, 12, path.Height / 2, 0)]);
+                Press(Keys.Left); Press(Keys.Left); Press(Keys.Left); Press(Keys.Enter);
                 Assert.Equal(947, canvas.Tag);
                 button.PerformClick();
                 Assert.False(button.Visible);

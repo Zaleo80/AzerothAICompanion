@@ -227,6 +227,41 @@ public sealed class GameDataToolTests
         Assert.False(tools.Invoke("shell", new())["success"]!.GetValue<bool>());
     }
 
+    [Theory]
+    [InlineData(Client, true, true, 240)]
+    [InlineData("Retail/12.0.0/70000", true, true, 240)]
+    [InlineData(Client, true, false, 256)]
+    [InlineData(Client, false, true, 128)]
+    [InlineData(Client, false, false, 128)]
+    public void AdviceCanReadMoreWithoutCrowdingOutSourceVerification(string client, bool advice, bool verify, int lookupKiB)
+    {
+        const string url = "https://example.com/verified";
+        var check = new ResearchCheck();
+        check.Observe(JsonNode.Parse("""{"results":[{"url":"https://example.com/verified"}]}""")!);
+        var record = Record("large", new string('a', 11000)) with { Provenance = new("Observation", client, ObservedAt: Now) };
+        var tools = new GameDataToolSession(new([record], client, Now))
+        {
+            Advice = advice, SearchReceipts = verify ? check : null
+        };
+        JsonObject Page() => tools.Invoke("game_data_query", new() { ["dataset"] = "pois" });
+        Assert.Equal(1, Read(Page())["total"]!.GetValue<int>());
+        var size = tools.ResultBytes;
+        var count = lookupKiB * 1024 / size;
+        for (var i = 1; i < count; i++) Read(Page());
+        var denied = Page();
+        Assert.False(denied["success"]!.GetValue<bool>());
+        Assert.Equal(size * count, tools.ResultBytes);
+        Assert.Equal(count - 1, tools.ReusedPages);
+        if (!advice || !verify) return;
+        Assert.Contains("check_search_sources", denied.ToJsonString());
+        var checkedUrls = Read(tools.Invoke("check_search_sources", new() { ["urls"] = new JsonArray(url, url + "-other") }));
+        Assert.Equal("[true,false]", checkedUrls["observed"]!.ToJsonString());
+        Assert.InRange(tools.ResultBytes, size * count + 1, 256 * 1024);
+        for (var i = count + 2; i < GameDataToolSession.MaximumCalls; i++)
+            Read(tools.Invoke("check_search_sources", new() { ["urls"] = new JsonArray(url) }));
+        Assert.False(tools.Invoke("check_search_sources", new() { ["urls"] = new JsonArray(url) })["success"]!.GetValue<bool>());
+    }
+
     [Fact]
     public void Utf8ResponseAndRequestBudgetsBoundLargeAndRepeatedLookups()
     {

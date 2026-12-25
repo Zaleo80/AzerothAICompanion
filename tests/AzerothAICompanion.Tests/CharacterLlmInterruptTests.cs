@@ -96,6 +96,22 @@ public sealed class CharacterLlmInterruptTests
         Assert.Empty(rpc.Inner.Calls); Assert.Empty(rpc.Interrupts);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CorrectionTimeoutRequiresAcknowledgedInterruptForFallback(bool acknowledged)
+    {
+        var rpc = new Rpc { FailInterrupt = !acknowledged };
+        var advisor = new ChatGptAdvisor(rpc, "fixture", "fixture")
+            { NotificationIdleTimeout = TimeSpan.FromMilliseconds(250) };
+        var update = ContextTests.Update() with { RevisionRequest = new(["Check preparation"], []) };
+        var error = await Record.ExceptionAsync(() => advisor.RecommendAsync(ContextMerger.Apply(null, update), update, default));
+        if (acknowledged) Assert.IsType<InterruptedCorrectionTimeoutException>(error);
+        else Assert.IsType<TimeoutException>(error);
+        Assert.Single(rpc.Interrupts);
+        Assert.Single(rpc.Inner.Calls, c => c.Method == "turn/start");
+    }
+
     [Fact]
     public async Task StalledResearchReportsOnlyKnownWorkAndInterruptsOnce()
     {
@@ -111,12 +127,12 @@ public sealed class CharacterLlmInterruptTests
         }
         var events=new List<LlmCommunication>();
         var advisor=new ChatGptAdvisor(rpc,"fixture","fixture",reportCommunication:events.Add)
-            {NotificationIdleTimeout=TimeSpan.FromMilliseconds(300)};
+            { NotificationIdleTimeout = TimeSpan.FromMilliseconds(300), ResearchIdleTimeout = TimeSpan.FromMilliseconds(750) };
         var update=ContextTests.Update();
         await Assert.ThrowsAsync<TimeoutException>(()=>advisor.RecommendAsync(ContextMerger.Apply(null,update),update,default));
         var timeout=JsonNode.Parse(Assert.Single(events,e=>e.Stage=="Timeout").Detail)!;
         Assert.Equal(2,timeout["searches"]!.GetValue<int>());
-        Assert.Equal(.45,timeout["idleSeconds"]!.GetValue<double>(),3);
+        Assert.Equal(.75,timeout["idleSeconds"]!.GetValue<double>(),3);
         Assert.Equal(340597,timeout["requestUsage"]!["totalTokens"]!.GetValue<int>());
         Assert.False(timeout["responseReceived"]!.GetValue<bool>());
         Assert.Single(rpc.Interrupts);

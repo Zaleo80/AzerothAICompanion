@@ -566,6 +566,91 @@ public sealed class ParallelRequestTests
     }
 
     [Fact]
+    public async Task OnlyNonemptyOutputForItsOwnThreadSignalsProgressWithoutPartialContent()
+    {
+        var router = new CodexNotifications();
+        using var sub = router.Subscribe("first");
+        void Send(string thread, string? turn, string text) => router.PublishTurnEvent(new()
+        {
+            ["method"] = "item/agentMessage/delta",
+            ["params"] = new JsonObject { ["threadId"] = thread, ["turnId"] = turn, ["delta"] = text }
+        });
+        Send("other", "active", "other output");
+        Send("first", null, "unowned");
+        Send("first", "active", "");
+        Send("first", "active", "unfinished");
+        router.Complete();
+        var notices = new List<JsonObject>();
+        await foreach (var notice in sub.ReadAllAsync(default)) notices.Add(notice);
+        var only = Assert.Single(notices);
+        Assert.Equal(CodexNotifications.OutputProgress, only["method"]!.ToString());
+        Assert.Equal("active", only["params"]!["turnId"]!.ToString());
+        Assert.DoesNotContain("unfinished", only.ToJsonString());
+        Assert.Null(only["params"]!["delta"]);
+    }
+
+    [Fact]
+    public async Task StreamedProgressKeepsOnlyTheOwningTurnAliveUntilTheCompleteAnswerArrives()
+    {
+        var rpc = new Rpc();
+        var traffic = new List<LlmCommunication>();
+        var advisor = new ChatGptAdvisor(rpc, "fixture", "fixture", reportCommunication: traffic.Add)
+            { NotificationIdleTimeout = TimeSpan.FromSeconds(1), TurnLimit = TimeSpan.FromSeconds(1),
+                AdviceWritingGrace = TimeSpan.FromSeconds(1) };
+        var task = advisor.RecommendAsync(Initial(), ContextTests.Update() with { CharacterId = "fixture" }, default);
+        var (thread, turn) = await rpc.Turns.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        for (var i = 0; i < 6; i++)
+        {
+            await Task.Delay(225);
+            foreach (var id in new[] { "other", turn })
+                rpc.Router.PublishTurnEvent(new() { ["method"] = "item/agentMessage/delta", ["params"] = new JsonObject
+                    { ["threadId"] = thread, ["turnId"] = id, ["delta"] = "unfinished draft" } });
+        }
+        Assert.False(task.IsCompleted);
+        rpc.Complete(thread, turn, "Finished answer", false);
+        Assert.Equal("Finished answer", (await task.WaitAsync(TimeSpan.FromSeconds(5))).Text);
+        Assert.DoesNotContain(traffic, e => e.Detail.Contains("unfinished draft", StringComparison.Ordinal));
+        var outcome = JsonNode.Parse(Assert.Single(traffic, e => e.Stage == "Request outcome").Detail)!;
+        Assert.Equal(6, outcome["outputUpdates"]!.GetValue<int>());
+    }
+
+    [Theory]
+    [InlineData(false, false, 1.5)]
+    [InlineData(true, false, 1)]
+    [InlineData(false, true, 1)]
+    public async Task WritingGraceHasAFixedDeadlineAndNeverExtendsChatOrResearch(bool chat, bool resumeSearch, double seconds)
+    {
+        var rpc = new Rpc();
+        var traffic = new List<LlmCommunication>();
+        var advisor = new ChatGptAdvisor(rpc, "fixture", "fixture", reportCommunication: traffic.Add)
+            { TurnLimit = TimeSpan.FromSeconds(1), AdviceWritingGrace = TimeSpan.FromMilliseconds(500) };
+        var task = advisor.RecommendAsync(Initial(), ContextTests.Update() with
+        {
+            CharacterId = "fixture", Purpose = chat ? RequestPurpose.Chat : RequestPurpose.Assessment,
+            Question = chat ? "Fixture question" : ConversationHistory.UpdateAdviceQuestion
+        }, default);
+        var (thread, turn) = await rpc.Turns.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        for (var i = 0; i < 25 && !task.IsCompleted; i++)
+        {
+            rpc.Router.PublishTurnEvent(new() { ["method"] = "item/agentMessage/delta", ["params"] = new JsonObject
+                { ["threadId"] = thread, ["turnId"] = turn, ["delta"] = "unfinished" } });
+            if (resumeSearch)
+            {
+                rpc.Router.PublishTurnEvent(new() { ["method"] = "item/completed", ["params"] = new JsonObject
+                    { ["threadId"] = thread, ["turnId"] = turn, ["item"] = new JsonObject { ["type"] = "webSearch" } } });
+                break;
+            }
+            await Task.Delay(100);
+        }
+        if (!resumeSearch) Assert.True(task.IsCompleted);
+        await Assert.ThrowsAsync<TimeoutException>(() => task.WaitAsync(TimeSpan.FromSeconds(3)));
+        var limit = JsonNode.Parse(Assert.Single(traffic, e => e.Stage == "Timeout").Detail)!;
+        Assert.Equal(seconds, limit["deadlineSeconds"]!.GetValue<double>());
+        Assert.False(limit["responseReceived"]!.GetValue<bool>());
+        Assert.Single(rpc.Calls, c => c.Method == "turn/interrupt");
+    }
+
+    [Fact]
     public async Task DisconnectCompletesEverySubscribedReaderAndDisposedSubscriptionsReceiveNothing()
     {
         var router = new CodexNotifications();

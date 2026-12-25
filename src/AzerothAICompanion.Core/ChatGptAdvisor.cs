@@ -11,6 +11,9 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
 {
     private long Now => (clock ?? TimeProvider.System).GetUtcNow().ToUnixTimeSeconds();
     internal TimeSpan NotificationIdleTimeout {get;init;} = TimeSpan.FromMinutes(2);
+    internal TimeSpan ResearchIdleTimeout { get; init; } = TimeSpan.FromMinutes(5);
+    internal TimeSpan TurnLimit { get; init; } = TimeSpan.FromMinutes(10);
+    internal TimeSpan AdviceWritingGrace { get; init; } = TimeSpan.FromMinutes(5);
     public bool Available => IntelligenceClient.CanPrepare;
     public bool CanRepairNavigation(bool automatic) => Available;
     private sealed record Conversation(string ThreadId, long Version, bool Pathfinding, string? ClientKey,
@@ -114,6 +117,8 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 ? "\nNo game edition is selected. Ask which edition applies before giving edition-specific guidance."
                 : "\nUse only sources explicitly applicable to " + (spec.Retail ? "Retail" : "Forever")
                     + " and verify version and build against gameContext for every lookup. Exclude ambiguous and mixed-edition facts.");
+            if (context.CharacterId != ObservationEngine.GeneralChat && task != "setup")
+                instructions += "\n" + CharacterVoice.ReplyStyle;
             if (!bank && !mapSearch && !localRoute && update.CharacterSetup is null)
                 instructions += "\nUse acceptedPlanLinks as background for the same itinerary. Respect shared prerequisites, item needs and spending across domains. Missing cost is unknown. A plan proves neither location nor completion. "
                     + (navigation ? "Research only requested destinations by displayStep. Keep the order and budget. Never add stops for other benefits."
@@ -291,7 +296,11 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
         {
             if (stage=="Local data lookup") Interlocked.Increment(ref lookups);
             Trace(stage,payload);
-        }, strategicTools,compactItems:!navigation) { SearchReceipts = checkEvidence && plan.Tools.Contains("lookup") ? receipts : null };
+        }, strategicTools,compactItems:!navigation)
+        {
+            Advice = task == "advice",
+            SearchReceipts = checkEvidence && plan.Tools.Contains("lookup") ? receipts : null
+        };
         using var toolScope = rpc.RegisterTools(threadId, tools, cancellationToken);
         var turnRequest = new
         {
@@ -319,22 +328,54 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
         string? locationResult = null;
         var searches=0;
         var identifiedSearches = 0;
+        var outputUpdates = 0;
         var actions = new HashSet<string>(StringComparer.Ordinal);
         using var idle = new CancellationTokenSource(NotificationIdleTimeout);
-        using var maximum = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        var turnStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+        var deadline = TurnLimit;
+        using var maximum = new CancellationTokenSource(deadline);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken,idle.Token,maximum.Token);
+
+        void WritingAdvice(bool writing)
+        {
+            if (task != "advice") return;
+            // Both deadlines start with this turn. No delta buys a fresh grace period.
+            var limit = writing ? TurnLimit + AdviceWritingGrace : TurnLimit;
+            if (limit == deadline) return;
+            var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(turnStarted);
+            if (elapsed >= deadline || elapsed >= limit)
+            {
+                maximum.Cancel();
+                timeout.Token.ThrowIfCancellationRequested();
+            }
+            deadline = limit;
+            maximum.CancelAfter(deadline - elapsed);
+        }
         var completed = false;
         string? routeResult=null;
         try
         {
             await foreach (var notification in subscription.ReadAllAsync(timeout.Token))
             {
+                timeout.Token.ThrowIfCancellationRequested();
                 var parameters = notification["params"];
                 if (parameters?["threadId"]?.GetValue<string>() != threadId) continue;
                 // Another concurrent turn cannot keep this request waiting indefinitely.
                 if (parameters?["turnId"]?.GetValue<string>()==turnId || parameters?["turn"]?["id"]?.GetValue<string>()==turnId)
                     idle.CancelAfter(IdleLimit(!chat && !navigation, searches, lastInput, contextWindow));
                 var method = notification["method"]?.GetValue<string>();
+                if (method == CodexNotifications.OutputProgress)
+                {
+                    if (parameters?["turnId"]?.GetValue<string>() != turnId) continue;
+                    WritingAdvice(true);
+                    if (++outputUpdates == 1)
+                        Trace("Receiving output", new { elapsedMs = (long)System.Diagnostics.Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds,
+                            deadlineSeconds = deadline.TotalSeconds });
+                    continue;
+                }
+                if (method == "item/completed" && parameters?["turnId"]?.GetValue<string>() == turnId
+                    && parameters["item"]?["type"]?.GetValue<string>() is "webSearch" or "dynamicToolCall")
+                    WritingAdvice(false);
                 if (method == "thread/tokenUsage/updated" && parameters?["turnId"]?.GetValue<string>() == turnId)
                 {
                     Trace("Usage", notification);
@@ -360,6 +401,8 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                     && parameters["item"]?["type"]?.GetValue<string>() == "webSearch")
                 {
                     searches++;
+                    // The first completed search can be the last event before writing.
+                    idle.CancelAfter(IdleLimit(!chat && !navigation, searches, lastInput, contextWindow));
                     // Count identical visible actions only. The provider owns live search execution.
                     if (parameters["item"]?["action"] is JsonObject action &&
                         (action["queries"] is JsonArray { Count: > 0 } || action["query"] is JsonValue || action["url"] is JsonValue))
@@ -527,6 +570,20 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                     };
                 }
                 var result = NavigationRequests.Normalize(recommendation,update.Question,context);
+                if (task == "advice" && result.StrategyResponse is { Opportunities.Count: > 0 } proposal)
+                {
+                    // Evaluate the same sourced candidates before spending the single repair slot.
+                    // Commit still binds the original evidence against the latest accepted state.
+                    var checkedAt = Now;
+                    var preview = StrategicValidation.BindSources(context, proposal, result.Sources, research,
+                        update.BatchId, checkedAt, out var ranking);
+                    var chosen = preview.Opportunities.Where(o => o.AdviceStep > 0).ToArray();
+                    if (StrategicOrchestrator.SelectionConflict(context, chosen, ranking, checkedAt) is { } conflict)
+                    {
+                        result = result with { SelectionConflict = true };
+                        reviewGaps = [conflict + " Defer conflicting work. Respect constraints, keep conditional rewards separate from costs and preserve independent actions.", ..reviewGaps];
+                    }
+                }
                 // A partially researched route alone does not authorize a new request. If another
                 // gap already qualifies, use the same repair to cover unresolved stops as well.
                 if (task == "advice" && (!research || reviewGaps.Length > 0) && result.Advice?.Itinerary?.Actions
@@ -546,7 +603,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 {
                     parsed = result;
                     Trace("Request outcome", new {
-                        searches, lookups, lookupResultBytes = tools.ResultBytes, lastInput, contextWindow, full,
+                        searches, lookups, outputUpdates, lookupResultBytes = tools.ResultBytes, lastInput, contextWindow, full,
                         refreshNext = !chat && !navigation && RefreshThread(lastInput,contextWindow),
                         result.UnresolvedBindings,result.NoRouteEvidence,
                         durationMs = (long)System.Diagnostics.Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds,
@@ -586,11 +643,17 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
             {
                 var message=idle.IsCancellationRequested
                     ? "ChatGPT stopped reporting progress. The request was stopped after the inactivity limit. Review ChatGPT → Recovery before trying again."
-                    : "ChatGPT exceeded the ten-minute request limit. Review ChatGPT → Recovery before trying again.";
+                    : "ChatGPT exceeded the request time limit. Review ChatGPT → Recovery before trying again.";
                 Trace("Timeout",new { Reason=idle.IsCancellationRequested?"No progress":"Maximum duration",threadId,turnId,
                     idleSeconds=IdleLimit(!chat && !navigation,searches,lastInput,contextWindow).TotalSeconds,
+                    deadlineSeconds=deadline.TotalSeconds,
                     durationMs=(long)System.Diagnostics.Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds,
-                    searches, lookups, lookupResultBytes = tools.ResultBytes, lastInput, contextWindow, full, requestUsage, responseReceived=response is not null });
+                    searches, lookups, outputUpdates, lookupResultBytes = tools.ResultBytes, lastInput, contextWindow, full, requestUsage, responseReceived=response is not null });
+                if (interrupted && update.RevisionRequest is not null)
+                {
+                    Trace("Advice correction stopped", new { reason = "Confirmed timeout interrupt", useOriginal = true });
+                    throw new InterruptedCorrectionTimeoutException();
+                }
                 throw new TimeoutException(message);
             }
             if (interrupted) throw new InterruptedTurn(cancellationToken);
@@ -630,7 +693,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
     // Silent starts, Chat, navigation and the absolute turn deadline are unchanged.
     internal TimeSpan IdleLimit(bool advice, int searches, long lastInput, long window) =>
         advice && searches>0 && RefreshThread(lastInput,window)
-            ? NotificationIdleTimeout + NotificationIdleTimeout/2 : NotificationIdleTimeout;
+            ? ResearchIdleTimeout : NotificationIdleTimeout;
 
     // The total includes repeated tool rounds. The final prompt size measures
     // how much history would be carried into the next authorized assessment.

@@ -172,6 +172,11 @@ internal static class AssessmentContract
         var primary = opportunities["items"]!.DeepClone().AsObject();
         RemoveField(primary, "adviceStep");
         RemoveField(primary, "objectiveIds");
+        var conflicts = primary["properties"]!["constraintTags"]!.DeepClone();
+        RemoveField(primary, "constraintTags");
+        conflicts["description"] = "Only hard rules or mandatory objectives this activity would VIOLATE. Use [] when compatible. Never list supported or respected goals here. Defer conflicting activities.";
+        primary["properties"]!["violatedHardConstraints"] = conflicts;
+        primary["required"]!.AsArray().Add("violatedHardConstraints");
         primary["description"] = "Selected work at the enclosing action number. Bind objectives once via strategicReview.adviceSteps. Report each activity's own weighted contributions, evidence and incremental time, costs and items. Unknown is not free.";
         definitions["selected"] = primary;
         var action = fields["itinerary"]!["items"]!;
@@ -480,6 +485,12 @@ internal static class AssessmentContract
                 if (member is null || member.ContainsKey("adviceStep") || !member.ContainsKey("costCopper") ||
                     member["requiredItems"] is not JsonArray || member["source"] is not JsonObject || extras.Count >= 128)
                     throw new ProtocolException("Missing or conflicting selected opportunity accounting.");
+                if (member.Remove("violatedHardConstraints", out var violations))
+                {
+                    if (member.ContainsKey("constraintTags") || violations is not JsonArray)
+                        throw new ProtocolException("Conflicting selected activity constraints.");
+                    member["constraintTags"] = violations;
+                }
                 // Only the compact nested schema delegates links to the validated action.
                 // Keep explicit links, including conflicting legacy claims, for normal validation.
                 if (nested && !member.ContainsKey("objectiveIds") &&

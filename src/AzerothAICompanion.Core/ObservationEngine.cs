@@ -642,8 +642,10 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
                 return AdviceCoverage.Prefer(first, replacement);
             }
             catch (Exception error) when (!token.IsCancellationRequested &&
-                error is ProviderRejectedException or ProtocolException or JsonException)
+                error is ProviderRejectedException or ProtocolException or JsonException or InterruptedCorrectionTimeoutException)
             {
+                // Commit the original through the usual validation path. An unconfirmed
+                // interrupt still propagates as a timeout and requires recovery.
                 return first;
             }
         }

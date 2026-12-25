@@ -71,6 +71,35 @@ public sealed class NavigationRepairTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnlyConfirmedCorrectionTimeoutRetainsFirstAnswer(bool acknowledged)
+    {
+        var state = State() with { PendingAutomaticRefresh = null, NavigationRefresh = null };
+        var store = new Store(state);
+        var clock = new Clock();
+        var advisor = new Advisor(clock, n => n == 1
+            ? new Recommendation("Original", [], "first", Advice: new(NextSteps: "1. Original")) { ReviewGaps = ["Check preparation"] }
+            : acknowledged ? throw new InterruptedCorrectionTimeoutException() : throw new TimeoutException());
+        var request = new ObservationEngine(store, advisor, clock)
+            .AskAsync(state.CharacterId, ConversationHistory.UpdateAdviceQuestion, null, false, default);
+        if (acknowledged)
+        {
+            Assert.True((await request).Applied);
+            Assert.Contains("Original", store.State.Advice.NextSteps);
+            Assert.Null(store.State.UncertainBatchId);
+        }
+        else
+        {
+            await Assert.ThrowsAsync<TimeoutException>(() => request);
+            Assert.Equal(state.Advice, store.State.Advice);
+            Assert.NotNull(store.State.UncertainBatchId);
+        }
+        Assert.Equal(2, advisor.Calls.Count);
+        Assert.Single(store.State.AutomaticAttempts);
+    }
+
     private static Recommendation Answer(CharacterState state, bool complete)
     {
         var start = new NavigationNode("start", "Start", 1455, .2, .3, Source);

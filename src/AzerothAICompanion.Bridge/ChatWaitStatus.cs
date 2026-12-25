@@ -98,25 +98,40 @@ internal sealed class ChatWaitStatus
 
     private int next;
     private long startedAt;
+    private long seconds;
+    private long typingStartedAt;
+    internal bool IsTyping { get; private set; }
     private long lastRotation;
 
-    internal void Start(long now)
+    internal void Start(long nowMilliseconds)
     {
-        startedAt = now;
+        startedAt = nowMilliseconds / 1000;
         lastRotation = -1;
     }
 
-    internal string Text(long now)
+    internal string Text(long nowMilliseconds)
     {
-        var seconds = Math.Max(0, now - startedAt);
+        seconds = Math.Max(0, nowMilliseconds / 1000 - startedAt);
         if (seconds / 6 != lastRotation)
         {
             if (next == activities.Length) next = 0;
             if (next == 0) Random.Shared.Shuffle(activities);
             next++;
             lastRotation = seconds / 6;
+            typingStartedAt = nowMilliseconds;
         }
-        var dots = new string('.', 1 + (int)(seconds % 3));
-        return $"{seconds / 60}:{seconds % 60:00}  ·  {activities[next - 1]}{dots}";
+        return Frame(nowMilliseconds);
+    }
+
+    internal string Frame(long nowMilliseconds)
+    {
+        var activity = activities[next - 1];
+        var elapsed = Math.Max(0, nowMilliseconds - typingStartedAt);
+        var count = (int)Math.Min(activity.Length, 1 + elapsed / 30);
+        IsTyping = count < activity.Length;
+        var suffix = IsTyping
+            ? (elapsed / 200 % 2 == 0 ? "_" : "")
+            : new string('.', 1 + (int)(seconds % 3));
+        return $"{seconds / 60}:{seconds % 60:00}  ·  {activity[..count]}{suffix}";
     }
 }
