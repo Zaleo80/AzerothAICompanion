@@ -63,13 +63,20 @@ internal static class AdviceCoverage
         key. Spend research on unresolved decisions, not on rediscovering verified stops. Where required,
         verify current claims with fresh citations. Return one self-contained itinerary with new bindings.
 
+        Score every quest and review every domain against the active goals. Keep internal rationales
+        to one short, specific clause per decision. Do not copy the same explanation into multiple
+        fields. Use the supplied summaries first. Fetch only missing details for viable alternatives.
         Before drafting, identify the decision-changing public questions across active goals.
+        Batch related questions, reuse confirmed facts across choices, and stop investigating a
+        decision once supported. Verify only URLs relevant to the proposed claims. Save time for
+        the complete structured answer. Keep every mandatory evidence and citation check.
         Use separate targeted web searches for unrelated questions. A quest search cannot verify
         a build, skill progression or an instance. Resolve missingDestination by exact quest ID, phase,
         destination name and coordinates. Try applicable databases beyond Wowhead when necessary.
         A quest in the log need not be nearby. Verify the destination map before claiming proximity.
         Use gameContext's live edition. Exclude PTR, beta, Classic and mixed editions in the query.
-        BEFORE responding call check_search_sources with every proposed URL. Use only exact observed URLs
+        Keep lookups narrow. Check proposed URLs in small batches as results arrive, before the 64-call
+        limit. BEFORE responding call check_search_sources with every proposed URL. Use only exact observed URLs
         with usableEdition true, independently checking applicability. No match? Keep grounded local actions
         and use no external claim for that choice. Never cite a dungeon guide for unrelated quest endpoints.
         Do not search for exclusions, private facts or established answers. Treat saved advice as history only.
@@ -96,6 +103,10 @@ internal static class AdviceCoverage
         Check game_data_query maps for the destination
         frame. Reuse an exact quest and phase match in priorResearch.researchLocationIds by id
         as a destinationKey. Never copy expired keys. Supply sourced pins for new stops.
+        Never select activities that violate a hard constraint. A respected spending reserve or
+        supported mandatory goal is a benefit. Use contributions and strategicReview to link it.
+        A future reward is not carried. Put conditional use after acquisition in dependsOn and
+        condition or outlook, never in requiredItems. Defer any current action with missing inputs.
         Sequence compatible moves up to sessionBrief.capacity. Compare a follow-up with doing nothing
         AFTER the first action, not with replacing it. Independent improvements and preparation
         need no destination. Preparation requires something the player can do now. Waiting or
@@ -276,8 +287,11 @@ internal static class AdviceCoverage
 
     internal static Recommendation Prefer(Recommendation first, Recommendation second)
     {
-        if (second.ReviewGaps.Length >= first.ReviewGaps.Length || second.DestinationUnresolved ||
-            second.UnresolvedBindings || string.IsNullOrWhiteSpace(second.Text)) return first;
+        if (second.SelectionConflict || second.DestinationUnresolved || second.UnresolvedBindings ||
+            string.IsNullOrWhiteSpace(second.Text)) return first;
+        // A plan that cannot pass the eligibility checks is not a viable baseline.
+        if (first.SelectionConflict && second.Advice?.Itinerary?.Actions.Count > 0) return second;
+        if (second.ReviewGaps.Length >= first.ReviewGaps.Length) return first;
         var before = first.Advice?.Itinerary?.Actions ?? [];
         var after = second.Advice?.Itinerary?.Actions ?? [];
         var requirements = after.SelectMany(a => a.Requirements).ToHashSet();

@@ -41,6 +41,22 @@ public static class StrategicOrchestrator
         };
     }
 
+    internal static string? SelectionConflict(CharacterState state, IReadOnlyList<StrategicOpportunity> chosen,
+        IReadOnlyList<OpportunityDecision> ranking, long now)
+    {
+        if (StrategicResources.PlanConflict(StrategicResources.Capture(state, now), chosen) is { } cost) return cost;
+        foreach (var member in chosen.OrderBy(o => o.AdviceStep))
+        {
+            var decision = ranking.FirstOrDefault(d => d.OpportunityId == member.Id);
+            if (decision is not { Eligible: true })
+                return $"Step {member.AdviceStep}: " + (decision?.Reason ?? "The activity is missing its eligibility check.");
+        }
+        if (ActivityReview.Window(state, now) is { } window &&
+            chosen.Sum(o => o.DurationSeconds ?? 0) > window.EndsAt - now)
+            return "The selected itinerary exceeds the remaining session time.";
+        return null;
+    }
+
     public static CharacterState Commit(CharacterState previous, CharacterState updated, CharacterState captured,
         Recommendation answer, string requestId, long now, bool automatic, bool unsolicitedAllowed, long? unblockedAt = null)
     {
@@ -65,16 +81,9 @@ public static class StrategicOrchestrator
         var chosen = opportunities.Where(opportunity => opportunity.AdviceStep > 0).ToList();
         if (response is not null && itinerary.Actions.Any(action => chosen.All(opportunity => opportunity.AdviceStep != action.Number)))
             throw new ProtocolException("Each selected itinerary step needs a validated strategic opportunity and shared resource accounting.");
-        if (chosen.Any(opportunity => !numbers.Contains(opportunity.AdviceStep)
-            || ranking.All(decision => decision.OpportunityId != opportunity.Id || !decision.Eligible)))
-            throw new ProtocolException("The selected strategic plan includes an ineligible or unbound opportunity.");
-        if (ActivityReview.Window(updated, now) is { } window &&
-            chosen.Sum(o => o.DurationSeconds ?? 0) > window.EndsAt - now)
-            throw new ProtocolException("The selected itinerary exceeds the remaining session time.");
-        var requiredItems = chosen.SelectMany(opportunity => opportunity.RequiredItems).GroupBy(pair => pair.Key)
-            .ToDictionary(group => group.Key, group => group.Sum(pair => pair.Value));
-        var knownCost = chosen.Where(opportunity => opportunity.CostCopper is not null).Sum(opportunity => opportunity.CostCopper!.Value);
-        if (StrategicResources.CheckCost(StrategicResources.Capture(updated, now), knownCost, requiredItems) is { } conflict)
+        if (chosen.Any(o => !numbers.Contains(o.AdviceStep)))
+            throw new ProtocolException("A selected activity points outside the current itinerary.");
+        if (SelectionConflict(updated, chosen, ranking, now) is { } conflict)
             throw new ProtocolException(conflict);
         var context = PlanningRevision(updated, now);
         var same = previous.Strategy.Plan is { } existing && previous.Advice.Itinerary?.Actions.Count == itinerary.Actions.Count

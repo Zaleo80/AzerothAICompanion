@@ -9,6 +9,11 @@ public static class StrategicValidation
     private static bool Ids(List<string>? ids, int max = 64) => ids is not null && ids.Count <= max && ids.All(Id)
         && ids.Distinct(StringComparer.Ordinal).Count() == ids.Count;
 
+    internal static bool ValidCosts(StrategicOpportunity? opportunity) =>
+        opportunity is not null && opportunity.CostCopper is not (< 0 or > 1_000_000_000_000)
+        && opportunity.RequiredItems is { Count: <= 64 }
+        && opportunity.RequiredItems.All(pair => pair.Key > 0 && pair.Value is > 0 and <= 1_000_000_000);
+
     public static void Source(StrategyProvenance source)
     {
         if (source is null || source.Origin is not ("Player" or "Observation" or "Research" or "Model") || !Id(source.SourceId)
@@ -30,10 +35,9 @@ public static class StrategicValidation
             || opportunity.Contributions.Select(contribution => contribution.GoalId).Distinct(StringComparer.Ordinal).Count() != opportunity.Contributions.Count
             || opportunity.ConstraintTags is null || opportunity.ConstraintTags.Count > 64 || opportunity.ConstraintTags.Any(tag => !Text(tag, 1000, false))
             || !Text(opportunity.ExpectedOutcome, 2000, false) || opportunity.DurationSeconds is { } duration && (!double.IsFinite(duration) || duration is < 0 or > 604800)
-            || opportunity.CostCopper is < 0 or > 1_000_000_000_000 || !double.IsFinite(opportunity.Confidence) || opportunity.Confidence is < 0 or > 1
+            || !ValidCosts(opportunity) || !double.IsFinite(opportunity.Confidence) || opportunity.Confidence is < 0 or > 1
             || opportunity.Urgency is < 0 or > 3 || opportunity.SuccessCriteria is null || opportunity.SuccessCriteria.Count > 32
             || opportunity.SuccessCriteria.Any(requirement => requirement is null || requirement.QuestId <= 0 || requirement.Phase is not ("Pickup" or "Objective" or "TurnIn"))
-            || opportunity.RequiredItems is null || opportunity.RequiredItems.Count > 64 || opportunity.RequiredItems.Any(pair => pair.Key <= 0 || pair.Value is <= 0 or > 1_000_000_000)
             || opportunity.AdviceStep is < 0 or > 10)
             throw new ProtocolException("Invalid strategic opportunity.");
         Criteria(opportunity.OutcomeCriteria);
@@ -158,7 +162,11 @@ public static class StrategicValidation
     { var list = ids.ToList(); if (list.Distinct(StringComparer.Ordinal).Count() != list.Count) throw new ProtocolException("Duplicate strategic identifiers."); }
 
     public static StrategicResponse BindSources(CharacterState captured, StrategicResponse response, List<Citation> citations,
-        bool searched, string requestId, long now)
+        bool searched, string requestId, long now) =>
+        BindSources(captured, response, citations, searched, requestId, now, out _);
+
+    internal static StrategicResponse BindSources(CharacterState captured, StrategicResponse response, List<Citation> citations,
+        bool searched, string requestId, long now, out List<OpportunityDecision> ranking)
     {
         if (response is null || response.Opportunities is null || response.Opportunities.Count > 128 || response.Milestones is null || response.Milestones.Count > 128
             || response.Reservations is null || response.Reservations.Count > 128 || response.Gear is null || response.Gear.Count > 128
@@ -291,7 +299,7 @@ public static class StrategicValidation
         foreach (var opportunity in bound.Opportunities)
             if (opportunity.Contributions.Any(value => planning.Goals.All(goal => goal.Id != value.GoalId || goal.Rejected)))
                 throw new ProtocolException("An opportunity references an unknown or excluded weighted goal.");
-        _ = StrategicOpportunities.Rank(candidate, bound.Opportunities, now);
+        ranking = StrategicOpportunities.Rank(candidate, bound.Opportunities, now);
         return bound;
     }
 }

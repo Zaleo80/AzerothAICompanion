@@ -30,6 +30,7 @@ internal interface IRouteTerrain
     TerrainWalk? FindQuestAreaApproach(TerrainPoint from,TerrainPoint area,CancellationToken token) => null;
     TerrainWalk? FindOriginApproach(TerrainPoint origin,TerrainPoint to,CancellationToken token) => null;
     TerrainWalk? BetweenAreas(TerrainPoint from,TerrainPoint to,CancellationToken token) => null;
+    TerrainWalk? FindDestinationApproach(TerrainPoint from,TerrainPoint to,CancellationToken token) => null;
     double? SurfaceHeight(TerrainPoint point) => point.Z;
     double SurfaceUncertainty => 0;
     TerrainWalk? OnwardApproach(TerrainPoint origin,TerrainWalk walk,CancellationToken token) =>

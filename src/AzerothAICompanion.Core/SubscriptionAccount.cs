@@ -2,6 +2,8 @@ namespace AzerothAICompanion.Core;
 
 internal sealed class InterruptedTurn(CancellationToken token) : OperationCanceledException(token);
 
+internal sealed class InterruptedCorrectionTimeoutException : TimeoutException { }
+
 internal static class SubscriptionAccount
 {
     public static async Task<string> AccountStatusAsync(ICodexRpc rpc, CancellationToken cancellationToken)
