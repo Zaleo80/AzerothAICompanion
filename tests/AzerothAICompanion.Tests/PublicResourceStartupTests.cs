@@ -123,6 +123,39 @@ public sealed class PublicResourceStartupTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public void QuestDownloadRunsAloneOrAfterAFailedResource(bool onlyQuest)
+    {
+        Exception? failure=null;
+        var thread=new Thread(()=>
+        {
+            try
+            {
+                using var shell=new Form{ShowInTaskbar=false,Opacity=0,Size=new(900,600)};shell.Show();
+                List<PublicComponentInfo> pending=onlyQuest ? [] : [new(PublicResourceComponent.MapTables,"Maps","","",[],"")];
+                var calls=0;
+                using var dialog=new StartupUpdatesForm(pending,(_,_)=>throw new IOException("diagnostic"),()=>true,
+                    "Everything Quests",async token=>{await Task.Yield();token.ThrowIfCancellationRequested();calls++;});
+                var closed=dialog.ShowInsideAsync(shell,false);
+                var deadline=DateTime.UtcNow.AddSeconds(5);
+                while(!closed.IsCompleted&&!dialog.Failed&&DateTime.UtcNow<deadline){Application.DoEvents();Thread.Sleep(5);}
+                Assert.Equal(1,calls);
+                if(!onlyQuest)
+                {
+                    var names=dialog.Controls.Find("StartupUpdateSummary",true).Single().Text;
+                    Assert.Contains("Maps",names);
+                    Assert.DoesNotContain("Everything Quests",names);
+                    ((Button)dialog.Controls.Find("CloseStartupUpdates",true).Single()).PerformClick();
+                }
+                Assert.True(closed.IsCompleted);
+            }
+            catch(Exception e){failure=e;}
+        });
+        thread.SetApartmentState(ApartmentState.STA);thread.Start();Assert.True(thread.Join(TimeSpan.FromSeconds(15)));Assert.Null(failure);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public void StartupFinishesUnattendedOrListsOnlyFailedNamesAfterAllDownloads(bool fail)
     {
         Exception? failure=null;

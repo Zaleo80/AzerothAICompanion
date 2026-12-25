@@ -100,15 +100,19 @@ internal static class InstanceMapCatalog
         var identities = new List<(int? Id, long At)> { (snapshot.MapId, mapAt) };
         if (snapshot.MinimapMapId is not null && snapshot.MinimapObservedAt >= mapAt)
             identities.Insert(0, (snapshot.MinimapMapId, snapshot.MinimapObservedAt.Value));
+        var retail = GameProduct.Retail(state);
+        var atlas = retail ? RetailAtlas.For(state) : null;
+        if (atlas is not null && (string.IsNullOrEmpty(atlas.SourceClient)
+            || atlas.SourceClient != SqliteKnowledgeStore.ClientKey(state!))) return null;
+        var catalogue = atlas?.Floors ?? Maps;
         foreach (var identity in identities.OrderByDescending(value => value.At))
         {
-            var observed = (GameProduct.Retail(state) ? RetailAtlas.For(state).Floors : Maps).Where(map => identity.Id is not null && map.Instance!.UiMapId == identity.Id
-                && (GameProduct.Retail(state) || PublicReferenceVersions.CanUse(state, map.Instance.ClientKey))).ToList();
+            var observed = catalogue.Where(map => identity.Id is not null && map.Instance!.UiMapId == identity.Id
+                && (retail || PublicReferenceVersions.CanUse(state, map.Instance.ClientKey))).ToList();
             var newerInstance = current is not null && section!.ObservedAt >= identity.At;
             if (observed.Count == 1 && (!newerInstance || current!["kind"]?.ToString() is "party" or "raid"
                 && current["instanceId"]?.ToString() == observed[0].Instance!.GameMapId.ToString(System.Globalization.CultureInfo.InvariantCulture))) return observed[0];
         }
-        if (GameProduct.Retail(state)) return null;
         if (section is not { Status: "available" or "partial" }
             || section.Data?["currentInstance"] is not JsonObject instance
             || instance["kind"]?.ToString() is not ("party" or "raid")
@@ -117,10 +121,15 @@ internal static class InstanceMapCatalog
         // dungeon coordinate by itself does not invalidate its supported GetInstanceInfo identity.
         if ((snapshot.MapObservedAt ?? snapshot.ObservedAt) > section.ObservedAt)
         {
-            if (MapCatalog.WorldMaps.Any(m => m.Id == snapshot.MapId && m.Id != 947)) return null;
+            if ((atlas?.World ?? MapCatalog.WorldMaps).Any(m => m.Id == snapshot.MapId && m.Id != 947)) return null;
         }
-        var floors = Maps.Where(m => m.Instance!.GameMapId == gameMap
-            && PublicReferenceVersions.CanUse(state,m.Instance.ClientKey)).ToList();
+        var floors = catalogue.Where(m => m.Instance!.GameMapId == gameMap
+            && (retail || PublicReferenceVersions.CanUse(state,m.Instance.ClientKey))).ToList();
+        // A game map identifies a Retail floor only when the assignment is unique.
+        if (retail)
+            return floors.Count == 1 && floors[0].Instance!.Kind == (instance["kind"]!.ToString() == "raid" ? "Raid" : "Dungeon")
+                && !identities.Any(i => i.At >= section.ObservedAt && i.Id is not (null or 947))
+                ? floors[0] : null;
         // A later generic world-map refresh carries no room information. PlayerArea orders
         // the actual zone observations, including empty and unrelated replacements.
         if (floors.Count > 1 && PlayerArea(state, floors[0]) is { } area

@@ -53,23 +53,65 @@ public static class NextStepChecklist
     public static List<NextStepCheck> Current(CharacterState state,long now)
     {
         var result=new List<NextStepCheck>();
-        foreach(var action in ProgressionItineraries.For(state).Actions.Take(MainAdvice.DisplayLimit(state)))
+        var actions = ProgressionItineraries.For(state).Actions;
+        if (actions.Count == 0 && UsesLocalPlan(state))
+        {
+            foreach (var step in state.Plan.NumberedSteps(state))
+            {
+                var key = LocalKey(state, step);
+                var manual = step.QuestId <= 0 || step.Phase is not ("Pickup" or "Objective" or "TurnIn");
+                Add(key, result.Count + 1, QuestActions.StepLabel(step, state),
+                    manual ? [] : [new(step.QuestId, step.Phase)], manual, state.Plan.UpdatedAt);
+            }
+            return result;
+        }
+        foreach(var action in actions.Take(MainAdvice.DisplayLimit(state)))
         {
             var key=Key(state,action.Number,action.Text);
+            Add(key, action.Number, action.Text, action.Requirements, action.ManualOnly,
+                state.RequestedSteps.Find(step => step.Id == key)?.AddedAt ?? state.AssessedAt);
+        }
+        return result;
+
+        void Add(string key, int number, string text, List<StepQuestRequirement> requirements, bool manual, long created)
+        {
             var check=state.NextStepChecks.FirstOrDefault(entry=>entry.Key==key);
             if(check?.CompletedAt is null)
             {
-                var definition=new StepCompletionDefinition(action.Number,action.Requirements,action.ManualOnly);
-                check=new(key,action.Number,action.Text,check?.CreatedAt??state.RequestedSteps.Find(step => step.Id == key)?.AddedAt??(state.AssessedAt>0?state.AssessedAt:now),
-                    definition.Requirements.Distinct().ToList(),definition.ManualOnly||definition.Requirements.Count==0);
+                check=new(key,number,text,check?.CreatedAt??(created>0?created:now),
+                    requirements.Distinct().ToList(),manual||requirements.Count==0);
             }
-            check=check with{Number=action.Number,Text=action.Text};
+            check=check with{Number=number,Text=text};
             if(check.CompletedAt is null && !check.ManualOnly && check.Requirements.Count>0
                 && check.Requirements.All(requirement=>Confirmed(state,check,requirement)))
                 check=check with{CompletedAt=now,CompletionSource="Observed"};
             result.Add(check);
         }
-        return result;
+    }
+
+    internal static bool UsesLocalPlan(CharacterState state) => state.Plan.Steps.Count > 0
+        && !state.Preferences.IsBankAlt && state.RequestedSteps.Count == 0
+        && (string.IsNullOrWhiteSpace(state.Advice.NextSteps) || state.Advice.NextSteps.Trim() == "[clear]")
+        && !PriorityScheduling.ContextPending(state);
+
+    private static string LocalKey(CharacterState state, ObjectiveStep step) => NavigationNetworks.Fingerprint(
+        $"{state.CharacterId}:local:{state.Plan.UpdatedAt}:{step.QuestId}:{step.Phase}");
+
+    internal static CharacterState ReplaceLocalPlan(CharacterState previous, CharacterState updated, long now)
+    {
+        if (previous.Plan == updated.Plan || !UsesLocalPlan(previous)) return updated;
+        // A turn-in can remove its own row in this same import. Confirm it before
+        // replacing the list, and carry only unchanged quest phases to the new revision.
+        var saved = Refresh(previous, now).NextStepChecks;
+        var retained = new List<NextStepCheck>();
+        foreach (var step in updated.Plan.NumberedSteps(updated))
+        {
+            var oldKey = LocalKey(previous, step);
+            var key = LocalKey(updated, step);
+            if (oldKey != key && saved.FirstOrDefault(check => check.Key == oldKey) is { } check)
+                retained.Add(check with { Key = key });
+        }
+        return updated with { NextStepChecks = [..retained, ..saved] };
     }
 
     // Older advice has no explicit per-action criteria. Rebind its existing structured quest

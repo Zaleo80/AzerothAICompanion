@@ -8,7 +8,7 @@ internal enum MapPoiSymbol { Quest, TurnIn, Objective, Skull, Gryphon, Ore, Herb
 /// <summary>Original native vector artwork, scaled with the map control's DPI. No game textures or font glyph dependencies.</summary>
 internal static class MapPoiIcons
 {
-    internal static MapPoiSymbol SymbolFor(MapPoi pin, QuestAssessment? quest = null) => pin.Category switch
+    internal static MapPoiSymbol SymbolFor(MapPoi pin, QuestAssessment? quest = null) => pin.DisplayCategory switch
     {
         "Quest" when pin.QuestPhase == "TurnIn" => MapPoiSymbol.TurnIn,
         "Quest" when pin.QuestStart || pin.QuestPhase == "Pickup" => MapPoiSymbol.Quest,

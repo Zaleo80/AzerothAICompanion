@@ -93,20 +93,100 @@ A.collectors.campaigns = function()
     return partial({campaigns=campaigns}, "Loaded campaigns only. A chapter or account flag does not establish personal quest completion.")
 end
 
+-- Specialized lists can repeat a general POI. Keep its exact identity and
+-- apply the same timer checks even when it occurs in several lists.
+function A.RetailAreaLayers(zone, layer)
+    local api,seen = C_AreaPoiInfo or {},{}
+    local function collect(key,fn,kind,limit)
+        layer(key,function()
+            if not id(zone) or zone~=scalar(read(C_Map and C_Map.GetBestMapForUnit,"player")) then return end
+            return rows(read(fn,zone),limit,function(poi)
+                if not id(poi) or seen[poi] then return end
+                local info = read(api.GetAreaPOIInfo,zone,poi)
+                if field(info,"areaPoiID")~=poi then return end
+                seen[poi] = true
+                if field(info,"isLocked")~=false then return end
+                local name = field(info,"name")
+                local position = read(get,info,"position")
+                if not position or type(name)~="string" or #name==0 or #name>260 then return end
+                local x,y = position:GetXY()
+                x,y = scalar(x),scalar(y)
+                if type(x)~="number" or type(y)~="number" or x<0 or x>1 or y<0 or y>1 then return end
+                local timed = read(api.IsAreaPOITimed,poi)
+                if type(timed)~="boolean" then return end
+                local expiry
+                if timed then
+                    local seconds = scalar(read(api.GetAreaPOISecondsLeft,poi))
+                    if not id(seconds) then return end
+                    expiry = time()+seconds
+                end
+                if kind=="Event" and (not expiry or field(info,"isCurrentEvent")~=true) then return end
+                return {id="area:"..poi,mapId=zone,name=kind=="Landmark" and name or kind.." · "..name,
+                    category="Landmark",areaKind=kind,areaExpiresAt=expiry,x=x,y=y,
+                    source="Game area POI API",notes=field(info,"description")}
+            end)
+        end)
+    end
+    collect("events",api.GetEventsForMap,"Event",64)
+    collect("delves",api.GetDelvesForMap,"Delve",64)
+    collect("races",api.GetDragonridingRacesForMap,"Dragonriding race",64)
+    collect("questHubs",api.GetQuestHubsForMap,"Quest hub",64)
+    collect("landmarks",api.GetAreaPOIForMap,"Landmark",256)
+end
+
+-- The journal identifies the instance. Its entrance cannot identify a player floor.
+function A.JournalEntrances(zone)
+    if not id(zone) or zone~=scalar(read(C_Map and C_Map.GetBestMapForUnit,"player")) then return end
+    local seen = {}
+    return rows(read(C_EncounterJournal and C_EncounterJournal.GetDungeonEntrancesForMap,zone),64,function(info)
+        local poi, journal, name = field(info,"areaPoiID"),field(info,"journalInstanceID"),field(info,"name")
+        if not id(poi) or not id(journal) or seen[poi] or type(name)~="string" or #name==0 or #name>300 then return end
+        local position = read(get,info,"position")
+        if not position then return end
+        local x,y = position:GetXY()
+        x,y = scalar(x),scalar(y)
+        if type(x)~="number" or type(y)~="number" or x<0 or x>1 or y<0 or y>1 then return end
+        seen[poi] = true
+        return {id="retail:area:"..poi,mapId=zone,name=name,category="Landmark",journalInstanceId=journal,
+            x=x,y=y,source="Game Encounter Journal",notes="Observed entrance. Access and floor unknown."}
+    end)
+end
+
 -- Map task coordinates belong to the separate map channel. These are only
 -- public offers in the current zone, never entries in the active quest log.
-A.collectors.worldQuests = function()
+local function worldTasks(zone, markers)
     local api = C_TaskQuest or {}
-    local zone = scalar(read(C_Map and C_Map.GetBestMapForUnit, "player"))
-    if not id(zone) then return nil, "unavailable", "Current zone unavailable." end
-    local offers = rows(read(api.GetQuestsOnMap, zone), 64, function(info)
+    local seen = {}
+    return rows(read(api.GetQuestsOnMap, zone), 64, function(info)
         local quest = field(info,"questID")
         if not id(quest) or field(info,"mapID") ~= zone
             or read(C_QuestLog and C_QuestLog.IsWorldQuest,quest) ~= true then return end
         local seconds = scalar(read(api.GetQuestTimeLeftSeconds,quest))
-        return {questID=quest, name=scalar(read(api.GetQuestInfoByQuestID,quest)),
-            inProgress=field(info,"inProgress"), expiresAt=id(seconds) and time()+seconds or nil}
+        local title = scalar(read(api.GetQuestInfoByQuestID,quest))
+        local expiry = id(seconds) and time()+seconds or nil
+        if markers then
+            local x,y = field(info,"x"),field(info,"y")
+            if seen[quest] or not expiry or type(title)~="string" or #title==0 or #title>250
+                or type(x)~="number" or type(y)~="number" or x<0 or x>1 or y<0 or y>1 then return end
+            seen[quest] = true
+            return {id="worldquest:"..quest, mapId=zone, name="World quest · "..title, category="Landmark",
+                x=x, y=y, worldQuestExpiresAt=expiry, source="Game task quest map API",
+                notes="Reported world quest area. Access, acceptance and completion unknown."}
+        end
+        return {questID=quest, name=title, inProgress=field(info,"inProgress"), expiresAt=expiry}
     end)
+end
+
+function A.WorldQuestMarkers(zone)
+    if id(zone) and zone==scalar(read(C_Map and C_Map.GetBestMapForUnit, "player")) then
+        return worldTasks(zone,true)
+    end
+end
+
+A.collectors.worldQuests = function()
+    local zone = scalar(read(C_Map and C_Map.GetBestMapForUnit, "player"))
+    if not id(zone) then return nil, "unavailable", "Current zone unavailable." end
+    local offers = worldTasks(zone,false)
     if not offers then return nil, "unavailable", "World quest data unavailable." end
     return {zoneId=zone,offers=offers},"partial","Loaded zone offers only. Verify phase, eligibility and expiry. No acceptance or completion implied."
 end

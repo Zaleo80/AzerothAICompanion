@@ -10,6 +10,8 @@ public sealed record ResearchKnowledge(string ClientKey, long ResearchedAt, long
 /// <summary>Sourced locations scoped to the requesting character and exact client/build.</summary>
 public sealed partial class SqliteKnowledgeStore(string directory)
 {
+    internal IReadOnlyList<GameDataRecord> ReadQuestLeads(CharacterState state, long now) =>
+        QuestLeadSources.Read(directory, state, now);
     public static string? ClientKey(CharacterState state)
     {
         var client=state.Sections.GetValueOrDefault("client");
@@ -48,7 +50,7 @@ public sealed partial class SqliteKnowledgeStore(string directory)
         // Recover legacy research only from this character's own cited receipts, without renewing it.
         return ResearchMapPins.Latest(result.Concat(CharacterResearch.Read(state)
             .Where(entry=>entry.ClientKey==key && entry.ResearchedAt<=now && entry.ExpiresAt>now))
-            .Where(entry=>Uri.TryCreate(entry.Location.SourceUrl,UriKind.Absolute,out var source)
+            .Where(entry=>ResearchCoordinates.Accepts(state, entry.Location) && Uri.TryCreate(entry.Location.SourceUrl,UriKind.Absolute,out var source)
                 && !GameProduct.ConflictingSource(source,GameProduct.Retail(state))));
     }
     public void Record(CharacterState state,Recommendation answer,long now)
@@ -59,7 +61,7 @@ public sealed partial class SqliteKnowledgeStore(string directory)
         using var db=Open(); using var transaction=db.BeginTransaction();
         foreach(var pin in answer.MapPins.Take(128))
         {
-            if(!pin.Valid || pin.Personal || pin.CharacterId is not null || !cited.Contains(pin.SourceUrl??"")
+            if(!ResearchCoordinates.Accepts(state, pin) || pin.Personal || pin.CharacterId is not null || !cited.Contains(pin.SourceUrl??"")
                 || !Uri.TryCreate(pin.SourceUrl,UriKind.Absolute,out var uri) || uri.Scheme is not ("http" or "https")
                 || GameProduct.ConflictingSource(uri,GameProduct.Retail(state))) continue;
             var entry=new ResearchKnowledge(key,now,now+7*86400,pin,OwnerCharacterId:state.CharacterId);
@@ -93,7 +95,7 @@ public sealed class ResearchCachingAdvisor(IAdvisor inner,SqliteKnowledgeStore s
             && SqliteKnowledgeStore.ClientKey(context) is not null
             && (update.Purpose==RequestPurpose.Chat || !NavigationRequests.IsNavigationOnly(update.Question,context)))
         {
-            try { context=context with {WorldFacts=store.ReadFacts(context,now)}; }
+            try { context=context with {WorldFacts=store.ReadFacts(context,now), QuestLeads=store.ReadQuestLeads(context,now)}; }
             catch(Exception error) when(error is SqliteException or IOException or UnauthorizedAccessException) { }
         }
         var answer=await inner.RecommendAsync(context,update,token);

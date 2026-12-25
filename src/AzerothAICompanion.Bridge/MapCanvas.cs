@@ -17,11 +17,53 @@ internal sealed partial class MapCanvas : Control
     private void DrawSearch(Graphics g)
     {
         if (SearchPlace is not { } target || Tag is not int id || target.MapId != id) return;
+        if (target.TerrainParts.Count>0)
+        {
+            using var highlight=new SolidBrush(Color.FromArgb(108,Color.Gold));
+            using var strips=new System.Drawing.Drawing2D.GraphicsPath(System.Drawing.Drawing2D.FillMode.Winding);
+            foreach(var part in target.TerrainParts)
+            {
+                var nw=Project(new(part.Left,part.Top));
+                var se=Project(new(part.Left+part.Width,part.Top+part.Height));
+                strips.AddRectangle(RectangleF.FromLTRB(nw.X,nw.Y,se.X,se.Y));
+            }
+            g.FillPath(highlight,strips);
+            return;
+        }
         var center = target.Center ?? new MapPoint(.5, .5);
         var point = Project(center);
         float scale = DeviceDpi / 96f;
         using var gold = new Pen(Color.Gold, 2.5f * scale);
         using var shadow = new Pen(Color.FromArgb(48, 26, 10), 6 * scale);
+        if (target.SeparateSites)
+        {
+            using var wash=new SolidBrush(Color.FromArgb(56,Color.Gold));
+            foreach (var site in target.Sources)
+            {
+                if (site.Geometry=="Area")
+                {
+                    if (site.ShapePoints is {Count:>=3})
+                    {
+                        using var outline=Shape(site);
+                        g.FillPath(wash,outline);
+                        g.DrawPath(gold,outline);
+                    }
+                    else
+                    {
+                        var bounds=AreaBounds(site);
+                        g.FillEllipse(wash,bounds);
+                        g.DrawEllipse(gold,bounds);
+                    }
+                    continue;
+                }
+                var location=Project(new(site.X,site.Y));
+                var radius=8*scale;
+                var ring=new RectangleF(location.X-radius,location.Y-radius,2*radius,2*radius);
+                g.DrawEllipse(shadow,ring);
+                g.DrawEllipse(gold,ring);
+            }
+            return;
+        }
         if (target.Width > .009 || target.Height > .009)
         {
             var a = Project(new(center.X - target.Width / 2, center.Y - target.Height / 2));
@@ -205,6 +247,7 @@ internal sealed partial class MapCanvas : Control
     }
     internal void SetArt(Bitmap? image)
     {
+        View.Aspect = RetailTargets && image != null ? (double)image.Width / image.Height : 1.5;
         ClearHover();
         RoomOutline = null;
         Art?.Dispose(); Art = image; focusedPoiId=null; trackedPosition = null; View.Fit(); Invalidate();
@@ -223,6 +266,7 @@ internal sealed partial class MapCanvas : Control
     }
     internal void CenterPlayer() { if (Player is not null) View.Center(Player); Invalidate(); }
     internal bool RetailTargets;
+    internal IReadOnlyDictionary<int,ZoneLevelRange>? RetailBaseLevels;
     private MapSelectionArea? SelectionArea(MapLink target) => RetailTargets ? null : MapSelectionArea.For(target);
     private PointF TargetAnchor(MapLink target) =>
         Project(SelectionArea(target)?.Anchor ?? target.Bounds!.Apply(new(.5, .5)));
@@ -288,7 +332,9 @@ internal sealed partial class MapCanvas : Control
     }
     internal MapLink? HitTestLand(Point point)
     {
-        if (View.Unproject(point.X, point.Y, Width, Height) is null) return null;
+        if (View.Unproject(point.X, point.Y, Width, Height) is not {} location) return null;
+        if (RetailTargets && Neighbors?.ContinentLand(location) is {} owner &&
+            MapTargets.Any(target=>target.MapId==owner.MapId)) return owner;
         foreach (var target in MapTargets.Where(t => t.Bounds != null)
             .OrderByDescending(t => t.Kind == "City").ThenBy(t => t.Bounds!.Width * t.Bounds.Height))
         {
@@ -337,14 +383,15 @@ internal sealed partial class MapCanvas : Control
         return false;
         });
     }
-    private GraphicsPath Shape(MapPoi pin)
+    private GraphicsPath Shape(MapPoi pin)=>Shape(pin,Project);
+    internal static GraphicsPath Shape(MapPoi pin,Func<MapPoint,PointF> project)
     {
-        var shape = new GraphicsPath(); var vertices = pin.ShapePoints!.Select(Project).ToArray();
+        var shape = new GraphicsPath(); var vertices = pin.ShapePoints!.Select(project).ToArray();
         if (pin.Geometry == "Area") shape.AddPolygon(vertices); else shape.AddLines(vertices); return shape;
     }
     private RectangleF AreaBounds(MapPoi pin)
     {
-        var radius = pin.Radius is > 0 ? pin.Radius.Value : .025; // Schematic search halo when no source boundary exists.
+        var radius = Place.AreaRadius(pin); // Schematic search halo when no source boundary exists.
         var first = Project(new(pin.X - radius, pin.Y - radius)); var last = Project(new(pin.X + radius, pin.Y + radius));
         return new(first.X, first.Y, last.X - first.X, last.Y - first.Y);
     }
@@ -593,7 +640,7 @@ internal sealed partial class MapCanvas : Control
         if (pin?.Id != hoverId || target?.MapId != hoverMapId)
         {
             hoverId = pin?.Id; hoverMapId = target?.MapId; Invalidate();
-            tooltip.SetToolTip(this, target is not null ? (RetailTargets ? "Open " + target.Name : MapSelectionArea.Tooltip(target))
+            tooltip.SetToolTip(this, target is not null ? MapSelectionArea.Tooltip(target,RetailTargets,RetailBaseLevels)
                 : pin is null ? "" : PoiTooltip?.Invoke(pin) ?? MapPoiTooltip.Format(pin, null));
         }
         Cursor = pin is null && target is null ? Cursors.Cross : Cursors.Hand;

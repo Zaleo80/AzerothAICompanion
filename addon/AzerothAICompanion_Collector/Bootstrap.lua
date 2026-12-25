@@ -1,7 +1,7 @@
 local _, A = ...
 A.collectors = {}
 A.diagnostics = {}
-A.collectorVersion = "0.6.48"
+A.collectorVersion = "0.9.4"
 local defaultRate = 2
 function A.VisualUpdatesPerSecond()
     local rate=A.state and A.state.visualUpdatesPerSecond

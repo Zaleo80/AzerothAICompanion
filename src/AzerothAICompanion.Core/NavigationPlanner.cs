@@ -159,8 +159,7 @@ public static class NavigationPlanner
         else if (graph.Stops.Count == 0)
         {
             // Match the displayed fallback actions. Item requirements do not establish acquisition destinations.
-            foreach (var step in state.Plan.Steps.Take(MainAdvice.Limit(state)).Where(step=>!QuestActions.IsRequirementOnly(step,state)
-                && !ObjectivePlanner.IsSuggestedForAbandonment(state,step.QuestId)))
+            foreach (var step in state.Plan.NumberedSteps(state).Where(step=>!ObjectivePlanner.IsSuggestedForAbandonment(state,step.QuestId)))
             {
                 var pin = ResearchMapPins.ForPlan(state, now).FirstOrDefault(p => p.QuestId == step.QuestId && p.QuestPhase == step.Phase && p.Valid);
                 var node = pin is null ? null : graph.Nodes.Where(n => n.MapId == pin.MapId && (n.Name.Equals(pin.Name, StringComparison.OrdinalIgnoreCase)

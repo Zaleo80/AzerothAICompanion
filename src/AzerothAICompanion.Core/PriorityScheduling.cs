@@ -27,7 +27,7 @@ public static class PriorityScheduling
     public const string PendingContextStatus = "Waiting for complete context";
     public const string PendingContextExplanation = "Previously received changes still need matching complete character context. "
         + "This is a pending status, not a new game event. Keep WoW visible so context can finish arriving. "
-        + "If it remains stuck, a manual UI reload saves a fresh character snapshot.";
+        + "If it remains stuck, use /acc update or /accupdate to save a fresh character snapshot.";
     public const int SettleSeconds = 3, MaximumSettleSeconds = 15, QuestQuietSeconds = 15, MinimumRequestInterval = 30, RequestsPerHour = 20;
     // Only a genuinely new major event (or an independently authorized navigation ticket) changes this
     // identity. Imports, changed timestamps, movement and routine bag events cannot restart failed work.
@@ -135,11 +135,10 @@ public static class PriorityScheduling
     public static bool Ready(CharacterState state, long now)
     {
         if (IsUnloadedSnapshot(state) || FailedBatchUnchanged(state) || ContextPending(state) || state.AutomaticAttempts.Count(at => at > now - 3600 && at <= now) >= RequestsPerHour) return false;
+        if (state.Preferences.IsBankAlt || ChecklistPlanning.LocalProgress(state)) return false;
         var priority = SessionScheduling.Events(state);
-        if (state.Preferences.IsBankAlt && priority.Count==0) return false;
         var navigation = priority.Count == 0 && state.NavigationRefresh is not null
             && state.PendingAutomaticRefresh?.Question == NavigationRequests.Question;
-        if (!state.Preferences.IsBankAlt && ChecklistPlanning.LocalProgress(state)) return false;
         if (priority.Count==0 && !SessionScheduling.AllowsTicket(state,navigation
             ? state.NavigationRefresh!.CreatedAt : state.ChecklistRefresh?.FirstPendingAt ?? 0)) return false;
         if (priority.Count == 0 && !navigation && !(state.PendingAutomaticRefresh?.Question == ChecklistPlanning.Question

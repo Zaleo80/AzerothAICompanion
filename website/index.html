@@ -28,7 +28,7 @@
 </defs></svg>
 <header><div class="wrap bar">
 <a class="brand" href="#overview"><img src="assets/emblem.png" width="56" height="56" alt=""><span>Azeroth<span>AI</span>Companion</span></a>
-<nav aria-label="Main"><a href="#screenshots">Screenshots</a><a href="#playstyle">Playstyle</a><a href="#releases">Release notes</a><a href="https://github.com/Zaleo80/AzerothAICompanion">GitHub ↗</a></nav>
+<nav aria-label="Main"><a href="#screenshots">Screenshots</a><a href="#playstyle">Playstyle</a><a href="community.html">Community</a><a href="trust.html">Trust</a></nav>
 <a class="btn top" href="#download">Version 1 coming soon</a>
 </div></header>
 <main>
@@ -36,10 +36,11 @@
 <div class="intro">
 <div class="kicker"><svg><use href="#spark"/></svg> WoW Retail &amp; WoW Forever</div>
 <h1 id="headline">Your journey.<br>Your goals.<br><span>Your AI companion.</span></h1>
-<p>Tell your companion how you like to play. Get advice tailored to your character across <a href="#playstyle">19 areas of play</a> and follow your route on a second screen.</p>
+<p><strong class="play-promise">The more you play, the better your companion gets.</strong>Get advice tailored to your goals and progress across <a href="#playstyle">19 areas of play</a> and follow your route on a second screen.</p>
 <div class="actions"><a class="btn primary" href="#download"><svg><use href="#windows"/></svg>Version 1 coming soon</a>
 <a class="btn" href="#screenshots"><svg><use href="#gallery"/></svg>View screenshots</a></div>
-<div class="meta">v0.9.0 <i></i> Windows x64 <i></i> Portable <i></i> Requires a ChatGPT subscription</div>
+<div class="meta">v0.9.0 <i></i> Windows x64 <i></i> Portable <i></i> Works with ChatGPT Free or Go</div>
+<div class="links join"><a href="community.html#players">Test WoW:Forever &amp; Retail</a> · <a href="community.html#developers">Build the Windows UI</a></div>
 </div></div></section>
 <section class="screens" id="screenshots" aria-label="Screenshots">
 <div class="rule"><b><svg><use href="#spark"/></svg></b></div>
@@ -69,7 +70,7 @@
 <div class="kicker"><svg><use href="#spark"/></svg> Character setup</div>
 <h2 id="playstyle-heading">How do you like to play?</h2>
 <p>Describe your ideal session in your own words. Your companion suggests goals for this character. Add or remove goals, balance their priorities and lock the ones you want to keep fixed.</p>
-<p>When planning your next steps, it considers <strong>19 areas of play</strong> alongside your goals and character progress. You can revisit your choices in <b>Character → Preferences</b> at any time.</p>
+<p>When planning your next steps, it considers <strong>19 areas of play</strong> alongside your goals and character progress. With automatic adaptation enabled, it can fine-tune its advice as patterns emerge across sessions. You can revisit your choices in <b>Character → Preferences</b> at any time.</p>
 </div>
 <aside aria-label="Example of a personalized route">
 <h3>Example playstyle</h3>
@@ -104,21 +105,26 @@
 <section class="get" id="download"><div class="wrap split">
 <div><div class="kicker"><svg><use href="#spark"/></svg> Windows x64</div>
 <h2>Version 1 coming soon</h2>
+<p class="links"><a href="trust.html">What data does the companion use?</a></p>
 <p>Version 1 will support <strong>WoW Retail</strong> and <strong>WoW Forever</strong>. The Windows download will be available here when we release it on GitHub.</p>
+<p><strong>You need an OpenAI ChatGPT account to use AzerothAICompanion. A Free or Go account works, though less capable models may give less accurate advice.</strong> If you play regularly, you'll probably reach the Free plan's usage limit within 30 days.</p>
 <p>The portable app includes the collector add-on and offline maps. No separate .NET installation is needed.</p>
 <p class="links"><a href="https://github.com/Zaleo80/AzerothAICompanion/discussions/2">Getting started ↗</a> · <a href="https://github.com/Zaleo80/AzerothAICompanion/releases">GitHub releases ↗</a> · <a href="downloads/LICENSE.txt">GPLv3 license</a></p>
 <small class="project-note">AzerothAICompanion is open source under GPLv3. The official build uses a separate, closed-source executable for its AI logic. Its source code is not included in the repository.</small></div>
 <div class="setup"><h3>After release</h3>
-<ol><li>Save the executable in a writable folder and open it. Confirm the game folder for WoW Retail or WoW Forever.</li><li>Sign in with your ChatGPT subscription and approve the collector installation.</li><li>Enter the game and type <code>/reload</code>. Describe your goals in Preferences, select <b>Done</b>, then <b>Plan my first steps</b>.</li></ol>
+<ol><li>Save the executable in a writable folder and open it. Confirm the game folder for WoW Retail or WoW Forever.</li><li>Sign in with your ChatGPT account and approve the collector installation.</li><li>Enter the game and type <code>/acc update</code> or <code>/accupdate</code>. Describe your goals in Preferences, select <b>Done</b>, then <b>Plan my first steps</b>.</li></ol>
 <details><summary>What information does the app use?</summary><p>The add-on reads game information and shares it with the desktop app through saved files and a visible data strip. Windows reads the strip using screen capture. Your profiles and chat history are stored locally. ChatGPT requests can include your questions, goals and selected character’s context. The companion never sends commands to the game.</p></details>
 </div>
 </div></section>
 <section id="community" class="notes wrap" aria-labelledby="community-title">
-<h2 id="community-title">Join the conversation</h2>
-<p>Ask other players for help, suggest features or share how you use AzerothAICompanion.</p>
-<div class="actions"><a class="btn" href="https://github.com/Zaleo80/AzerothAICompanion/discussions">GitHub Discussions ↗</a><a class="btn" href="https://github.com/Zaleo80/AzerothAICompanion/issues/new?template=bug.yml">Report a bug ↗</a></div>
-<p class="links"><a href="https://github.com/Zaleo80/AzerothAICompanion/discussions/categories/help-support">Get help</a> · <a href="https://github.com/Zaleo80/AzerothAICompanion/discussions/categories/feature-requests">Suggest a feature</a> · <a href="https://github.com/Zaleo80/AzerothAICompanion/blob/Develop/CONTRIBUTING.md">Contribute code</a></p>
-</section>
+<h2 id="community-title">Help shape the companion</h2>
+<div class="paths">
+<div><h3>For players</h3><p>Leveling through a story from any expansion? Help test quest advice and routes in WoW:Forever and WoW Retail. We need both factions, especially Horde.</p>
+<a href="community.html#players">See what to test →</a></div>
+<div><h3>For UI developers</h3><p>Work on the C# map, menus or accessibility. Build and test the interface without WoW or a ChatGPT account.</p>
+<a href="community.html#developers">Make your first contribution →</a></div>
+</div>
+<p class="links"><a href="trust.html">Trust &amp; Transparency</a> · <a href="https://github.com/Zaleo80/AzerothAICompanion">GitHub ↗</a> · <a href="#releases">Release notes</a></p></section>
 <section id="releases" class="notes wrap"><h2>Release notes</h2>
 <details open><summary>Version 1 <small>Coming soon</small></summary><p>Version 1 will support both WoW Retail and WoW Forever.</p></details>
 <details><summary>Version 0.9.0 <small>Preview</small></summary><ul><li>The first unfinished step now shows a practical tip, quest counters and a look ahead when useful.</li><li>Choose <b>Why this plan</b> to see how the route fits your goals.</li><li>New advice lights up the panel and plays a sound you can mute per character.</li></ul></details>
@@ -152,6 +158,6 @@
 </div>
 </section>
 </main>
-<footer><div class="wrap"><div>AzerothAICompanion<p>Independent fan project. World of Warcraft and its artwork belong to Blizzard Entertainment.</p></div><a href="https://github.com/Zaleo80/AzerothAICompanion/tree/Develop/website">Website source ↗</a><a href="#support">Buy me some tokens</a><a href="downloads/THIRD-PARTY-NOTICES.md" download>Credits &amp; notices</a><a href="assets/OFL.txt">Font license</a><a href="#overview">Back to top ↑</a></div></footer>
+<footer><div class="wrap"><div>AzerothAICompanion<p>Independent fan project. World of Warcraft and its artwork belong to Blizzard Entertainment.</p></div><a href="https://github.com/Zaleo80/AzerothAICompanion/tree/Develop/website">Website source ↗</a><a href="trust.html">Trust &amp; Transparency</a><a href="#support">Buy me some tokens</a><a href="downloads/THIRD-PARTY-NOTICES.md" download>Credits &amp; notices</a><a href="assets/OFL.txt">Font license</a><a href="#overview">Back to top ↑</a></div></footer>
 <dialog aria-labelledby="caption"><button class="round close" aria-label="Close screenshot"><svg><use href="#close"/></svg></button><img alt=""><div class="controls"><button class="round prev" aria-label="Previous screenshot"><svg><use href="#arrow"/></svg></button><div aria-live="polite"><h3 id="caption"></h3><span></span></div><button class="round next" aria-label="Next screenshot"><svg><use href="#arrow"/></svg></button></div></dialog>
 </body></html>

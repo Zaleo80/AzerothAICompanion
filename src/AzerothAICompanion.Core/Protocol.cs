@@ -53,7 +53,8 @@ public sealed record ContextUpdate(int SchemaVersion, string Type, string Charac
     [property: System.Text.Json.Serialization.JsonIgnore] IReadOnlyList<NavigationMapImage>? NavigationMapImages = null,
     [property: System.Text.Json.Serialization.JsonIgnore] ChatObjectiveContext? ChatObjective = null,
     [property: System.Text.Json.Serialization.JsonIgnore] CharacterSetupContext? CharacterSetup = null,
-    [property: System.Text.Json.Serialization.JsonIgnore] string[]? ConcurrentActivities = null);
+    [property: System.Text.Json.Serialization.JsonIgnore] string[]? ConcurrentActivities = null,
+    [property: JsonIgnore] bool MapSearch = false);
 public sealed record Citation(string Title, string Url);
 public sealed record Recommendation(string Text, List<Citation> Sources, string ProviderResponseId, bool ContextRebuilt = false,
     bool WebResearchPerformed = false, AdviceSections? Advice = null, List<MapPoi>? MapPins = null,
@@ -63,10 +64,13 @@ public sealed record Recommendation(string Text, List<Citation> Sources, string 
     [JsonIgnore] internal bool AppendPins { get; init; }
     [JsonIgnore] internal bool UnresolvedBindings { get; init; }
     [JsonIgnore] internal bool NoRouteEvidence { get; init; }
+    [JsonIgnore] internal Dictionary<int, List<PlanBenefit>> RelatedBenefits { get; init; } = [];
     public StrategicResponse? StrategyResponse { get; init; }
     [JsonIgnore] internal List<WorldFact> Findings { get; init; } = [];
     public List<StrategyProposal> StrategicToolProposals { get; init; } = [];
     public List<GoalSuggestion> SetupSuggestions { get; init; } = [];
+    internal SetupRole? SetupSoloRole { get; init; }
+    internal SetupRole? SetupGroupRole { get; init; }
     public PreferenceProposal? ToolPreferenceProposal { get; init; }
     public StrategicResponse? ToolDevelopment { get; init; }
     public List<StepEdit> StepEdits { get; init; } = [];
@@ -88,6 +92,7 @@ public sealed record CharacterState
     [JsonIgnore] public SessionActivity? Activity { get; init; }
     [JsonIgnore] public long? ExpectedSharedStrategyVersion { get; init; }
     [JsonIgnore] internal List<WorldFact>? WorldFacts { get; init; }
+    [JsonIgnore] internal IReadOnlyList<GameDataRecord> QuestLeads { get; init; } = [];
     public string CharacterId { get; init; } = "";
     public string SessionId { get; init; } = "";
     public long Version { get; init; }

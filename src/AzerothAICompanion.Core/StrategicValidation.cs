@@ -78,6 +78,9 @@ public static class StrategicValidation
                     || !Ids(step.DependsOn) || step.DependsOn.Any(id => !earlier.Contains(id)) || !earlier.Add(step.Id) || !Ids(step.DestinationKeys, 32)
                     || !Text(step.ExpectedOutcome, 4000, false) || step.CostCopper is < 0 or > 1_000_000_000_000 || step.RequiredItems is null || step.RequiredItems.Count > 64
                     || step.RequiredItems.Any(pair => pair.Key <= 0 || pair.Value <= 0) || step.SuccessCriteria is null || step.SuccessCriteria.Count > 32
+                    || step.RelatedBenefits is null || step.RelatedBenefits.Count >= StrategicOpportunities.Domains.Length
+                    || step.RelatedBenefits.Any(b => b is null || !Id(b.GoalId) || !StrategicOpportunities.Domains.Contains(b.Domain))
+                    || step.RelatedBenefits.Select(b => b.Domain).Distinct().Count() != step.RelatedBenefits.Count
                     || !Text(step.Rationale, 4000, false)) throw new ProtocolException("Invalid strategic plan step or prerequisites.");
             }
         }

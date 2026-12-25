@@ -7,7 +7,7 @@ namespace AzerothAICompanion.Core;
 /// <summary>Frozen shortlist and search receipts for one already authorized turn.</summary>
 internal sealed class KnowledgeRequest
 {
-    private readonly HashSet<string> urls = new(StringComparer.Ordinal);
+    internal ResearchCheck Receipts { get; } = new();
     private readonly Dictionary<string,List<string>> snippets = new(StringComparer.Ordinal);
     private readonly HashSet<string> offered = new(StringComparer.Ordinal);
     private readonly string client;
@@ -22,7 +22,6 @@ internal sealed class KnowledgeRequest
         client=SqliteKnowledgeStore.ClientKey(state)!;
         captured=now;
         facts=state.WorldFacts!.Where(f=>f.Current(client,now)).ToList();
-        Records=facts.Select(f=>f.Record(state)).ToArray();
         var priority = new HashSet<string>();
         var active = new HashSet<string>();
         var selectedQuests = update.ChatObjective?.QuestRequirements.Select(r=>"quest:"+r.QuestId).ToHashSet() ?? [];
@@ -97,6 +96,14 @@ internal sealed class KnowledgeRequest
                 .Select(g=>new {g.IntentionId,g.Disposition,g.Reason,g.NextMilestone,g.ReconsiderWhen})
                 .Where(g=>JsonSerializer.SerializeToUtf8Bytes(g,Protocol.Json).Length<=700).Take(3).ToArray() : null;
         priority.UnionWith(selectedQuests);
+        var planning = new QuestPlanning(state, facts, now, priority.Union(active).Union(changed).ToHashSet());
+        var leads = state.QuestLeads.Where(r => QuestLeadSources.Accepts(client, r)).ToList();
+        Records = facts.Select(f => f.Record(state)).Concat(planning.Rows).Concat(leads).ToArray();
+        var researchLeads = leads.Count == 0 ? null : new
+        {
+            candidates = leads.Where(r => r.Category != "Chain" || priority.Contains(r.Id)).GroupBy(r => r.Category).Select(g => new { category = g.Key, ids = g.Take(4).Select(r => r.Id).ToArray() }).ToArray(),
+            policy = "Optional quest archive, source build unknown. Query questLeads for search terms only. Query by id quest:N. Diagram links cannot establish mandatory steps, alternatives or eligibility. Dungeon map associations can cover entire chains. Independently verify all relevant requirements, identities and objectives on this exact build with web citations before use. Never cite leads as evidence or infer player progress."
+        };
         var locations=ResearchMapPins.ForPlan(state,now).Where(p=>p.QuestId is >0 && (priority.Contains("quest:"+p.QuestId)
             || active.Contains("quest:"+p.QuestId))).Where(p=>p.Geometry is "Point" or "Area")
             .OrderByDescending(p=>changed.Contains("quest:"+p.QuestId)).ThenByDescending(p=>priority.Contains("quest:"+p.QuestId))
@@ -104,28 +111,29 @@ internal sealed class KnowledgeRequest
             .Select(p=>new{p.Id,p.QuestId,p.QuestPhase,p.MapId,name=p.Name.Length<=100?p.Name:null,p.Category,p.Geometry}).ToArray();
         var references=items.Where(i=>priority.Contains("item:"+i.ItemId)||active.Contains("item:"+i.ItemId))
             .OrderByDescending(i=>priority.Contains("item:"+i.ItemId)).Take(6).Select(i=>new{i.ItemId,i.Name}).ToArray();
-        Summary=new { facts=selected, researchLocationIds=locations, itemReferences=references, previousDecisionsToReconsider=decisions,
+        Summary=new { facts=selected, questPlanning=planning.Summary, researchLeads, researchLocationIds=locations, itemReferences=references, previousDecisionsToReconsider=decisions,
             policy="Current snapshot only. Match facts by subject, relation and target before searching. Reuse matching location ids as destinationKeys without resubmitting pins. Check missing details by exact id. Query game_data_query datasets knowledge, research and items. Shared facts and past decisions never prove access, eligibility or progress. Check requirements against this character. False or unknown eligibility needs verification before recommending execution." };
     }
 
     private static HashSet<string> Words(string text) => Regex.Matches(text,@"[\p{L}\p{N}]{4,}")
         .Select(m=>m.Value.ToUpperInvariant()).ToHashSet(StringComparer.Ordinal);
 
+    internal bool Supports(string url, IReadOnlySet<string> retrieved, long now) =>
+        facts.Any(f => f.Finding.SourceUrl == url && f.Current(client, now)
+            && (offered.Contains(f.Id) || retrieved.Contains(f.Id)));
+
     public void ObserveSearch(JsonNode item)
     {
         searches++;
-        if(item["results"] is JsonArray rows)
-            foreach(var row in rows.OfType<JsonObject>().Take(128))
-                if(row["url"] is JsonValue value && value.TryGetValue<string>(out var url) && url.Length<=500)
-                {
-                    urls.Add(url);
-                    if(row["snippet"] is JsonValue text && text.TryGetValue<string>(out var excerpt)
-                        && excerpt.Length is >0 and <=4096 && snippets.Count<256)
-                    {
-                        if(!snippets.TryGetValue(url,out var results)) snippets[url]=results=[];
-                        if(results.Count<4) results.Add(excerpt);
-                    }
-                }
+        Receipts.Observe(item, (url, row) =>
+        {
+            if (row["snippet"] is JsonValue text && text.TryGetValue<string>(out var excerpt)
+                && excerpt.Length is > 0 and <= 4096 && snippets.Count < 256)
+            {
+                if (!snippets.TryGetValue(url, out var results)) snippets[url] = results = [];
+                if (results.Count < 4) results.Add(excerpt);
+            }
+        });
     }
 
     public List<WorldFact> Collect(JsonNode? answer,List<Citation> citations,long now,Action<string,object> trace,
@@ -138,7 +146,7 @@ internal sealed class KnowledgeRequest
                 try
                 {
                     if(row.Deserialize<WorldFinding>(Protocol.Json) is not {} f || !f.Valid(client)
-                        || !urls.Contains(f.SourceUrl) || !citations.Any(c=>c.Url==f.SourceUrl)
+                        || !Receipts.Contains(f.SourceUrl) || !citations.Any(c=>c.Url==f.SourceUrl)
                         || facts.Any(old=>old.Finding==f) || findings.Any(old=>old.Finding==f)) continue;
                     var fact=new WorldFact(f,captured,0);
                     if(f.PublicSource && f.HasPublicScope && f.Detail.Length>0

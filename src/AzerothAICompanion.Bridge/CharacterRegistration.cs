@@ -117,7 +117,7 @@ internal sealed partial class MapForm
                     selected=id;
                     status.Text="Detected " + CharacterChoice.From(new() { CharacterId=id, Sections=export.Sections });
                 }
-                else status.Text="Waiting for character data. If needed, use /reload in WoW.";
+                else status.Text="Waiting for character data. If needed, use /acc update or /accupdate in WoW.";
                 next.Enabled=selected is not null;
             }
             poll.Tick += (_,_) => UpdateCandidate();

@@ -3,12 +3,17 @@ param(
     [string]$Source = (Join-Path $env:LOCALAPPDATA 'AzerothAICompanion/ReleaseSource/RetailMapArt-12.1.7.71586'),
     [switch]$Collect,
     [switch]$Instance,
+    [switch]$Native,
     [int[]]$MapId
 )
 $ErrorActionPreference = 'Stop'
 $build = '12.1.7.71586'
 $vendor = Join-Path $PSScriptRoot '../vendor/retail'
 $target = Join-Path $vendor $(if ($Instance) { 'instance-maps' } else { 'flight-maps' })
+if ($Native) {
+    if ($Collect -or $Instance -or !$MapId) { throw 'Native rendering requires offline inputs and explicit IDs.' }
+    $target = Join-Path $Source 'rendered'
+}
 $null = New-Item -ItemType Directory -Force -Path $Source,$target
 Add-Type -AssemblyName System.Drawing
 Add-Type -Path (Join-Path $PSScriptRoot 'RetailMapTile.cs')
@@ -53,16 +58,21 @@ if ($Instance) {
     $maps = @(Read-FlightTable UiMap | Where-Object { $_.Type -eq 4 -and $_.ID -in $journal -and [int]$_.ID -in $MapId })
     if ($maps.Count -ne $MapId.Count) { throw 'Invalid or duplicate journal floor.' }
 }
+if ($Native) {
+    $maps = @(Read-FlightTable UiMap | Where-Object { [int]$_.ID -in $MapId })
+    if ($maps.Count -ne $MapId.Count) { throw 'Missing or duplicate native map.' }
+}
 try {
     foreach ($map in $maps) {
         $id = [int]$map.ID
         if ($MapId -and $id -notin $MapId) { continue }
         $link = $links["$id"]
+        if ($Native) { $link = @($link | Where-Object PhaseID -eq 0) }
         if ($link.Count -ne 1 -or $link[0].PhaseID -ne 0) { throw "Ambiguous art for $id." }
         $key = $link[0].UiMapArtID
         $file = Join-Path $target "$id.jpg"
         $record = [ordered]@{ mapId=$id; artId=[int]$key; build=$build; tables=$tables }
-        if ($map.Type -eq 3) {
+        if ($map.Type -eq 3 -and !$Native) {
             $area = @($areas["$id"].AreaID | Where-Object { $_ } | Sort-Object -Unique)
             if (!$area.Count) {
                 $record.tables += Get-FlightSource 'AreaTable.csv' "https://wago.tools/db2/AreaTable/csv?build=$build"
@@ -85,7 +95,8 @@ try {
             $layer = $layers[$art[$key][0].UiMapArtStyleID][0]
             $width = [int]$layer.LayerWidth
             $height = [int]$layer.LayerHeight
-            if ($width -notin 1002,3840 -or $height*3 -ne $width*2 -or $layer.TileWidth -ne 256 -or $layer.TileHeight -ne 256) {
+            $size = [int]$layer.TileWidth
+            if ("${width}x${height}x${size}" -notin '1002x668x256','3840x2560x256','3665x2440x256','512x512x512' -or $layer.TileHeight -ne $size) {
                 throw "Unsupported base layer $id."
             }
             $image = [Drawing.Bitmap]::new($width,$height)
@@ -93,30 +104,53 @@ try {
             try {
                 $record.sources = @(foreach ($tile in $tiles[$key]) {
                     $fdid = [int]$tile.FileDataID
-                    $x = 256*[int]$tile.ColIndex
-                    $y = 256*[int]$tile.RowIndex
+                    $x = $size*[int]$tile.ColIndex
+                    $y = $size*[int]$tile.RowIndex
                     if ($x -lt 0 -or $x -ge $width -or $y -lt 0 -or $y -ge $height -or $seen.ContainsKey("$x,$y")) {
                         throw "Invalid tile position for $id."
                     }
                     $seen["$x,$y"] = $true
-                    $receipt = Get-FlightSource "$fdid.blp" "https://wago.tools/api/casc/$($fdid)?version=$build"
+                    $name = "$fdid.blp"
+                    if ($Native) {
+                        $name = "mainline/$name"
+                        $receipt = Get-FlightSource $name "casc://wow/$build/$fdid"
+                    } else {
+                        $receipt = Get-FlightSource $name "https://wago.tools/api/casc/$($fdid)?version=$build"
+                    }
                     $receipt.x = $x
                     $receipt.y = $y
+                    $pixels = [RetailMapTile]::Decode([IO.File]::ReadAllBytes("$Source/$name"),$size,($Native -and $y+$size -ge $height))
+                    # Preserve the published frame. Do not stretch a short bottom tile over absent rows.
+                    $rows = [int]($pixels.Length / $size)
+                    if ($rows -ne $size) { $receipt.tileHeight = $rows }
                     $receipt
-                    $pixels = [RetailMapTile]::Decode([IO.File]::ReadAllBytes("$Source/$fdid.blp"))
-                    $rect = [Drawing.Rectangle]::new($x,$y,[Math]::Min(256,$width-$x),[Math]::Min(256,$height-$y))
+                    $rect = [Drawing.Rectangle]::new($x,$y,[Math]::Min($size,$width-$x),[Math]::Min($rows,$height-$y))
                     $data = $image.LockBits($rect,'WriteOnly','Format32bppArgb')
                     try {
                         for ($row=0; $row -lt $rect.Height; $row++) {
-                            [Runtime.InteropServices.Marshal]::Copy($pixels,$row*256,[IntPtr]::Add($data.Scan0,$row*$data.Stride),$rect.Width)
+                            [Runtime.InteropServices.Marshal]::Copy($pixels,$row*$size,[IntPtr]::Add($data.Scan0,$row*$data.Stride),$rect.Width)
                         }
                     } finally { $image.UnlockBits($data) }
                 })
-                if ($seen.Count -ne [Math]::Ceiling($width/256)*[Math]::Ceiling($height/256)) { throw "Incomplete frame $id." }
+                if ($seen.Count -ne [Math]::Ceiling($width/$size)*[Math]::Ceiling($height/$size)) { throw "Incomplete frame $id." }
                 $codec = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
                 $options = [Drawing.Imaging.EncoderParameters]::new(1)
-                $options.Param[0] = [Drawing.Imaging.EncoderParameter]::new([Drawing.Imaging.Encoder]::Quality,[long]92)
-                try { $image.Save($file,$codec,$options) } finally { $options.Dispose() }
+                $quality = if ($Native) { 86 } else { 92 }
+                $options.Param[0] = [Drawing.Imaging.EncoderParameter]::new([Drawing.Imaging.Encoder]::Quality,[long]$quality)
+                try {
+                    if ($Native -and $width -eq 3840) {
+                        # Preserve the complete frame while bounding download size and decode memory.
+                        $output = [Drawing.Bitmap]::new(1920,1280)
+                        try {
+                            $graphics = [Drawing.Graphics]::FromImage($output)
+                            try {
+                                $graphics.InterpolationMode = 'HighQualityBicubic'
+                                $graphics.DrawImage($image,0,0,1920,1280)
+                            } finally { $graphics.Dispose() }
+                            $output.Save($file,$codec,$options)
+                        } finally { $output.Dispose() }
+                    } else { $image.Save($file,$codec,$options) }
+                } finally { $options.Dispose() }
             } finally { $image.Dispose() }
         }
         $record.sha256 = (Get-FileHash -LiteralPath $file).Hash

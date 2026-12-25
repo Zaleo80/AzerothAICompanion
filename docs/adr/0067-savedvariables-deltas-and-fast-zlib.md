@@ -3,7 +3,7 @@
 ## Authorization
 
 On 2026-12-05 the Product Owner requested updates only, then clarified the reference point:
-send only information newer or changed since the last SavedVariables written by logout/reload.
+send only information newer or changed since the last SavedVariables written by logout or UI reload.
 The Product Owner additionally requested zlib's fast setting without heavy game load. This
 supersedes the rotating visual full-snapshot baseline/recovery behavior of ADRs 0016, 0034, 0046
 and 0063 for the new collector. Existing consent, evidence, completion and inference boundaries stay.

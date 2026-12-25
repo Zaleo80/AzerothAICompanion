@@ -1,5 +1,6 @@
 using AzerothAICompanion.Core;
 using System.Net;
+using System.IO.Compression;
 using System.Text.Json;
 
 namespace AzerothAICompanion.Bridge;
@@ -33,29 +34,69 @@ internal static class RetailMapImage
             .OrderBy(t => t.Bounds is null).ThenBy(t => t.Name).ToList();
     }
 
-    private sealed record FlightArtwork(int MapId, int ArtId, string Build, string Sha256);
+    private sealed record MapArtwork(int MapId, int ArtId, string Build, string Sha256);
 
     internal static Bitmap? FlightBackground(RetailAtlas atlas, int id) =>
-        Background(atlas, id, "FlightMaps");
+        atlas.Maps.FirstOrDefault(m=>m.Id==id) is {} map ? IndexedBackground(atlas,map) : null;
 
     private static Bitmap? Background(RetailAtlas atlas, int id, string collection)
     {
         using var manifest = GameFiles.Open($"Retail.{collection}.{id}.json");
         using var image = GameFiles.Open($"Retail.{collection}.{id}.jpg");
-        if (manifest == null || image == null || image.Length is < 1 or > 8388608) return null;
-        var entry = JsonSerializer.Deserialize<FlightArtwork>(manifest, Protocol.Json);
+        if (manifest == null || image == null) return null;
+        return Decode(atlas, id, manifest, image);
+    }
+
+    private static Bitmap? Decode(RetailAtlas atlas, int id, Stream manifest, Stream image)
+    {
+        if (image.Length is < 1 or > 8388608) return null;
+        var entry = JsonSerializer.Deserialize<MapArtwork>(manifest, Protocol.Json);
         if (entry == null || entry.MapId != id || entry.Build != atlas.Build ||
-            !atlas.FlightArt.TryGetValue(id, out var artId) || entry.ArtId != artId ||
+            (!atlas.FlightArt.TryGetValue(id, out var artId) && !atlas.PhasedBaseArt.TryGetValue(id, out artId)) ||
+            entry.ArtId != artId ||
             Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(image)) != entry.Sha256) return null;
         image.Position = 0;
         using var decoded = Image.FromStream(image);
-        if (decoded.Width is < 1000 or > 3840 || Math.Abs(decoded.Width*2-decoded.Height*3) > 8) return null;
+        if ((decoded.Width, decoded.Height) is not ((512,512) or (3665,2440)) &&
+            (decoded.Width is < 1000 or > 3840 || Math.Abs(decoded.Width*2-decoded.Height*3) > 8)) return null;
         return new Bitmap(decoded);
+    }
+
+    private static Bitmap? PackedBackground(RetailAtlas atlas, int id)
+    {
+        if (!atlas.FlightArt.ContainsKey(id) && !atlas.PhasedBaseArt.ContainsKey(id)) return null;
+        using var file = GameFiles.Open($"Retail.MapArt.{id % 16}.zip");
+        if (file is null || file.Length is < 1 or > 50331648) return null;
+        using var archive = new ZipArchive(file, ZipArchiveMode.Read);
+        if (archive.Entries.Count > 512 ||
+            archive.GetEntry($"{id}.json") is not { Length: > 0 and <= 65536 } receipt ||
+            archive.GetEntry($"{id}.jpg") is not { Length: > 0 and <= 8388608 } jpeg) return null;
+        using var manifest = receipt.Open();
+        using var input = jpeg.Open();
+        using var image = new MemoryStream((int)jpeg.Length);
+        input.CopyTo(image);
+        image.Position = 0;
+        return Decode(atlas, id, manifest, image);
     }
 
     internal static Bitmap? InstanceBackground(RetailAtlas atlas, MapDefinition map) =>
         map.Instance?.UiMapId is int id && map.Id == RetailAtlas.FloorBase + id &&
-        map.Instance.ClientKey == atlas.SourceClient ? Background(atlas, id, "InstanceMaps") : null;
+        map.Instance.ClientKey == atlas.SourceClient && atlas.Floors.Any(f => f.Id == map.Id && f.Instance == map.Instance)
+            ? Background(atlas, id, "InstanceMaps") ?? PackedBackground(atlas, id) : null;
+
+    internal static Bitmap? IndexedBackground(RetailAtlas atlas, MapDefinition map)
+    {
+        if (map.Instance != null) return InstanceBackground(atlas, map);
+        if (!atlas.Maps.Any(m => m.Id == map.Id && m.Instance == null && m.SourceUrl == map.SourceUrl)) return null;
+        return Background(atlas,map.Id,"FlightMaps") ?? PackedBackground(atlas, map.Id);
+    }
+
+    internal static string? MapNotice(RetailAtlas atlas, MapDefinition map)
+    {
+        var id = map.Instance?.UiMapId ?? map.Id;
+        if (atlas.PhasedBaseArt.ContainsKey(id)) return "Base map · Your current phase may differ.";
+        return atlas.FlightArt.ContainsKey(id) ? null : "No verified artwork for this Retail map.";
+    }
 
     internal static Bitmap? Create(MapDefinition? map,string root, bool flightChart = false)
     {
@@ -67,15 +108,16 @@ internal static class RetailMapImage
             using var decoded=Image.FromStream(input);
             return new Bitmap(decoded);
         }
-        if (InstanceBackground(atlas, map) is { } floor) return floor;
-        if (flightChart && FlightBackground(atlas, map.Id) is { } background) return background;
+        if ((flightChart ? FlightBackground(atlas,map.Id) : IndexedBackground(atlas,map)) is { } background)
+            return background;
         // A neutral surface preserves the normalized frame without inventing walkable geography.
         var bitmap=new Bitmap(1002,668);
         using var g=Graphics.FromImage(bitmap);
         using var wash=new System.Drawing.Drawing2D.LinearGradientBrush(new Rectangle(0,0,1002,668),
             Color.FromArgb(30,46,53),Color.FromArgb(12,21,30),55f);
         g.FillRectangle(wash,0,0,1002,668);
-        if (flightChart)
+        // Zone bounds are navigation targets, never tiles of a continent image.
+        if (flightChart || atlas.Hierarchy.Find(map.Id)?.Kind == "Continent")
         {
             g.DrawString(map.Name + " · Artwork unavailable",SystemFonts.DefaultFont,Brushes.Ivory,12,12);
             return bitmap;
@@ -105,7 +147,7 @@ internal static class RetailMapImage
         using var border=new Pen(Color.FromArgb(100,185,158,103),2);
         g.DrawRectangle(border,9,9,983,649);
         if (drawn == 0)
-            g.DrawString(map.Name,title,brush,new RectangleF(28,24,940,65));
+            g.DrawString(map.Name + " · Artwork unavailable",title,brush,new RectangleF(28,24,940,65));
         return bitmap;
     }
 
@@ -259,43 +301,51 @@ internal sealed partial class MapForm
         form.Controls.AddRange([detail,actions]);
         WowTheme.Apply(form);
         RetailAtlas.Changes? pending=null;
-        static bool HasBundledFloor(RetailAtlas atlas, MapDefinition map)
+        static bool HasIndexedArtwork(RetailAtlas atlas, MapDefinition map)
         {
-            using var image = RetailMapImage.InstanceBackground(atlas, map);
+            using var image = RetailMapImage.IndexedBackground(atlas, map);
             return image != null;
         }
         void Describe(string message)
         {
-            detail.Text=($"Game {key}\nReference build {atlas.Build} · {atlas.World.Count} outdoor maps · {atlas.Floors.Count} journal floors\n"
+            detail.Text=($"Game {key}\nReference build {atlas.Build} · {atlas.WorldZones.Count} zone maps · {atlas.Floors.Count} instance floors\n"
+                +$"Local search · {atlas.SearchAreas.Count()} named areas\n"
                 +$"Wago Tools · https://wago.tools/db2/UiMap\n{atlas.TravelUrl}\n"
                 +$"Fishing · {atlas.Fishing?.Total.ToString()??"no verified"} catches · {RetailAtlas.FishingUrl}\n"
+                +$"Everything Quests · Retail 12.1.7 · source build unknown\n{QuestChainUpdates.Publisher(key)}\n{questUpdates.Status(key)}\n"
                 +"Public crossings are conditional. Retail walking previews do not verify access.\n\n"
-                +map.Name+"\n"+(HasBundledFloor(atlas,map) ? "Downloaded Retail instance artwork" : url??"No unique unphased artwork. Schematic view available.")+"\n\n"+message).ReplaceLineEndings();
+                +map.Name+"\n"+(HasIndexedArtwork(atlas,map) ? "Downloaded Retail map artwork" : url??"No unique unphased artwork. Schematic view available.")+"\n\n"+message).ReplaceLineEndings();
         }
         Describe(retailDiagnostic);
         check.Click+=async (_,_)=>{
-            check.Enabled=false;
+            check.Enabled=collect.Enabled=false;
+            pending=null;
+            var chains=false;
             try
             {
+                chains=await questUpdates.CheckAsync(key,publicPoiCancellation.Token);
+                if(form.IsDisposed)return;
                 using var http=PublicRevisionChecks.CreateClient();
-                pending=await atlas.CheckAsync(http,key,publicPoiCancellation.Token);
-                if(!form.IsDisposed){Describe(retailDiagnostic=pending.Status);collect.Enabled=pending.Available;}
+                pending=await atlas.CheckAsync(http,key,publicPoiCancellation.Token,manual:true);
+                if(!form.IsDisposed){Describe(retailDiagnostic=pending.Status);collect.Enabled=pending.Available||chains;}
             }
             catch(Exception e) when(e is IOException or HttpRequestException or OperationCanceledException or InvalidDataException)
-            { if(!form.IsDisposed)Describe(e.Message); }
+            { if(!form.IsDisposed){Describe(e.Message);collect.Enabled=chains;} }
             finally { if(!form.IsDisposed)check.Enabled=true; }
         };
+        collect.Enabled=questUpdates.Available(key);
         close.Click+=(_,_)=>form.Close();
         var artwork=false;
+        var fetchChains=false;
         var allMaps=false;
         offline.Click+=(_,_)=>{allMaps=true;form.AcceptInside();};
         picture.Click+=(_,_)=>{artwork=true;form.AcceptInside();};
         fish.Click+=(_,_)=>{pending=new(null,null,true,"");form.AcceptInside();};
-        collect.Click+=(_,_)=>form.AcceptInside();
+        collect.Click+=(_,_)=>{fetchChains=questUpdates.Available(key);form.AcceptInside();};
         if(await form.ShowInsideAsync(this)!=DialogResult.OK || character is null || SqliteKnowledgeStore.ClientKey(character)!=key)return;
         if(allMaps)await FetchRetailMaps([],prepareMissing:true);
         else if(artwork)await FetchRetailMaps([map.Id]);
-        else if(pending?.Available==true)await FetchRetailMaps([],pending);
+        else if(pending?.Available==true||fetchChains)await FetchRetailMaps([],pending,chains:fetchChains);
     }
 
     private async Task CheckRetailStartup()
@@ -306,6 +356,7 @@ internal sealed partial class MapForm
         RetailAtlas.Changes? updates=null;
         updatePublicPois.Enabled=false;
         var changed=new List<int>();
+        var chains=questUpdates.CheckAsync(key,publicPoiCancellation.Token);
         try
         {
             using var http=PublicRevisionChecks.CreateClient();
@@ -318,15 +369,17 @@ internal sealed partial class MapForm
         }
         catch(Exception e) when(e is IOException or UnauthorizedAccessException or HttpRequestException or OperationCanceledException)
         { retailDiagnostic="Retail revision check incomplete. Cached maps retained."; }
-        finally { if(!IsDisposed)updatePublicPois.Enabled=true; }
-        if(!IsDisposed && character is not null && SqliteKnowledgeStore.ClientKey(character)==key &&
-            (changed.Count>0 || updates?.Available==true))await FetchRetailMaps(changed,updates);
+        finally { try { await chains; } catch(OperationCanceledException) { } if(!IsDisposed)updatePublicPois.Enabled=true; }
+        if(IsDisposed || character is null || SqliteKnowledgeStore.ClientKey(character)!=key)return;
+        if(changed.Count>0 || updates?.Available==true || questUpdates.Available(key))
+            await FetchRetailMaps(changed,updates,chains:questUpdates.Available(key));
     }
 
-    private async Task FetchRetailMaps(List<int> ids,RetailAtlas.Changes? updates=null,bool prepareMissing=false)
+    private async Task FetchRetailMaps(List<int> ids,RetailAtlas.Changes? updates=null,bool prepareMissing=false,bool chains=false)
     {
         if(character is null || !GameProduct.Retail(character) || !updatePublicPois.Enabled)return;
         var key=SqliteKnowledgeStore.ClientKey(character);
+        if(key is null)return;
         bool SameClient()=>!IsDisposed && character is not null && SqliteKnowledgeStore.ClientKey(character)==key;
         updatePublicPois.Enabled=false;
         try
@@ -338,7 +391,7 @@ internal sealed partial class MapForm
             if(updates?.Commit!=null)Add(PublicResourceComponent.TerrainTransport,"Retail transport endpoints");
             if(updates?.Fishing==true)Add(PublicResourceComponent.FishingCatalogue,"Retail catch samples");
             if(prepareMissing || ids.Count>0)Add(PublicResourceComponent.WorldArtwork,"Retail world artwork");
-            if(pending.Count==0)return;
+            if(pending.Count==0&&!chains)return;
             string? coverage = null;
             using var dialog=new StartupUpdatesForm(pending,async (component,token)=>
             {
@@ -371,7 +424,7 @@ internal sealed partial class MapForm
                     await RetailMapImage.Fetch(http,publicPoiDirectory,id,token);
                     if(SameClient() && maps.SelectedItem is MapDefinition selected && selected.Id==id)ChangeMap();
                 }
-            },SameClient);
+            },SameClient,QuestChainUpdates.Name(key),chains ? token=>questUpdates.FetchAsync(key,SameClient,token) : null);
             await dialog.ShowInsideAsync(this,modal:false);
             await dialog.Work;
             retailDiagnostic=dialog.Failed?"Previous valid data retained. "+retailDiagnostic:

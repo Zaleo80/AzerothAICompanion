@@ -86,9 +86,8 @@ public sealed class NavigationDisplay(bool useLocal = false) : IDisposable
     public NavigationDisplayResult Update(CharacterState? state, PlayerMapSnapshot snapshot, long now, bool locationIsCurrent = true,
         VisualLocationPacket? visual = null)
     {
-        if (state?.Preferences.IsBankAlt == true)
-            return new(new(NavigationRoute.Empty(""), [], "", []), null, false, null);
-        if (corpse.Update(state, visual, now, out var resumed) is { } recovery)
+        var resumed = false;
+        if (state?.Preferences.IsBankAlt != true && corpse.Update(state, visual, now, out resumed) is { } recovery)
             return new(recovery, null, false, null);
         if (resumed && state is not null)
         {
@@ -107,11 +106,14 @@ public sealed class NavigationDisplay(bool useLocal = false) : IDisposable
             {var key=state.CharacterId+suffix;saved.Remove(key);drawn.Remove(key);requested.Remove(key);}
             return new(progression.Update(state,snapshot,now,locationIsCurrent),null,false,null);
         }
-        var plan = useLocal && RouteSources.Available(state) ? local.Update(state!,snapshot,now,locationIsCurrent) : state?.NavigationOptions.Enabled == true
+        var bankWithoutRoute = state?.Preferences.IsBankAlt == true && string.IsNullOrWhiteSpace(RequestedSteps.Text(state));
+        var plan = bankWithoutRoute ? new NavigationPresentation(NavigationRoute.Empty(""), [], "", [])
+            : useLocal && RouteSources.Available(state) ? local.Update(state!,snapshot,now,locationIsCurrent) : state?.NavigationOptions.Enabled == true
             && NavigationScope.For(state, now, locationIsCurrent ? snapshot.MapId : null) == NavigationMapScope.SameMap
             ? NavigationScope.LocalPresentation() : progression.Update(state, snapshot, now, locationIsCurrent);
         if (state is null) return new(plan, null, false, null);
-        plan = Present(state, plan, snapshot, now, locationIsCurrent, false, out var canDrawPlan);
+        var canDrawPlan = false;
+        if (!bankWithoutRoute) plan = Present(state, plan, snapshot, now, locationIsCurrent, false, out canDrawPlan);
         if (latest.TryGetValue(state.CharacterId, out var seen) && seen != state.ChatJourney?.Id)
             replayed.Remove(state.CharacterId);
         latest[state.CharacterId] = state.ChatJourney?.Id;

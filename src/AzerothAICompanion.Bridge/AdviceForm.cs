@@ -49,6 +49,7 @@ internal sealed class AdviceView : UserControl
             - /keep <message>   Save the original text as a note and send it
             - /update or /advice   Update advice
             - /nav or /navigation   Research navigation
+            - /nav destination   Ask for a route in Chat
             - /recover or /recovery   Review recovery
             - /clear, /cls or /new   Clear this chat and keep notes
             - /create <name>   Open and switch to a new tab
@@ -612,6 +613,11 @@ internal sealed class AdviceView : UserControl
                 await ChangeWindowAsync(new(action, activeWindow, composer.Text[command.Length..]), true);
                 return;
             }
+            if (NavigationRequests.HasChatDestination(composer.Text))
+            {
+                if (composer.CanSend) await SubmitAsync();
+                return;
+            }
             if (composer.Text.TrimEnd().Length != command.Length)
             {
                 LocalMessage("Use /help for commands or /say to send literal text.");
@@ -749,6 +755,8 @@ internal sealed class AdviceView : UserControl
                         navigationPlan: navigationCharacter == active.CharacterId ? navigationPlan : null);
                     if (active.AssessedAt > 0)
                         RecordDisplayed(displayedAdviceUpdates, selected, active.LastAdviceBatchId ?? active.AssessedAt.ToString());
+                    else if (panels.DisplayedFallbackPlanRevision is { } revision)
+                        RecordDisplayed(displayedAdviceUpdates, selected, $"local-plan:{revision}");
                     // Track published batches even while muted. Restoring a character establishes a silent baseline.
                     var previous = soundBaseline;
                     soundBaseline = (selected, active.LastAdviceBatchId);
@@ -866,7 +874,9 @@ internal sealed class AdviceView : UserControl
                 && selected == navigationCharacter;
             if (updateAction is not null) updateAction.Enabled = update.Enabled;
             if (researchAction is not null) researchAction.Enabled = canResearch && selected!=ObservationEngine.GeneralChat;
-            UpdateAge(updateAge, displayedAdviceUpdates.GetValueOrDefault(selected)?.AvailableAt ?? 0, "Advice displayed since");
+            var showingAdvice = known is null || activeState is { AssessedAt: > 0 } || panels.DisplayedFallbackPlanRevision.HasValue;
+            UpdateAge(updateAge, showingAdvice ? displayedAdviceUpdates.GetValueOrDefault(selected)?.AvailableAt ?? 0 : 0,
+                "Advice displayed since");
             UpdateNavigationAge();
         }
         refresh.Tick += (_, _) => RefreshAdvice();

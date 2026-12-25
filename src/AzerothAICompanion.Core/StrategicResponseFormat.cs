@@ -9,6 +9,25 @@ public static class StrategicResponseFormat
 
     public static JsonNode Schema() => TypeSchema(typeof(StrategicResponse));
 
+    internal static void ConstrainPreferences(JsonNode fields, CharacterState? captured = null)
+    {
+        fields["id"]!["minLength"] = 1;
+        fields["reason"]!["minLength"] = 1;
+        fields["evidenceIds"]!["minItems"] = 1;
+        fields["evidenceIds"]!["maxItems"] = 64;
+        fields["evidenceIds"]!["items"]!["maxLength"] = 100;
+        var weights = fields["weights"]!;
+        weights["description"] = $"Include every non-rejected goal once. Total {GoalPreferences.Total}. Preserve exact locks, relative balance and inactive weights. Propose only with current evidence.";
+        // Tool definitions can outlive a snapshot. Bind only the per-turn response to current IDs.
+        if (captured is null) return;
+        var profile = GoalPreferences.Effective(captured);
+        fields["profileVersion"]!["enum"] = new JsonArray(profile.Version);
+        var ids = profile.Goals.Where(g => !g.Rejected).Select(g => g.Id).ToArray();
+        weights["minItems"] = ids.Length;
+        weights["maxItems"] = ids.Length;
+        if (ids.Length > 0) weights["items"]!["properties"]!["goalId"]!["enum"] = JsonSerializer.SerializeToNode(ids);
+    }
+
     private static JsonNode TypeSchema(Type type)
     {
         if (Nullable.GetUnderlyingType(type) is { } nullable)

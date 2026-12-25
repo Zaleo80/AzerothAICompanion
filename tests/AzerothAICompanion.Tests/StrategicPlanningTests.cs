@@ -90,6 +90,7 @@ public sealed class StrategicPlanningTests
     [InlineData("duplicate")]
     [InlineData("revision")]
     [InlineData("action")]
+    [InlineData("cleared-itinerary")]
     [InlineData("unlinked")]
     [InlineData("deferred-action")]
     [InlineData("missing-reconsideration")]
@@ -103,6 +104,7 @@ public sealed class StrategicPlanningTests
         if (problem == "duplicate") review.Goals.Add(review.Goals[0]);
         if (problem == "revision") review = review with { IntentRevision = new('0', 64) };
         if (problem == "action") review.Goals[0] = review.Goals[0] with { AdviceSteps = [3] };
+        if (problem == "cleared-itinerary") answer = answer with { Advice = answer.Advice with { NextSteps = "[clear]", Itinerary = new([]) } };
         if (problem == "unlinked") review.Goals[0] = review.Goals[0] with { AdviceSteps = [] };
         if (problem == "deferred-action") review.Goals[0] = review.Goals[0] with { Disposition = "Deferred", ReconsiderWhen = "After this trip." };
         if (problem == "missing-reconsideration") review.Goals[0] = review.Goals[0] with { Disposition = "Blocked", AdviceSteps = [] };
@@ -129,7 +131,9 @@ public sealed class StrategicPlanningTests
     [InlineData(false)]
     public async Task SnapshotsAndDeltasRequireTheSameGoalReviewWithoutChangingChatOrNavigation(bool pathfinding)
     {
-        var state = State() with { NavigationOptions = new(Enabled: pathfinding) };
+        var fixture = State();
+        var state = fixture with { NavigationOptions = new(Enabled: pathfinding),
+            Preferences = fixture.Preferences with { MaximumNextSteps = 7 } };
         var rpc = new ChatGptAdvisorTests.FakeRpc { Response = Response(Answer(state)) };
         var advisor = new ChatGptAdvisor(rpc, "fixture", "fixture");
         var first = await advisor.RecommendAsync(state, ContextTests.Update(), default);
@@ -148,15 +152,24 @@ public sealed class StrategicPlanningTests
             Assert.Equal(first.Advice!.StrategicReview!.IntentRevision, intent["revision"]!.GetValue<string>());
             Assert.Equal("Relaxed, without rushing.", input["characterPreferences"]!["playstyle"]!["paceAndStory"]!.GetValue<string>());
             Assert.Null(input["currentAdvice"]!["strategicReview"]); // Never resend historical goal snapshots as current intent.
-            Assert.Equal("strategicReview", turn.Parameters["outputSchema"]!["properties"]!.AsObject().First().Key);
+            Assert.Equal("sessionReview", turn.Parameters["outputSchema"]!["properties"]!.AsObject().First().Key);
             Assert.Contains(turn.Parameters["outputSchema"]!["required"]!.AsArray(), item => item!.ToString() == "strategicReview");
             var schema=turn.Parameters["outputSchema"]!;
-            var review = schema["properties"]!["strategicReview"]!["properties"]!;
-            Assert.Equal(3, review["goals"]!["minItems"]!.GetValue<int>());
-            Assert.Equal(3, review["goals"]!["maxItems"]!.GetValue<int>());
+            var fields = schema["properties"]!;
+            Assert.Equal(7, fields["itinerary"]!["maxItems"]!.GetValue<int>());
+            Assert.Equal(0, fields["strategy"]!["properties"]!["opportunities"]!["items"]!["properties"]!["adviceStep"]!["maximum"]!.GetValue<int>());
+            Assert.Equal("#/$defs/selected", fields["itinerary"]!["items"]!["properties"]!["supportingOpportunities"]!["items"]!["$ref"]!.ToString());
+            Assert.Null(fields["stepCompletion"]);
+            var review = fields["strategicReview"]!["properties"]!;
+            var ids = intent["intentions"]!.AsArray().Select(i => i!["id"]!.ToString());
+            Assert.Equal(ids, review["goals"]!["required"]!.AsArray().Select(i => i!.ToString()));
+            Assert.Equal(ids, review["goals"]!["properties"]!.AsObject().Select(pair => pair.Key));
+            var goal = schema["$defs"]!["goals"]!["properties"]!;
+            Assert.Null(goal["intentionId"]);
+            Assert.Equal(7, goal["adviceSteps"]!["items"]!["maximum"]!.GetValue<int>());
             Assert.Equal(intent["revision"]!.ToString(), review["intentRevision"]!["enum"]![0]!.ToString());
-            Assert.Contains("Respected", review["goals"]!["items"]!["properties"]!["disposition"]!["enum"]!.ToJsonString());
-            Assert.Contains("conditional later actions",schema["properties"]!["strategicReview"]!["properties"]!["goals"]!["items"]!["properties"]!["adviceSteps"]!["description"]!.GetValue<string>());
+            Assert.Contains("Respected", goal["disposition"]!["enum"]!.ToJsonString());
+            Assert.Contains("conditional later actions", goal["adviceSteps"]!["description"]!.GetValue<string>());
             Assert.Contains("strategicReview",schema["properties"]!["strategy"]!["properties"]!["opportunities"]!["items"]!["properties"]!["objectiveIds"]!["description"]!.GetValue<string>());
             Assert.Contains("identical wording",schema["properties"]!["itinerary"]!["items"]!["properties"]!["text"]!["description"]!.GetValue<string>());
         }

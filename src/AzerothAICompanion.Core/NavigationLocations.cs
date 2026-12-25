@@ -11,6 +11,17 @@ internal static class NavigationLocations
         using var stream=GameFiles.Open("Travel.map-hierarchy.json")!;
         return JsonSerializer.Deserialize<MapHierarchyReference>(stream,Protocol.Json)!;
     });
+    internal static IReadOnlyList<MapLink> ReferenceMaps(CharacterState state)
+    {
+        if (GameProduct.Retail(state))
+        {
+            var atlas = RetailAtlas.For(state);
+            return atlas.SourceClient == SqliteKnowledgeStore.ClientKey(state) ? atlas.WorldLinks : [];
+        }
+        return GameFiles.Forever && PublicReferenceVersions.CanUse(state, maps.Value.ClientKey)
+            && PublicReferenceVersions.MapNotice(state, maps.Value.ClientKey) == "" ? maps.Value.Maps : [];
+    }
+
     internal static string? MapName(CharacterState state,NavigationNode node)
     {
         if (MapId(state,node) is not { } id) return null;

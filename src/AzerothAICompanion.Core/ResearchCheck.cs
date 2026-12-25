@@ -1,0 +1,126 @@
+using System.Text.Json.Nodes;
+
+namespace AzerothAICompanion.Core;
+
+internal sealed class ResearchCheck
+{
+    private readonly HashSet<string> results = new(StringComparer.Ordinal);
+    private bool completed;
+    internal bool Contains(string url) => results.Contains(url);
+
+    internal static JsonObject VerificationTool() => JsonNode.Parse("""
+        {"type":"function","name":"check_search_sources","description":"Check proposed exact URLs against completed web results for this turn. Returns one boolean per URL in order. No network access. A match proves retrieval only, never applicability.","inputSchema":{"type":"object","properties":{"urls":{"type":"array","minItems":1,"maxItems":24,"items":{"type":"string","minLength":1,"maxLength":500}}},"required":["urls"],"additionalProperties":false}}
+        """)!.AsObject();
+
+    internal const string Guidance = """
+        Before finalizing live research, use check_search_sources in batches to verify the exact
+        result URLs you intend to cite. Keep URLs verbatim including query strings and fragments.
+        A match confirms retrieval only. Verify relevance, edition, build, phase and eligibility separately.
+        Check each activity independently. For a missing match find an applicable observed source or defer
+        only the unsupported activity and its dependents. Rebuild numbering, goal links, quest decisions,
+        shared stops, time and costs around the remaining supported work. Preserve all domain reviews.
+        Omit unverified pins, claims and unused references. Never relabel external facts as local.
+        In each selected or supporting opportunity use sourceNumbers for its 1-based positions in sources.
+        Use [] only for work grounded entirely in supplied observations or explicit player intent.
+        """;
+
+    internal object CheckUrls(JsonObject arguments)
+    {
+        if (arguments.Count != 1 || arguments["urls"] is not JsonArray { Count: >= 1 and <= 24 } urls)
+            throw new ArgumentException();
+        var values = urls.Select(node => node?.GetValue<string>() ?? throw new ArgumentException()).ToArray();
+        if (values.Any(url => url.Length is < 1 or > 500 || url.Any(char.IsControl))) throw new ArgumentException();
+        lock (results) return new { observed = values.Select(results.Contains).ToArray() };
+    }
+
+    // Validate before expanding the wire format, while source positions and activity ownership are intact.
+    // No claim, pin or opportunity is manufactured from an index.
+    internal void CheckActivities(JsonObject answer, bool mapSearch, Action<string, object>? trace = null)
+    {
+        if (answer["sources"] is not JsonArray citations) return;
+        if (mapSearch && answer["researchCheck"]?.ToString() == "Live" && answer["mapPins"] is JsonArray { Count: > 0 } pins)
+        {
+            // Map search has no shared plan, prose or spend. Only project individually evidenced rows.
+            var live = citations.OfType<JsonObject>().Select(c => c["url"]?.ToString())
+                .OfType<string>().Where(Contains).ToHashSet(StringComparer.Ordinal);
+            var keep = pins.OfType<JsonObject>().Where(p => p["sourceUrl"] is JsonValue value &&
+                value.TryGetValue<string>(out var url) && live.Contains(url)).ToArray();
+            if (live.Count == 0) throw new ProtocolException("No map source has matching research evidence.");
+            trace?.Invoke("Map source check", new { submitted = pins.Count, retained = keep.Length, observed = live.Count });
+            answer["mapPins"] = new JsonArray(keep.Select(p => p.DeepClone()).ToArray());
+            answer["sources"] = new JsonArray(citations.OfType<JsonObject>()
+                .Where(c => c["url"] is JsonValue value && value.TryGetValue<string>(out var url) && live.Contains(url))
+                .Select(c => c.DeepClone()).ToArray());
+        }
+        if (answer["itinerary"] is not JsonArray actions) return;
+        var step = 0;
+        foreach (var action in actions.OfType<JsonObject>())
+        {
+            step++;
+            Check(action["selectedOpportunity"] as JsonObject);
+            if (action["supportingOpportunities"] is JsonArray others)
+                foreach (var member in others.OfType<JsonObject>()) Check(member);
+        }
+        void Check(JsonObject? member)
+        {
+            if (member is null || !member.Remove("sourceNumbers", out var binding)) return; // Legacy wire format.
+            if (binding is not JsonArray numbers) throw new ProtocolException("Invalid activity source list.");
+            var distinct = new HashSet<int>();
+            foreach (var node in numbers)
+                if (node is not JsonValue number || !number.TryGetValue<int>(out var index) ||
+                    index < 1 || index > citations.Count || !distinct.Add(index) ||
+                    citations[index - 1]?["url"] is not JsonValue value || !value.TryGetValue<string>(out var url) ||
+                    !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http"))
+                    throw new ProtocolException($"Invalid source reference for activity at step {step}.");
+            // Cached eligibility and the complete source list are still checked by Validate.
+            trace?.Invoke("Activity source check", new { step, domain = member["domain"]?.ToString(),
+                positions = distinct, live = distinct.Count(i => Contains(citations[i - 1]!["url"]!.ToString())) });
+        }
+    }
+
+
+    internal static void AddSchema(JsonObject schema)
+    {
+        if (schema["$defs"]?["selected"] is JsonObject selected)
+        {
+            selected["properties"]!["sourceNumbers"] = new JsonObject
+            {
+                ["type"] = "array", ["items"] = new JsonObject { ["type"] = "integer", ["minimum"] = 1 },
+                ["description"] = "Distinct 1-based positions of supporting citations in sources for this activity. Empty for direct observation or intent only."
+            };
+            selected["required"]!.AsArray().Add("sourceNumbers");
+        }
+        schema["properties"]!["researchCheck"] = new JsonObject
+        {
+            ["type"] = "string",
+            ["enum"] = new JsonArray("Local", "Cached", "Live", "Inconclusive")
+        };
+        schema["required"]!.AsArray().Add("researchCheck");
+    }
+
+    internal void Observe(JsonNode item, Action<string, JsonObject>? onResult = null)
+    {
+        completed = true;
+        if (item["results"] is JsonArray rows)
+            foreach (var row in rows.OfType<JsonObject>().Take(128))
+                if (row["url"] is JsonValue value && value.TryGetValue<string>(out var url) && url.Length <= 500)
+                {
+                    lock (results) results.Add(url);
+                    onResult?.Invoke(url, row);
+                }
+    }
+
+    internal void Validate(string? mode, List<Citation> sources, Func<string, bool> cached, bool mandatory)
+    {
+        bool valid = mode switch
+        {
+            "Local" => !mandatory && sources.Count == 0,
+            "Cached" => !mandatory && sources.Count > 0 && sources.All(c => cached(c.Url)),
+            "Live" => completed && sources.Any(c => results.Contains(c.Url))
+                && sources.All(c => results.Contains(c.Url) || cached(c.Url)),
+            "Inconclusive" => completed && sources.All(c => cached(c.Url)),
+            _ => false
+        };
+        if (!valid) throw new ProtocolException("The response lacks matching research evidence. Previous guidance is retained.");
+    }
+}

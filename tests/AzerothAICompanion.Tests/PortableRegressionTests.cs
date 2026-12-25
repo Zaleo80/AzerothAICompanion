@@ -6,8 +6,11 @@ using AzerothAICompanion.Core;
 namespace AzerothAICompanion.Tests;
 public sealed class PortableRegressionTests
 {
-    [Fact]
-    public void GuidedInstallationWaitsForAnImportedCharacterAfterExplicitLoginInstallAndLaunch()
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void GuidedInstallationWaitsForAnImportedCharacterAfterExplicitLoginInstallAndLaunch(bool useForever, bool useRetail)
     {
         Exception? failure = null;
         var thread = new Thread(() =>
@@ -18,15 +21,19 @@ public sealed class PortableRegressionTests
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException, true);
                 var game = Directory.CreateDirectory(Path.Combine(root, "_forever_")).FullName;
                 File.WriteAllText(Path.Combine(game, ".flavor.info"), "wowf");
+                var retail = Directory.CreateDirectory(Path.Combine(root, "_retail_")).FullName;
+                File.WriteAllText(Path.Combine(retail, ".flavor.info"), "wow");
+                File.WriteAllText(Path.Combine(retail, "Wow.exe"), "");
+                File.WriteAllText(Path.Combine(game, "Wow.exe"), "");
                 var toc = Path.Combine(game, "Interface", "AddOns", "AzerothAICompanion_Collector", "AzerothAICompanion_Collector.toc");
                 var settings = new BridgeSettings { GameDirectory = game, StateDirectory = root, CodexExecutable = Environment.ProcessPath! };
-                var rpc = new FakeRpc();
+                var rpc = new FakeRpc { SearchAvailable = false };
                 var launches = 0;
                 Uri? opened = null;
                 string? imported = null;
                 BridgeSettings? saved = null;
                 using var form = new InstallationWizard(settings, value => saved = value, () => imported,
-                    () => rpc, url => opened = url, () => launches++) { Opacity = 0, ShowInTaskbar = false };
+                    () => rpc, url => opened = url, () => launches++, games: []) { Opacity = 0, ShowInTaskbar = false };
                 var next = (Button)form.Controls.Find("SetupNext", true).Single();
                 var heading = (Label)form.Controls.Find("SetupHeading", true).Single();
                 var pages = new List<string>();
@@ -39,12 +46,40 @@ public sealed class PortableRegressionTests
                     {
                         if (DateTime.UtcNow - start > TimeSpan.FromSeconds(15)) throw new TimeoutException(heading.Text);
                         if (!next.Enabled) return;
+                        if (next.Text == "Check again")
+                        {
+                            Assert.Contains("Web search is unavailable", form.Controls.Find("SetupStatus", true).Single().Text);
+                            Assert.False(File.Exists(toc));
+                            Assert.False(rpc.SearchAvailable);
+                            rpc.SearchAvailable = true;
+                            next.PerformClick();
+                            return;
+                        }
                         if (!next.Visible && ++waited > 1)
                         {
                             if (waited >= 12) imported = "first";
                             return;
                         }
                         pages.Add(heading.Text);
+                        if (pages.Count == 1)
+                        {
+                            var choice = (CheckBox)form.Controls.Find("SetupRetail", true).Single();
+                            var first = (CheckBox)form.Controls.Find("SetupForever", true).Single();
+                            Assert.True(choice.Visible && choice.Checked && first.Checked);
+                            Assert.Contains(retail, form.Controls.Find("SetupStatus", true).Single().Text);
+                            first.Checked = choice.Checked = false;
+                            Assert.False(next.Enabled);
+                            first.Checked = useForever;
+                            choice.Checked = useRetail;
+                        }
+                        if (pages.Count == 3)
+                        {
+                            Assert.Equal(useForever ? game : retail, saved?.GameDirectory);
+                            Assert.Contains("entire strip visible", form.Controls.Find("SetupInstructions", true).Single().Text);
+                            Assert.Equal(useForever, ((CheckBox)form.Controls.Find("SetupForever", true).Single()).Checked);
+                            Assert.Equal(useRetail, ((CheckBox)form.Controls.Find("SetupRetail", true).Single()).Checked);
+                            if (useForever && useRetail) Assert.Contains("both", next.Text);
+                        }
                         if (!next.Visible)
                         {
                             var tips = (Label)form.Controls.Find("SetupInstructions", true).Single();
@@ -54,7 +89,7 @@ public sealed class PortableRegressionTests
                             Assert.Contains("Flight Map", tips.Text);
                             Assert.Contains("skip", tips.Text);
                             Assert.True(reload.Visible && reload.Top >= tips.Bottom);
-                            Assert.Equal("/reload", reload.Text);
+                            Assert.Equal("/acc update or /accupdate", reload.Text);
                             Assert.True(reload.Bottom <= reload.Parent!.ClientSize.Height);
                         }
                         var actions = next.Parent!.Controls.OfType<Button>().Where(button => button.Visible).ToList();
@@ -71,8 +106,8 @@ public sealed class PortableRegressionTests
                             form.DrawToBitmap(image, new(System.Drawing.Point.Empty, image.Size));
                             image.Save(Path.Combine(folder, $"install-{pages.Count}.png"));
                         }
-                        if (pages.Count <= 3) Assert.False(File.Exists(toc));
-                        if (pages.Count == 4) { Assert.True(File.Exists(toc)); Assert.Equal(0, launches); }
+                        if (pages.Count <= 3) Assert.False(File.Exists(toc) || BundledAssets.HasAddon(retail));
+                        if (pages.Count == 4) { Assert.Equal(useForever, File.Exists(toc)); Assert.Equal(0, launches); }
                         if (next.Visible) next.PerformClick();
                     }
                     catch (Exception error) { failure = error; timer.Stop(); form.Close(); }
@@ -96,11 +131,18 @@ public sealed class PortableRegressionTests
                 if (failure is not null) return;
                 Assert.Equal(DialogResult.OK, result);
                 Assert.Equal(5, pages.Count);
+                Assert.True(rpc.SearchAvailable);
+                Assert.Single(rpc.Methods, method => method == "account/login/start");
+                Assert.Contains("model/list", rpc.Methods);
+                Assert.DoesNotContain("turn/start", rpc.Methods);
                 Assert.Contains("Waiting for your character", pages.Last());
                 Assert.Equal("first", form.CharacterId);
                 Assert.Equal("auth.openai.com", opened?.Host);
                 Assert.Equal(1, launches);
-                Assert.Equal(game, saved?.GameDirectory);
+                Assert.Equal(useForever ? game : retail, saved?.GameDirectory);
+                Assert.Equal(useRetail, BundledAssets.HasAddon(retail));
+                if (useRetail) Assert.Equal(retail, saved!.GameFolders["Retail"]);
+                if (useForever) Assert.Equal(game, saved!.GameFolders["Forever"]);
             }
             catch (Exception error) { failure = error; }
             finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
@@ -164,7 +206,8 @@ public sealed class PortableRegressionTests
         var status = RunButton(rpc, "Switch account", expected, url => opened = url);
         Assert.StartsWith(expected, status);
         Assert.Equal("auth.openai.com", opened?.Host);
-        Assert.Equal(success ? new[] { "account/login/start", "account/read" } : new[] { "account/login/start" }, rpc.Methods);
+        Assert.Equal(success ? new[] { "account/login/start", "account/read", "modelProvider/capabilities/read", "model/list" }
+            : new[] { "account/login/start" }, rpc.Methods.SkipWhile(method => method != "account/login/start"));
     }
 
     [Fact]
@@ -172,7 +215,7 @@ public sealed class PortableRegressionTests
     {
         var rpc = new FakeRpc { SignedIn = true, Pending = true };
         RunButton(rpc, "Switch account", "Account check failed", _ => throw new InvalidOperationException());
-        Assert.Equal(new[] { "account/login/start", "account/login/cancel" }, rpc.Methods);
+        Assert.Equal(new[] { "account/read", "modelProvider/capabilities/read", "model/list", "account/login/start", "account/login/cancel" }, rpc.Methods);
         Assert.Equal("current", rpc.CancelledLogin);
     }
 
@@ -220,6 +263,7 @@ public sealed class PortableRegressionTests
         public bool Pending { get; init; }
         public string? CancelledLogin { get; private set; }
         public bool SignedIn { get; set; }
+        public bool SearchAvailable { get; set; } = true;
         public bool LoginSuccess { get; init; } = true;
         private readonly CodexNotifications events = new();
         public CodexNotificationSubscription SubscribeAccountNotifications() => events.Subscribe(null);
@@ -228,6 +272,8 @@ public sealed class PortableRegressionTests
             Methods.Add(method);
             if (method == "account/read")
                 return Task.FromResult(new JsonObject { ["account"] = new JsonObject { ["type"] = SignedIn ? "chatgpt" : "signedOut" } });
+            if (method == "modelProvider/capabilities/read") return Task.FromResult(new JsonObject { ["webSearch"] = SearchAvailable });
+            if (method == "model/list") return Task.FromResult(JsonNode.Parse("""{"data":[{"model":"fixture"},{"model":"another-model"}]}""")!.AsObject());
             if (method == "account/login/cancel")
             {
                 CancelledLogin = System.Text.Json.JsonSerializer.SerializeToNode(parameters)?["loginId"]?.GetValue<string>();

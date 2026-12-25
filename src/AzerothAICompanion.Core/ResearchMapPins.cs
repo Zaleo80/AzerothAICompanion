@@ -60,7 +60,18 @@ public static class ResearchMapPins
         && action.Requirements.Any(r=>r.QuestId==pin.QuestId && r.Phase==pin.QuestPhase);
 
     public static IEnumerable<MapPoi> Searchable(CharacterState state, long now) =>
-        Resolve(state, now).Concat(Evidence(state, now)).DistinctBy(pin => pin.Id);
+        SearchEvidence(state,now).Select(entry=>entry.Location);
+
+    internal static IEnumerable<ResearchKnowledge> SearchEvidence(CharacterState state,long now)
+    {
+        var research=VerifiedEntries(state,now);
+        var byId=research.ToLookup(entry=>entry.Location.Id,StringComparer.Ordinal);
+        var ordinary=VerifiedPins(state,research,now).Where(pin=>pin.MapId<1_000_000_000).ToList();
+        var selected=Selected(ordinary,ActiveItinerary(state));
+        var evidence=selected.Select(pin=>byId[pin.Id].Single() with {Location=pin});
+        return ChatMapAnnotations.Read(state,now).Concat(RequestedSteps.Destinations(state,now)).Concat(evidence)
+            .OrderByDescending(entry=>entry.ResearchedAt).DistinctBy(entry=>entry.Location.Id);
+    }
 
     internal static List<MapPoi> Evidence(CharacterState state, long? now) =>
         Verified(state, now).Where(pin => pin.MapId < 1_000_000_000).ToList();
@@ -74,16 +85,25 @@ public static class ResearchMapPins
     private static List<MapPoi> Verified(CharacterState state, long? now)
     {
         var at = now ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var key = SqliteKnowledgeStore.ClientKey(state);
-        if (key is null) return [];
-        var research = Latest(CharacterResearch.Read(state).Where(entry => entry.ClientKey == key
-            && entry.ResearchedAt > 0 && entry.ResearchedAt <= at && entry.ExpiresAt > at
-            && entry.ExpiresAt <= entry.ResearchedAt + Lifetime && entry.Location.Valid
-            && !entry.Location.Personal && entry.Location.CharacterId is null && !string.IsNullOrWhiteSpace(entry.Evidence)
-            && Uri.TryCreate(entry.Location.SourceUrl, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
-            && !GameProduct.ConflictingSource(uri, GameProduct.Retail(state)))).ToList();
+        return VerifiedPins(state,VerifiedEntries(state,at),at);
+    }
+
+    private static List<MapPoi> VerifiedPins(CharacterState state,List<ResearchKnowledge> research,long at)
+    {
         var supported = research.Select(entry => Identity(entry.Location)).ToHashSet(StringComparer.Ordinal);
         return Combine(state, state.AdviceMapPins.Where(pin => supported.Contains(Identity(pin))), research, at);
+    }
+
+    private static List<ResearchKnowledge> VerifiedEntries(CharacterState state,long at)
+    {
+        var key = SqliteKnowledgeStore.ClientKey(state);
+        if (key is null) return [];
+        return Latest(CharacterResearch.Read(state).Where(entry => entry.ClientKey == key
+            && entry.ResearchedAt > 0 && entry.ResearchedAt <= at && entry.ExpiresAt > at
+            && entry.ExpiresAt <= entry.ResearchedAt + Lifetime && ResearchCoordinates.Accepts(state, entry.Location)
+            && !entry.Location.Personal && entry.Location.CharacterId is null && !string.IsNullOrWhiteSpace(entry.Evidence)
+            && Uri.TryCreate(entry.Location.SourceUrl, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
+            && !GameProduct.ConflictingSource(uri, GameProduct.Retail(state))));
     }
 
     // Historical identity can deduplicate an itinerary after evidence expires. It never grants
@@ -106,7 +126,7 @@ public static class ResearchMapPins
     {
         var key = SqliteKnowledgeStore.ClientKey(state);
         if (key is null || !answer.WebResearchPerformed) return [];
-        return (answer.MapPins ?? []).Take(128).Where(pin => pin.Valid && !pin.Personal && pin.CharacterId is null
+        return (answer.MapPins ?? []).Take(128).Where(pin => ResearchCoordinates.Accepts(state, pin) && !pin.Personal && pin.CharacterId is null
             && answer.Sources.Any(source => source.Url == pin.SourceUrl)
             && Uri.TryCreate(pin.SourceUrl, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
             && !GameProduct.ConflictingSource(uri, GameProduct.Retail(state)))

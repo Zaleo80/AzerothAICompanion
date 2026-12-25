@@ -42,12 +42,12 @@ A.collectors.character = function()
             fullName = observed
         end
     end
-    local class, classToken = UnitClass("player")
-    local race, raceToken = UnitRace("player")
+    local class, classToken, classId = UnitClass("player")
+    local race, raceToken, raceId = UnitRace("player")
     return { name = firstName, firstName = firstName, familyName = familyName, fullName = fullName,
         specialization = A.RetailSpecialization and A.RetailSpecialization(),
         guid = UnitGUID("player"), realm = GetRealmName(),
-        class = class, classToken = classToken, race = race, raceToken = raceToken,
+        class = class, classToken = classToken, classId = classId, race = race, raceToken = raceToken, raceId = raceId,
         faction = UnitFactionGroup("player"), level = UnitLevel("player"),
         maximumLevel = characterCap(), experience = UnitXP("player"), requiredExperience = UnitXPMax("player"),
         restedExperience = GetXPExhaustion(), moneyCopper = GetMoney(), locale = GetLocale() }

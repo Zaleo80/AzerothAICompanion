@@ -6,6 +6,13 @@ The embedded `vendor/retail/references.zip` contains World of Warcraft DB2 expor
 12.1.7.71586 from [Wago Tools](https://wago.tools/db2/UiMap?build=12.1.7.71586).
 World of Warcraft game data and artwork belong to their respective rights holders.
 The archive manifest records each source URL, retrieval time and SHA-256 digest.
+Retail base level ranges use [ContentTuning](https://wago.tools/db2/ContentTuning/csv?build=12.1.7.71586)
+with UiMap and, for unique full-map areas, UiMapAssignment and AreaTable.
+Named subareas and map search regions use the same build of
+[AreaTable](https://wago.tools/db2/AreaTable/csv?build=12.1.7.71586),
+[WorldMapOverlay](https://wago.tools/db2/WorldMapOverlay/csv?build=12.1.7.71586),
+[UiMapArt](https://wago.tools/db2/UiMapArt/csv?build=12.1.7.71586) and
+[UiMapArtStyleLayer](https://wago.tools/db2/UiMapArtStyleLayer/csv?build=12.1.7.71586).
 Review redistribution permissions before external distribution. Retail flight maps use
 Blizzard Entertainment artwork from [Wago Tools](https://wago.tools/db2/UiMapArtTile?build=12.1.7.71586)
 and [Wowhead](https://www.wowhead.com/). Each image in `vendor/retail/flight-maps` has
@@ -14,16 +21,33 @@ identifies the matching Retail coordinate and art tables. Additional world map a
 and catch samples from The Salty Bobber are separate downloads.
 
 Additional Retail journal artwork in `vendor/retail/instance-maps` uses Wago Tools
-base tiles for the same Blizzard build. Local road candidates in `vendor/retail/roads-37.json`
+base tiles for the same Blizzard build. The `vendor/retail/map-art` archives contain
+Blizzard Entertainment map backgrounds assembled from local Mainline 12.1.7.71586
+base tiles using the corresponding Wago Tools map art tables. Each receipt records
+the original file IDs, grid positions and digests. Raw game files and CascLib are
+excluded. Review artwork redistribution rights before any publication.
+
+Local road candidates in `vendor/retail/roads-37.json`
 derive from Mainline terrain files supplied by Wago Tools, identified using the
 [WoW community listfile](https://github.com/wowdev/wow-listfile/releases/tag/202612230304).
 The derived grid in `vendor/retail/terrain.zip` uses static Mainline 12.1.7.71586
-terrain, layer and placement records from a local installation. The same filename index
+terrain heights, area identifiers, layer, placement, structure geometry and decorative model collision metadata
+from a local installation. Water classification uses the same build's
+LiquidType, LiquidMaterial and LiquidObject records from Wago Tools.
+The same filename index
 identifies road-like textures. Original game assets and CascLib are excluded from this archive.
 Review rights to the derived data before distribution.
 See [Retail data and isolation checks](docs/retail-isolation.md) for provenance and restrictions.
 The optional [MatFinder archive](https://www.curseforge.com/wow/addons/matfinder/files/10215943)
 is supplied by the user. No MatFinder archive or extracted data is distributed here.
+Optional local inputs also include [GatherMate2 1.52.7](https://www.curseforge.com/wow/addons/gathermate2/files/9600843)
+and [GatherMate2 Data v42.0](https://www.curseforge.com/wow/addons/gathermate2_data/files/9601113).
+Neither archive nor its contents are bundled. Rights remain with their authors.
+The Retail gathering rules use Blizzard DB2 records from Wago.tools for 12.1.7.71586
+([SkillLine](https://wago.tools/db2/SkillLine/csv?build=12.1.7.71586),
+[SkillLineAbility](https://wago.tools/db2/SkillLineAbility/csv?build=12.1.7.71586)
+and [SpellName](https://wago.tools/db2/SpellName/csv?build=12.1.7.71586)).
+Source URLs, hashes and retrieval times accompany the derived rules.
 
 The archive also contains original [Mapzeroth Modern data](https://github.com/tr0tsky0/Mapzeroth/tree/ac3786e076f24b30cb0216fbc79935124c3a2fc2/Data/Modern)
 and its LICENSE. The following license applies to Mapzeroth.

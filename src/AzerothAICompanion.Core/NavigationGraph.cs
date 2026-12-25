@@ -16,6 +16,7 @@ public sealed record NavigationEdge(string Id, string From, string To, string Mo
     bool Bidirectional = false, bool TimeEstimated = true, string GeometryKind = "Unknown",string BindName="")
 {
     [System.Text.Json.Serialization.JsonIgnore] public bool LocalJoin {get;init;}
+    [System.Text.Json.Serialization.JsonIgnore] public bool IncludesSwimming {get;init;}
     [System.Text.Json.Serialization.JsonIgnore] public double BoardingWaitSeconds {get;init;}
     public bool HasGroundGeometry => Mode is "Walk" or "Mount" && GeometryKind is "Road" or "Trail" or "Access";
     [System.Text.Json.Serialization.JsonIgnore] public long NotBefore {get;init;}

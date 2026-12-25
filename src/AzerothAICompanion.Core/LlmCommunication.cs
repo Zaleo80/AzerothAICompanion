@@ -6,7 +6,13 @@ using Microsoft.Data.Sqlite;
 namespace AzerothAICompanion.Core;
 
 public sealed record LlmCommunication(string Provider, string Model, string CharacterId, string RequestId,
-    string Activity, string Stage, string Detail, long Id = 0, long RecordedAt = 0);
+    string Activity, string Stage, string Detail, long Id = 0, long RecordedAt = 0)
+{
+    internal static string ActivityFor(CharacterState? state, bool chat, bool navigation, bool setup, bool search, string? question) =>
+        setup ? "Onboarding" : search ? "Map search" : navigation ? "Navigation" :
+        chat && NavigationRequests.HasChatDestination(question) ? "Chat route" :
+        state?.Preferences.IsBankAlt == true ? (chat ? "Bank chat" : "Bank advice") : chat ? "Chat" : "Advice";
+}
 
 /// <summary>Bounded local monitoring of inference traffic. Authentication traffic is never submitted here.</summary>
 public sealed class SqliteLlmDebugStore(string directory)

@@ -101,7 +101,173 @@ local function create()
     end
 end
 
+-- One physical row. Reserve capacity for all channels even on quiet frames.
+local stripe, handle, dragging
+local pixels, previous = {}, {}
+local function dimensions()
+    local scale=UIParent:GetEffectiveScale()
+    return math.floor(UIParent:GetWidth()*scale+.5),math.floor(UIParent:GetHeight()*scale+.5)
+end
+
+local function position()
+    local width,height=dimensions()
+    local y=math.floor((height-1)*math.max(0,math.min(1,tonumber(A.state.stripePosition) or 0))+.5)
+    stripe:SetScale(1/UIParent:GetEffectiveScale())
+    stripe:SetSize(width,1)
+    stripe:ClearAllPoints()
+    stripe:SetPoint("TOPLEFT",UIParent,"TOPLEFT",0,-y)
+    if handle then
+        handle:ClearAllPoints()
+        handle:SetPoint("CENTER",UIParent,"TOP",0,-math.max(16,math.min(height-16,y+(y<height/2 and 17 or -17))))
+    end
+end
+
+function A.StripeVisible()
+    return stripe and stripe:IsShown() and not A.state.legacyDisplay or false
+end
+
+function A.StripeUnlocked()
+    return A.StripeVisible() and handle and handle:IsShown() or false
+end
+
+function A.SetStripePosition(fraction)
+    if not A.state then return end
+    A.state.stripePosition=math.max(0,math.min(1,fraction))
+    if stripe then position() end
+end
+
+function A.StripeCommand(command)
+    if command=="legacy" or command=="stripe" then
+        A.state.legacyDisplay=command=="legacy"
+    elseif command=="unlock" then
+        if not stripe or not stripe:IsShown() then
+            A.Print("Enable /ai visual on and /ai stripe in a wide enough window first.")
+            return
+        end
+        if not handle then
+            handle=CreateFrame("Button",nil,stripe,"UIPanelButtonTemplate")
+            handle:SetSize(220,30)
+            handle:SetText("Drag stripe  |  Click to lock")
+            handle:SetScript("OnClick",function() A.StripeCommand("lock") end)
+            handle:RegisterForDrag("LeftButton")
+            handle:SetScript("OnDragStart",function()
+                local _,cursor=GetCursorPosition()
+                local _,height=dimensions()
+                dragging=cursor+height*(tonumber(A.state.stripePosition) or 0)
+            end)
+            handle:SetScript("OnUpdate",function()
+                if not dragging then return end
+                local _,cursor=GetCursorPosition()
+                local _,height=dimensions()
+                A.SetStripePosition((dragging-cursor)/height)
+            end)
+            handle:SetScript("OnDragStop",function() dragging=nil end)
+            handle:SetScript("OnHide",function() dragging=nil end)
+        end
+        position()
+        handle:Show()
+        return
+    elseif command=="top" or command=="bottom" or command=="reset" then
+        A.SetStripePosition(command=="bottom" and 1 or 0)
+        A.state.legacyDisplay=false
+    end
+    if handle then handle:Hide() end
+    A.Print(A.state.legacyDisplay and "Original visual display selected." or "Automatic stripe selected. Use /ai legacy if reception fails.")
+end
+
+-- Six colour sentinels, a grey calibration ramp, then little-endian packed RGB.
+function A.VisualLocation.PackRow(width,location,recovery,changes,event,paint)
+    local bits
+    for n=1,5 do
+        if 6+2^n+math.ceil((48+3*1064+12)*8/(3*n))<=width then bits=n; break end
+    end
+    if not bits then return false end
+    local levels=2^bits
+    local index=0
+    local function emit(r,g,b)
+        index=index+1
+        paint(index,r,g,b)
+    end
+    emit(1,0,1); emit(0,1,1); emit(1,1,0); emit(0,0,1); emit(1,0,0); emit(0,1,0)
+    for i=0,levels-1 do
+        local v=i/(levels-1)
+        emit(v,v,v)
+    end
+    local parts={location or {},A.VisualContext.DisplayBytes(recovery) or {},
+        A.VisualContext.DisplayBytes(changes) or {},A.VisualContext.DisplayBytes(event) or {}}
+    local data={}
+    for _,part in ipairs(parts) do
+        data[#data+1]=#part%256
+        data[#data+1]=math.floor(#part/256)
+    end
+    local check=A.VisualContext.Checksum(string.char(data[1],data[2],data[3],data[4],data[5],data[6],data[7],data[8]))
+    for i=1,4 do data[#data+1]=check%256; check=math.floor(check/256) end
+    for _,part in ipairs(parts) do
+        for _,value in ipairs(part) do data[#data+1]=value end
+    end
+    local buffer,count,at=0,0,1
+    local function nextLevel()
+        if count<bits then
+            buffer=buffer+(data[at] or 0)*2^count
+            at=at+1
+            count=count+8
+        end
+        local value=buffer%levels
+        buffer=math.floor(buffer/levels)
+        count=count-bits
+        return value/(levels-1)
+    end
+    for i=1,math.ceil(#data*8/(3*bits)) do
+        local r=nextLevel()
+        local g=nextLevel()
+        emit(r,g,nextLevel())
+    end
+    return index
+end
+
+local function paint(index,r,g,b)
+    local cell=pixels[index]
+    if not cell then
+        cell=stripe:CreateTexture(nil,"ARTWORK")
+        cell:SetSize(1,1)
+        cell:SetPoint("TOPLEFT",stripe,"TOPLEFT",index-1,0)
+        pixels[index]=cell
+    end
+    local key=r*4096+g*64+b
+    if previous[index]~=key then
+        cell:SetColorTexture(r,g,b,1)
+        if not previous[index] then cell:Show() end
+        previous[index]=key
+    end
+end
+
+local function renderRow(location,recovery,changes,event)
+    if A.state.legacyDisplay or not UIParent.GetWidth or not A.VisualContext then return false end
+    local width=dimensions()
+    if not stripe then
+        stripe=CreateFrame("Frame",nil,UIParent)
+        stripe:Hide()
+        stripe:SetFrameStrata("HIGH")
+        stripe:EnableMouse(false)
+        local background=stripe:CreateTexture(nil,"BACKGROUND")
+        background:SetAllPoints()
+        background:SetColorTexture(0,0,0,1)
+    end
+    local used=A.VisualLocation.PackRow(width,location,recovery,changes,event,paint)
+    if not used then return false end
+    for i=used+1,#pixels do
+        if not previous[i] then break end
+        pixels[i]:Hide()
+        previous[i]=nil
+    end
+    position()
+    stripe:Show()
+    return true
+end
+
 function A.HideVisualLocation()
+    if handle then handle:Hide() end
+    if stripe then stripe:Hide() end
     if frame then frame:Hide() end
 end
 
@@ -111,12 +277,20 @@ function A.RenderVisualLocation(location)
     if not ok or (location.status ~= "available" and location.status ~= "partial") then bytes=nil end
     local context=A.VisualContext and A.VisualContext.NextPacket(A.visualBlocked,true)
     if not bytes and not context then A.HideVisualLocation(); return end
+    local changes=A.VisualContext and A.VisualContext.NextChangedPacket(A.visualBlocked)
+    local event=A.VisualContext and A.VisualContext.NextEventPacket(A.visualBlocked)
+    local success,shown=pcall(renderRow,bytes,context,changes,event)
+    if success and shown then
+        if frame then frame:Hide() end
+        sequence=(sequence+1)%65536
+        return
+    end
+    if handle then handle:Hide() end
+    if stripe then stripe:Hide() end
     if not frame then create() end
     -- UI scale and resolution can change without reloading the addon. Keep cells in
     -- physical pixels and resize only the occupied rows, never shrink data cells.
     frame:SetScale(1 / UIParent:GetEffectiveScale())
-    local changes=A.VisualContext and A.VisualContext.NextChangedPacket(A.visualBlocked)
-    local event=A.VisualContext and A.VisualContext.NextEventPacket(A.visualBlocked)
     if A.VisualContext then
         local top=2+SIZE*2
         A.VisualContext.MoveDisplay("recovery",top)

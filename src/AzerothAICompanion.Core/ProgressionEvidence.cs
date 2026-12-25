@@ -52,7 +52,13 @@ public static class ProgressionEvidence
             var proof = WorldProgress.ConfirmNetwork(state, criterion.Id, sourceId, since, now);
             return (proof is null ? null : true, proof);
         }
-        var name = criterion.Kind switch
+        ObservedSkill? skill = null;
+        if (GameProduct.Retail(state) && criterion.Kind is "Profession" or "Skill" or "ProfessionMastery")
+        {
+            skill = ObservedSkills.Read(state).FirstOrDefault(s => s.Id.ToString() == criterion.Target);
+            if (skill is null) return default;
+        }
+        var name = skill?.Section ?? criterion.Kind switch
         {
             "CarriedItem" or "CraftStock" or "CollectedItem" or "FreeSlots" => "inventory", "EquippedItem" or "Durability" => "equipment",
             "Honor" or "HonorLevel" => "activities",
@@ -121,7 +127,7 @@ public static class ProgressionEvidence
                 break;
             case "ProfessionMastery":
             case "Skill":
-            case "Profession": amount = Number(Row("observedSkillLines", "skillId")?["rank"]); break;
+            case "Profession": amount = skill?.Rank ?? Number(Row("observedSkillLines", "skillId")?["rank"]); break;
             case "ReputationStanding": amount = Number(Row("observedFactions", "factionId")?["standing"]); break;
             case "Spell": amount = Row("known", "spellId") is null ? null : 1; break;
             case "EquippedItem": amount = Row("slots", "itemId") is null ? null : 1; break;

@@ -358,7 +358,7 @@ public sealed class ChatGptAdvisorTests
     [InlineData(true)]
     public async Task NavigationCarriesBudgetOnSnapshotAndDeltaAndRoutesRequireObservedResearch(bool researched)
     {
-        var rpc = new FakeRpc { WebSearch = researched, Response = """
+        var rpc = new FakeRpc { WebSearch = researched, SearchResultUrl = "https://example.com/route", Response = """
             {"text":"Your journey is planned.","nextSteps":"1. Walk to the free tram.",
              "questAdvice":"Visit the next quest hub after the turn-in.","professionAdvice":"","gearAdvice":"",
              "navigationAdvice":"Walk to the station, take the free tram, then walk to the hub.",
@@ -372,6 +372,12 @@ public sealed class ChatGptAdvisorTests
                {"mapId":1453,"name":"Uncited shortcut","category":"Landmark","x":0.2,"y":0.5,
                 "sourceUrl":"https://unconsulted.example/route","geometry":"Path","shapePoints":[{"x":0.2,"y":0.5},{"x":0.7,"y":0.5}],"nextStep":true,"routeDestination":true}]}
             """ };
+        if (!researched)
+        {
+            var local = JsonNode.Parse(rpc.Response)!;
+            local["sources"] = new JsonArray();
+            rpc = new FakeRpc { Response = local.ToJsonString() };
+        }
         var update = ContextTests.Update();
         update.Sections["character"].Data!["moneyCopper"] = 80;
         var state = ContextMerger.Apply(null, update) with { Preferences = System.Text.Json.JsonSerializer.Deserialize<CharacterPreferences>(
@@ -399,6 +405,18 @@ public sealed class ChatGptAdvisorTests
         Assert.Equal("delta", next["type"]!.GetValue<string>());
         Assert.Equal(0, next["travelPlanning"]!["moneyCopper"]!.GetValue<long>());
         Assert.Null(next["travelPlanning"]!["spendingCeilingCopper"]);
+    }
+
+    [Fact]
+    public async Task UnavailableModelIsExcludedWithoutReplayingTheTurn()
+    {
+        var rpc = new FakeRpc { Completed = false, ModelNotFound = true };
+        var advisor = new ChatGptAdvisor(rpc, "gpt-6.2-sol", Path.GetTempPath());
+        var update = ContextTests.Update();
+        await Assert.ThrowsAsync<ProviderRejectedException>(() =>
+            advisor.RecommendAsync(ContextMerger.Apply(null, update), update, default));
+        Assert.Equal("gpt-6.1-terra", Assert.Single((await SubscriptionModels.ReadAsync(rpc, default)).Names));
+        Assert.Single(rpc.Calls, call => call.Method == "turn/start");
     }
 
     [Fact]
@@ -439,7 +457,7 @@ public sealed class ChatGptAdvisorTests
         var result = await new ChatGptAdvisor(rpc, "test-model", "test-workspace", [new(1432, "Loch Modan", Edition: "Forever"), new(1432, "Wrong edition", Edition: "Retail")])
             .RecommendAsync(state, update, CancellationToken.None);
         Assert.Equal("Verified test advice", result.Text);
-        Assert.Single(result.Sources);
+        Assert.Empty(result.Sources);
         Assert.False(result.WebResearchPerformed); // A URL in model text is not proof of a search.
         Assert.True(result.ContextRebuilt);
         Assert.Equal("codex:thread-1", result.ProviderResponseId);
@@ -546,8 +564,8 @@ public sealed class ChatGptAdvisorTests
             "diagnosticKind":"map","macroTitle":"Target example","macroText":"/targetexact Example","macroExplanation":"Player operates this manually."}
             """;
         var update = ContextTests.Update(); var state = ContextMerger.Apply(null, update);
-        var unresearched = await new ChatGptAdvisor(new FakeRpc { Response = response }, "test", "workspace").RecommendAsync(state, update, CancellationToken.None);
-        Assert.Empty(unresearched.MapPins!);
+        await Assert.ThrowsAsync<RecommendationRejectedException>(() =>
+            new ChatGptAdvisor(new FakeRpc { Response = response }, "test", "workspace").RecommendAsync(state, update, CancellationToken.None));
         var researched = await new ChatGptAdvisor(new FakeRpc { Response = response, WebSearch = true }, "test", "workspace").RecommendAsync(state, update, CancellationToken.None);
         Assert.Single(researched.MapPins!); Assert.Equal("Referenced area", researched.MapPins![0].Name);
         Assert.Equal("Area", researched.MapPins[0].Geometry);
@@ -558,7 +576,7 @@ public sealed class ChatGptAdvisorTests
     [Fact]
     public async Task CombatAndMailStopsRequireObservedResearchAndCurrentStructuredNextSteps()
     {
-        var response = JsonNode.Parse(new FakeRpc().Response)!;
+        var response = JsonNode.Parse(new FakeRpc { WebSearch = true }.Response)!;
         response["replaceMapPins"] = true;
         response["nextSteps"] = "1. Mail spare ore to the confirmed bank alt.";
         response["mapPins"] = JsonNode.Parse("""
@@ -578,7 +596,9 @@ public sealed class ChatGptAdvisorTests
         var schema = rpc.Calls.Single(c => c.Method == "turn/start").Parameters["outputSchema"]!["properties"]!["mapPins"]!["items"]!;
         Assert.Contains(schema["required"]!.AsArray(), row => row!.GetValue<string>() == "objectiveKind");
         Assert.Contains(schema["required"]!.AsArray(), row => row!.GetValue<string>() == "nextStep");
-        var unresearched = await new ChatGptAdvisor(new FakeRpc { Response = response.ToJsonString() }, "test", "workspace")
+        var local = response.DeepClone();
+        local["sources"] = new JsonArray();
+        var unresearched = await new ChatGptAdvisor(new FakeRpc { Response = local.ToJsonString() }, "test", "workspace")
             .RecommendAsync(state, update, CancellationToken.None);
         Assert.Empty(unresearched.MapPins!);
         response["nextSteps"] = "";
@@ -632,7 +652,7 @@ public sealed class ChatGptAdvisorTests
         try
         {
             var rpc = new FakeRpc { WebSearch = true };
-            var advisor = new SubscriptionAdvisor(new(new BridgeSettings { StateDirectory = directory }), rpc);
+            var advisor = new SubscriptionAdvisor(new(new BridgeSettings { StateDirectory = directory, Model = "gpt-6.1-terra" }), rpc);
             var update = ContextTests.Update();
             var state = ContextMerger.Apply(null, update) with
             {
@@ -692,6 +712,12 @@ public sealed class ChatGptAdvisorTests
     // schema-constrained fake model would, while allowing missing-review regression cases to opt out.
     internal static string CompleteStrategicResponse(string response, JsonNode request)
     {
+        if (request["outputSchema"]?["properties"]?["researchCheck"] is not null &&
+            JsonNode.Parse(response) is JsonObject fixture && !fixture.ContainsKey("researchCheck"))
+        {
+            fixture["researchCheck"] = fixture["sources"] is JsonArray { Count: > 0 } ? "Live" : "Local";
+            response = fixture.ToJsonString();
+        }
         if (request["outputSchema"]?["properties"]?["strategicReview"] is null) return response;
         var answer = JsonNode.Parse(response)!.AsObject();
         if (!answer.ContainsKey("strategy"))
@@ -718,6 +744,21 @@ public sealed class ChatGptAdvisorTests
         return answer.ToJsonString();
     }
 
+    [Fact]
+    public async Task BankChatAnswersInventoryQuestionsWithoutDispositionRecommendations()
+    {
+        var update = ContextTests.Update() with { Purpose = RequestPurpose.Chat, Question = "How many are in my bags?" };
+        var state = ContextMerger.Apply(null, update) with { Preferences = new() { IsBankAlt = true } };
+        var rpc = new FakeRpc { IncludeStrategicReview=false, Response = """
+            {"researchCheck":"Local","text":"You have twelve.","profit":"","auction":"","scrap":"","vendor":"","disenchant":"","disenchantSpellId":0,"sources":[]}
+            """ };
+        var answer = await new ChatGptAdvisor(rpc,"fixture","fixture").RecommendAsync(state,update,default);
+        Assert.Equal("You have twelve.", answer.Text);
+        Assert.Null(answer.Advice);
+        var turn = Assert.Single(rpc.Calls, c => c.Method == "turn/start");
+        Assert.NotNull(turn.Parameters["outputSchema"]!["properties"]!["text"]);
+    }
+
     [Theory]
     [InlineData(RequestPurpose.Chat)]
     [InlineData(RequestPurpose.Assessment)]
@@ -726,7 +767,7 @@ public sealed class ChatGptAdvisorTests
         var update = ContextTests.Update() with { Purpose = purpose, Question = "Review stock" };
         var state = ContextMerger.Apply(null, update) with { Preferences = new() { IsBankAlt = true } };
         var rpc = new FakeRpc { IncludeStrategicReview=false, Response = """
-            {"profit":"","auction":"Price-check spare cloth.","scrap":"","vendor":"","disenchant":"Unsupported choice","disenchantSpellId":72345,"sources":[]}
+            {"researchCheck":"Local","profit":"","auction":"Price-check spare cloth.","scrap":"","vendor":"","disenchant":"Unsupported choice","disenchantSpellId":72345,"sources":[]}
             """ };
         var answer = await new ChatGptAdvisor(rpc,"fixture","fixture").RecommendAsync(state,update,default);
         Assert.Contains("Price-check spare cloth.",answer.Text);
@@ -745,12 +786,19 @@ public sealed class ChatGptAdvisorTests
 
     internal sealed class FakeRpc : ICodexRpc
     {
+        public long? Window { get; init; }
         public string Authentication { get; init; } = "chatgpt";
         public bool Completed { get; init; } = true;
+        public bool ModelNotFound { get; init; }
         public bool WebSearch { get; init; }
         public string? SearchResultUrl { get; init; }
         public bool IncludeStrategicReview { get; init; } = true;
-        public string Response { get; init; } = """
+        private string? response;
+        public string Response { get => response ?? (WebSearch ? DefaultResponse : LocalResponse); init => response = value; }
+        private const string LocalResponse = """
+            {"text":"Verified test advice","questAdvice":"Test quest plan","professionAdvice":"Test profession plan","gearAdvice":"Test gear plan","replaceMapPins":false,"mapPins":[],"sources":[]}
+            """;
+        private const string DefaultResponse = """
             {"text":"Verified test advice","questAdvice":"Test quest plan","professionAdvice":"Test profession plan","gearAdvice":"Test gear plan","replaceMapPins":false,"mapPins":[],"sources":[{"title":"Test source","url":"https://example.com"}]}
             """;
         public List<(string Method, JsonNode Parameters)> Calls { get; } = [];
@@ -767,6 +815,8 @@ public sealed class ChatGptAdvisorTests
             return Task.FromResult(method switch
             {
                 "account/read" => new JsonObject { ["account"] = new JsonObject { ["type"] = Authentication } },
+                "modelProvider/capabilities/read" => new JsonObject { ["webSearch"] = true },
+                "model/list" => JsonNode.Parse("""{"data":[{"model":"gpt-6.1-terra"},{"model":"gpt-6.2-sol"}]}""")!.AsObject(),
                 "account/login/start" => new JsonObject { ["type"] = "chatgpt", ["loginId"] = "test", ["authUrl"] = "https://auth.openai.com/authorize?test=1" },
                 "thread/start" => Thread(),
                 "turn/start" => Turn(json),
@@ -782,12 +832,21 @@ public sealed class ChatGptAdvisorTests
         public async IAsyncEnumerable<JsonObject> Notifications([EnumeratorCancellation] CancellationToken cancellationToken)
         {
             await Task.Yield();
+            if (Window is long window)
+                yield return JsonSerializer.SerializeToNode(new { method = "thread/tokenUsage/updated", @params = new
+                {
+                    threadId = activeThread, turnId = "turn-" + turns,
+                    tokenUsage = new { modelContextWindow = window, last = new { inputTokens = 900, outputTokens = 100, totalTokens = 1000 },
+                        total = new { inputTokens = 900 * turns, outputTokens = 100 * turns, totalTokens = 1000 * turns } }
+                } })!.AsObject();
             if (WebSearch)
                 yield return new JsonObject { ["method"] = "item/completed", ["params"] = new JsonObject
                 {
                     ["threadId"] = activeThread, ["turnId"] = "turn-" + turns,
                     ["item"] = new JsonObject { ["type"] = "webSearch", ["id"] = "search-test", ["query"] = "test",
-                        ["results"] = SearchResultUrl is null ? null : new JsonArray(new JsonObject { ["url"]=SearchResultUrl }) }
+                        ["results"] = SearchResultUrl is null
+                            ? JsonNode.Parse(Response)?["sources"]?.DeepClone()
+                            : new JsonArray(new JsonObject { ["url"] = SearchResultUrl }) }
                 } };
             yield return new JsonObject { ["method"] = "item/completed", ["params"] = new JsonObject
             {
@@ -798,7 +857,8 @@ public sealed class ChatGptAdvisorTests
             yield return new JsonObject { ["method"] = "turn/completed", ["params"] = new JsonObject
             {
                 ["threadId"] = activeThread,
-                ["turn"] = new JsonObject { ["id"] = "turn-" + turns, ["status"] = Completed ? "completed" : "failed" }
+                ["turn"] = new JsonObject { ["id"] = "turn-" + turns, ["status"] = Completed ? "completed" : "failed",
+                    ["error"] = ModelNotFound ? new JsonObject { ["codexErrorInfo"] = "modelNotFound" } : null }
             } };
         }
     }

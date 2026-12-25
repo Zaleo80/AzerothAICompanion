@@ -31,6 +31,15 @@ public sealed class MapObservationTests
                 owner = "another-character"; Refresh();
                 Assert.Contains("Update advice", status.Text); Assert.DoesNotContain("Updating", status.Text);
                 Assert.Equal("durable-intent", state.UncertainBatchId);
+                state = state with { UncertainBatchId = null, FailedAdviceBatchFingerprint = PriorityScheduling.BatchFingerprint(state) };
+                Refresh();
+                Assert.StartsWith("Advice update failed.", status.Text);
+                kind = AdviceWorkKind.Advice; owner = state.CharacterId; Refresh();
+                Assert.Contains("Updating advice", status.Text);
+                Assert.DoesNotContain("Advice update failed.", status.Text);
+                state = state with { FailedAdviceBatchFingerprint = null };
+                kind = AdviceWorkKind.None; Refresh();
+                Assert.DoesNotContain("Advice update failed.", status.Text);
             }
             catch (Exception error) { failure = error; }
         });

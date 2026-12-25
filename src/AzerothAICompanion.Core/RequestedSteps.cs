@@ -124,15 +124,21 @@ public static class RequestedSteps
 
     internal static List<MapPoi> WithDestinations(CharacterState state, List<MapPoi> ordinary, long? now)
     {
-        if (state.RequestedSteps.Count == 0) return ordinary;
+        var destinations=Destinations(state,now);
+        return destinations.Count==0 ? ordinary : destinations.Select(entry=>entry.Location)
+            .Concat(ordinary).DistinctBy(pin=>pin.Id).ToList();
+    }
+
+    internal static List<ResearchKnowledge> Destinations(CharacterState state,long? now)
+    {
+        if (state.RequestedSteps.Count==0) return [];
         var entries = state.RequestedSteps.Select(step => step.Destination).OfType<ResearchKnowledge>().ToList();
-        if (entries.Count == 0) return ordinary;
+        if (entries.Count == 0) return [];
         if (now is long at)
             entries = ChatMapAnnotations.Read(state with { ChatMapReferences = entries }, at);
         var scoped = state with { ChatMapReferences = entries };
         return entries.Where(entry => entry.Location.MapId < 1_000_000_000 && MapRelevance.Includes(entry.Location, scoped))
-            .Select(entry => entry.Location with { NextStep = true, ItineraryKey = null })
-            .Concat(ordinary).DistinctBy(pin => pin.Id).ToList();
+            .Select(entry=>entry with {Location=entry.Location with { NextStep=true,ItineraryKey=null }}).ToList();
     }
 
     public static string Text(CharacterState state) => state.RequestedSteps.Count == 0

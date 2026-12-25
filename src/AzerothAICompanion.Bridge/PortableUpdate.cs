@@ -23,11 +23,20 @@ internal static class PortableUpdate
         client.DefaultRequestHeaders.UserAgent.ParseAdd("AzerothAICompanion/" + SoftwareRelease.Current);
         SoftwareRelease? release;
         try { release = SoftwareRelease.CheckAsync(client).GetAwaiter().GetResult(); }
-        catch (Exception error) { Trace.TraceWarning(error.Message); return false; }
-        if (release == null) return false;
+        catch (Exception error) { Trace.TraceWarning(error.Message); release = null; }
         try
         {
             var games = BundledAssets.Installed(settings, BundledAssets.FindGames());
+            if (release == null)
+            {
+                if (OfferCollectors(games, settings.StateDirectory, message =>
+                    MessageBox.Show(message, "Update Collector?", MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes))
+                    ShowReloadReminder();
+                return false;
+            }
+            games = games.Where(game => BundledAssets.CollectorVersion(game) is not Version installed ||
+                installed <= release.Version).ToArray();
             using var dialog = new SoftwareUpdateForm(release, games, (progress, token) =>
                 PrepareAsync(client, release, settings.StateDirectory, games, progress, token));
             return dialog.ShowDialog() == DialogResult.OK;
@@ -38,6 +47,27 @@ internal static class PortableUpdate
             return false;
         }
     }
+
+    internal static bool OfferCollectors(BundledAssets.Installation[] games, string backup, Func<string, bool> confirm)
+    {
+        var outdated = games.Select(game => (Game: game, Version: BundledAssets.CollectorVersion(game)))
+            .Where(item => item.Version != null && item.Version < SoftwareRelease.Current).ToArray();
+        if (outdated.Length == 0) return false;
+        var targets = string.Join(Environment.NewLine, outdated.Select(item =>
+            $"{item.Game.Product} {item.Version} — {item.Game.Root}"));
+        if (!confirm($"Your add-on is older than AzerothAICompanion {SoftwareRelease.Current}. " +
+            $"Update it to match the companion?\n\n{targets}")) return false;
+        if (outdated.Any(item => BundledAssets.CollectorVersion(item.Game) != item.Version))
+            throw new IOException("The installed Collector changed. Restart the companion to check again.");
+        var changed = false;
+        BundledAssets.UpdateInstalled(outdated.Select(item => item.Game).ToArray(), backup, result => changed = result);
+        return changed;
+    }
+
+    internal static void ShowReloadReminder() =>
+        MessageBox.Show($"Collector updated to {SoftwareRelease.Current}.\n\n" +
+            "If WoW is open, type /acc update or /accupdate in chat. If neither command is available, restart WoW.",
+            "Collector updated", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
     private static async Task PrepareAsync(HttpClient client, SoftwareRelease release, string backup,
         BundledAssets.Installation[] games, IProgress<int> progress, CancellationToken token)
@@ -130,7 +160,7 @@ internal static class PortableUpdate
                 return 1;
             }
             applying = true;
-            Replace(Target, Stage(request.Id), expected, request.Games, request.BackupDirectory, () => Restart(request.Id));
+            Replace(Target, Stage(request.Id), expected, request.Games, request.BackupDirectory, changed => Restart(request.Id, changed));
             return 0;
         }
         catch (Exception error)
@@ -167,7 +197,7 @@ internal static class PortableUpdate
     }
 
     internal static void Replace(string target, string stage, byte[] expected, BundledAssets.Installation[] games,
-        string backupDirectory, Action restart)
+        string backupDirectory, Action<bool> restart)
     {
         var pending = stage + ".new";
         var previous = stage + ".previous";
@@ -196,12 +226,12 @@ internal static class PortableUpdate
         finally { File.Delete(pending); }
     }
 
-    private static void Restart(Guid id)
+    private static void Restart(Guid id, bool collectorUpdated = false)
     {
         using var process = Process.Start(new ProcessStartInfo(Target)
         {
             UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory,
-            ArgumentList = { "--after-update", id.ToString("N") }
+            ArgumentList = { collectorUpdated ? "--after-collector-update" : "--after-update", id.ToString("N") }
         }) ?? throw new IOException("Could not restart AzerothAICompanion.");
     }
 }

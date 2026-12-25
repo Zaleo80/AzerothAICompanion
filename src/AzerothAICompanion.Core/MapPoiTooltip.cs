@@ -40,7 +40,9 @@ public static class MapPoiTooltip
         }
         else
         {
-            lines.Add(pin.Category == "Flight" ? "Flight point" : pin.Category);
+            lines.Add(pin.Category == "Flight" ? "Flight point" : pin.DisplayCategory);
+            if (pin.ShipDeparture && GameProduct.Retail(state))
+                lines.AddRange(TransportMapReferences.Destinations(pin, state).Select(d => "To " + d.Label));
             if (pin.Category == "Flight")lines.Add(FlightDiscoveryDisplay.Description(pin,state));
             if (!(pin.Category == "Flight" && pin.Source.StartsWith("Exported game", StringComparison.Ordinal))
                 && !string.IsNullOrWhiteSpace(pin.Notes)) lines.Add(pin.Notes);

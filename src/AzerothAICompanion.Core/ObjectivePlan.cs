@@ -7,6 +7,9 @@ public sealed record ObjectiveStep(int QuestId,string Title,string Phase,int? Ma
 public sealed record ObjectivePlan(List<ObjectiveStep> Steps,long UpdatedAt)
 {
     public static ObjectivePlan Empty => new([],0);
+
+    public IEnumerable<ObjectiveStep> NumberedSteps(CharacterState? state) =>
+        Steps.Where(step => !QuestActions.IsRequirementOnly(step, state)).Take(MainAdvice.Limit(state));
 }
 
 /// <summary>Deterministic local objective selection. Never manufactures destinations or walkable paths.</summary>
@@ -99,7 +102,20 @@ public static class ObjectivePlanner
             .ThenByDescending(c=>c.Suitable)
             .ThenByDescending(c=>c.Step.QuestId==focus?.QuestId && c.Step.Phase==focus.Phase)
             .ThenBy(c=>c.Step.QuestId).ToList();
-        var steps=sorted.Select(c=>c.Step).Take(MainAdvice.Limit(state)).ToList();
+        // Item-only facts appear separately and do not consume numbered action slots.
+        var limit = MainAdvice.Limit(state);
+        var actions = 0;
+        var requirements = 0;
+        var steps = new List<ObjectiveStep>();
+        foreach (var candidate in sorted)
+        {
+            if (QuestActions.IsRequirementOnly(candidate.Step, state))
+            {
+                if (++requirements > limit) continue;
+            }
+            else if (++actions > limit) continue;
+            steps.Add(candidate.Step);
+        }
         if(System.Text.Json.JsonSerializer.Serialize(steps,Protocol.Json)==System.Text.Json.JsonSerializer.Serialize(state.Plan.Steps,Protocol.Json)) return state;
         return state with {Plan=new(steps,now)};
     }

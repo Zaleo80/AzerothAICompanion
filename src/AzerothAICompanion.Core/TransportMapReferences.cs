@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace AzerothAICompanion.Core;
 
-public sealed record TransportPoiDestination(string Label,MapPoi Location,long CostCopper,List<string> Via);
+public sealed record TransportPoiDestination(string Label,MapPoi Location,long? CostCopper,List<string> Via);
 
 /// <summary>Fixed public map landmarks; these do not select a journey or establish transport access.</summary>
 public static class TransportMapReferences
@@ -49,11 +49,19 @@ public static class TransportMapReferences
         ?reviewed:bundled.Value.Points.Concat(LocalNavigationPlanner.Travel.MapPoints??[]);
 
     internal static bool IsFixedMapPoint(MapPoi pin, CharacterState? state) =>
+        GameProduct.Retail(state) ? RetailAtlas.For(state).IsShipArrival(pin) :
         GameFiles.Forever && state is not null&&PublicReferenceVersions.CanUse(state,LocalTerrain.Client)
         &&pin.Category is "Tram" or "Boat" or "Zeppelin" or "Portal" && (pin.ReviewedPublicReference||MapPoints(state, pin.MapId).Contains(pin));
 
     public static IReadOnlyList<TransportPoiDestination> Destinations(MapPoi pin,CharacterState? state,IReadOnlyList<MapPoi>? updated=null)
     {
+        if (GameProduct.Retail(state))
+        {
+            if (pin.DisplayCategory != "Boat") return [];
+            var atlas = RetailAtlas.For(state);
+            return atlas.TransfersFrom(pin).Where(t => t.Method == "ship")
+                .Select(t => new TransportPoiDestination(atlas.ShipDestinationLabel(pin,t.To), t.To, null, [])).ToList();
+        }
         if(state is null||!IsFixedMapPoint(pin,state)||!MapRelevance.Includes(pin,state))return [];
         var data=LocalNavigationPlanner.Travel;
         var points=CataloguePoints(state).ToDictionary(point=>point.Id);

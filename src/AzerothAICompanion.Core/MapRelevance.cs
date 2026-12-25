@@ -10,22 +10,34 @@ public static class MapRelevance
         var skill = pin.Category == "Mining" ? 186 : pin.Category == "Herbalism" ? 182 : 0;
         if (skill == 0 || pin.GatheringRequiredSkill is null or <= 0 || pin.GatheringNoSkillUpAt is null
             || pin.GatheringNoSkillUpAt <= pin.GatheringRequiredSkill) return GatheringState.Hidden;
-        var section = character?.Sections.GetValueOrDefault("professions");
-        if (section?.Status is not ("available" or "partial") || section.Data?["observedSkillLines"] is not JsonArray rows) return GatheringState.Hidden;
-        var row = rows.FirstOrDefault(r => Integer(r?["skillId"]) == skill && Integer(r?["rank"]) > 0);
-        var rank = Integer(row?["rank"]); var cap = Integer(row?["maximumRank"]);
-        if (rank is null || cap is null or <= 0 || rank < pin.GatheringRequiredSkill) return GatheringState.Hidden;
+        var line = skill;
+        if (GameProduct.Retail(character))
+        {
+            var atlas = RetailAtlas.For(character);
+            if (atlas.SourceClient != SqliteKnowledgeStore.ClientKey(character!) || pin.RequiredSkillId is not > 0
+                || !atlas.SkillLines.TryGetValue(pin.RequiredSkillId.Value,out var child) || child.Parent!=skill)
+                return GatheringState.Hidden;
+            line=child.Id;
+        }
+        else if (pin.RequiredSkillId is >0 && pin.RequiredSkillId!=skill) return GatheringState.Hidden;
+        var row=ObservedSkills.Read(character).FirstOrDefault(r=>r.Id==line);
+        if (row?.Cap is not {} cap || row.Rank < pin.GatheringRequiredSkill ||
+            row.Parent is {} parent && line!=skill && parent!=skill) return GatheringState.Hidden;
+        var rank=row.Rank;
+        if (pin.FirstTrivialRank is {} first && rank>=first && rank<pin.GatheringNoSkillUpAt && rank<cap)
+            return GatheringState.Hidden;
         return rank >= cap || rank >= pin.GatheringNoSkillUpAt ? GatheringState.NoSkillUps : GatheringState.SkillUpsPossible;
     }
     public static bool HasProfession(CharacterState? character, int skillId)
     {
-        var section = character?.Sections.GetValueOrDefault("professions");
-        if (section?.Status is not ("available" or "partial") || section.Data?["observedSkillLines"] is not JsonArray skills) return false;
-        return skills.Any(row => Integer(row?["skillId"]) == skillId && Integer(row?["rank"]) > 0);
+        return ObservedSkills.Read(character).Any(row=>row.Id==skillId ||
+            GameProduct.Retail(character) && row.Parent==skillId);
     }
     public static bool Includes(MapPoi pin, CharacterState? character) => Includes(pin, character, false);
     public static bool Includes(MapPoi pin, CharacterState? character, bool explicitSearch)
     {
+        if (pin.MarkerExpiry is {} until && (until<=DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+            || !GameProduct.Retail(character) || SqliteKnowledgeStore.ClientKey(character!)!=RetailAtlas.Client)) return false;
         if (pin.CharacterId is not null && pin.CharacterId != character?.CharacterId) return false;
         bool ServiceVisible() => explicitSearch || ServiceStopNeeded(pin, character) || character is not null
             && ChatMapAnnotations.Read(character, DateTimeOffset.UtcNow.ToUnixTimeSeconds()).Any(entry => entry.Location.Id == pin.Id
@@ -58,9 +70,11 @@ public static class MapRelevance
         if (pin.Category == "Flight" && !pin.Personal && string.IsNullOrWhiteSpace(pin.Faction)
             && !(pin.LearnedRetailFlight && GameProduct.Retail(character) && pin.CharacterId == character?.CharacterId
                 && pin.FlightUndiscovered == false)) return false;
-        var required = pin.Category == "Mining" ? 186 : pin.Category == "Herbalism" ? 182 : pin.RequiredSkillId;
-        if (required is > 0 && !HasProfession(character, required.Value)) return false;
-        if (pin.Category is "Mining" or "Herbalism" && Gathering(pin, character) == GatheringState.Hidden) return false;
+        if (pin.Category is "Mining" or "Herbalism")
+        {
+            if (Gathering(pin,character)==GatheringState.Hidden) return false;
+        }
+        else if (pin.RequiredSkillId is > 0 && !HasProfession(character,pin.RequiredSkillId.Value)) return false;
         var section = character?.Sections.GetValueOrDefault("character");
         var data = section?.Status is "available" or "partial" ? section.Data : null;
         bool Matches(string? restriction, string field) => string.IsNullOrWhiteSpace(restriction)

@@ -46,7 +46,7 @@ public sealed class CharacterOnboardingTests
             var home = new Button { Text = "Home" };
             shell.Controls.Add(home);
             shell.Show();
-            using var guide = new InstallationWizard(new(), _ => { }, () => null);
+            using var guide = new InstallationWizard(new(), _ => { }, () => null, games: []);
             WowTheme.Apply(shell);
             var setup = guide.ShowInsideAsync(shell);
             var shade = Assert.Single(shell.Controls.OfType<DialogShade>());
@@ -185,22 +185,67 @@ public sealed class CharacterOnboardingTests
         {
             CharacterPreferences? saved = null;
             var state = new CharacterState { CharacterId="stock" };
-            using var wizard = new CharacterOnboardingWizard(state, value => { saved=value; return Task.CompletedTask; })
+            var requests = 0;
+            using var wizard = new CharacterOnboardingWizard(state, value => { saved=value; return Task.CompletedTask; },
+                (_, setup) => { requests++; return Task.FromResult(Result(setup)); })
                 { Opacity=0, ShowInTaskbar=false };
             wizard.Show();
             Find<CheckBox>(wizard,"IsBankAlt").Checked=true;
             Assert.False(Find<CheckBox>(wizard,"HasBankAlt").Enabled);
             var next=Find<Button>(wizard,"OnboardingNext");
             next.PerformClick();
+            Assert.Contains("Balance",Find<Label>(wizard,"OnboardingHeading").Text);
+            Assert.Equal([5000,5000], Find<GoalBalanceEditor>(wizard,"GoalBalanceEditor").Profile.Goals.Select(g=>g.Weight));
+            next.PerformClick();
             Assert.Contains("Your companion",Find<Label>(wizard,"OnboardingHeading").Text);
             next.PerformClick();
             var checklist = Find<TextBox>(wizard,"OnboardingReview").Text;
-            foreach (var instruction in new[] { "bank at a banker", "recipe list", "Flight Map at a flight master", "/reload" })
+            foreach (var instruction in new[] { "bank at a banker", "recipe list", "Flight Map at a flight master", "/acc update", "/accupdate" })
                 Assert.Contains(instruction,checklist);
             Assert.Null(saved);
             next.PerformClick();
             Assert.True(saved?.IsBankAlt);
             Assert.False(saved!.BankAlt!.HasBankAlt);
+            Assert.True(saved.GoalPreferences.RelativeBalance);
+            Assert.Equal(CharacterOnboardingWizard.BankDescription, saved.Playstyle!.Goals);
+            Assert.Equal(0,requests);
+            var profile = saved.GoalPreferences with { Goals = [saved.GoalPreferences.Goals[0] with { Weight=6000, Locked=true },
+                saved.GoalPreferences.Goals[1] with { Weight=4000 }] };
+            using var reopened = new CharacterOnboardingWizard(state with { Preferences = saved with {
+                Playstyle = new(Goals:"Keep crafting supplies."), GoalPreferences = profile } },
+                discuss: (_, setup) => { requests++; return Task.FromResult(Result(setup)); })
+                { Opacity=0, ShowInTaskbar=false };
+            reopened.Show();
+            Assert.Equal("Keep crafting supplies.",Find<TextBox>(reopened,"Goals").Text);
+            Find<Button>(reopened,"OnboardingNext").PerformClick();
+            Assert.Equal(profile.Goals,Find<GoalBalanceEditor>(reopened,"GoalBalanceEditor").Profile.Goals);
+            Assert.Equal(0,requests);
+        });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LinkedBankAltUsesOnlyMatchingCharacterAndEdition(bool retail)
+    {
+        InWindow(() =>
+        {
+            var state = RetailTests.State(retail);
+            state.Sections["character"].Data!["realm"] = "One";
+            var sender = CharacterChoice.From(state with { CharacterId = (retail ? "Retail:" : "") + "Player-main",
+                Preferences = new() { BankAlt = new(true, "aster") } }) with { Label = "Sender" };
+            foreach (var choice in new[] { sender, sender with { Realm = "Two" }, sender with { Id = RetailTests.State(!retail).CharacterId },
+                sender with { BankRecipient = null }, sender with { Id = state.CharacterId } })
+            {
+                using var wizard = new CharacterOnboardingWizard(state, characters: [choice]) { Opacity = 0, ShowInTaskbar = false };
+                wizard.Show();
+                var linked = choice == sender;
+                Assert.Equal(!linked, Find<CheckBox>(wizard,"IsBankAlt").Visible);
+                Assert.Equal(!linked, Find<CheckBox>(wizard,"HasBankAlt").Visible);
+                Assert.Equal(!linked, Find<ComboBox>(wizard,"BankAltName").Visible);
+                Assert.Equal(linked, Find<CheckBox>(wizard,"IsBankAlt").Checked);
+                Assert.False(state.Preferences.IsBankAlt);
+            }
         });
     }
 
@@ -236,7 +281,7 @@ public sealed class CharacterOnboardingTests
             Assert.Equal("Enjoy the journey", captured.Draft.Playstyle!.Goals);
             Assert.Contains("02  Analyse", Find<Label>(wizard, "OnboardingHeading").Text);
             Assert.True(Find<ChatProcessingSpinner>(wizard, "GoalAnalysisSpinner").Visible); Assert.False(next.Enabled); Preview(wizard, "2-analyse");
-            completion.SetResult(Result(captured)); PumpUntil(() => next.Enabled);
+            completion.SetResult(Result(captured with { Draft = captured.Draft with { SoloRole = "Damage" } })); PumpUntil(() => next.Enabled);
             Assert.Contains("03  Your goals", Find<Label>(wizard, "OnboardingHeading").Text);
             var list = Find<ListBox>(wizard, "OnboardingGoals"); Assert.Equal(2, list.Items.Count);
             Assert.All(list.Items.Cast<GoalSuggestion>(), item => { Assert.Equal("Selected", item.Status); Assert.Equal("character", item.Scope); });
@@ -259,6 +304,8 @@ public sealed class CharacterOnboardingTests
             var review = Find<TextBox>(wizard, "OnboardingReview").Text;
             Assert.Contains(FirstCharacterTips.CharacterChecklist, review);
             Assert.Contains("Bank alt: Quartermaster", review);
+            Assert.Contains("Preferred solo role: Damage", review);
+            Assert.Contains("Preferred group role: Healer", review);
             Assert.Null(state.Preferences.BankAlt);
             Assert.Contains("Enjoy the journey", review); Assert.Contains("Learn with friends", review); Assert.Contains("Proactive", review); Assert.Contains("Automatic", review);
             Assert.Equal(0, saves); Assert.Null(state.Preferences.Playstyle); Preview(wizard, "6-done"); next.PerformClick();
@@ -266,6 +313,7 @@ public sealed class CharacterOnboardingTests
             Assert.Equal("character", saved!.GoalPreferences.Scope); Assert.Equal(10000, saved.GoalPreferences.Goals.Sum(goal => goal.Weight));
             Assert.True(saved.GoalPreferences.StructuredSelectionConfirmed); Assert.Equal("Enjoy the journey", saved.Playstyle!.Goals);
             Assert.True(saved.Playstyle.UnifiedDescription); Assert.Equal("Healer", saved.GroupRole);
+            Assert.Equal("Damage", saved.SoloRole);
             Assert.Equal(new BankAltPreference(true, "Quartermaster"), saved.BankAlt);
             using var reopened = new CharacterOnboardingWizard(state with { Preferences = saved });
             Assert.Equal("Quartermaster", Find<ComboBox>(reopened, "BankAltName").Text);
@@ -321,6 +369,39 @@ public sealed class CharacterOnboardingTests
             Application.DoEvents(); Assert.Equal(1, calls);
             Find<Button>(wizard, "RetryGoalAnalysis").PerformClick(); Assert.Equal(2, calls);
             Find<Button>(wizard, "OnboardingLater").PerformClick(); completion.SetResult(Result(setup!)); Application.DoEvents(); Assert.Equal(0, saves);
+        });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EarlierReviewWithMissingRolesUsesExistingDescriptionOnceAndDiscardsStaleRoles(bool retail)
+    {
+        InWindow(() =>
+        {
+            const string description = "Enjoy the journey, deal damage solo and heal groups";
+            var profile = new GoalPreferenceProfile { GoalReviewVersion = 1, StructuredSelectionConfirmed = true,
+                InitialGoalsTextHash = NavigationNetworks.Fingerprint(description) };
+            var state = RetailTests.State(retail) with { Preferences = new() { GoalPreferences = profile,
+                Playstyle = new(Goals: description) { UnifiedDescription = true } } };
+            var calls = 0;
+            CharacterPreferences? saved = null;
+            using var wizard = new CharacterOnboardingWizard(state, value => { saved = value; return Task.CompletedTask; },
+                (_, setup) =>
+                {
+                    calls++;
+                    return Task.FromResult(Result(setup with { Draft = setup.Draft with { SoloRole = "Damage", GroupRole = "Healer" } }));
+                }) { Opacity = 0, ShowInTaskbar = false };
+            wizard.Show();
+            var next = Find<Button>(wizard, "OnboardingNext");
+            next.PerformClick();
+            Assert.Equal(1, calls);
+            Find<Button>(wizard, "OnboardingBack").PerformClick();
+            Find<TextBox>(wizard, "Goals").Clear();
+            for (var i = 0; i < 5; i++) next.PerformClick();
+            Assert.Equal(1, calls);
+            Assert.Equal("Unspecified", saved!.SoloRole);
+            Assert.Equal("Unspecified", saved.GroupRole);
         });
     }
 
@@ -522,7 +603,7 @@ public sealed class CharacterOnboardingTests
                 using var worker=new BridgeWorker(new RuntimeSettings(new BridgeSettings { StateDirectory=directory }),
                     store,new(store,new NoRegistrationAdvice(),TimeProvider.System),
                     Microsoft.Extensions.Logging.Abstractions.NullLogger<BridgeWorker>.Instance);
-                worker.Characters["Player-main"]=new() { CharacterId="Player-main",Preferences=new() { Playstyle=new() } };
+                worker.Characters["Player-main"]=new() { CharacterId="Player-main",Preferences=new() { Playstyle=new(), BankAlt=new(true,"Second Adventurer") } };
                 string? active=null;
                 using var form=new MapForm(()=>worker.Characters.Values.ToList(),directory,"Player-main",
                     saveCharacterPreferences:worker.SaveCharacterPreferencesAsync,readActiveCharacter:()=>active,
@@ -544,8 +625,10 @@ public sealed class CharacterOnboardingTests
                 PumpUntil(()=>form.Dialogs().OfType<CharacterOnboardingWizard>().Any());
                 var wizard=form.Dialogs().OfType<CharacterOnboardingWizard>().Single();
                 Assert.Equal("Preferences — Second Adventurer",wizard.Text);
-                Find<CheckBox>(wizard,"IsBankAlt").Checked=true;
+                Assert.False(Find<CheckBox>(wizard,"IsBankAlt").Visible);
+                Assert.True(Find<CheckBox>(wizard,"IsBankAlt").Checked);
                 var next=Find<Button>(wizard,"OnboardingNext");
+                next.PerformClick();
                 next.PerformClick(); next.PerformClick();
                 Assert.Single(worker.Characters);
                 next.PerformClick();

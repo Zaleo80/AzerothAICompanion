@@ -17,13 +17,15 @@ internal sealed class MapSelectionArea(int parent, int x, int y, params int[] ve
 
     private int Parent { get; } = parent;
 
-    internal static string Tooltip(MapLink target)
+    internal static string Tooltip(MapLink target, bool retail=false, IReadOnlyDictionary<int,ZoneLevelRange>? baseLevels=null)
     {
-        var range = ZoneLevelRange.For(target.MapId);
+        var range = retail ? baseLevels?.GetValueOrDefault(target.MapId) : ZoneLevelRange.For(target.MapId);
         var title = "Open " + target.Name;
         if (range == null) return title;
+        var label=retail ? "Base" : "Suggested";
         return title + Environment.NewLine + (range.Minimum == range.Maximum
-            ? $"Suggested level {range.Minimum}" : $"Suggested levels {range.Minimum}–{range.Maximum}");
+            ? $"{label} level {range.Minimum}" : $"{label} levels {range.Minimum}–{range.Maximum}")
+            + (retail ? " (scaling varies)" : "");
     }
 
     private static readonly Dictionary<int, MapSelectionArea> Areas = new()

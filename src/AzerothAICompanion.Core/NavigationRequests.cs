@@ -10,6 +10,12 @@ public sealed record NavigationCoverageReport(int? ObservedStartMapId, bool Matc
 
 public static class NavigationRequests
 {
+    public static bool HasChatDestination(string? question)
+    {
+        var parts = question?.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries);
+        return parts is { Length: 2 } && parts[0].ToLowerInvariant() is "/nav" or "/navigation"
+            && !string.IsNullOrWhiteSpace(parts[1]);
+    }
     public const string Question = "Research navigation facts for the configured current next steps. "
         + "Reuse supplied sourced destinations and transports. Research only missing destinations or transport facts; "
         + "never research or return walking paths or road geometry. Windows solves paths and directions locally. "
@@ -45,6 +51,7 @@ public static class NavigationRequests
         sections = Sections(context, scope.QuestIds),
         inventorySpace = CompactAdviceContext.InventorySummary(context, scope.QuestIds),
         nextSteps = RequestedSteps.Text(context),
+        acceptedPlanLinks = PlanLinks.Context(context, now),
         spendingReserve = new { Copper = reserve?.ReservedCopper, reserve?.ResearchedAt, reserve?.ExpiresAt },
         PlayerNotes = playerContext.PlayerNotes, characterPreferences = CompactAdviceContext.Preferences(playerContext.Preferences with
             { GoalPreferences = profile with
@@ -69,7 +76,7 @@ public static class NavigationRequests
         }, Protocol.Json);
     }
 
-    private static Dictionary<string, ObservedSection> Sections(CharacterState state, IReadOnlySet<int> questIds)
+    internal static Dictionary<string, ObservedSection> Sections(CharacterState state, IReadOnlySet<int> questIds)
     {
         var result = state.Sections.Where(pair => pair.Key is "client" or "character" or "zone" or "party")
             .ToDictionary(pair => pair.Key, pair => pair.Value);
@@ -179,5 +186,15 @@ public static class NavigationRequests
         if (response is not JsonObject answer) return response;
         foreach (var field in new[] { "questAdvice", "professionAdvice", "gearAdvice", "inventoryAdvice" }) answer[field] = "";
         return answer;
+    }
+
+    internal static void RestoreSummary(JsonObject answer, NavigationNetwork? network, List<string> restored)
+    {
+        if (network is null || network.Stops.Count == 0 || !NavigationNetworks.Valid(network) ||
+            answer["text"] is not JsonValue field || !field.TryGetValue<string>(out var text) ||
+            !string.IsNullOrWhiteSpace(text)) return;
+        // A validated stop is independent of route continuity, arrival and completion.
+        answer["text"] = $"Sourced navigation stops: {network.Stops.Count}.";
+        restored.Add("navigation.text");
     }
 }

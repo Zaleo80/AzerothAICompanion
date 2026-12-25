@@ -43,7 +43,7 @@ These are observations from the saved state, not a new in-game test or current r
 | Zone and bind location | Present | Coordinates remain local map context and never trigger advice. |
 | Trainer offerings/prices, repair quotes, merchant purchase prices and auction prices | No dedicated collectors | Obtain applicable public facts through actual research when needed; do not invent personalized quotes or turn missing prices into routine advice. |
 
-Manual `/reload` loads installed addon changes. With visual context import already opted in, wait for
+Manual `/acc update` or `/accupdate` loads installed addon changes. With visual context import already opted in, wait for
 a complete packet; the SavedVariables fallback requires export and manual reload/logout. Neither
 path is evidence of a successful new import until the receiving state contains the new fields.
 No addon installation, game input, screen capture, provider request or consent change was performed

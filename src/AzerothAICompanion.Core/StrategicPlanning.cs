@@ -89,7 +89,7 @@ public static class StrategicPlanning
               "disposition":{"type":"string","enum":["Advancing","Deferred","Blocked","Respected"]},
               "adviceSteps":{"type":"array","maxItems":10,"items":{"type":"integer"},"description":"All selected itinerary numbers advancing this intention, including conditional later actions. Every selected strategic opportunity linking this intention's objectiveId must have its adviceStep in this list. Deferred, Blocked and Respected require an empty list."},
               "reason":{"type":"string","maxLength":1200},"nextMilestone":{"type":"string","maxLength":1200},
-              "reconsiderWhen":{"type":"string","maxLength":1200}},
+              "reconsiderWhen":{"type":"string","maxLength":1200,"description":"For Deferred or Blocked give a concrete condition for reconsidering this goal."}},
             "required":["intentionId","disposition","adviceSteps","reason","nextMilestone","reconsiderWhen"]}}},
           "required":["intentRevision","goals"]}
         """)!;
@@ -99,9 +99,8 @@ public static class StrategicPlanning
         var fields = schema["properties"]!;
         fields["intentRevision"]!["enum"] = new JsonArray(intent.Revision);
         var goals = fields["goals"]!;
-        goals["minItems"] = intent.Intentions.Count;
-        goals["maxItems"] = intent.Intentions.Count;
         var decision = goals["items"]!["properties"]!;
+        goals["description"] = "Decide the complete feasible itinerary before assigning numbers. Advancing commits to emitting every referenced action. If no action is supported, use no Advancing decisions and leave all adviceSteps empty.";
         if (intent.Intentions.All(item => item.Scope != "session"))
             decision["disposition"]!["enum"] = new JsonArray("Advancing", "Deferred", "Blocked");
     }

@@ -6,7 +6,7 @@ preference for each character. This extends ADRs 0088 and 0089.
 On the first launch, detect the Forever folder, use the existing subscription sign-in,
 ask before installing the bundled addon and offer to open the installed Battle.net launcher.
 Only a button click opens the launcher. The player chooses Play, logs in and enters
-`/reload` in WoW. The manual launch option works without a launcher in the usual location.
+`/acc update` or `/accupdate` in WoW. The manual launch option works without a launcher in the usual location.
 No game process control, login automation, simulated input or file-write request is involved.
 New addon characters default to local collection and a visible 2 FPS display. Retain explicit
 stop, display and cadence choices.

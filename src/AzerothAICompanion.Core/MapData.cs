@@ -17,10 +17,31 @@ public sealed record MapPoi(string Id, int MapId, string Name, string Category, 
     string ObjectiveKind = "Unknown", bool NextStep = false, bool? FlightUndiscovered = null, bool RouteDestination = false,
     string? NavigationStopKey = null, List<string>? NavigationStopKeys = null)
 {
+    public int? JournalInstanceId { get; init; }
+    public string? AreaKind {get;init;}
+    public long? AreaExpiresAt {get;init;}
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal long? MarkerExpiry => AreaExpiresAt ?? WorldQuestExpiresAt;
+    public long? WorldQuestExpiresAt {get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? SourceMapName { get; init; }
     public string? ItineraryKey {get;init;}
+    // Keep source categories intact for filtering and routing.
+    [System.Text.Json.Serialization.JsonIgnore] internal bool PortalDeparture { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] internal bool ShipDeparture { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal string? BoatDestination => Category == "Landmark" && Name.StartsWith("Boat to ", StringComparison.OrdinalIgnoreCase)
+        && Name.Length > 8 ? Name[8..].Trim() : null;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string DisplayCategory => ShipDeparture || BoatDestination != null ? "Boat" : Category == "Landmark" && (PortalDeparture
+        || Name.Equals("Portal", StringComparison.OrdinalIgnoreCase)
+        || Name.StartsWith("Portal to ", StringComparison.OrdinalIgnoreCase)
+        || Name.EndsWith(" Portal", StringComparison.OrdinalIgnoreCase)) ? "Portal" : Category;
     [System.Text.Json.Serialization.JsonIgnore] public string? RouteEdgeId {get;init;}
     [System.Text.Json.Serialization.JsonIgnore] public bool ReviewedPublicReference {get;init;}
     [System.Text.Json.Serialization.JsonIgnore] internal bool LearnedRetailFlight { get; init; }
+    // Imported node families can combine variants with different upper limits.
+    [System.Text.Json.Serialization.JsonIgnore] internal int? FirstTrivialRank { get; init; }
     public bool Valid => MapId > 0 && !string.IsNullOrWhiteSpace(Name) && Name.Length <= 300
         && QuestPhase is "Objective" or "TurnIn" or "Pickup"
         && ObjectiveKind is "Unknown" or "Combat"
@@ -50,11 +71,14 @@ public sealed record PlayerMapSnapshot(int? MapId, string? Zone, MapPoint? Posit
     // Local routing may receive a height with the same position observation. A public
     // landmark at these coordinates never establishes which floor the player occupies.
     internal double? WorldHeight {get;init;}
+    internal long? PointsObservedAt {get;init;}
     // Same-map metadata has its own timestamp; it is not a newer coordinate observation.
     public bool CanUseVisual(VisualLocationPacket packet) => packet.Valid && packet.ObservedAt >=
         (MapId==packet.MapId ? Position is null?0:ObservedAt : MapObservedAt??ObservedAt);
 
-    public static PlayerMapSnapshot From(CharacterState? state)
+    public static PlayerMapSnapshot From(CharacterState? state) => From(state,DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+
+    internal static PlayerMapSnapshot From(CharacterState? state,long now)
     {
         var section = state?.Telemetry;
         var data = section?.Status is "available" or "partial" ? section.Data : null;
@@ -110,17 +134,53 @@ public sealed record PlayerMapSnapshot(int? MapId, string? Zone, MapPoint? Posit
                 try
                 {
                     var point = row?.Deserialize<MapPoi>(Protocol.Json);
+                    if (point!=null && (point.AreaKind!=null || point.AreaExpiresAt!=null))
+                    {
+                        if (!GameProduct.Retail(state) || SqliteKnowledgeStore.ClientKey(state!)!=RetailAtlas.Client
+                            || point.AreaKind is not ("Event" or "Delve" or "Dragonriding race" or "Quest hub" or "Landmark")
+                            || point.AreaKind=="Event" && point.AreaExpiresAt==null
+                            || point.AreaExpiresAt is {} until && (until<=now || until<=map.ObservedAt)
+                            || point.Id?.StartsWith("area:",StringComparison.Ordinal)!=true
+                            || !int.TryParse(point.Id.AsSpan(5),out var areaId) || areaId<=0
+                            || point.JournalInstanceId!=null || point.WorldQuestExpiresAt!=null || point.Category!="Landmark"
+                            || point.Geometry!="Point" || point.QuestId!=null || point.NextStep || point.RouteDestination) continue;
+                    }
+                    if (point?.JournalInstanceId is {} journalId)
+                    {
+                        if (!GameProduct.Retail(state) || RetailAtlas.For(state).SourceClient!=SqliteKnowledgeStore.ClientKey(state!)
+                            || RetailAtlas.For(state).Entrance(journalId) is not {} entrance
+                            || point.Id?.StartsWith("retail:area:",StringComparison.Ordinal)!=true
+                            || !int.TryParse(point.Id.AsSpan("retail:area:".Length),out var poiId) || poiId<=0
+                            || point.Geometry!="Point" || point.QuestId!=null || point.NextStep || point.RouteDestination) continue;
+                        point=point with { Category=entrance.Kind };
+                    }
                     if (point?.Valid == true && point.MapId == id && !point.Personal)
                         points.Add(point with { Source = "Exported game map · " + point.Source, SourceUrl = null });
                 }
                 catch (JsonException) { /* A malformed pin cannot break the map view. */ }
             }
         }
+        if (points.Any(p=>p.JournalInstanceId!=null))
+        {
+            var entrances=points.Where(p=>p.JournalInstanceId!=null).Select(p=>p.Id["retail:".Length..]).ToHashSet();
+            points.RemoveAll(p=>p.AreaKind!=null && entrances.Contains(p.Id));
+        }
+        if (points.Any(p=>p.WorldQuestExpiresAt!=null || p.Id?.StartsWith("worldquest:")==true))
+        {
+            var quests=points.Where(p=>p.Category=="Quest" && p.QuestId>0).Select(p=>p.QuestId!.Value).ToHashSet();
+            var retail=GameProduct.Retail(state) && SqliteKnowledgeStore.ClientKey(state!)==RetailAtlas.Client;
+            points.RemoveAll(p=>{
+                if (p.Id?.StartsWith("worldquest:",StringComparison.Ordinal)!=true) return p.WorldQuestExpiresAt!=null;
+                return !retail || p.WorldQuestExpiresAt is not {} expiry || expiry<=now || expiry<=map!.ObservedAt
+                    || p.Category!="Landmark" || p.QuestId!=null || p.NextStep || p.RouteDestination || p.Geometry!="Point"
+                    || !int.TryParse(p.Id.AsSpan(11),out var quest) || quest<=0 || !quests.Add(quest);
+            });
+        }
         var savedZone = state?.Sections.GetValueOrDefault("zone");
         return new(id, zone ?? (id is null || MapId(savedZone?.Data?["mapId"]) == id ? Text(savedZone?.Data?["zone"]) : null),
             position, facing, id == coordinateMap ? section?.ObservedAt ?? 0 : mapAt, points,
             map is null ? "No game POI export yet" : map.Status == "available" ? "Game POI layers exported" : "Game POI layers partial/unavailable", mapAt,
-            minimapId, minimapAt);
+            minimapId, minimapAt) { PointsObservedAt=points.Count>0 ? map?.ObservedAt : null };
     }
 
     private static double? Number(JsonNode? node)
@@ -139,11 +199,12 @@ public sealed record PlayerMapSnapshot(int? MapId, string? Zone, MapPoint? Posit
 /// <summary>Aspect-preserving local map projection. No inference or network operations.</summary>
 public sealed class MapViewport
 {
+    public double Aspect { get; internal set; } = 1.5;
     public double Zoom { get; private set; } = 1;
     private double centerX = .5, centerY = .5;
     public (double X, double Y, double Width, double Height) Rectangle(double width, double height)
     {
-        const double aspect = 1002d / 668;
+        var aspect = Aspect;
         var w = Math.Max(1, Math.Max(width, height * aspect)) * Zoom;
         var h = Math.Max(1 / aspect, Math.Max(height, width / aspect)) * Zoom;
         // Clamp the artwork, including after a resize or an explicit POI focus.

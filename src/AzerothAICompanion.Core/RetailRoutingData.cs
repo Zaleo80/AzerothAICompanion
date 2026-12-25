@@ -25,21 +25,28 @@ public sealed partial class RetailAtlas
 
     // Literal Modern records only. Unrecognised conditions, phases and seasonal services
     // are never converted into unconditional links. Cost here is a time weight, not a fare.
-    private void ReadTransfer(MapPoi a,MapPoi b,string method,string fields)
+    private IEnumerable<Transfer> ReadTransfer(MapPoi a,MapPoi b,string method,string fields)
     {
         var mode = method switch { "ship"=>"Boat","zeppelin"=>"Zeppelin","tram"=>"Tram","portal"=>"Portal",_=>null };
-        if (mode == null || a.Id == b.Id) return;
+        if (mode == null || a.Id == b.Id) yield break;
+        // A faction is optional after a level or quest. A present requirements
+        // block must contain a supported condition, in the published order.
+        const string levelRule=@"minLevel = (?<level>[1-9]\d{0,2})";
+        const string questRule=@"quest = (?<quest>[1-9]\d{0,7})";
+        const string factionRule="faction = \"(?<side>Alliance|Horde)\"";
+        const string progression="(?:"+levelRule+"(?:, "+questRule+")?|"+questRule+")";
+        const string rules="(?:"+progression+"(?:, "+factionRule+")?|"+factionRule+")";
         var match = Regex.Match(fields,
-            """^, cost = (?<cost>\d{1,5})(?:, loadingScreens = [01])?(?:, oneway = (?<one>true))?(?:, portal(?:Back)? = \{ (?:map|area) = \d+(?:, (?:zone|expansion) = \d+)* \}){0,2}(?:, requirements = \{ (?:minLevel = (?<level>\d{1,3}), )?(?:quest = (?<quest>\d{1,8}), )?faction = "(?<side>Alliance|Horde)" \})? *$""",
+            """^, cost = (?<cost>\d{1,5})(?:, loadingScreens = [01])?(?:, oneway = (?<one>true))?(?:, portal(?:Back)? = \{ (?:map|area) = \d+(?:, (?:zone|expansion) = \d+)* \}){0,2}(?:, requirements = \{ """+rules+@" \})? *$",
             RegexOptions.CultureInvariant,TimeSpan.FromMilliseconds(100));
-        if (!match.Success) return;
+        if (!match.Success) yield break;
         int.TryParse(match.Groups["level"].Value,out int level);
         int.TryParse(match.Groups["quest"].Value,out int quest);
         var side = match.Groups["side"].Success ? match.Groups["side"].Value : "Any";
         int seconds = Math.Max(1,int.Parse(match.Groups["cost"].Value));
-        routes.Add(new(a,b,mode,seconds,side,level,quest));
+        yield return new(a,b,mode,seconds,side,level,quest);
         if (!match.Groups["one"].Success && SourceCommit == Commit)
-            routes.Add(new(b,a,mode,seconds,side,level,quest));
+            yield return new(b,a,mode,seconds,side,level,quest);
     }
 
     private LocalTravelData CreateRoutingData()
@@ -81,7 +88,8 @@ public sealed partial class RetailAtlas
             {
                 var id = "retail:station:"+NavigationNetworks.Fingerprint(transfer.Mode+pin.Id)[..20];
                 var access = transfer.Mode=="Portal" ? "portal:fixed:"+id : "";
-                nodes.TryAdd(id,new(id,pin.Name,pos,access,Mode:transfer.Mode,SourceUrl:TravelUrl,MapId:pin.MapId));
+                nodes.TryAdd(id,new(id,pin.Name,pos,access,Mode:transfer.Mode,SourceUrl:TravelUrl,MapId:pin.MapId)
+                    { MapPoiId = pin.Id });
                 return id;
             }
             var a = Add(transfer.A,start);

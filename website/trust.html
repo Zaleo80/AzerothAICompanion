@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trust &amp; Transparency · AzerothAICompanion</title>
+<meta name="description" content="What the addon reads, what Windows saves and when your character context goes to ChatGPT.">
+<link rel="canonical" href="https://azerothaicompanion.com/trust.html">
+<link rel="icon" href="assets/favicon.ico">
+<link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+<header><div class="wrap bar">
+<a class="brand" href="index.html"><img src="assets/emblem.png" width="56" height="56" alt=""><span>Azeroth<span>AI</span>Companion</span></a>
+<nav aria-label="Main"><a href="index.html#screenshots">Screenshots</a><a href="index.html#playstyle">Playstyle</a><a href="community.html">Community</a><a aria-current="page" href="trust.html">Trust</a></nav>
+<a class="btn top" href="index.html#download">Version 1 coming soon</a>
+</div></header>
+<main class="guide">
+<div class="mast"><div class="wrap"><h1>Trust &amp; Transparency</h1><p>What the addon reads, what Windows saves and when your character context goes to ChatGPT.</p></div></div>
+<div class="wrap record">
+<p><a href="#collector">In WoW</a> · <a href="#storage">On your PC</a> · <a href="#requests">ChatGPT</a> · <a href="#remove">Remove data</a></p>
+<section id="collector"><h2>What does the addon read?</h2>
+<p>After you approve installation, the collector reads game information such as your character’s class, quests, gear, professions and map position. WoW writes saved observations to disk on a UI reload or logout.</p>
+<p>The coloured stripe in the game window encodes observations. Windows automatically reads the visible pixels locally to decode updates. The stripe image stays on your PC. You can hide the display in <strong>Settings → AddOns → AzerothAICompanion</strong>. The addon can still save observations on disk.</p>
+<p>Data flows out of the game. The companion cannot send actions, chat replies or commands back through the addon.</p></section>
+<section id="storage"><h2>What stays on my PC?</h2>
+<p>The companion keeps a local SQLite database with character history, preferences, plans and conversations. Browsing maps, changing filters and moving your character do not trigger AI requests.</p>
+<p>Map files and public reference data download separately for Retail and Forever. The app checks for updates at launch. You can skip public data downloads and revisit them under <strong>Help → About → External updates</strong>.</p></section>
+<section id="requests"><h2>When does ChatGPT receive data?</h2>
+<p><strong>Automatic advice.</strong> Events such as logging in or turning in quests can trigger a request. The companion can send your goals, current plan and summaries of character progress. Strategic advice and navigation requests exclude player coordinates.</p>
+<p><strong>Chat.</strong> When you send a message, the request can include your question, selected character, preferences, next steps, route and current or last saved map coordinates. Avoid putting private information in questions or goals.</p>
+<p><strong>Sign-in and cost.</strong> The bundled Codex helper manages OpenAI sign-in and token storage through the operating system keyring. The app uses your ChatGPT account and its usage limits. It does not require an API key or switch to API billing. Sponsorship is optional and adds no AI credits.</p></section>
+<section id="remove"><h2>How do I remove local data?</h2>
+<p>Close the companion and WoW. Back up anything you want to keep. Removing the companion’s <code>Data</code> folder beside the executable clears the local profiles, history and downloads stored there for all characters. If that location was unwritable, check <code>%LOCALAPPDATA%&#92;AzerothAICompanion&#92;PortableData</code> or the older <code>AIAssistant&#92;PortableData</code> under the same base folder.</p>
+<p>Remove the collector from each game installation you used and remove only its own saved files from WoW’s SavedVariables folders. Clearing local files does not revoke sign-in or delete data already sent to OpenAI.</p></section>
+<section><h2>What can I inspect?</h2>
+<p>The <a href="https://github.com/Zaleo80/AzerothAICompanion">Windows companion and Lua collector</a> are public. The <a href="https://github.com/Zaleo80/AzerothAICompanion/blob/Develop/docs/intelligence-protocol.md">worker protocol</a> is documented. The Intelligence engine is closed source and required for AI features.</p>
+<p>Use <a href="https://github.com/Zaleo80/AzerothAICompanion/releases">GitHub Releases</a> when a build is available. If a SHA-256 checksum is provided, compare it with the result of <code>Get-FileHash .&#92;AzerothAICompanion.exe -Algorithm SHA256</code> for that exact file before opening it.</p></section>
+<a href="community.html">Ask a question in the community →</a>
+</div>
+</main>
+<footer><div class="wrap"><div>AzerothAICompanion<p>Independent fan project. World of Warcraft and its artwork belong to Blizzard Entertainment.</p></div>
+<a href="index.html">Home</a><a href="community.html">Community</a><a href="trust.html">Trust &amp; Transparency</a><a href="https://github.com/Zaleo80/AzerothAICompanion">GitHub ↗</a><a href="#top">Back to top ↑</a></div></footer>
+</body>
+</html>
