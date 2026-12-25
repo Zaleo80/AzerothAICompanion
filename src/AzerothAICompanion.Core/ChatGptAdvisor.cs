@@ -323,6 +323,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
         string? locationResult = null;
         var searches=0;
         var identifiedSearches = 0;
+        var outputUpdates = 0;
         var actions = new HashSet<string>(StringComparer.Ordinal);
         using var idle = new CancellationTokenSource(NotificationIdleTimeout);
         using var maximum = new CancellationTokenSource(TimeSpan.FromMinutes(10));
@@ -339,6 +340,12 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 if (parameters?["turnId"]?.GetValue<string>()==turnId || parameters?["turn"]?["id"]?.GetValue<string>()==turnId)
                     idle.CancelAfter(IdleLimit(!chat && !navigation, searches, lastInput, contextWindow));
                 var method = notification["method"]?.GetValue<string>();
+                if (method == CodexNotifications.OutputProgress)
+                {
+                    if (parameters?["turnId"]?.GetValue<string>() == turnId && ++outputUpdates == 1)
+                        Trace("Receiving output", new { elapsedMs = (long)System.Diagnostics.Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds });
+                    continue;
+                }
                 if (method == "thread/tokenUsage/updated" && parameters?["turnId"]?.GetValue<string>() == turnId)
                 {
                     Trace("Usage", notification);
@@ -550,7 +557,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 {
                     parsed = result;
                     Trace("Request outcome", new {
-                        searches, lookups, lookupResultBytes = tools.ResultBytes, lastInput, contextWindow, full,
+                        searches, lookups, outputUpdates, lookupResultBytes = tools.ResultBytes, lastInput, contextWindow, full,
                         refreshNext = !chat && !navigation && RefreshThread(lastInput,contextWindow),
                         result.UnresolvedBindings,result.NoRouteEvidence,
                         durationMs = (long)System.Diagnostics.Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds,
@@ -594,7 +601,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 Trace("Timeout",new { Reason=idle.IsCancellationRequested?"No progress":"Maximum duration",threadId,turnId,
                     idleSeconds=IdleLimit(!chat && !navigation,searches,lastInput,contextWindow).TotalSeconds,
                     durationMs=(long)System.Diagnostics.Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds,
-                    searches, lookups, lookupResultBytes = tools.ResultBytes, lastInput, contextWindow, full, requestUsage, responseReceived=response is not null });
+                    searches, lookups, outputUpdates, lookupResultBytes = tools.ResultBytes, lastInput, contextWindow, full, requestUsage, responseReceived=response is not null });
                 if (interrupted && update.RevisionRequest is not null)
                 {
                     Trace("Advice correction stopped", new { reason = "Confirmed timeout interrupt", useOriginal = true });

@@ -17,3 +17,10 @@ fall back to the first completed answer. Apply the normal ownership, source
 and validation checks to that answer alone. Record the timeout and fallback
 in diagnostics. Keep the existing rules for explicit cancellation, initial
 timeouts, uncertain outcomes, automatic pacing and recovery. No extra retry.
+
+Under ADR 0109 only real activity of the owning turn resets its idle timer.
+Forward nonempty assistant message deltas as thread and turn identifiers
+only. Do not retain, parse as an answer, display or log partial message text.
+Count updates for diagnostics. Keep the existing inactivity thresholds and
+absolute ten-minute deadline. Only completed output can become evidence or
+advice.
