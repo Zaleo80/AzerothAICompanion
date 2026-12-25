@@ -24,7 +24,7 @@ public sealed class GameDataSnapshot
     public string? ClientKey { get; }
     public long CapturedAt { get; }
     public static readonly string[] Datasets = ["maps", "zoneLevels", "pois", "instances", "bosses", "fishing", "flights",
-        "transport", "terrain", "mapHierarchy", "resources", "sources", "assets", "items", "research", "observations", "events", "navigation", "knowledge"];
+        "transport", "terrain", "mapHierarchy", "resources", "sources", "assets", "items", "research", "observations", "events", "navigation", "knowledge", "questPlanning", "questLeads"];
 
     public GameDataSnapshot(IEnumerable<GameDataRecord> records, string? clientKey, long capturedAt)
     {
@@ -34,6 +34,10 @@ public sealed class GameDataSnapshot
         bool Applicable(GameDataRecord record)
         {
             if (clientKey is null) return false;
+            if (record.Dataset == "questLeads" && !QuestLeadSources.Accepts(clientKey, record)) return false;
+            if (record.Dataset == "questPlanning" && (record.Provenance.SourceClientKey != clientKey
+                || record.Provenance.ExpiresAt is not long expiry || expiry <= capturedAt
+                || record.Provenance.ObservedAt is not long researched || researched > capturedAt)) return false;
             var retail = GameProduct.RetailKey(clientKey);
             if (!retail && !clientKey.StartsWith("Forever/", StringComparison.Ordinal)) return false;
             var product = retail ? "Retail" : "Forever";
@@ -317,7 +321,9 @@ public sealed class GameDataToolSession(GameDataSnapshot snapshot, Action<string
         var rows = snapshot.Rows.Where(row => row.Dataset == dataset
             && (map is null || row.MapId == map) && (id is null || row.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
             && (category is null || string.Equals(row.Category, category, StringComparison.OrdinalIgnoreCase))
-            && (instance is null || (row.Instance ?? "").Contains(instance, StringComparison.OrdinalIgnoreCase))
+            && (instance is null || (dataset == "questPlanning"
+                ? string.Equals(row.Instance, instance, StringComparison.OrdinalIgnoreCase)
+                : (row.Instance ?? "").Contains(instance, StringComparison.OrdinalIgnoreCase)))
             && (terms.Length == 0 || literals.Any(term => row.Search.Contains(term, StringComparison.Ordinal))
                 || levels.Any(level => row.Range?.Includes(level) == true)
                 || quests.Count > 0 && JsonNode.Parse(row.Json)?["data"]?["questId"] is { } quest

@@ -75,6 +75,7 @@ internal sealed partial class MapForm : Form
     private readonly PublicResourceStartup? startupPublicResources;
     private readonly Func<PublicResourceComponent,CancellationToken,Task>? fetchStartupUpdate;
     private ComponentUpdatesForm? componentUpdates;
+    private readonly QuestChainUpdates questUpdates;
     private readonly Func<HttpClient,CharacterState,IReadOnlyList<PublicPoiPage>,IProgress<string>,CancellationToken,Task<List<PublicComponentCheck>>>? checkPublicRevisions;
     private string assetRevision="Forever/" + PublicReferenceAssets.Revision;
     private readonly Dictionary<string,ToolStripMenuItem> instanceMenus=[];
@@ -121,6 +122,7 @@ internal sealed partial class MapForm : Form
         this.startupPublicResources=startupPublicResources;this.checkPublicResources=checkPublicResources;
         this.checkPublicRevisions=checkPublicRevisions;
         this.fetchStartupUpdate=fetchStartupUpdate;
+        questUpdates=new(dataDirectory);
         publicPoiDirectory=dataDirectory;publicPoiCache=PublicNavigationData.Current?.Pois??PublicPoiUpdates.Load(dataDirectory);
         detail.PublicReferences=()=>GameProduct.Retail(character) ? [] : publicPoiCache?.Points??[];
         FormClosed+=(_,_)=>publicPoiCancellation.Cancel();
@@ -1039,17 +1041,28 @@ internal sealed partial class MapForm : Form
             using var timeout=CancellationTokenSource.CreateLinkedTokenSource(publicPoiCancellation.Token);timeout.CancelAfter(TimeSpan.FromSeconds(90));
             using var http=PublicRevisionChecks.CreateClient();
             var progress=new Progress<string>(message=>{if(!IsDisposed)publicResourceStatus.Text=message;});
-            var results=await (checkPublicRevisions is null?new PublicRevisionChecks(http,publicPoiDirectory,BundledPublicReferences.DirectoryFor(publicPoiDirectory)).CheckAllAsync(captured,PublicRevisionPages(),progress,timeout.Token)
-                :checkPublicRevisions(http,captured,PublicRevisionPages(),progress,timeout.Token));
-            if(IsDisposed)return;
             var client=SqliteKnowledgeStore.ClientKey(captured);
+            if(client is null)return;
+            var questCheck=checkPublicRevisions is null ? questUpdates.CheckAsync(client,publicPoiCancellation.Token) : Task.FromResult(false);
+            List<PublicComponentCheck> results;
+            try
+            {
+                results=await (checkPublicRevisions is null?new PublicRevisionChecks(http,publicPoiDirectory,BundledPublicReferences.DirectoryFor(publicPoiDirectory)).CheckAllAsync(captured,PublicRevisionPages(),progress,timeout.Token)
+                    :checkPublicRevisions(http,captured,PublicRevisionPages(),progress,timeout.Token));
+            }
+            catch(Exception e) when(e is IOException or HttpRequestException or OperationCanceledException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                results=[];
+            }
+            var questPending=await questCheck;
+            if(IsDisposed)return;
             var pending=results.Where(check=>check.ClientKey==client&&check.State==PublicComponentState.UpdateAvailable)
                 .DistinctBy(check=>check.Component).Select(check=>PublicComponentUpdates.Describe(check.Component,captured)).ToList();
-            publicResourceStatus.Text=pending.Count>0?"Public revisions: updates available":results.Any(check=>check.State is PublicComponentState.Failed or PublicComponentState.Unverified)
+            publicResourceStatus.Text=pending.Count>0||questPending?"Public revisions: updates available":results.Count==0||results.Any(check=>check.State is PublicComponentState.Failed or PublicComponentState.Unverified)
                 ?"Public revisions: using saved data; some revisions unavailable":"Public revisions: unchanged";
             publicResourceStatus.ToolTipText="Checked once this launch. See Help → About → External updates for details.";
             bool SameClient()=>!IsDisposed&&!publicPoiCancellation.IsCancellationRequested&&character is not null&&SqliteKnowledgeStore.ClientKey(character)==client;
-            if(pending.Count==0||!SameClient())return;
+            if(pending.Count==0&&!questPending||!SameClient())return;
             // Terrain, map tables and zone points share one atomic generation. If more
             // than one changed, share the same attempt, including any failure.
             var maps=pending.Where(item=>!PublicReferenceAssets.Supports(item.Component)).Select(item=>item.Component).ToArray();
@@ -1065,7 +1078,8 @@ internal sealed partial class MapForm : Form
                 }
                 await RunPublicResourceAction(component,true,true,cancellation:token,startup:true);
             }
-            using var dialog=new StartupUpdatesForm(pending,Fetch,SameClient);
+            using var dialog=new StartupUpdatesForm(pending,Fetch,SameClient,QuestChainUpdates.Name(client),
+                questPending ? token=>questUpdates.FetchAsync(client,SameClient,token) : null);
             await dialog.ShowInsideAsync(this,modal:false);
             await dialog.Work;
             if(!IsDisposed)publicResourceStatus.Text=dialog.Failed?"Some public resources could not be updated":
@@ -1090,7 +1104,7 @@ internal sealed partial class MapForm : Form
         if(componentUpdates is null||componentUpdates.IsDisposed)
         {
             componentUpdates=new ComponentUpdatesForm(()=>character,publicPoiDirectory,()=>!updatePublicPois.Enabled,
-                (component,fetch,progress,token)=>RunPublicResourceAction(component,fetch,true,progress,token));
+                (component,fetch,progress,token)=>RunPublicResourceAction(component,fetch,true,progress,token),questUpdates);
             componentUpdates.BatchFinished+=failure=>
             {
                 if(IsDisposed||Disposing)return;

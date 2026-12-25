@@ -8,11 +8,14 @@ namespace AzerothAICompanion.Core;
 // Public restrictions describe the activity. They are never observations about the collector.
 internal sealed record WorldRequirements(string Faction, string ClassToken, int MinimumLevel, int SkillId, int MinimumRank)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? RaceToken { get; init => field = value == "" ? null : value; }
     internal bool Valid => Faction is "" or "Alliance" or "Horde"
+        && (RaceToken is null || Regex.IsMatch(RaceToken, @"\A[A-Za-z]{0,32}\z"))
         && ClassToken is not null && (ClassToken=="" || EnumTokens.Contains(ClassToken))
         && MinimumLevel is >=0 and <=1000 && SkillId is >=0 and <=999999999
         && MinimumRank is >=0 and <=100000 && (MinimumRank==0 || SkillId>0);
-    internal bool Restricted => Faction!="" || ClassToken!="" || MinimumLevel>0 || SkillId>0;
+    internal bool Restricted => Faction!="" || ClassToken!="" || MinimumLevel>0 || SkillId>0 || !string.IsNullOrEmpty(RaceToken);
     internal static readonly string[] EnumTokens=["WARRIOR","PALADIN","HUNTER","ROGUE","PRIEST","DEATHKNIGHT",
         "SHAMAN","MAGE","WARLOCK","MONK","DRUID","DEMONHUNTER","EVOKER"];
 
@@ -20,6 +23,7 @@ internal sealed record WorldRequirements(string Faction, string ClassToken, int 
     {
         var character=state.Sections.GetValueOrDefault("character") is {Status:"available" or "partial"} section ? section.Data : null;
         if(Faction!="" && character?["faction"]?.ToString()!=Faction
+            || !string.IsNullOrEmpty(RaceToken) && character?["raceToken"]?.ToString()!=RaceToken
             || ClassToken!="" && character?["classToken"]?.ToString()!=ClassToken
             || MinimumLevel>0 && (!int.TryParse(character?["level"]?.ToString(),out var level)||level<MinimumLevel)) return false;
         return SkillId==0 || ObservedSkills.Read(state).Any(row=>row.Id==SkillId && row.Rank>=Math.Max(1,MinimumRank));
@@ -32,12 +36,19 @@ internal sealed record WorldFinding(string Subject, string Relation, string Targ
     // Omit absent restrictions to preserve the hashes of pre-migration records.
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public WorldRequirements? Requirements {get;init;}
-    internal static readonly string[] Relations = ["requires","rewards","startsAt","endsAt","drops","teaches","unlocks","mechanic"];
+    internal static readonly string[] Relations = ["requires","rewards","startsAt","endsAt","drops","teaches","unlocks","mechanic",
+        "requiresOneOf","breadcrumbFor","exclusiveWith","dungeonObjective","turnInOutside","pickupZone","pickupInside"];
+    private bool PlanningTypes => Relation switch
+    {
+        "requiresOneOf" or "breadcrumbFor" or "exclusiveWith" => Subject.StartsWith("quest:") && Target.StartsWith("quest:"),
+        "dungeonObjective" or "turnInOutside" or "pickupZone" or "pickupInside" => Subject.StartsWith("quest:") && Target.StartsWith("zone:"),
+        _ => true
+    };
     private static readonly Regex Entity = new(@"\A(quest|npc|item|spell|object|zone|faction|skill|achievement):[1-9][0-9]{0,8}\z");
     internal bool Valid(string client) => ClientKey == client && Subject is not null && Entity.IsMatch(Subject)
         && (Requirements is null || Requirements.Valid && !(Universal && Requirements.Restricted))
         && Relations.Contains(Relation) && Target is not null && (Relation == "mechanic" ? Target == "" : Entity.IsMatch(Target) && Target != Subject)
-        && Detail is {Length: <= 320} && !Detail.Any(char.IsControl) && (Target.Length > 0 || !string.IsNullOrWhiteSpace(Detail))
+        && PlanningTypes && Detail is {Length: <= 320} && !Detail.Any(char.IsControl) && (Target.Length > 0 || !string.IsNullOrWhiteSpace(Detail))
         && SourceUrl is {Length: <= 500} && Uri.TryCreate(SourceUrl,UriKind.Absolute,out var uri)
         && uri.Scheme == "https" && uri.UserInfo == "" && !uri.IsLoopback && uri.HostNameType == UriHostNameType.Dns
         && !GameProduct.ConflictingSource(uri, GameProduct.RetailKey(client));
@@ -73,11 +84,14 @@ internal sealed record WorldFinding(string Subject, string Relation, string Targ
                "requirements":{"type":"object","additionalProperties":false,
                  "description":"Only confirmed public requirements, never player values. Use empty strings and 0 for absent fields. Quest level is not minimum level. If conditions cannot be represented, leave all empty and universal false. For reusable mechanics prefer a short verbatim factual fragment from the search result (up to 16 words).",
                  "properties":{"faction":{"type":"string","enum":["","Alliance","Horde"]},"classToken":{"type":"string"},
+                 "raceToken":{"type":"string","maxLength":32,"description":"Exact UnitRace file token for a verified restriction, otherwise empty."},
                  "minimumLevel":{"type":"integer","minimum":0},"skillId":{"type":"integer","minimum":0},"minimumRank":{"type":"integer","minimum":0}},
-                 "required":["faction","classToken","minimumLevel","skillId","minimumRank"]}},
+                 "required":["faction","classToken","raceToken","minimumLevel","skillId","minimumRank"]}},
                "required":["subject","relation","target","detail","sourceUrl","clientKey","universal","requirements"]}}
             """)!;
         rows["items"]!["properties"]!["relation"]!["enum"]=JsonSerializer.SerializeToNode(Relations);
+        rows["items"]!["properties"]!["relation"]!["description"] =
+            "For quest subjects use requires for mandatory prerequisites, requiresOneOf for one alternative group, breadcrumbFor for optional leads, exclusiveWith for incompatible quests. Use zone:id for pickupZone (region), dungeonObjective (instance requiring entry), pickupInside and turnInOutside (relative to that instance). Never infer a requirement from sequence alone.";
         rows["items"]!["properties"]!["requirements"]!["properties"]!["classToken"]!["enum"]=
             JsonSerializer.SerializeToNode(WorldRequirements.EnumTokens.Prepend(""));
         schema["properties"]!["newFindings"]=rows;

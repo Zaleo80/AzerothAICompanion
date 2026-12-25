@@ -10,6 +10,8 @@ public sealed record ResearchKnowledge(string ClientKey, long ResearchedAt, long
 /// <summary>Sourced locations scoped to the requesting character and exact client/build.</summary>
 public sealed partial class SqliteKnowledgeStore(string directory)
 {
+    internal IReadOnlyList<GameDataRecord> ReadQuestLeads(CharacterState state, long now) =>
+        QuestLeadSources.Read(directory, state, now);
     public static string? ClientKey(CharacterState state)
     {
         var client=state.Sections.GetValueOrDefault("client");
@@ -93,7 +95,7 @@ public sealed class ResearchCachingAdvisor(IAdvisor inner,SqliteKnowledgeStore s
             && SqliteKnowledgeStore.ClientKey(context) is not null
             && (update.Purpose==RequestPurpose.Chat || !NavigationRequests.IsNavigationOnly(update.Question,context)))
         {
-            try { context=context with {WorldFacts=store.ReadFacts(context,now)}; }
+            try { context=context with {WorldFacts=store.ReadFacts(context,now), QuestLeads=store.ReadQuestLeads(context,now)}; }
             catch(Exception error) when(error is SqliteException or IOException or UnauthorizedAccessException) { }
         }
         var answer=await inner.RecommendAsync(context,update,token);

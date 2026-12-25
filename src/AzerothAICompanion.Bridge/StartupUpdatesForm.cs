@@ -15,9 +15,11 @@ internal sealed class StartupUpdatesForm : Form
     internal Task Work {get;private set;}=Task.CompletedTask;
 
     internal StartupUpdatesForm(IReadOnlyList<PublicComponentInfo> pending,
-        Func<PublicResourceComponent,CancellationToken,Task> fetch,Func<bool> sameClient)
+        Func<PublicResourceComponent,CancellationToken,Task> fetch,Func<bool> sameClient,
+        string? extraName=null,Func<CancellationToken,Task>? extraFetch=null)
     {
-        Name="StartupUpdates";Text="External updates";ClientSize=new(420,158+23*(pending.Count-1));ShowInTaskbar=false;
+        var count = pending.Count + (extraFetch == null ? 0 : 1);
+        Name="StartupUpdates";Text="External updates";ClientSize=new(420,158+23*(count-1));ShowInTaskbar=false;
         var layout=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new(14,8,14,10),RowCount=4,ColumnCount=1};
         layout.RowStyles.Add(new(SizeType.Percent,100));
         layout.RowStyles.Add(new(SizeType.Absolute,24));
@@ -25,7 +27,7 @@ internal sealed class StartupUpdatesForm : Form
         layout.RowStyles.Add(new(SizeType.Absolute,40));
         layout.Controls.Add(summary,0,0);layout.Controls.Add(progress,0,1);
         layout.Controls.Add(detail,0,2);layout.Controls.Add(action,0,3);Controls.Add(layout);
-        progress.Maximum=pending.Count;
+        progress.Maximum=count;
         action.Click+=(_,_)=>{
             if(finished){Close();return;}
             CancelDownload();
@@ -38,17 +40,17 @@ internal sealed class StartupUpdatesForm : Form
         {
             var token=stop.Token;
             var failures=new List<string>();
-            for (var index = 0; index < pending.Count; index++)
+            for (var index = 0; index < count; index++)
             {
                 if(token.IsCancellationRequested||!sameClient()){Skipped=true;break;}
-                var resource = pending[index];
-                summary.Text="Updating "+resource.Name;
-                detail.Text=$"Resource {index+1} of {pending.Count}";
-                try{await fetch(resource.Component,token);}
+                var name = index < pending.Count ? pending[index].Name : extraName!;
+                summary.Text="Updating "+name;
+                detail.Text=$"Resource {index+1} of {count}";
+                try{await (index < pending.Count ? fetch(pending[index].Component,token) : extraFetch!(token));}
                 catch(OperationCanceledException) when(token.IsCancellationRequested){break;}
-                catch(Exception){failures.Add(resource.Name);}
+                catch(Exception){failures.Add(name);}
                 if(disposed||IsDisposed||Disposing)return;
-                if (progress.Maximum == pending.Count) progress.Value++;
+                if (progress.Maximum == count) progress.Value++;
             }
             if(disposed||IsDisposed||Disposing)return;
             finished=true;Failed=failures.Count>0;
