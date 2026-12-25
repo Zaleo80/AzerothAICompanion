@@ -506,7 +506,22 @@ public static class LocalNavigationPlanner
             }
         }
         // Keep a partial approach out of the graph. It cannot connect to a ride.
-        string? flightApproach=null;
+        string? partialNotice=null;
+        bool ShowApproach(TerrainWalk walk,string name,string notice)
+        {
+            var map=nodes.First(n=>n.Id=="local:position").MapId;
+            if(walk.Points.All(p=>terrain.OnMap(p,originMap)!=null))map=originMap;
+            var shape=walk.Points.Select(p=>terrain.OnMap(p,map)?.Point).OfType<MapPoint>().ToList();
+            if(shape.Count<2||shape.Count!=walk.Points.Count)return false;
+            uncertainStart=walk.NearbyStart;
+            var start=new NavigationNode("approach:start",uncertainStart?"Nearby path start":"Current route origin",map,shape[0].X,shape[0].Y,terrain.SourceUrl);
+            var end=new NavigationNode("approach:end",name+" — approach",map,shape[^1].X,shape[^1].Y,terrain.SourceUrl);
+            partialNotice=notice;
+            var edge=new NavigationEdge("approach:walk",start.Id,end.Id,"Walk",walk.Yards/7,0,"Any",[],shape,
+                terrain.SourceUrl,notice,GeometryKind:"Access"){IncludesSwimming=walk.Swimming};
+            route=new([new(edge,start,end,1)],edge.Seconds,0,0,stops.Count,notice,true);
+            return true;
+        }
         if(route.Legs.Count==0 && route.CompletedStops==0)
         {
             double Distance(TerrainPoint p)=>Math.Pow(p.X-origin.X,2)+Math.Pow(p.Y-origin.Y,2);
@@ -521,23 +536,18 @@ public static class LocalNavigationPlanner
                 var onward=SolveFrom(station.Id);
                 if(onward.CompletedStops==0||onward.Legs.FirstOrDefault() is not {Edge.Mode:"Flight"} ride
                     ||ride.From.Id!=station.Id)continue;
-                var map=nodes.First(n=>n.Id=="local:position").MapId;
-                if(walk.Points.All(p=>terrain.OnMap(p,originMap)!=null))map=originMap;
-                var shape=walk.Points.Select(p=>terrain.OnMap(p,map)?.Point).OfType<MapPoint>().ToList();
-                if(shape.Count!=walk.Points.Count)continue;
-                uncertainStart=walk.NearbyStart;
-                var start=new NavigationNode("approach:start",uncertainStart?"Nearby path start":"Current route origin",map,shape[0].X,shape[0].Y,terrain.SourceUrl);
-                var end=new NavigationNode("approach:end",station.Name+" — approach",map,shape[^1].X,shape[^1].Y,terrain.SourceUrl);
-                flightApproach=uncertainStart
+                if(ShowApproach(walk,station.Name,walk.NearbyStart
                     ? "Only the middle of the walk toward "+station.Name+" is shown. Check both the start and the approach to the flight master."
-                    : "Walk toward "+station.Name+". Check the final approach to the flight master.";
-                var edge=new NavigationEdge("approach:walk",start.Id,end.Id,"Walk",walk.Yards/7,0,"Any",[],shape,
-                    terrain.SourceUrl,flightApproach,GeometryKind:"Access"){IncludesSwimming=walk.Swimming};
-                route=new([new(edge,start,end,1)],edge.Seconds,0,0,stops.Count,flightApproach,true);
-                break;
+                    : "Walk toward "+station.Name+". Check the final approach to the flight master."))break;
+            }
+            if(partialNotice is null&&AllowsArea(stops[0].NodeId)&&terrain.SharedApproach(origin,goal,token) is {} shared)
+            {
+                var name=original[stops[0].NodeId].Name;
+                ShowApproach(shared,name,"Walking option toward "+name+
+                    (shared.NearbyStart?" · check both ends of the path.":" · check the final approach."));
             }
         }
-        var unresolvedApproach=flightApproach!=null;
+        var unresolvedApproach=partialNotice!=null;
         var approachEnd=route.Legs.FindIndex(leg=>leg.Edge.LocalJoin&&areaApproaches.Contains(leg.Edge.Id));
         if(approachEnd>=0)
         {
@@ -647,7 +657,7 @@ public static class LocalNavigationPlanner
                 WalkingGap=gap,LocalRouteNotice=(swimNotice+(gap?"Walking path has a gap · check the way ahead."
                 :nearbyStart&&unresolvedApproach&&route.CompletedStops==0?"Only the middle of the walk is shown. Check both ends of the path."
                 :nearbyStart?"Start at the nearby end of the plotted path."
-                :flightApproach!=null?flightApproach
+                :partialNotice!=null?partialNotice
                 :uncertainStart&&unresolvedApproach&&route.CompletedStops==0?"Both floors uncertain · only the middle of the walk is shown."
                 :flightStart?"Route starts at the nearby flight master. Check the approach."
                 :uncertainStart?"Starting floor uncertain · showing the onward path only."

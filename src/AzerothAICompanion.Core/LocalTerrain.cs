@@ -253,6 +253,69 @@ public sealed class LocalTerrain : IDisposable, IRouteTerrain
         }
     }
 
+    // When no exact walk or nearby approach works, a distant multi-level building
+    // can still have a common road leading toward it. Compare original directed
+    // cells, including layer IDs, before any simplification. Never route a transfer
+    // through this partial walk or choose a destination floor.
+    public TerrainWalk? SharedApproach(TerrainPoint from,TerrainPoint to,CancellationToken token)
+    {
+        const int clearance=IRouteTerrain.AreaApproachYards;
+        const int outer=4*clearance;
+        if(from.Map!=to.Map||to.Z is not null||HorizontalSquared(from,to)<=outer*outer||Map(from.Map) is not {} map)return null;
+        lock(gate)
+        {
+            token.ThrowIfCancellationRequested();
+            if(!Snap(map,to,out var ends).Ambiguous||ends.Count>IRouteTerrain.ApproachCandidates
+                ||HorizontalSquared(Point(map,ends[0].Node),to)>clearance*clearance)return null;
+            var anchor=Snap(map,from,out var starts);
+            if(anchor.Node is {} known)starts=[(known,Surface(map,known)!.Value.Height)];
+            else if(!anchor.Ambiguous||!NearbyLevels(map,from,starts))return null;
+            if(starts.Count*ends.Count>IRouteTerrain.ApproachCandidates)return null;
+
+            var walks=new List<List<long>>();
+            foreach(var start in starts)
+            {
+                var count=walks.Count;
+                foreach(var end in ends)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if(FindNodes(map,start.Node,end.Node,token) is {} path)walks.Add(path);
+                }
+                // A single reachable level does not identify the right floor.
+                if(walks.Count-count<2)return null;
+            }
+
+            var basis=walks[0];
+            for(var first=0;first<basis.Count;first++)
+            {
+                var origin=Point(map,basis[first]);
+                var distance=HorizontalSquared(origin,from);
+                if(distance>IRouteTerrain.OriginApproachYards*IRouteTerrain.OriginApproachYards)break;
+                if(anchor.Ambiguous&&(distance<16*16||Snap(map,origin with{Z=null}).Node!=basis[first]))continue;
+                var offsets=walks.Select(path=>path.IndexOf(basis[first])).ToArray();
+                if(offsets.Any(index=>index<0))continue;
+                // Do not skip a detour to reach a cell that merely projects near the start.
+                for(var i=0;i<walks.Count;i++)
+                    for(var j=0;j<offsets[i];j++)
+                        if(HorizontalSquared(Point(map,walks[i][j]),from)>IRouteTerrain.OriginApproachYards*IRouteTerrain.OriginApproachYards)return null;
+                int last=-1;
+                for(var offset=1;first+offset<basis.Count;offset++)
+                {
+                    var id=basis[first+offset];
+                    if((offset&255)==0)token.ThrowIfCancellationRequested();
+                    if(walks.Where((path,i)=>offsets[i]+offset>=path.Count||path[offsets[i]+offset]!=id).Any())break;
+                    var point=Point(map,id);
+                    var remaining=HorizontalSquared(point,to);
+                    if(remaining<clearance*clearance)break;
+                    if(remaining<=outer*outer&&ends.All(end=>Math.Abs(end.Height-point.Z!.Value)<=clearance))last=first+offset;
+                }
+                if(last<=first)return null;
+                return BuildWalk(map,basis[first..(last+1)]) with{NearbyStart=anchor.Ambiguous,PartialFloorApproach=true};
+            }
+            return null;
+        }
+    }
+
     private TerrainWalk? AreaWalk(TerrainMap map,TerrainPoint from,List<(long Node,float Height)> starts,
         TerrainPoint to,List<(long Node,float Height)> ends,CancellationToken token)
     {

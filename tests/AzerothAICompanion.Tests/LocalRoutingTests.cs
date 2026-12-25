@@ -311,6 +311,61 @@ public sealed class LocalRoutingTests
         Assert.Equal(before,JsonSerializer.Serialize(state,Protocol.Json));
     }
     [Fact]
+    public void DistantStackedSurfacesCanShareOnlyTheMiddleOfADirectedWalk()
+    {
+        using var baseline=PublicNavigationData.Use(null);
+        const long now=2000000000;
+        const string url="https://example.com/fixture";
+        var origin=new PlayerMapSnapshot(1431,"Area",new(.7404,.4492),null,now,[],"");
+        // The earlier reference has divergent paths. Do not mix its cells with the release.
+        var prior=LocalTerrain.Current;
+        Assert.Null(prior.SharedApproach(prior.World(1431,origin.Position!)!,prior.World(1453,new(.486,.492))!,default));
+        using var terrain=ReleaseTerrain();
+        var client=terrain.ReferenceMetadata.ClientKey;
+        using var scope=PublicNavigationData.Use(new(terrain,LocalNavigationPlanner.Travel,
+            new(client,now,[],[],[]),new(1,client,"fixture",url,now,[],new(url,"",now),[])));
+        var from=terrain.World(1431,origin.Position!)!;
+        var to=terrain.World(1453,new(.486,.492))!;
+        Assert.True(terrain.HasAmbiguousFloor(from));
+        Assert.True(terrain.HasAmbiguousFloor(to));
+        Assert.Null(terrain.Find(from,to));
+        Assert.Null(terrain.SharedApproach(from,to with{Map=1},default));
+        Assert.Null(terrain.SharedApproach(from,to with{Z=60},default));
+        Assert.Throws<OperationCanceledException>(()=>terrain.SharedApproach(from,to,new(true)));
+
+        var state=ContextMerger.Apply(null,ContextTests.Update()) with{Advice=new(NextSteps:"1. Visit Destination."),AssessedAt=now};
+        state=state with{NavigationNetwork=new(LocalTerrain.Client,now,now+3600,
+            [new("goal","Destination",1453,.486,.492,url)],[],[new(1,"goal")],[new("Source",url)],
+            AdviceFingerprint:NavigationNetworks.Fingerprint(state.Advice.NextSteps))};
+        var before=JsonSerializer.Serialize(state,Protocol.Json);
+        var plan=LocalNavigationPlanner.Build(state,origin,now);
+        Assert.True(plan.UnresolvedOriginApproach,plan.Route.Status);
+        Assert.True(plan.UnresolvedApproach);
+        Assert.False(plan.Complete);
+        Assert.True(plan.Route.Conditional);
+        Assert.Equal(0,plan.Route.CompletedStops);
+        Assert.Contains("Walking option",GuidanceStatus.For(state,plan,now));
+        var leg=Assert.Single(plan.Route.Legs);
+        Assert.Equal("Walk",leg.Edge.Mode);
+        Assert.Contains(plan.Paths,p=>p.Geometry=="Path");
+        Assert.Equal(1453,Assert.Single(plan.Paths,p=>p.RouteDestination).MapId);
+        double Distance(NavigationNode n,TerrainPoint p)
+        {
+            var point=terrain.World(n.MapId,n.Position)!;
+            return Math.Sqrt(Math.Pow(point.X-p.X,2)+Math.Pow(point.Y-p.Y,2));
+        }
+        Assert.InRange(Distance(leg.From,from),16,80);
+        Assert.InRange(Distance(leg.To,to),40,160);
+        var progress=new LocalRouteProgress();
+        progress.Reset(plan);
+        var atEnd=progress.Apply(state,new(leg.To.MapId,"Area",leg.To.Position,null,now+1,[],""),now+1,true);
+        Assert.False(atEnd.TravelProgress!.AtAction);
+        Assert.Null(atEnd.NextStop);
+        Assert.Empty(state.AutomaticAttempts);
+        Assert.Equal(before,JsonSerializer.Serialize(state,Protocol.Json));
+    }
+
+    [Fact]
     public void AmbiguousOriginRetainsDestinationEvidenceWithoutResearchOrCompletion()
     {
         using var scope=PublicNavigationData.Use(null);
