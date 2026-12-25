@@ -39,7 +39,7 @@ static class Program
             var settings = BridgeSettings.Load(source);
             if (source == legacy) settings = settings with { StateDirectory = data,
                 AuthenticationDirectory = settings.StateDirectory };
-            else if (!File.Exists(source)) settings = settings with { StateDirectory = data };
+            else if (!File.Exists(source)) settings = settings with { StateDirectory = data, InstallationSetupCompleted = false };
             if (args.Length == 0 && PortableUpdate.Offer(settings)) return 0;
             if (args is ["--after-collector-update", var updateId] && Guid.TryParseExact(updateId, "N", out _))
                 PortableUpdate.ShowReloadReminder();
@@ -84,7 +84,6 @@ static class Program
             {
                 return VerifyChatAsync(settings, Option("--report")).GetAwaiter().GetResult() ? 0 : 2;
             }
-            var firstRun = !File.Exists(source) || args.Contains("--guided-setup");
             settings.Save(configPath);
             var runtime = new RuntimeSettings(settings);
             var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { Args = [], ContentRootPath = data });
@@ -115,9 +114,11 @@ static class Program
             builder.Services.AddHostedService(sp => sp.GetRequiredService<VisualLocationReceiver>());
             using var host = builder.Build();
             host.StartAsync().GetAwaiter().GetResult();
-            using var desktop = new DesktopContext(host.Services.GetRequiredService<BridgeWorker>(), runtime, configPath,
+            var worker = host.Services.GetRequiredService<BridgeWorker>();
+            var showInstallationGuide = args.Contains("--guided-setup") || runtime.Current.NeedsInstallationSetup(worker.HasProfiles);
+            using var desktop = new DesktopContext(worker, runtime, configPath,
                 host.Services.GetRequiredService<VisualLocationReceiver>(), instance, host.Services.GetRequiredService<SubscriptionUsageMonitor>(),
-                host.Services.GetRequiredService<ILogger<DesktopContext>>(), firstRun, host.Services.GetRequiredService<ICodexRpc>());
+                host.Services.GetRequiredService<ILogger<DesktopContext>>(), showInstallationGuide, host.Services.GetRequiredService<ICodexRpc>());
             Application.Run(desktop);
             using var shutdown = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             host.StopAsync(shutdown.Token).GetAwaiter().GetResult();

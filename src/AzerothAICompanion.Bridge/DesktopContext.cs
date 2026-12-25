@@ -32,14 +32,14 @@ internal sealed class DesktopContext : ApplicationContext
     internal Form? Window => window;
     public DesktopContext(BridgeWorker worker, RuntimeSettings settings, string configPath, VisualLocationReceiver? visualLocation = null,
         SingleInstanceActivation? activation = null, SubscriptionUsageMonitor? subscriptionUsage = null, ILogger<DesktopContext>? logger = null,
-        bool firstRun = false, ICodexRpc? accountRpc = null)
+        bool showInstallationGuide = false, ICodexRpc? accountRpc = null)
     {
         this.worker = worker; this.settings = settings; this.configPath = configPath; this.visualLocation = visualLocation;
         this.subscriptionUsage = subscriptionUsage;
         this.accountRpc = accountRpc;
         this.logger = logger;
         ShowWindow();
-        if (firstRun) window!.BeginInvoke(new Action(GuideInstallation));
+        if (showInstallationGuide) window!.BeginInvoke(new Action(GuideInstallation));
         activation?.Listen(ShowWindow, () => window?.Close());
     }
     private async void Configure()
@@ -72,8 +72,17 @@ internal sealed class DesktopContext : ApplicationContext
     {
         if (window is not { IsDisposed: false }) return;
         using var guide = new InstallationWizard(settings.Current, SaveConnection, () => worker.ImportedCharacter, sharedRpc: accountRpc);
-        if (await guide.ShowInsideAsync(window) == DialogResult.OK && guide.CharacterId is { } id && !window.IsDisposed)
-            window.SelectCharacter(id);
+        if (await guide.ShowInsideAsync(window) != DialogResult.OK || guide.CharacterId is not { } id || window.IsDisposed) return;
+        try
+        {
+            if (settings.Current.InstallationSetupCompleted != true)
+                SaveConnection(settings.Current with { InstallationSetupCompleted = true });
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            await EmbeddedDialogs.NotifyAsync(window, error.Message, "Installation setup");
+        }
+        if (!window.IsDisposed) window.SelectCharacter(id);
     }
     private void ShowWindow()
     {

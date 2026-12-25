@@ -5,6 +5,9 @@ internal sealed record BridgeSettings
 {
     public string SavedVariablesPath { get; init; } = "";
     public string GameDirectory { get; init; } = "";
+    public bool? InstallationSetupCompleted { get; init; }
+    // Older settings have no completion flag. A finished character profile is evidence of prior setup.
+    internal bool NeedsInstallationSetup(bool hasProfiles) => !(InstallationSetupCompleted ?? hasProfiles);
     public Dictionary<string, string> GameFolders { get; init; } = new();
     public Dictionary<string, string> AccountFiles { get; init; } = new();
     internal BridgeSettings WithGame(string path, string export)

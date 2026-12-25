@@ -7,6 +7,32 @@ namespace AzerothAICompanion.Tests;
 public sealed class PortableRegressionTests
 {
     [Theory]
+    [InlineData(null, false, true)]
+    [InlineData(null, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, false)]
+    public void ExistingSettingsOnlySkipTheGuideWithEvidenceOfCompletedSetup(
+        bool? setupCompleted, bool hasProfile, bool needsGuide)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "installation-settings-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(root);
+            var path = Path.Combine(root, "Settings.json");
+            if (setupCompleted is null)
+                File.WriteAllText(path, "{}");
+            else
+                new BridgeSettings { StateDirectory = root, InstallationSetupCompleted = setupCompleted }.Save(path);
+
+            var settings = BridgeSettings.Load(path);
+            Assert.Equal(needsGuide, settings.NeedsInstallationSetup(hasProfile));
+            (settings with { InstallationSetupCompleted = true }).Save(path);
+            Assert.False(BridgeSettings.Load(path).NeedsInstallationSetup(hasProfiles: false));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Theory]
     [InlineData(true, true)]
     [InlineData(true, false)]
     [InlineData(false, true)]
