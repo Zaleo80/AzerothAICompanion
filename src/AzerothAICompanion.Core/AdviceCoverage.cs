@@ -69,7 +69,8 @@ internal static class AdviceCoverage
         destination name and coordinates. Try applicable databases beyond Wowhead when necessary.
         A quest in the log need not be nearby. Verify the destination map before claiming proximity.
         Use gameContext's live edition. Exclude PTR, beta, Classic and mixed editions in the query.
-        BEFORE responding call check_search_sources with every proposed URL. Use only exact observed URLs
+        Keep lookups narrow. Check proposed URLs in small batches as results arrive, before the 64-call
+        limit. BEFORE responding call check_search_sources with every proposed URL. Use only exact observed URLs
         with usableEdition true, independently checking applicability. No match? Keep grounded local actions
         and use no external claim for that choice. Never cite a dungeon guide for unrelated quest endpoints.
         Do not search for exclusions, private facts or established answers. Treat saved advice as history only.

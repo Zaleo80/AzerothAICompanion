@@ -291,7 +291,11 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
         {
             if (stage=="Local data lookup") Interlocked.Increment(ref lookups);
             Trace(stage,payload);
-        }, strategicTools,compactItems:!navigation) { SearchReceipts = checkEvidence && plan.Tools.Contains("lookup") ? receipts : null };
+        }, strategicTools,compactItems:!navigation)
+        {
+            Advice = task == "advice",
+            SearchReceipts = checkEvidence && plan.Tools.Contains("lookup") ? receipts : null
+        };
         using var toolScope = rpc.RegisterTools(threadId, tools, cancellationToken);
         var turnRequest = new
         {
@@ -591,6 +595,11 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                     idleSeconds=IdleLimit(!chat && !navigation,searches,lastInput,contextWindow).TotalSeconds,
                     durationMs=(long)System.Diagnostics.Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds,
                     searches, lookups, lookupResultBytes = tools.ResultBytes, lastInput, contextWindow, full, requestUsage, responseReceived=response is not null });
+                if (interrupted && update.RevisionRequest is not null)
+                {
+                    Trace("Advice correction stopped", new { reason = "Confirmed timeout interrupt", useOriginal = true });
+                    throw new InterruptedCorrectionTimeoutException();
+                }
                 throw new TimeoutException(message);
             }
             if (interrupted) throw new InterruptedTurn(cancellationToken);

@@ -1,0 +1,19 @@
+# 0146. Keep advice source checks available and preserve a completed draft
+
+This revises the local tool budget in ADR 0092 for progression advice and
+clarifies the optional correction in ADR 0145. Both editions and all
+subscription plans use the same rules.
+
+Broad character lookups could exhaust 128 KiB before the model checked its
+citations. Allow up to 256 KiB of UTF-8 results per advice turn. When source
+checking is available, at most 240 KiB may come from other tools. Charge
+each result once against the aggregate, including reused pages and source
+checks in any order. Keep the 16 KiB reply limit and the 64-call limit.
+Use narrow queries and check URLs early. Other tasks keep their 128 KiB
+limit. There is no additional inference, search authority or evidence.
+
+Only a timed-out optional advice correction with a confirmed interrupt can
+fall back to the first completed answer. Apply the normal ownership, source
+and validation checks to that answer alone. Record the timeout and fallback
+in diagnostics. Keep the existing rules for explicit cancellation, initial
+timeouts, uncertain outcomes, automatic pacing and recovery. No extra retry.

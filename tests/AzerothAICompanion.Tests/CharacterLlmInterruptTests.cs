@@ -96,6 +96,22 @@ public sealed class CharacterLlmInterruptTests
         Assert.Empty(rpc.Inner.Calls); Assert.Empty(rpc.Interrupts);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CorrectionTimeoutRequiresAcknowledgedInterruptForFallback(bool acknowledged)
+    {
+        var rpc = new Rpc { FailInterrupt = !acknowledged };
+        var advisor = new ChatGptAdvisor(rpc, "fixture", "fixture")
+            { NotificationIdleTimeout = TimeSpan.FromMilliseconds(250) };
+        var update = ContextTests.Update() with { RevisionRequest = new(["Check preparation"], []) };
+        var error = await Record.ExceptionAsync(() => advisor.RecommendAsync(ContextMerger.Apply(null, update), update, default));
+        if (acknowledged) Assert.IsType<InterruptedCorrectionTimeoutException>(error);
+        else Assert.IsType<TimeoutException>(error);
+        Assert.Single(rpc.Interrupts);
+        Assert.Single(rpc.Inner.Calls, c => c.Method == "turn/start");
+    }
+
     [Fact]
     public async Task StalledResearchReportsOnlyKnownWorkAndInterruptsOnce()
     {

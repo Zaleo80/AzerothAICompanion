@@ -222,8 +222,12 @@ public sealed class GameDataToolSession(GameDataSnapshot snapshot, Action<string
     public const int MaximumResultBytes = 16 * 1024;
     public const int MaximumSessionBytes = 128 * 1024;
     public const int MaximumCalls = 64;
-    private int calls, bytes;
+    internal const int AdviceSessionBytes = 256 * 1024;
+    internal bool Advice { get; init; }
     internal ResearchCheck? SearchReceipts { get; init; }
+    private int calls, bytes, sourceBytes;
+    private int SessionLimit => Advice ? AdviceSessionBytes : MaximumSessionBytes;
+    private int LookupLimit => !Advice || SearchReceipts is null ? SessionLimit : SessionLimit - MaximumResultBytes;
     // Serialized pages belong to this immutable request only. Replays still count against both limits.
     private readonly Dictionary<string, string> pages = new(StringComparer.Ordinal);
     internal int ReusedPages { get; private set; }
@@ -240,7 +244,11 @@ public sealed class GameDataToolSession(GameDataSnapshot snapshot, Action<string
     {
         lock (gate)
         {
-            if (++calls > MaximumCalls || bytes >= MaximumSessionBytes) return Error("Local lookup budget exhausted for this request. Narrow or finish the answer using existing evidence.");
+            if (++calls > MaximumCalls || bytes >= SessionLimit) return Error("Local lookup budget exhausted for this request. Narrow or finish the answer using existing evidence.");
+            var checkingSources = tool == "check_search_sources" && SearchReceipts is not null;
+            // Keep one full page available for provenance, regardless of lookup order.
+            const string reserved = "Narrow the lookup or use existing data. Space is reserved for check_search_sources.";
+            if (!checkingSources && bytes - sourceBytes >= LookupLimit) return Error(reserved);
             try
             {
                 if (Encoding.UTF8.GetByteCount(arguments.ToJsonString()) > 4096) return Error("Tool arguments exceed the 4 KiB limit.");
@@ -255,8 +263,10 @@ public sealed class GameDataToolSession(GameDataSnapshot snapshot, Action<string
                 else return Error("Unknown tool or unsupported arguments.");
                 var json = result is string raw ? raw : JsonSerializer.Serialize(result, Protocol.Json);
                 var size = Encoding.UTF8.GetByteCount(json);
-                if (size > MaximumResultBytes || bytes + size > MaximumSessionBytes) return Error("Result exceeds the local lookup budget. Narrow the query.");
+                if (size > MaximumResultBytes || bytes + size > SessionLimit) return Error("Result exceeds the local lookup budget. Narrow the query.");
+                if (!checkingSources && bytes - sourceBytes + size > LookupLimit) return Error(reserved);
                 bytes += size;
+                if (checkingSources) sourceBytes += size;
                 var parsed=JsonNode.Parse(json);
                 if(tool=="game_data_query" && parsed?["dataset"]?.ToString()=="knowledge" && parsed["records"] is JsonArray page)
                     foreach(var row in page) retrieved.Add(row!["id"]!.ToString());
