@@ -184,7 +184,7 @@ internal sealed partial class MapCanvas : Control
     {
         DoubleBuffered = true; ResizeRedraw = true; TabStop = true;
         BackColor = Color.FromArgb(27, 30, 34);
-        AccessibleName = "World map";
+        AccessibleName = NoMapOpen;
         routeTimer.Tick += (_, _) =>
         {
             if (!Visible || FindForm()?.WindowState == FormWindowState.Minimized)
@@ -251,6 +251,7 @@ internal sealed partial class MapCanvas : Control
         ClearHover();
         RoomOutline = null;
         Art?.Dispose(); Art = image; focusedPoiId=null; trackedPosition = null; View.Fit(); Invalidate();
+        AccessibleName = image is not null ? "World map" : Tag is int ? MapArtworkUnavailable : NoMapOpen;
     }
     internal void FocusPoi(MapPoi point) { focusedPoiId=point.Id; View.Center(new(point.X,point.Y)); Invalidate(); }
     internal void ResetZoom() { View.Fit(); RevealPlayer(Player); RevealRoom(); Invalidate(); }
@@ -399,14 +400,10 @@ internal sealed partial class MapCanvas : Control
     {
         base.OnPaint(e); var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias; g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        if (Art is null) DrawPlaceholder(g);
         var r = View.Rectangle(Width, Height);
         var rect = new RectangleF((float)r.X, (float)r.Y, (float)r.Width, (float)r.Height);
         if (Art is not null) g.DrawImage(Art, rect);
-        else
-        {
-            using var ground = new SolidBrush(Color.FromArgb(89, 77, 52)); g.FillRectangle(ground, rect);
-            TextRenderer.DrawText(g, "Map artwork unavailable for this map ID", Font, new Point(20, 45), Color.White);
-        }
         DrawRoads(g, rect);
         roomBounds = Art is not null && FollowPlayer && Player is null && RoomOutline is { } room
             ? Rectangle.Intersect(ClientRectangle, DrawRoom(g, rect, room, DeviceDpi / 96f, animationClock.Elapsed))
