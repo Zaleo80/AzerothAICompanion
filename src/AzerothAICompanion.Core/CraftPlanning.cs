@@ -72,6 +72,35 @@ public static class CraftPlanning
                         yield return (book, skill?["name"]?.ToString(), row, at);
     }
 
+    private static IEnumerable<(int Item, int Quantity)> FixedInputs(JsonArray slots, int id)
+    {
+        var included = false;
+        foreach (var value in slots)
+        {
+            if (value is JsonObject optional && optional["required"]?.ToString() == "false") continue;
+            if (value is not JsonObject slot || slot["required"]?.ToString() != "true"
+                || slot["variableQuantities"] is not (null or JsonArray { Count: 0 })
+                || slot["reagents"] is not JsonArray { Count: 1 } alternatives || alternatives[0] is not JsonObject reagent
+                || reagent["currencyID"] is not null || Positive(reagent["itemID"]) == 0 || Positive(slot["quantityRequired"]) == 0)
+                throw new InvalidDataException($"Resolve variable or alternative ingredients for item {id}.");
+            included = true;
+            yield return (Positive(reagent["itemID"]), Positive(slot["quantityRequired"]));
+        }
+        if (!included) throw new InvalidDataException("Required ingredients unconfirmed.");
+    }
+
+    internal static Dictionary<int, long>? CarriedInputs(JsonObject recipe, IReadOnlyDictionary<int, long> available)
+    {
+        if (recipe["reagents"] is not JsonArray slots) return null;
+        try
+        {
+            var amounts = FixedInputs(slots, Positive(recipe["outputItemId"]))
+                .GroupBy(i => i.Item).ToDictionary(g => g.Key, g => g.Sum(i => (long)i.Quantity));
+            return amounts.All(pair => available.GetValueOrDefault(pair.Key) >= pair.Value) ? amounts : null;
+        }
+        catch (InvalidDataException) { return null; }
+    }
+
     public static ProductionPlan Plan(CharacterState state, int item, long desired, long now)
     {
         var resources = StrategicResources.Capture(state, now);
@@ -106,19 +135,8 @@ public static class CraftPlanning
                 var count = (shortage + yield - 1) / yield;
                 needs[^1] = line with { Recipe = Positive(recipe["recipeId"]), Crafts = count,
                     RecipeObservedAt = long.Parse(recipe["observedAt"]!.ToString()) };
-                var included = false;
-                foreach (var value in slots)
-                {
-                    if (value is JsonObject optional && optional["required"]?.ToString() == "false") continue;
-                    if (value is not JsonObject slot || slot["required"]?.ToString() != "true"
-                        || slot["variableQuantities"] is not (null or JsonArray { Count: 0 })
-                        || slot["reagents"] is not JsonArray { Count: 1 } alternatives || alternatives[0] is not JsonObject reagent
-                        || reagent["currencyID"] is not null || Positive(reagent["itemID"]) == 0 || Positive(slot["quantityRequired"]) == 0)
-                        throw new InvalidDataException($"Resolve variable or alternative ingredients for item {id}.");
-                    included = true;
-                    Require(Positive(reagent["itemID"]), checked(count * Positive(slot["quantityRequired"])));
-                }
-                if (!included) throw new InvalidDataException("Required ingredients unconfirmed.");
+                foreach (var input in FixedInputs(slots, id))
+                    Require(input.Item, checked(count * input.Quantity));
                 available[id] += count * yield - shortage;
             }
             else if (shortage > 0)

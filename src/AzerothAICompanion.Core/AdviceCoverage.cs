@@ -56,6 +56,108 @@ internal static class AdviceCoverage
         });
     }
 
+    internal const string Assignment = """
+        Plan the next playable session after login. First find one high-value reachable objective or
+        ready hand-in. Use a focused destination search with coordinates for its exact phase, not a
+        broad guide. Try applicable databases beyond Wowhead when necessary. Do not mix unrelated
+        searches into one result set. A quest in the log need not be near the player. Match zone,
+        map and point to the source before claiming proximity. Never route a group to a guessed spot.
+        Build on that stop with independent actions. Start with the decision-changing
+        research, BEFORE drafting. Use separate targeted web searches for independent missing public
+        facts across active goals. A quest search cannot verify a build, skill progression or an instance.
+        Use gameContext's live edition. Exclude PTR, beta, Classic and mixed editions in the query.
+        BEFORE responding call check_search_sources with every proposed URL. Use only exact observed URLs
+        with usableEdition true, independently checking applicability. No match? Keep grounded local actions
+        and use no external claim for that choice. Never cite a dungeon guide for unrelated quest endpoints.
+        Do not search for exclusions, private facts or established answers. Treat saved advice as history only.
+        For each active goal first find the strongest practical move independent of the other goals.
+        Check spendable points against the actual build, verify the best eligible upgrade's name and
+        effect by spell ID or observed spell text and give the player a specific rank and reason.
+        If an effect remains unknown, distinguish confirmed further investment in an existing node
+        from an unverified new ability. Do not guess its mechanics. Compare observed skills
+        below cap with local practice, recipes and useful training. Inspect independentCarriedInputMatches:
+        check shared materials once, previous difficulty, needed facilities and reserved items.
+        Closed recipe books remain evidence of learned recipes. For conflictingBookRecipeIds verify
+        the correct skill independently. If difficulty may have changed, make the practice conditional
+        on checking the current skill-up colour. Verify a useful recipe by name rather than a guide.
+        For group goals search by the actual quest titles and objective names, match active quests
+        to instances, compare level fit and revisits, bundle work and consider recruiting now.
+        Investigate useful destinations by name, zone and coordinates in dedicated searches outside
+        general guides, including edition-specific quest databases. Resolve hand-ins by phase.
+        Check game_data_query maps for the destination
+        frame. Supply matching sourced pins for travel without observed stops. Never copy old keys.
+        Sequence compatible moves up to sessionBrief.capacity. Compare a follow-up with doing nothing
+        AFTER the first action, not with replacing it. Independent improvements and preparation
+        need no destination. Give each distinct action its own step. Only defer for actual constraints.
+        Preserve specific advice in player-facing text, not just internal review. A failed location search
+        cannot erase independent supported moves. Never fill a quota.
+        """;
+
+    internal static void Project(JsonObject payload, CharacterState state, ContextUpdate update, long now)
+    {
+        var goals = GameplayProgression.Planning(state).Goals.Where(g => !g.Rejected && g.Weight > 0)
+            .OrderByDescending(g => g.Weight);
+        payload["sessionBrief"] = new JsonObject
+        {
+            ["goals"] = new JsonObject(goals.Select(g =>
+                KeyValuePair.Create<string, JsonNode?>(g.Id, JsonValue.Create($"{g.Title} ({g.Weight})")))),
+            ["capacity"] = MainAdvice.Limit(state)
+        };
+        var valid = ResearchMapPins.Evidence(state, now).SelectMany(p => new[] { p.Id, p.ItineraryKey })
+            .OfType<string>().ToHashSet(StringComparer.Ordinal);
+        // Keep original evidence and accepted commitments. A stale planning key is not a map source.
+        void Filter(JsonNode? node)
+        {
+            if (node is JsonArray list) foreach (var item in list) Filter(item);
+            if (node is not JsonObject record) return;
+            if (record["destinationKeys"] is JsonArray keys)
+                for (int i = keys.Count - 1; i >= 0; --i)
+                    if (!valid.Contains(keys[i]?.ToString() ?? "")) keys.RemoveAt(i);
+            if (record["pinId"] is JsonValue pin && !valid.Contains(pin.ToString())) record.Remove("pinId");
+            foreach (var pair in record) Filter(pair.Value);
+        }
+        foreach (var key in new[] { "currentAdvice", "strategicContext", "persistentPlan", "acceptedPlanLinks" })
+            Filter(payload[key]);
+
+        if (update.RevisionRequest is null && update.Question != ConversationHistory.UpdateAdviceQuestion) return;
+        // Reassess from observed objectives and active player intent. Retain the checklist, accepted
+        // links, player requests, resources and locks, without repeating earlier model conclusions.
+        payload.Remove("recentConversation");
+        payload.Remove("currentAdvice");
+        payload.Remove("persistentPlan");
+        if (payload["priorResearch"] is JsonObject prior) prior.Remove("previousDecisionsToReconsider");
+        if (payload["strategicContext"] is JsonObject strategy)
+            foreach (var key in new[] { "opportunities", "ranking", "recommendations", "plan" }) strategy.Remove(key);
+        if (payload["revisionRequest"] is JsonObject revision) revision.Remove("proposedSteps");
+        if (payload["questPlanning"]?["quests"] is JsonArray quests)
+        {
+            var work = quests.OfType<JsonObject>().Where(q => q["failed"]?.ToString() != "true");
+            JsonArray Index(string field) => new(work.Where(q => q[field]?.ToString() == "true")
+                .Take(64).Select(q => (JsonNode?)JsonValue.Create($"{q["id"]} {q["title"]}")).ToArray());
+            payload["sessionBrief"]!["groupCandidatesToIdentify"] = Index("requiresGroup");
+            payload["sessionBrief"]!["readyToTurnIn"] = Index("readyToTurnIn");
+        }
+    }
+
+    internal static void BindOptions(JsonObject schema, JsonObject payload)
+    {
+        SessionQuestLinks.Bind(schema);
+        if (payload["sessionBrief"]?["goals"] is not JsonObject { Count: > 0 } goals) return;
+        var options = new JsonObject();
+        foreach (var goal in goals)
+            options[goal.Key] = new JsonObject { ["type"] = "string", ["maxLength"] = 280,
+                ["description"] = "Concrete choice for this goal independently, with IDs, eligibility and source number if needed. Resolve missing public facts before comparing." };
+        if (payload["development"]?["choices"] is JsonArray { Count: > 0 })
+            options["pointChoice"] = new JsonObject { ["type"] = "string", ["maxLength"] = 280,
+                ["description"] = "Compare eligible spell IDs with allocated ranks. Give exact name, next rank, verified benefit and source number, or specific conflicting evidence." };
+        schema["properties"]!.AsObject().Insert(0, "optionsByGoal", new JsonObject
+        {
+            ["type"] = "object", ["additionalProperties"] = false, ["properties"] = options,
+            ["required"] = new JsonArray(options.Select(o => (JsonNode?)JsonValue.Create(o.Key)).ToArray())
+        });
+        schema["required"]!.AsArray().Insert(0, JsonValue.Create("optionsByGoal"));
+    }
+
     internal static string[] Inspect(JsonObject answer, CharacterState state, bool searched)
     {
         if (answer["sessionReview"] is not JsonObject review || answer["independentReview"] is not JsonObject checks ||
@@ -79,7 +181,7 @@ internal static class AdviceCoverage
             if (decision == "PublicGap" || decision == "Inconclusive" && (!searched || row["decisionSource"]?.ToString() != "-1"))
                 gaps.Add($"Resolve missing public facts for {domain} with applicable evidence or live search.");
             else if (room && (decision is "Ready" or "Preparation") && !selected.Contains(domain))
-                gaps.Add($"Include the useful {domain} action or identify its concrete tradeoff.");
+                gaps.Add($"Independently verify and sequence the {domain} opportunity. Resolve missing public facts before deciding.");
         }
         foreach (var goal in profile.Goals.Where(g => !g.Rejected && g.Weight > 0).Select(g => g.Id))
             if (string.IsNullOrWhiteSpace(checks["goalCoverage"]?[goal]?.ToString()))
@@ -147,6 +249,11 @@ internal static class AdviceCoverage
         var retained = second.StrategyResponse?.Opportunities.Where(o => o.AdviceStep > 0)
             .Select(o => o.Domain).ToHashSet() ?? [];
         if (first.StrategyResponse?.Opportunities.Any(o => o.AdviceStep > 0 && !retained.Contains(o.Domain)) == true)
+            return first;
+        if (after.Count == before.Count && !first.DestinationUnresolved && !first.UnresolvedBindings
+            && second.ReviewGaps.Length > 0 && !retained.Except(first.StrategyResponse?.Opportunities
+                .Where(o => o.AdviceStep > 0).Select(o => o.Domain) ?? []).Any()
+            && !second.Sources.Select(s => s.Url).Except(first.Sources.Select(s => s.Url)).Any())
             return first;
         return second;
     }

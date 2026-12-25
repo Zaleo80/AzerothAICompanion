@@ -41,7 +41,8 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                     !GameProduct.ConflictingSource(url, GameProduct.Retail(context)))).ToList();
         // Filter only the request view. Keep the player's original local evidence intact.
         context = context with { Research = CharacterResearch.Read(context).Where(entry =>
-            entry.ClientKey == SqliteKnowledgeStore.ClientKey(context)
+            !AdviceMaps.Conflicts(editionMaps, entry.Location.MapId, entry.Location.Name)
+            && entry.ClientKey == SqliteKnowledgeStore.ClientKey(context)
             && Uri.TryCreate(entry.Location.SourceUrl, UriKind.Absolute, out var source)
             && !GameProduct.ConflictingSource(source, GameProduct.Retail(context))).ToList() };
         var effectivePlayerMemory = PlayerMemory.Context(context, update.ObservedAt);
@@ -238,7 +239,15 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
         }
         var schema = bank ? BankAdvice.Schema(chat) : setupDraft is not null ? SetupRole.Schema()
             : navigation || localRoute ? NavigationRequests.Schema() : chat ? ChatFormat.Schema(context.NavigationOptions.Enabled, mapSearch) : AdviceFormat.Schema(false);
-        if (intent is not null) AdviceFormat.ConstrainAssessment(schema, context, intent);
+        if (intent is not null)
+        {
+            AdviceFormat.ConstrainAssessment(schema, context, intent);
+            AdviceMaps.Bind(schema, editionMaps);
+            var payload = JsonNode.Parse(input)!.AsObject();
+            AdviceCoverage.Project(payload, context, update, capturedAt);
+            AdviceCoverage.BindOptions(schema, payload);
+            input = payload.ToJsonString(Protocol.Json);
+        }
         if (knowledge is not null) WorldFinding.AddSchema(schema);
 
         if (checkEvidence) ResearchCheck.AddSchema(schema);
@@ -255,6 +264,8 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
             Trace("Context budget", budget.Measure(input, plan, schema, toolBytes, instructionBytes));
         RuntimeMeasurements.Record("Provider input",System.Diagnostics.Stopwatch.GetElapsedTime(inputStarted).TotalMilliseconds,System.Text.Encoding.UTF8.GetByteCount(input));
         var content = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = input });
+        if (intent is not null)
+            content.Add(new JsonObject { ["type"] = "text", ["text"] = AdviceCoverage.Assignment });
         foreach (var image in images) content.Add(new JsonObject { ["type"] = "image", ["url"] = image.DataUrl });
         foreach (var map in referenceImages) content.Add(new JsonObject { ["type"] = "image", ["url"] = map.Image.DataUrl });
         using var subscription = rpc.SubscribeNotifications(threadId);
@@ -359,6 +370,13 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 completed = true;
                 var answer = response is null ? null : JsonNode.Parse(response,
                     documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }) as JsonObject;
+                if (intent is not null && answer is not null)
+                {
+                    AdviceMaps.Resolve(answer, editionMaps);
+                    answer.Remove("optionsByGoal");
+                    if (schema["properties"]?["itinerary"]?["items"]?["properties"]?["planQuestIds"] is not null)
+                        SessionQuestLinks.Expand(answer);
+                }
                 if (checkEvidence && answer is not null) receipts.CheckActivities(answer, mapSearch, Trace);
                 var reviewGaps = task == "advice" && answer is not null
                     ? AdviceCoverage.Inspect(answer, context, research) : Array.Empty<string>();

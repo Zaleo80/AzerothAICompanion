@@ -40,14 +40,33 @@ public static class CompactAdviceContext
 
     private static ObservedSection RecipeSummary(CharacterState state, ObservedSection section)
     {
-        var books = CraftPlanning.RecipeRows(state, section).GroupBy(row => row.Book).Take(32).Select(book => new
+        var rows = CraftPlanning.RecipeRows(state, section).ToArray();
+        // A book switch can expose the same learned recipe in two filtered lists.
+        // Preserve both observations, but do not attribute an ambiguous recipe to either skill.
+        var ambiguous = rows.GroupBy(row => row.Recipe["recipeId"]!.ToString())
+            .Where(group => group.Select(row => row.Book).Distinct().Skip(1).Any())
+            .Select(group => group.Key).ToHashSet();
+        var available = StrategicResources.Capture(state, Math.Max(section.ObservedAt,
+            state.Sections.GetValueOrDefault("inventory")?.ObservedAt ?? 0)).AvailableItems;
+        var samples = rows.OrderByDescending(row => row.At).DistinctBy(row => row.Recipe["recipeId"]!.ToString())
+            .Select(row => new { row, inputs = CraftPlanning.CarriedInputs(row.Recipe, available) })
+            .Where(item => item.inputs is not null).GroupBy(item => item.row.Book)
+            .SelectMany(group => group.Take(6)).Take(16).Select(item => new
+            {
+                book = ambiguous.Contains(item.row.Recipe["recipeId"]!.ToString()) ? null : item.row.Book,
+                id = item.row.Recipe["recipeId"], name = item.row.Recipe["name"]?.ToString() is { Length: <= 120 } name ? name : null,
+                difficultyAtObservation = item.row.Recipe["difficulty"], observedAt = item.row.At,
+                requiredItemsForOne = item.inputs
+            }).ToArray();
+        var books = rows.GroupBy(row => row.Book).Take(32).Select(book => new
         {
             name = book.First().Name, learnedCount = book.Count(), lastObservedAt = book.Max(row => row.At),
             observationId = $"recipes/professions/{book.Key}/knownById"
         }).ToArray();
         return section with { Data = JsonSerializer.SerializeToNode(new
         {
-            books, detailAvailable = books.Length > 0,
+            books, independentCarriedInputMatches = samples, detailAvailable = books.Length > 0,
+            conflictingBookRecipeIds = ambiguous.Take(64).ToArray(),
             coverage = "Positive learned recipes only. Closed books retain evidence. Omitted recipes are unknown. Trainer offers are separate."
         }, Protocol.Json)!.AsObject() };
     }
@@ -243,16 +262,23 @@ public static class CompactAdviceContext
         var balances = PointCurrencies(talents,false);
         var ready = balances.Any(b => b?["quantity"]?.GetValue<int>() > 0
             && b?["hasStagedChanges"]?.GetValue<bool>() == false);
-        // Keep only identifiers and ranks in the prompt. Full costs and effects require lookup.
+        // The observed tooltip may describe the current rank, not a future effect.
+        static string? Text(JsonNode? n, int limit) => n is JsonValue value &&
+            value.TryGetValue<string>(out var text) && text.Length <= limit ? text : null;
         var choices = ready ? talents?.Data?["purchasableEntries"] as JsonArray : null;
         return new
         {
+            allocated = (ready ? talents?.Data?["allocatedNodes"] as JsonArray : null)?
+                .OfType<JsonObject>().Take(64).Select(e => new { tree = e["treeId"], node = e["nodeId"],
+                    spell = e["spellId"], rank = e["currentRank"], max = e["maximumRanks"] }),
             talentsObservedAt = talents?.ObservedAt,
             balances,
             choices = (choices ?? []).OfType<JsonObject>()
                 .Where(e => e["canPurchase"]?.ToString() == "true").Take(64)
                 .Select(e => new { tree = e["treeId"], node = e["nodeId"], entry = e["entryId"],
-                    spell = e["spellId"], rank = e["currentRank"], max = e["maximumRanks"] }),
+                    spell = e["spellId"], rank = e["currentRank"], max = e["maximumRanks"],
+                    name = Text(e["nameOverride"], 128) ?? Text(e["spellName"], 128),
+                    observedSpellText = Text(e["spellDescription"], 384) }),
             skills = ObservedSkills.Read(state).Where(s => s.Cap > 0 && s.Rank <= s.Cap)
                 .Take(64).Select(s => new { s.Id, s.Name, s.Rank, s.Cap, s.At })
         };

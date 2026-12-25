@@ -6,6 +6,21 @@ namespace AzerothAICompanion.Tests;
 
 public sealed class CompactAdviceTests
 {
+    [Fact]
+    public void CraftMatchesSumSharedSlotsAndSkipUnresolvedChoices()
+    {
+        var recipe = JsonNode.Parse("""
+            {"reagents":[{"required":true,"quantityRequired":2,"reagents":[{"itemID":17}]},
+                         {"required":true,"quantityRequired":4,"reagents":[{"itemID":17}]}]}
+            """)!.AsObject();
+        var available = new Dictionary<int,long> { [17] = 5 };
+        Assert.Null(CraftPlanning.CarriedInputs(recipe, available));
+        available[17] = 6;
+        Assert.Equal(6L, CraftPlanning.CarriedInputs(recipe, available)![17]);
+        recipe["reagents"]![0]!["reagents"]!.AsArray().Add(new JsonObject { ["itemID"] = 18 });
+        Assert.Null(CraftPlanning.CarriedInputs(recipe, available));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -14,7 +29,7 @@ public sealed class CompactAdviceTests
         var state=RetailTests.State(retail);
         var data=JsonNode.Parse("""
             {"hasStagedChanges":false,"treeCurrencies":[{"treeId":3,"currencies":[{"traitCurrencyID":4,"quantity":1}]}],
-             "purchasableEntries":[{"entryId":7,"spellId":42,"canPurchase":true},{"entryId":8,"canPurchase":false}]}
+             "purchasableEntries":[{"entryId":7,"spellId":42,"spellName":"Example","spellDescription":"Observed effect","canPurchase":true},{"entryId":8,"canPurchase":false}]}
             """)!.AsObject();
         state.Sections["talents"]=new("partial",1000,data);
         state.Sections["professions"]=new("partial",1000,JsonNode.Parse("""
@@ -22,6 +37,8 @@ public sealed class CompactAdviceTests
             """)!.AsObject());
         JsonNode View()=>JsonSerializer.SerializeToNode(CompactAdviceContext.Development(state),Protocol.Json)!;
         Assert.Equal(42,Assert.Single(View()["choices"]!.AsArray())!["spell"]!.GetValue<int>());
+        Assert.Equal("Example", View()["choices"]![0]!["name"]!.ToString());
+        Assert.Equal("Observed effect", View()["choices"]![0]!["observedSpellText"]!.ToString());
         Assert.Equal(75,Assert.Single(View()["skills"]!.AsArray())!["cap"]!.GetValue<int>());
         data["hasStagedChanges"]=true;
         Assert.Empty(View()["choices"]!.AsArray());
@@ -56,6 +73,9 @@ public sealed class CompactAdviceTests
         Assert.Equal("Fixture recipe", recipe["name"]!.ToString());
         Assert.Null(recipe["x"]);
         Assert.NotNull(data["professions"]!["42"]!["knownById"]!["12"]!["x"]);
+        data["professions"]!["43"] = data["professions"]!["42"]!.DeepClone();
+        var summary = CompactAdviceContext.Sections(state)["recipes"].Data!;
+        Assert.Equal("12", Assert.Single(summary["conflictingBookRecipeIds"]!.AsArray())!.ToString());
         data["observedClient"]!["build"] = "99999";
         Assert.Empty(Books());
         Assert.DoesNotContain(GameDataSnapshot.CharacterRecords(state, 110), r => r.Id.StartsWith("recipes/"));

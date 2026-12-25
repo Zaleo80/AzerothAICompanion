@@ -20,6 +20,8 @@ public sealed class PointAdviceTests
             C_ClassTalents={GetActiveConfigID=function() return nil end}
             C_SpecializationInfo={GetActiveSpecGroup=function() return 2 end,
                 GetCombatConfigIDForSpecGroup=function(group) assert(group==2); return 10 end}
+            C_Spell={GetSpellName=function(id) assert(id==15); return "Example talent" end,
+                GetSpellDescription=function(id) error("Unavailable") end}
             C_Traits={
                 GetConfigIDByTreeID=function(tree) return 20 end,
                 GetConfigInfo=function(id) return {treeIDs={11},name='Observed config'} end,
@@ -57,6 +59,8 @@ public sealed class PointAdviceTests
             assert(observed.talents.data.configId==10 and observed.talents.data.hasStagedChanges)
             assert(#observed.talents.data.allocatedNodes==1 and #observed.talents.data.purchasableEntries==1)
             assert(observed.talents.data.purchasableEntries[1].nodeId==16)
+            assert(observed.talents.data.purchasableEntries[1].spellName=="Example talent")
+            assert(observed.talents.data.purchasableEntries[1].spellDescription==nil)
             local legacy=observed.legacy.data
             assert(#legacy.trees==3 and legacy.trees[2].treeId==1188)
             assert(legacy.trees[1].data.treeCurrencies[1].currencies[1].quantity==1)

@@ -9,7 +9,7 @@ internal sealed class ResearchCheck
     internal bool Contains(string url) => results.Contains(url);
 
     internal static JsonObject VerificationTool() => JsonNode.Parse("""
-        {"type":"function","name":"check_search_sources","description":"Check proposed exact URLs against completed web results for this turn. Returns one boolean per URL in order. No network access. A match proves retrieval only, never applicability.","inputSchema":{"type":"object","properties":{"urls":{"type":"array","minItems":1,"maxItems":24,"items":{"type":"string","minLength":1,"maxLength":500}}},"required":["urls"],"additionalProperties":false}}
+        {"type":"function","name":"check_search_sources","description":"Check proposed exact URLs against completed web results for this turn. Returns observed and, with a known client, usableEdition flags per URL. Exclude every false match. No network access. A match proves retrieval only, never applicability.","inputSchema":{"type":"object","properties":{"urls":{"type":"array","minItems":1,"maxItems":24,"items":{"type":"string","minLength":1,"maxLength":500}}},"required":["urls"],"additionalProperties":false}}
         """)!.AsObject();
 
     internal const string DevelopmentGuidance = """
@@ -81,6 +81,9 @@ internal sealed class ResearchCheck
             && answer["independentReview"]?["blockedByMissingDestination"]?.GetValue<bool>() == true) return true;
         // A local-only review may overlook a usable quest stop even when it reports
         // no blockers. Keep the prior result only for unfinished, still observed work.
+        if (answer["sessionReview"] is JsonObject domains && domains.Any(d =>
+                d.Value is JsonObject candidate && candidate["decision"]?.ToString() is "Ready" or "Preparation")
+            && NextStepChecklist.Current(state, now).Any(check => check.CompletedAt is null)) return true;
         if (answer["researchCheck"]?.ToString() is not ("Local" or "Inconclusive") || state.RequestedSteps.Count != 0
             || string.IsNullOrWhiteSpace(state.Advice.NextSteps)) return false;
         var observed = state.Plan.ObservedSteps(state).Select(step => new StepQuestRequirement(step.QuestId, step.Phase)).ToHashSet();
@@ -88,13 +91,26 @@ internal sealed class ResearchCheck
             check.CompletedAt is null && check.Requirements.Count > 0 && check.Requirements.All(observed.Contains));
     }
 
-    internal object CheckUrls(JsonObject arguments)
+    internal object CheckUrls(JsonObject arguments, string? clientKey = null)
     {
         if (arguments.Count != 1 || arguments["urls"] is not JsonArray { Count: >= 1 and <= 24 } urls)
             throw new ArgumentException();
         var values = urls.Select(node => node?.GetValue<string>() ?? throw new ArgumentException()).ToArray();
         if (values.Any(url => url.Length is < 1 or > 500 || url.Any(char.IsControl))) throw new ArgumentException();
-        lock (results) return new { observed = values.Select(results.Contains).ToArray() };
+        lock (results)
+        {
+            var observed = values.Select(results.Contains).ToArray();
+            if (clientKey is null) return new { observed };
+            bool Allowed(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri)
+                && uri.Scheme is "http" or "https" && !GameProduct.ConflictingSource(uri, GameProduct.RetailKey(clientKey));
+            var usableEdition = values.Select(url => results.Contains(url) && Allowed(url)).ToArray();
+            return new
+            {
+                observed, usableEdition,
+                alternativesToCheck = usableEdition.All(x => x) ? [] :
+                    results.Where(Allowed).TakeLast(12).ToArray()
+            };
+        }
     }
 
     // Validate before expanding the wire format, while source positions and activity ownership are intact.

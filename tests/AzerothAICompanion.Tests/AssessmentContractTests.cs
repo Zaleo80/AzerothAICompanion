@@ -6,6 +6,56 @@ namespace AzerothAICompanion.Tests;
 
 public sealed class AssessmentContractTests
 {
+    [Fact]
+    public void QuestLinksReferOnlyToActualActionsAndRejectCompetingRoles()
+    {
+        var answer = JsonNode.Parse("""
+            {"itinerary":[{"number":1,"planQuestIds":[7],"opportunisticQuestIds":[9]},
+                          {"number":2,"planQuestIds":[7],"opportunisticQuestIds":[]}],
+             "journeyReview":{"quests":{"7":{},"8":{},"9":{},"10":{}}},"abandonQuestIds":[10]}
+            """)!.AsObject();
+        var conflict = answer.DeepClone().AsObject();
+        conflict["abandonQuestIds"]!.AsArray().Add(7);
+        Assert.Throws<ProtocolException>(() => SessionQuestLinks.Expand(conflict));
+        SessionQuestLinks.Expand(answer);
+        var rows = answer["journeyReview"]!["quests"]!;
+        Assert.Equal("[1,2]", rows["7"]!["adviceSteps"]!.ToJsonString());
+        Assert.Equal("Deferred", rows["8"]!["role"]!.ToString());
+        Assert.Equal("Opportunity", rows["9"]!["role"]!.ToString());
+        Assert.Equal("Abandon", rows["10"]!["role"]!.ToString());
+        Assert.Equal("[7]", answer["planQuestIds"]!.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FreshReviewSeparatesObservedProgressFromStaleModelDecisions(bool retail)
+    {
+        var state = RetailTests.State(retail) with { Preferences = new() { GoalPreferences = new()
+        {
+            Goals = [new("journey", "Journey", 10000), new("ignored", "Ignored", 0, Rejected:true)]
+        } } };
+        var update = new ContextUpdate(1, "snapshot", state.CharacterId, "session", "batch", 0, 1, 1000, [], [],
+            ConversationHistory.UpdateAdviceQuestion);
+        var input = JsonNode.Parse("""
+            {"currentAdvice":{"nextSteps":"stale"},"strategicContext":{"ranking":[],"resources":{"gold":1}},
+             "acceptedPlanLinks":[{"destinationKeys":["expired"],"questId":5}],"nextStepChecklist":[{"number":1}],
+             "development":{"choices":[{"spell":123}]}}
+            """)!.AsObject();
+        AdviceCoverage.Project(input, state, update, 1000);
+        Assert.Null(input["currentAdvice"]);
+        Assert.Null(input["strategicContext"]!["ranking"]);
+        Assert.NotNull(input["strategicContext"]!["resources"]);
+        Assert.Empty(input["acceptedPlanLinks"]![0]!["destinationKeys"]!.AsArray());
+        Assert.Equal(5, input["acceptedPlanLinks"]![0]!["questId"]!.GetValue<int>());
+        Assert.Single(input["nextStepChecklist"]!.AsArray());
+        var schema = AdviceFormat.Schema(false);
+        AdviceFormat.ConstrainAssessment(schema, state, StrategicPlanning.Capture(state, 1000));
+        AdviceCoverage.BindOptions(schema, input);
+        Assert.Equal(new[] { "journey", "pointChoice" },
+            schema["properties"]!["optionsByGoal"]!["required"]!.AsArray().Select(v => v!.ToString()));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

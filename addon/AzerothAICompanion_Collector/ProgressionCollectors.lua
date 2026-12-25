@@ -38,6 +38,14 @@ A.collectors.reputation = function()
         "partial", "Visible reputation rows only; omitted factions are unknown, not confirmed absent."
 end
 
+-- Spell descriptions may reflect the current rank. Keep them separate from rank costs.
+local function traitText(read, id, limit)
+    if type(read) ~= "function" or (issecretvalue and issecretvalue(id)) or type(id) ~= "number" then return nil end
+    local ok, value = pcall(read, id)
+    if not ok or (issecretvalue and issecretvalue(value)) or type(value) ~= "string" then return nil end
+    if #value > 0 and #value <= limit then return value end
+end
+
 local function observeTraits(configId, treeIds)
     local traits = C_Traits or {}
     if not configId then error("An active trait configuration is unavailable on this client.") end
@@ -72,6 +80,8 @@ local function observeTraits(configId, treeIds)
                         choices[#choices + 1] = { nodeId = nodeId, treeId = treeId, entryId = entryId,
                             currentRank = node.currentRank, maximumRanks = node.maxRanks,
                             spellId = definition and definition.spellID, nameOverride = definition and definition.overrideName,
+                            spellName = traitText(C_Spell and C_Spell.GetSpellName, definition and definition.spellID, 128),
+                            spellDescription = traitText(C_Spell and C_Spell.GetSpellDescription, definition and definition.spellID, 384),
                             costs = traits.GetNodeCost and traits.GetNodeCost(configId, nodeId),
                             canPurchase = true }
                     end

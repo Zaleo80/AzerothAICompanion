@@ -6,6 +6,18 @@ namespace AzerothAICompanion.Tests;
 public sealed class ResearchCheckTests
 {
     [Fact]
+    public void SearchPreflightDistinguishesObservedFromEditionCompatible()
+    {
+        var check = new ResearchCheck();
+        var input = JsonNode.Parse("""{"urls":["https://www.wowhead.com/forever-ptr/quest=1","https://www.wowhead.com/forever/quest=1"]}""")!.AsObject();
+        check.Observe(JsonNode.Parse("""{"results":[{"url":"https://www.wowhead.com/forever-ptr/quest=1"},{"url":"https://www.wowhead.com/forever/quest=1"}]}""")!);
+        string Verify(string key) => System.Text.Json.JsonSerializer.Serialize(check.CheckUrls(input, key));
+        Assert.Contains("\"observed\":[true,true]", Verify("Forever/1/1"));
+        Assert.Contains("\"usableEdition\":[false,true]", Verify("Forever/1/1"));
+        Assert.Contains("\"usableEdition\":[false,false]", Verify("Retail/1/1"));
+    }
+
+    [Fact]
     public void CleanupRequiresLiveCitationForEachSuggestedQuestAndPlayerFacingAdvice()
     {
         var check = new ResearchCheck();
