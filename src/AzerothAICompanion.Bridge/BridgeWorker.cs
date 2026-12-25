@@ -253,9 +253,14 @@ internal sealed partial class BridgeWorker : BackgroundService
         }
     }
 
+    public override async Task StartAsync(CancellationToken cancellationToken)
+    {
+        await LoadProfilesAsync(cancellationToken);
+        await base.StartAsync(cancellationToken);
+    }
+
     protected override async Task ExecuteAsync(CancellationToken token)
     {
-        await LoadProfilesAsync(token);
         try
         {
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
