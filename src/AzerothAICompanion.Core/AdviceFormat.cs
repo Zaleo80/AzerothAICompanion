@@ -134,6 +134,17 @@ public static class AdviceFormat
         else StrategicResponseFormat.ConstrainPreferences(proposal["anyOf"]![0]!["properties"]!, captured);
         AssessmentContract.Compact(schema, intent, JourneyPlanning.ActiveQuestIds(captured));
         AssessmentContract.BindDomains(schema, captured);
+
+        // Only selected activities spend the captured bag balance. A reward may
+        // gate a later action, but it does not exist in this inventory yet.
+        var resources = StrategicResources.Capture(captured, intent.CapturedAt);
+        var available = resources.AvailableItems.Where(item => item.Value > 0).OrderBy(item => item.Key).ToArray();
+        var inputs = schema["$defs"]!["selected"]!["properties"]!["requiredItems"]!;
+        inputs["description"] = "Incremental costs from currently carried, unreserved items only. Share each quantity once across the plan. Future loot, purchases and rewards belong in explicit dependencies and conditions after acquisition. Never count them as current inputs or assume receipt. Defer unsupported work.";
+        inputs["maxItems"] = Math.Min(64, available.Length);
+        if (available.Length > 0)
+            inputs["items"]!["properties"]!["itemId"]!["enum"] =
+                new JsonArray(available.Select(item => (JsonNode?)JsonValue.Create(item.Key)).ToArray());
     }
 
     internal static (string Text, AdviceSections Sections) Parse(JsonNode? answer)

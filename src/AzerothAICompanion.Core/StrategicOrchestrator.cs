@@ -65,17 +65,14 @@ public static class StrategicOrchestrator
         var chosen = opportunities.Where(opportunity => opportunity.AdviceStep > 0).ToList();
         if (response is not null && itinerary.Actions.Any(action => chosen.All(opportunity => opportunity.AdviceStep != action.Number)))
             throw new ProtocolException("Each selected itinerary step needs a validated strategic opportunity and shared resource accounting.");
+        if (StrategicResources.PlanConflict(StrategicResources.Capture(updated, now), chosen) is { } conflict)
+            throw new ProtocolException(conflict);
         if (chosen.Any(opportunity => !numbers.Contains(opportunity.AdviceStep)
             || ranking.All(decision => decision.OpportunityId != opportunity.Id || !decision.Eligible)))
             throw new ProtocolException("The selected strategic plan includes an ineligible or unbound opportunity.");
         if (ActivityReview.Window(updated, now) is { } window &&
             chosen.Sum(o => o.DurationSeconds ?? 0) > window.EndsAt - now)
             throw new ProtocolException("The selected itinerary exceeds the remaining session time.");
-        var requiredItems = chosen.SelectMany(opportunity => opportunity.RequiredItems).GroupBy(pair => pair.Key)
-            .ToDictionary(group => group.Key, group => group.Sum(pair => pair.Value));
-        var knownCost = chosen.Where(opportunity => opportunity.CostCopper is not null).Sum(opportunity => opportunity.CostCopper!.Value);
-        if (StrategicResources.CheckCost(StrategicResources.Capture(updated, now), knownCost, requiredItems) is { } conflict)
-            throw new ProtocolException(conflict);
         var context = PlanningRevision(updated, now);
         var same = previous.Strategy.Plan is { } existing && previous.Advice.Itinerary?.Actions.Count == itinerary.Actions.Count
             && ProgressionItineraries.ConfirmationScope(previous with { RequestedSteps = [] }) == ProgressionItineraries.ConfirmationScope(updated with { RequestedSteps = [] })

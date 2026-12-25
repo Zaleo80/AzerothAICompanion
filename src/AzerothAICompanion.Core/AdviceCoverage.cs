@@ -103,6 +103,8 @@ internal static class AdviceCoverage
         Check game_data_query maps for the destination
         frame. Reuse an exact quest and phase match in priorResearch.researchLocationIds by id
         as a destinationKey. Never copy expired keys. Supply sourced pins for new stops.
+        A future reward is not carried. Put conditional use after acquisition in dependsOn and
+        condition or outlook, never in requiredItems. Defer any current action with missing inputs.
         Sequence compatible moves up to sessionBrief.capacity. Compare a follow-up with doing nothing
         AFTER the first action, not with replacing it. Independent improvements and preparation
         need no destination. Preparation requires something the player can do now. Waiting or
@@ -283,8 +285,11 @@ internal static class AdviceCoverage
 
     internal static Recommendation Prefer(Recommendation first, Recommendation second)
     {
-        if (second.ReviewGaps.Length >= first.ReviewGaps.Length || second.DestinationUnresolved ||
-            second.UnresolvedBindings || string.IsNullOrWhiteSpace(second.Text)) return first;
+        if (second.ResourceConflict || second.DestinationUnresolved || second.UnresolvedBindings ||
+            string.IsNullOrWhiteSpace(second.Text)) return first;
+        // A plan that cannot pass the resource ledger is not a viable baseline.
+        if (first.ResourceConflict && second.Advice?.Itinerary?.Actions.Count > 0) return second;
+        if (second.ReviewGaps.Length >= first.ReviewGaps.Length) return first;
         var before = first.Advice?.Itinerary?.Actions ?? [];
         var after = second.Advice?.Itinerary?.Actions ?? [];
         var requirements = after.SelectMany(a => a.Requirements).ToHashSet();

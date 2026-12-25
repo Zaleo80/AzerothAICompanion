@@ -77,6 +77,25 @@ public static class StrategicResources
         return null;
     }
 
+    internal static string? PlanConflict(ResourceAvailability resources, IEnumerable<StrategicOpportunity> opportunities)
+    {
+        if (opportunities is null || opportunities.Any(o => !StrategicValidation.ValidCosts(o)))
+            throw new ProtocolException("Invalid strategic opportunity costs.");
+        long spent = 0;
+        var used = new Dictionary<int, long>();
+        foreach (var member in opportunities.Where(o => o.AdviceStep > 0).OrderBy(o => o.AdviceStep))
+        {
+            spent = checked(spent + (member.CostCopper ?? 0));
+            foreach (var (id, count) in member.RequiredItems)
+                used[id] = checked(used.GetValueOrDefault(id) + count);
+            if (CheckCost(resources, spent, used) is not { } reason) continue;
+            var missing = used.FirstOrDefault(item => item.Value > resources.AvailableItems.GetValueOrDefault(item.Key));
+            return $"Step {member.AdviceStep}: {reason}" + (missing.Key == 0 ? "" :
+                $" Item {missing.Key} needs {missing.Value} in total, {resources.AvailableItems.GetValueOrDefault(missing.Key)} available.");
+        }
+        return null;
+    }
+
     public static CharacterState Apply(CharacterState state, StrategyCommand command, long now)
     {
         var reservations = state.Strategy.Reservations.ToList();

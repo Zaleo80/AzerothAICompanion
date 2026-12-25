@@ -68,6 +68,7 @@ public sealed record Recommendation(string Text, List<Citation> Sources, string 
     List<int>? AbandonQuestIds = null, ChatJourney? ChatJourney = null, PlayerMemoryUpdate? Memory = null)
 {
     [JsonIgnore] internal string[] ReviewGaps { get; init; } = [];
+    [JsonIgnore] internal bool ResourceConflict { get; init; }
     [JsonIgnore] internal bool AppendPins { get; init; }
     [JsonIgnore] internal bool UnresolvedBindings { get; init; }
     [JsonIgnore] internal bool NoRouteEvidence { get; init; }

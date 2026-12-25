@@ -156,6 +156,53 @@ public sealed class PhaseOneStrategyTests
         state = state with { Sections = [] }; Assert.Null(StrategicResources.Capture(state, 1001).SpendableCopper);
         Assert.NotNull(StrategicResources.CheckCost(StrategicResources.Capture(state, 1001), 1, new Dictionary<int, long>()));
     }
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SelectedInputsOnlyIncludeUnreservedCarriedItems(bool retail)
+    {
+        var state = RetailTests.State(retail);
+        state.Sections["inventory"] = State().Sections["inventory"];
+        JsonNode Items()
+        {
+            var schema = AdviceFormat.Schema(false);
+            AdviceFormat.ConstrainAssessment(schema, state, StrategicPlanning.Capture(state, 1000));
+            return schema["$defs"]!["selected"]!["properties"]!["requiredItems"]!;
+        }
+        var allowed = Items();
+        Assert.Equal("[77]", allowed["items"]!["properties"]!["itemId"]!["enum"]!.ToJsonString());
+        Assert.Contains("Future", allowed["description"]!.ToString());
+        state = StrategicResources.Apply(state, new("Reserve", "reserve:item", "Retain material", Kind: "Item", ItemId: 77, Amount: 20), 1000);
+        Assert.Equal(0, Items()["maxItems"]!.GetValue<int>());
+        state.Sections.Remove("inventory");
+        state.Sections.Remove("bags");
+        Assert.Equal(0, Items()["maxItems"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void CorrectionCanDeferAnUnownedRewardButCannotSpendItOrDoubleCountMaterials()
+    {
+        var state = State();
+        var material = Opportunity(state, "craft") with { AdviceStep = 1, RequiredItems = new() { [77] = 20 } };
+        var handIn = Opportunity(state, "turn-in") with { AdviceStep = 2 };
+        var future = Opportunity(state, "follow-up") with { AdviceStep = 3, Dependencies = [handIn.Id], RequiredItems = new() { [88] = 1 } };
+        var resources = StrategicResources.Capture(state, 1000);
+        var conflict = StrategicResources.PlanConflict(resources, [material, handIn, future]);
+        Assert.Contains("Step 3", conflict);
+        Assert.Contains("88", conflict);
+        Assert.NotNull(StrategicResources.PlanConflict(resources, [material, handIn, future with { RequiredItems = new() { [77] = 1 } }]));
+        Assert.Null(StrategicResources.PlanConflict(resources, [material, handIn, future with { AdviceStep = 0 }]));
+        Assert.Null(StrategicResources.PlanConflict(resources, [material, handIn]));
+        Assert.Throws<ProtocolException>(() => StrategicResources.PlanConflict(resources, [material with { RequiredItems = new() { [77] = -1 } }]));
+        var step = new ItineraryAction("report", 1, "Report.", [], true, [], [], "", [], false);
+        var blocked = new Recommendation("Blocked", [], "first", Advice: new(Itinerary: new([step, step with { Number = 2 }])))
+            { ResourceConflict = true, ReviewGaps = [conflict!] };
+        var usable = new Recommendation("Report.", [], "second", Advice: new(Itinerary: new([step])));
+        Assert.Same(usable, AdviceCoverage.Prefer(blocked, usable));
+        Assert.Same(usable, AdviceCoverage.Prefer(usable, blocked));
+        Assert.Same(blocked, AdviceCoverage.Prefer(blocked, usable with { UnresolvedBindings = true }));
+    }
+
     [Fact]
     public void PhaseChangeFiltersInactiveOpportunitiesEvenWithSessionFocus()
     {

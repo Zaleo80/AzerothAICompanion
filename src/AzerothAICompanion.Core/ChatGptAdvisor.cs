@@ -568,6 +568,12 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                     };
                 }
                 var result = NavigationRequests.Normalize(recommendation,update.Question,context);
+                if (task == "advice" && result.StrategyResponse is { } proposal &&
+                    StrategicResources.PlanConflict(StrategicResources.Capture(context, capturedAt), proposal.Opportunities) is { } conflict)
+                {
+                    result = result with { ResourceConflict = true };
+                    reviewGaps = [conflict + " Respect reservations and mandatory costs. Defer unsupported work. Put conditional future rewards in the prerequisite's outlook. Preserve independent actions.", ..reviewGaps];
+                }
                 // A partially researched route alone does not authorize a new request. If another
                 // gap already qualifies, use the same repair to cover unresolved stops as well.
                 if (task == "advice" && (!research || reviewGaps.Length > 0) && result.Advice?.Itinerary?.Actions
