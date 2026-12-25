@@ -16,6 +16,7 @@ public sealed record NavigationPresentation(NavigationRoute Route, List<MapPoi> 
     public bool UnresolvedApproach {get;init;}
     public bool UnresolvedOriginApproach {get;init;}
     internal bool BlockedByOriginFloor {get;init;}
+    internal bool OnlyMissingBind {get;init;}
     public bool WalkingGap {get;init;}
 }
 

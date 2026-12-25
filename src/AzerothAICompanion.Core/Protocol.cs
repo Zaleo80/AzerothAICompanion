@@ -58,7 +58,9 @@ public sealed record ContextUpdate(int SchemaVersion, string Type, string Charac
 {
     [JsonIgnore] internal AdviceRevision? RevisionRequest { get; init; }
 }
-internal sealed record AdviceRevision(string[] Gaps, string? ProposedSteps);
+internal sealed record AdviceRevision(string[] Gaps, RevisionAction[] DraftActions);
+internal sealed record RevisionAction(int Number, string Action, StepQuestRequirement[] Requirements,
+    bool RequiresDestination, bool MissingDestination);
 public sealed record Citation(string Title, string Url);
 public sealed record Recommendation(string Text, List<Citation> Sources, string ProviderResponseId, bool ContextRebuilt = false,
     bool WebResearchPerformed = false, AdviceSections? Advice = null, List<MapPoi>? MapPins = null,

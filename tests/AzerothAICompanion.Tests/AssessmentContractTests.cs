@@ -6,6 +6,41 @@ namespace AzerothAICompanion.Tests;
 
 public sealed class AssessmentContractTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CurrentQuestTypesAndDraftPhasesSurviveTheBoundedRevision(bool retail)
+    {
+        var state=RetailTests.State(retail);
+        state.Sections["quests"]=new("partial",1000,JsonNode.Parse("""
+            {"active":[
+                {"id":41,"title":"Report","tag":{"tagName":"Dungeon","tagID":12},"level":24,"requiresGroup":true,"readyToTurnIn":true},
+                {"id":42,"title":"Collect","tag":{"tagName":"Elite","tagID":13},"level":20,"requiresGroup":true,"suggestedGroup":3},
+                {"id":43,"title":"Unknown","requiresGroup":true}
+            ]}
+            """)!.AsObject());
+        var payload=new JsonObject { ["questPlanning"]=JsonSerializer.SerializeToNode(QuestDifficulty.PlanningContext(state),Protocol.Json) };
+        var first=new ItineraryAction("report",1,"Return to the archivist.",[new(41,"TurnIn")],true,[],[],"",[]);
+        var action=new ItineraryAction("prepare",2,"Form a party.",[],true,[],[],"",[],false);
+        var draft=new Recommendation("Plan",[],"first",Advice:new(Itinerary:new([first,action]))) { ReviewGaps=["Verify"] };
+        var revision=AdviceCoverage.Revision(state,draft);
+        var update=new ContextUpdate(1,"snapshot",state.CharacterId,"session","batch",0,1,1000,[],[],
+            ConversationHistory.UpdateAdviceQuestion) { RevisionRequest=revision };
+        payload["revisionRequest"]=JsonSerializer.SerializeToNode(revision,Protocol.Json);
+        AdviceCoverage.Project(payload,state,update,1000);
+        var group=payload["sessionBrief"]!["groupCandidatesToIdentify"]!;
+        Assert.Equal("Dungeon",group[0]!["observedType"]!.ToString());
+        Assert.Equal("Elite",group[1]!["observedType"]!.ToString());
+        Assert.Null(group[2]!["observedType"]);
+        Assert.Equal(3,payload["questPlanning"]!["quests"]![1]!["suggestedGroup"]!.GetValue<int>());
+        var actions=payload["revisionRequest"]!["draftActions"]!;
+        Assert.Equal("TurnIn",actions[0]!["requirements"]![0]!["phase"]!.ToString());
+        Assert.True(actions[0]!["missingDestination"]!.GetValue<bool>());
+        Assert.False(actions[1]!["missingDestination"]!.GetValue<bool>());
+        Assert.Null(actions[0]!["destinationKeys"]);
+        Assert.Same(draft,AdviceCoverage.Prefer(draft,new("Less",[],"second",Advice:new(Itinerary:new([action])))));
+    }
+
     [Fact]
     public void QuestLinksReferOnlyToActualActionsAndRejectCompetingRoles()
     {

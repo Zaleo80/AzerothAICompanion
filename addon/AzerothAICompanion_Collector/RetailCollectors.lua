@@ -204,10 +204,7 @@ A.collectors.delves = function()
 end
 
 function A.RetailRecipe(row, recipe)
-    local profession = read(C_TradeSkillUI.GetProfessionInfoByRecipeID, row.recipeId)
-    row.professionID = field(profession,"professionID")
     row.skillLineAbilityID = field(recipe,"skillLineAbilityID")
-    row.canSkillUp = field(recipe,"canSkillUp")
     row.firstCraft = field(recipe,"firstCraft")
     row.maxQuality = field(recipe,"maxQuality")
 end

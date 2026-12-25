@@ -29,7 +29,7 @@ public sealed class CompactAdviceTests
         var state=RetailTests.State(retail);
         var data=JsonNode.Parse("""
             {"hasStagedChanges":false,"treeCurrencies":[{"treeId":3,"currencies":[{"traitCurrencyID":4,"quantity":1}]}],
-             "purchasableEntries":[{"entryId":7,"spellId":42,"spellName":"Example","spellDescription":"Observed effect","canPurchase":true},{"entryId":8,"canPurchase":false}]}
+             "purchasableEntries":[{"entryId":7,"treeId":3,"spellId":42,"nameOverride":"","spellName":"Example","costs":[{"ID":4,"amount":1}],"spellDescription":"Observed effect","canPurchase":true},{"entryId":8,"canPurchase":false}]}
             """)!.AsObject();
         state.Sections["talents"]=new("partial",1000,data);
         state.Sections["professions"]=new("partial",1000,JsonNode.Parse("""
@@ -38,6 +38,9 @@ public sealed class CompactAdviceTests
         JsonNode View()=>JsonSerializer.SerializeToNode(CompactAdviceContext.Development(state),Protocol.Json)!;
         Assert.Equal(42,Assert.Single(View()["choices"]!.AsArray())!["spell"]!.GetValue<int>());
         Assert.Equal("Example", View()["choices"]![0]!["name"]!.ToString());
+        var cost=Assert.Single(View()["choices"]![0]!["costs"]!.AsArray());
+        Assert.Equal(4,cost!["currencyId"]!.GetValue<int>());
+        Assert.Equal(1,cost["amount"]!.GetValue<int>());
         Assert.Equal("Observed effect", View()["choices"]![0]!["observedSpellText"]!.ToString());
         Assert.Equal(75,Assert.Single(View()["skills"]!.AsArray())!["cap"]!.GetValue<int>());
         data["hasStagedChanges"]=true;
@@ -76,6 +79,23 @@ public sealed class CompactAdviceTests
         data["professions"]!["43"] = data["professions"]!["42"]!.DeepClone();
         var summary = CompactAdviceContext.Sections(state)["recipes"].Data!;
         Assert.Equal("12", Assert.Single(summary["conflictingBookRecipeIds"]!.AsArray())!.ToString());
+        var confirmed = data["professions"]!["42"]!["knownById"]!["12"]!.AsObject();
+        confirmed["parentProfessionID"] = 42;
+        confirmed["professionID"] = 144;
+        confirmed["canSkillUp"] = false;
+        confirmed["outputItemId"] = 18;
+        confirmed["reagents"] = JsonNode.Parse("""[{"required":true,"quantityRequired":2,"reagents":[{"itemID":17}]}]""");
+        state.Sections["inventory"] = new("available",100,JsonNode.Parse("""
+            {"contents":[{"itemId":17,"stackCount":2}]}
+            """)!.AsObject());
+        summary = CompactAdviceContext.Sections(state)["recipes"].Data!;
+        Assert.Empty(summary["conflictingBookRecipeIds"]!.AsArray());
+        var match = Assert.Single(summary["independentCarriedInputMatches"]!.AsArray())!;
+        Assert.Equal("42",match["book"]!.ToString());
+        Assert.False(match["canSkillUpAtObservation"]!.GetValue<bool>());
+        Assert.Equal(18,match["outputItemId"]!.GetValue<int>());
+        data["professions"]!["43"]!["knownById"]!["12"]!["professionID"] = 43;
+        Assert.Single(CompactAdviceContext.Sections(state)["recipes"].Data!["conflictingBookRecipeIds"]!.AsArray());
         data["observedClient"]!["build"] = "99999";
         Assert.Empty(Books());
         Assert.DoesNotContain(GameDataSnapshot.CharacterRecords(state, 110), r => r.Id.StartsWith("recipes/"));

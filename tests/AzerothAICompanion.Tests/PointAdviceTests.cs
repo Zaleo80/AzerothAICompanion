@@ -61,6 +61,11 @@ public sealed class PointAdviceTests
             assert(observed.talents.data.purchasableEntries[1].nodeId==16)
             assert(observed.talents.data.purchasableEntries[1].spellName=="Example talent")
             assert(observed.talents.data.purchasableEntries[1].spellDescription==nil)
+            C_Spell.GetSpellDescription=function(id) assert(id==15); return "Observed rank effect" end
+            assert(A.Collect().talents.data.purchasableEntries[1].spellDescription=="Observed rank effect")
+            issecretvalue=function(value) return value=="Observed rank effect" end
+            assert(A.Collect().talents.data.purchasableEntries[1].spellDescription==nil)
+            issecretvalue=nil
             local legacy=observed.legacy.data
             assert(#legacy.trees==3 and legacy.trees[2].treeId==1188)
             assert(legacy.trees[1].data.treeCurrencies[1].currencies[1].quantity==1)

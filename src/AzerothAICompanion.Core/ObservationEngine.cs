@@ -634,7 +634,7 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
             // One fresh structured answer for the original immutable job. Never recursively
             // schedule a follow-up or accept a partial mixture of two evidence sets.
             var revision = update with { Type = "snapshot", Sections = captured.Sections,
-                RevisionRequest = new(first.ReviewGaps, first.Advice?.NextSteps) };
+                RevisionRequest = AdviceCoverage.Revision(captured, first) };
             try
             {
                 var replacement = await advisor.RecommendAsync(captured, revision, token);
