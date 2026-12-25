@@ -11,6 +11,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
 {
     private long Now => (clock ?? TimeProvider.System).GetUtcNow().ToUnixTimeSeconds();
     internal TimeSpan NotificationIdleTimeout {get;init;} = TimeSpan.FromMinutes(2);
+    internal TimeSpan ResearchIdleTimeout { get; init; } = TimeSpan.FromMinutes(5);
     public bool Available => IntelligenceClient.CanPrepare;
     public bool CanRepairNavigation(bool automatic) => Available;
     private sealed record Conversation(string ThreadId, long Version, bool Pathfinding, string? ClientKey,
@@ -371,6 +372,8 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                     && parameters["item"]?["type"]?.GetValue<string>() == "webSearch")
                 {
                     searches++;
+                    // The first completed search can be the last event before writing.
+                    idle.CancelAfter(IdleLimit(!chat && !navigation, searches, lastInput, contextWindow));
                     // Count identical visible actions only. The provider owns live search execution.
                     if (parameters["item"]?["action"] is JsonObject action &&
                         (action["queries"] is JsonArray { Count: > 0 } || action["query"] is JsonValue || action["url"] is JsonValue))
@@ -646,7 +649,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
     // Silent starts, Chat, navigation and the absolute turn deadline are unchanged.
     internal TimeSpan IdleLimit(bool advice, int searches, long lastInput, long window) =>
         advice && searches>0 && RefreshThread(lastInput,window)
-            ? NotificationIdleTimeout + NotificationIdleTimeout/2 : NotificationIdleTimeout;
+            ? ResearchIdleTimeout : NotificationIdleTimeout;
 
     // The total includes repeated tool rounds. The final prompt size measures
     // how much history would be carried into the next authorized assessment.

@@ -21,6 +21,12 @@ timeouts, uncertain outcomes, automatic pacing and recovery. No extra retry.
 Under ADR 0109 only real activity of the owning turn resets its idle timer.
 Forward nonempty assistant message deltas as thread and turn identifiers
 only. Do not retain, parse as an answer, display or log partial message text.
-Count updates for diagnostics. Keep the existing inactivity thresholds and
-absolute ten-minute deadline. Only completed output can become evidence or
+Count updates for diagnostics. Only completed output can become evidence or
 advice.
+
+For the large researched advice turns defined by ADR 0109 the Product Owner
+extended the idle allowance from three to five minutes. Apply it as soon as
+both a completed search and a final input of at least 15% of the reported
+window are observed, in either order. Other turns retain two minutes.
+The absolute deadline remains ten minutes per turn, including streaming.
+No change to automatic triggers, request counts, model selection or retries.

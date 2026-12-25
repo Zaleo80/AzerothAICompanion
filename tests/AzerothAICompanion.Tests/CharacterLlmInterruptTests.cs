@@ -127,12 +127,12 @@ public sealed class CharacterLlmInterruptTests
         }
         var events=new List<LlmCommunication>();
         var advisor=new ChatGptAdvisor(rpc,"fixture","fixture",reportCommunication:events.Add)
-            {NotificationIdleTimeout=TimeSpan.FromMilliseconds(300)};
+            { NotificationIdleTimeout = TimeSpan.FromMilliseconds(300), ResearchIdleTimeout = TimeSpan.FromMilliseconds(750) };
         var update=ContextTests.Update();
         await Assert.ThrowsAsync<TimeoutException>(()=>advisor.RecommendAsync(ContextMerger.Apply(null,update),update,default));
         var timeout=JsonNode.Parse(Assert.Single(events,e=>e.Stage=="Timeout").Detail)!;
         Assert.Equal(2,timeout["searches"]!.GetValue<int>());
-        Assert.Equal(.45,timeout["idleSeconds"]!.GetValue<double>(),3);
+        Assert.Equal(.75,timeout["idleSeconds"]!.GetValue<double>(),3);
         Assert.Equal(340597,timeout["requestUsage"]!["totalTokens"]!.GetValue<int>());
         Assert.False(timeout["responseReceived"]!.GetValue<bool>());
         Assert.Single(rpc.Interrupts);
