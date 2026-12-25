@@ -23,6 +23,14 @@ public sealed record NavigationPresentation(NavigationRoute Route, List<MapPoi> 
 /// <summary>Projects the current observation onto a sourced road, then plans the ordered advice stops locally.</summary>
 public static class NavigationPlanner
 {
+    internal static NavigationAbility? HearthstoneMarker(NavigationRoute route, int originMap, MapPoint origin)
+    {
+        var hearth = route.Legs.FirstOrDefault(l => l.Edge.Mode == "Hearthstone");
+        var castAtOrigin = hearth is not null && hearth == route.Legs.FirstOrDefault() && hearth.Edge.FromAnywhere;
+        return hearth is null ? null : new(castAtOrigin ? originMap : hearth.From.MapId,
+                castAtOrigin ? origin : hearth.From.Position,
+                (hearth.WaitSeconds > 0 ? $"Wait {DurationFormat.FromMinutes((long)Math.Ceiling(hearth.WaitSeconds / 60))}, then use Hearthstone" : "Use Hearthstone") + " → " + hearth.To.Name);
+    }
     public static bool AwaitingAssessment(CharacterState state)
     {
         if (state.Strategy.PendingPresentation is not null) return true;
@@ -294,14 +302,10 @@ public static class NavigationPlanner
             + $". Adds about {DurationFormat.FromSeconds(Math.Max(0,(long)Math.Ceiling(route.Seconds-baseSeconds)))}; no extra travel fare.");
         var paths = Paths(route, stops, destination, graph, state, roadAccess);
         var nextStop = stops.FirstOrDefault() is { } first && Eligible(first, state) ? first : null;
-        var hearth = route.Legs.FirstOrDefault(l => l.Edge.Mode == "Hearthstone");
-        var castAtOrigin = hearth is not null && hearth == route.Legs.FirstOrDefault() && hearth.Edge.FromAnywhere;
         return new(route, paths, string.Join("\n\n", lines), graph.Sources, nextStop,
             nextStop is null ? null : CompletionKey(graph, nextStop),new(snapshot.MapId.Value,
                 route.Legs.FirstOrDefault()?.Edge.FromAnywhere==true ? snapshot.Position : connected.Nodes.Single(n=>n.Id==origin).Position),
-            hearth is null ? null : new(castAtOrigin ? snapshot.MapId.Value : hearth.From.MapId,
-                castAtOrigin ? snapshot.Position : hearth.From.Position,
-                (hearth.WaitSeconds > 0 ? $"Wait {DurationFormat.FromMinutes((long)Math.Ceiling(hearth.WaitSeconds / 60))}, then use Hearthstone" : "Use Hearthstone") + " → " + hearth.To.Name), needsResearch,
+            HearthstoneMarker(route, snapshot.MapId.Value, snapshot.Position), needsResearch,
             Complete: !needsResearch && route.CompletedStops == route.RequestedStops,
             UpdatedAt: Math.Max(graph.ResearchedAt, graph.UpdatedAt), LocalDirections: route.Legs.Count > 0,
             RouteDestinationKey: MainAdvice.DestinationKey(state));
@@ -369,7 +373,7 @@ public static class NavigationPlanner
         if (state.Sections.GetValueOrDefault("inventory") is { Status: "available" or "partial", Data: { } inventory } && inventory["items"] is JsonArray items)
             foreach (var item in items) if (item?["itemId"] is { } id) result.Add("item:" + id);
         if (state.Sections.GetValueOrDefault("travel") is { Status: "available" or "partial", Data: { } travel } observation
-            && Math.Abs(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - observation.ObservedAt) <= 120 && travel["readyAccess"] is JsonArray ready)
+            && currentTime - observation.ObservedAt is >= 0 and <= 120 && travel["readyAccess"] is JsonArray ready)
             foreach (var token in ready.Take(128).OfType<JsonValue>()) if (token.TryGetValue<string>(out var text) && text.Length<=100 && text.StartsWith("ready:", StringComparison.Ordinal)) result.Add(text);
         return result;
     }

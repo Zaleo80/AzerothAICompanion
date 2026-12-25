@@ -366,6 +366,8 @@ public static class LocalNavigationPlanner
         var mounts=reference?.Edges.Where(e=>e.Mode=="Mount"&&e.HasGroundGeometry
             &&e.Requirements.All(access.Contains)&&e.Requirements.Any(r=>r.StartsWith("spell:",StringComparison.Ordinal)
                 ||r.StartsWith("item:",StringComparison.Ordinal))).ToList()??[];
+        // At this point only eligible transport links have been added, before any walking edges.
+        var arrivals=edges.Select(edge=>edge.To).Concat(edges.Where(edge=>edge.Bidirectional).Select(edge=>edge.From)).ToHashSet();
         var attempts=new HashSet<(string,string)>();
         var pendingWalks=new Dictionary<string,(string From,string To)>();var walkOrdinal=0;
         var areaApproaches=new HashSet<string>();
@@ -427,6 +429,12 @@ public static class LocalNavigationPlanner
             if(found is null&&a=="local:position"&&AllowsArea(b)
                 &&terrain.BetweenAreas(world[a],world[b],token) is {} middle)
             {found=middle;originApproachUsed=true;areaApproachUsed=true;}
+            var requiresArrival=false;
+            // A verified landing can also reach a nearby surface. Never move the
+            // arrival point or let an approximate endpoint authorize another ride.
+            if(found is null && arrivals.Contains(a) && AllowsArea(b)
+                && terrain.FindDestinationApproach(world[a],world[b],token) is {NearbyStart:false} lastWalk)
+            {found=lastWalk;areaApproachUsed=true;requiresArrival=true;}
             if(found is null)return;
             var startNode=nodes.Single(node=>node.Id==a);var to=nodes.Single(node=>node.Id==b);
             var preferred=terrain.PreferZoneFrame&&startNode.OriginMapId==to.OriginMapId?startNode.OriginMapId:null;
@@ -441,7 +449,7 @@ public static class LocalNavigationPlanner
                 Name=areaApproachUsed?to.Name+" — area approach":to.Name});
             // Zero-geometry access edges represent explicitly unmapped sub-cell approaches. They
             // never draw through walls or establish arrival; the path only contains verified cells.
-            edges.Add(new(startId+":join",a,startId,"Transition",.01,0,"Any",[],[],terrain.SourceUrl,"Unmapped sub-cell approach"){LocalJoin=true});
+            edges.Add(new(startId+":join",a,startId,"Transition",.01,0,"Any",[],[],terrain.SourceUrl,"Unmapped sub-cell approach"){LocalJoin=true,RequiresTransportArrival=requiresArrival});
             if(shape.Count==1)shape.Add(shape[0]);
             if(a=="local:position")initialWalks["native:"+walkOrdinal]=found;
             var notes=found.Swimming?"Includes swimming. Estimated running-equivalent time.":
@@ -542,6 +550,15 @@ public static class LocalNavigationPlanner
                 terrain.SourceUrl,notice,GeometryKind:"Access"){IncludesSwimming=walk.Swimming};
             route=new([new(edge,start,end,1)],edge.Seconds,0,0,stops.Count,notice,true);
             return true;
+        }
+        // Compare like-for-like partial paths to the first stop. A long transfer
+        // must not win merely because the direct walk also ends nearby.
+        if (route.Legs.Any(leg=>leg.Edge.RequiresTransportArrival && leg.AdviceStep==1)
+            && terrain.FindDestinationApproach(origin,world[stops[0].NodeId],token) is {} direct
+            && direct.Yards/7 <= route.Legs.TakeWhile(leg=>leg.AdviceStep==1).Sum(leg=>leg.Edge.Seconds+leg.WaitSeconds))
+        {
+            var name=original[stops[0].NodeId].Name;
+            ShowApproach(direct,name,"Walking option toward "+name+" · ends nearby.");
         }
         if(route.Legs.Count==0 && route.CompletedStops==0)
         {
@@ -712,11 +729,15 @@ public static class LocalNavigationPlanner
             .Any(leg=>leg.Edge.IncludesSwimming)?"Includes swimming. ":"";
         if(estimated)route=route with{Conditional=true,Status=route.Status+" "+terrain.AccessNotice};
         var paths=GroundPaths(route,state.CharacterId);var lines=new List<string>();
-        foreach(var (stop,index) in stops.Take(route.CompletedStops).Select((stop,index)=>(stop,index)))
+        foreach(var (stop,index) in stops.Take(route.CompletedStops == 0 && unresolvedApproach && paths.Count > 0 ? 1 : route.CompletedStops).Select((stop,index)=>(stop,index)))
         {
             var legs=route.Legs.Where(leg=>leg.AdviceStep==index+1).ToList();
             var transfers=TransportDirections.Rides(legs).Where(leg=>leg.Edge.Mode is not ("Walk" or "Transition"))
                 .Select(leg=>$"{leg.Edge.Mode}: {leg.From.Name} → {leg.To.Name}"+(leg.Edge.CostCopper>=0?$" ({leg.Edge.CostCopper} copper)":""));
+            var suffix = route.CompletedStops == 0
+                ? partialNotice ?? splitNotice ?? "Path ends near the destination. Check the final approach."
+                : null;
+            if (suffix != null) transfers = transfers.Append(suffix);
             lines.Add($"{stop.AdviceStep}. {nodes.Single(node=>node.Id==stop.NodeId).Name}: "+string.Join("; ",transfers.DefaultIfEmpty("follow the plotted local path")));
         }
         if(stops.FirstOrDefault() is { } next && (route.CompletedStops>0||unresolvedApproach) && original.TryGetValue(next.NodeId,out var destinationPoint))
@@ -728,7 +749,9 @@ public static class LocalNavigationPlanner
         var needsFacts=NeedsFactResearch(state,now,out var onlyMissingBind);
         var complete=!gap&&!unresolvedOrigin&&route.CompletedStops==stops.Count&&stops.Count==destinations.Count&&!needsFacts;
         if(retained)route=route with{Status="Previous itinerary. "+route.Status};
-        return new(route,paths,string.Join("\n",lines),sources,Complete:complete,Retained:retained,NeedsResearch:needsFacts,UpdatedAt:state.AssessedAt,
+        return new(route,paths,string.Join("\n",lines),sources,
+            Hearthstone:retained ? null : NavigationPlanner.HearthstoneMarker(route,originMap,originPoint),
+            Complete:complete,Retained:retained,NeedsResearch:needsFacts,UpdatedAt:state.AssessedAt,
             DirectionsCurrent:!retained,LocalDirections:true,RouteDestinationKey:MainAdvice.DestinationKey(state))
             {OnlyMissingBind=onlyMissingBind,UnresolvedApproach=unresolvedApproach,UnresolvedOriginApproach=unresolvedOrigin,
                 BlockedByOriginFloor=blockedOrigin||route.Legs.Count==0&&route.CompletedStops<stops.Count&&terrain.MissingOriginSurface(origin),

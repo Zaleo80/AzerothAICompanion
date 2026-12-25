@@ -21,7 +21,27 @@ public static class ResearchMapPins
 
     // Keep research/scheduling identity independent of local map observations.
     public static List<MapPoi> ForLocalPlan(CharacterState state, long? now = null) =>
-        ForPlan(state, now).Select(pin => QuestMapLocations.Resolve(state, pin)).ToList();
+        ForPlan(AtAssessment(state, now), now).Select(pin => QuestMapLocations.Resolve(state, pin)).ToList();
+
+    // Older assessments sampled the clock again when recording pins. At that boundary
+    // use only evidence already present in the applied, cited receipt for this snapshot.
+    private static CharacterState AtAssessment(CharacterState state, long? now)
+    {
+        if (now != state.AssessedAt || state.AssessedAt <= 0 || state.LastAdviceBatchId is not {} batch
+            || !state.Receipts.TryGetValue(batch, out var cached)
+            || cached.Receipt is not { Applied:true, WebResearchPerformed:true, Purpose:RequestPurpose.Assessment,
+                MapPins:{} pins } receipt || receipt.BatchId != batch || receipt.CharacterId != state.CharacterId
+            || receipt.SnapshotVersion != state.AssessedVersion || receipt.GeneratedAt != now
+            || SqliteKnowledgeStore.ClientKey(state with { Sections = state.AssessedSections }) != SqliteKnowledgeStore.ClientKey(state))
+            return state;
+        var late = state.Research.Where(r => r.ResearchedAt == state.AssessedAt + 1
+            && r.ExpiresAt == r.ResearchedAt + Lifetime).ToList();
+        if (late.Count == 0) return state;
+        var cited = pins.Where(p => receipt.Sources.Any(s => s.Url == p.SourceUrl)).Select(Identity).ToHashSet();
+        cited.IntersectWith(state.AdviceMapPins.Select(Identity));
+        return state with { Research = state.Research.Select(r => late.Contains(r) && cited.Contains(Identity(r.Location))
+            ? r with { ResearchedAt = receipt.GeneratedAt, ExpiresAt = receipt.GeneratedAt + Lifetime } : r).ToList() };
+    }
 
     public static List<MapPoi> ForPlan(CharacterState state, long? now = null) =>
         RequestedSteps.WithDestinations(state, Selected(Evidence(state,now),ActiveItinerary(state)), now ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds());

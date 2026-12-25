@@ -29,6 +29,32 @@ public sealed class HearthstoneNavigationTests
     }
 
     [Theory]
+    [InlineData("Portal")]
+    [InlineData("Boat")]
+    [InlineData("Zeppelin")]
+    [InlineData("Tram")]
+    public void SourcedTransfersRemainAvailableToTheNativePlanner(string mode)
+    {
+        var state=NativeState();
+        var graph=state.NavigationNetwork!;
+        state.Sections["spells"]=new("available",1000,new(){["known"]=new JsonArray(new JsonObject{["spellId"]=123})});
+        state.Sections["travel"]=new("available",1000,new(){["readyAccess"]=new JsonArray("ready:spell:123")});
+        var departure=new NavigationNode("departure","Departure",1442,.3709,.0784,Source);
+        state=state with{NavigationNetwork=graph with{Nodes=[..graph.Nodes,departure],
+            Edges=[new("transfer","departure","inn",mode,10,0,"Any",
+                mode=="Portal"?["spell:123","ready:spell:123"]:[],[],Source,"Fixture transfer")]}};
+        var snapshot=new PlayerMapSnapshot(1442,"Fixture departure",departure.Position,null,1000,[],"");
+        var plan=LocalNavigationPlanner.Build(state,snapshot,1000);
+        Assert.Contains(plan.Route.Legs,leg=>leg.Edge.Mode==mode);
+        Assert.Null(plan.Hearthstone);
+        if(mode=="Portal")
+        {
+            Assert.DoesNotContain("ready:spell:123",NavigationPlanner.Access(state,999));
+            Assert.DoesNotContain("ready:spell:123",NavigationPlanner.Access(state,1121));
+            Assert.DoesNotContain(LocalNavigationPlanner.Build(state,snapshot,1121).Route.Legs,leg=>leg.Edge.Mode=="Portal");
+        }
+    }
+    [Theory]
     [InlineData(10000,0,true)]
     [InlineData(99,0,false)]
     [InlineData(10000,9950,false)]
@@ -38,6 +64,9 @@ public sealed class HearthstoneNavigationTests
         var snapshot=new PlayerMapSnapshot(1442,"Fixture departure",new(.3709,.0784),null,1000,[],"");
         var plan=LocalNavigationPlanner.Build(state,snapshot,1000);
         Assert.Equal("Hearthstone",plan.Route.Legs[0].Edge.Mode);
+        Assert.NotNull(plan.Hearthstone);
+        Assert.Equal(snapshot.MapId,plan.Hearthstone.MapId);
+        Assert.Equal(snapshot.Position,plan.Hearthstone.Position);
         Assert.Single(plan.Route.Legs,leg=>leg.Edge.Mode=="Hearthstone");
         Assert.Equal(flies,plan.Route.Legs.Any(leg=>leg.Edge.Mode=="Flight"));
         Assert.Equal(1,plan.Route.CompletedStops);Assert.NotEmpty(plan.Paths);
@@ -56,6 +85,7 @@ public sealed class HearthstoneNavigationTests
         var plan=LocalNavigationPlanner.Build(state,origin,1000);
         Assert.True(plan.NeedsResearch);
         Assert.True(plan.OnlyMissingBind);
+        Assert.Null(plan.Hearthstone);
         Assert.Null(AutomaticRefresh.Required(state,1000));Assert.Null(state.NavigationRefresh);
         state=state with{NavigationRefresh=new(MainAdvice.DestinationKey(state),1000,NavigationNetworks.Goals(state))};
         Assert.Equal(NavigationRequests.Question,AutomaticRefresh.Required(state,1000)!.Question);

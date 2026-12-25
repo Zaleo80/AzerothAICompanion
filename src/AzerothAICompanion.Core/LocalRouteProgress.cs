@@ -86,7 +86,9 @@ internal sealed class LocalRouteProgress
             &&!remaining.TakeWhile(leg=>leg.AdviceStep==remaining[0].AdviceStep).Any(IsTransport);
         var paths=atAction||nearDestination?[]:LocalNavigationPlanner.GroundPaths(route,state.CharacterId);
         paths.AddRange(plan.Paths.Where(path=>path.Geometry!="Path"));
-        var shown=plan with{Route=route,Paths=paths,TravelProgress=new(carried==true&&armed,atAction,actionLocation,actionNode),NextStop=null,CompletionKey=null};
+        var shown=plan with{Route=route,Paths=paths,
+            Hearthstone=!atAction && remaining.Any(leg=>leg.Edge.Mode=="Hearthstone") ? plan.Hearthstone : null,
+            TravelProgress=new(carried==true&&armed,atAction,actionLocation,actionNode),NextStop=null,CompletionKey=null};
         return shown with{Text=TransportDirections.For(shown,state,now).Text};
     }
     private void AdvanceSegment(CharacterState state,PlayerMapSnapshot snapshot,NavigationLeg leg)

@@ -15,6 +15,7 @@ public sealed record NavigationEdge(string Id, string From, string To, string Mo
     string Faction, List<string> Requirements, List<MapPoint> ShapePoints, string SourceUrl, string Notes,
     bool Bidirectional = false, bool TimeEstimated = true, string GeometryKind = "Unknown",string BindName="")
 {
+    [System.Text.Json.Serialization.JsonIgnore] internal bool RequiresTransportArrival {get;init;}
     [System.Text.Json.Serialization.JsonIgnore] public bool LocalJoin {get;init;}
     [System.Text.Json.Serialization.JsonIgnore] public bool IncludesSwimming {get;init;}
     [System.Text.Json.Serialization.JsonIgnore] public double BoardingWaitSeconds {get;init;}
@@ -223,22 +224,27 @@ public static class NavigationSolver
             .Where(r => r.StartsWith("ready:", StringComparison.Ordinal)).Distinct().Order().ToList();
         if (readiness.Count > 64) return NavigationRoute.Empty("Too many cooldown-dependent options for one journey.", stops.Count);
         var resourceBits = readiness.Select((token, index) => (token, bit: 1UL << index)).ToDictionary(p => p.token, p => p.bit);
-        var frontier = new Dictionary<(string, int, ulong), List<Label>>();
+        // Walking past a station cannot unlock an approach reserved for passengers.
+        var landings=usable.Where(e=>e.RequiresTransportArrival).Select(e=>e.From).ToHashSet();
+        bool Landed(Label label) => landings.Contains(label.Node)
+            && label.Edge is { LocalJoin:false, Mode:not ("Walk" or "Mount") };
+        var frontier = new Dictionary<(string, int, ulong, bool), List<Label>>();
         var queue = new PriorityQueue<Label, (double, long)>();
         int Advance(string node, int stop) { while (stop < stops.Count && stops[stop] == node) stop++; return stop; }
         var initial = new Label(start, Advance(start, 0), 0, 0, 0, null, null);
-        frontier[(initial.Node, initial.Stop, initial.Consumed)] = [initial]; queue.Enqueue(initial, (0, 0));
+        frontier[(initial.Node, initial.Stop, initial.Consumed, false)] = [initial]; queue.Enqueue(initial, (0, 0));
         var best = initial;
         var expansions = 0;
         while (queue.TryDequeue(out var current, out _))
         {
             if (++expansions > 100000) return NavigationRoute.Empty("Route complexity exceeds the local planning limit.", stops.Count);
-            if (!frontier[(current.Node, current.Stop, current.Consumed)].Contains(current)) continue;
+            if (!frontier[(current.Node, current.Stop, current.Consumed, Landed(current))].Contains(current)) continue;
             if (current.Stop > best.Stop || current.Stop == best.Stop && current.Seconds < best.Seconds) best = current;
             if (current.Stop == stops.Count) { best = current; break; }
             edges.TryGetValue(current.Node, out var outgoing);
             foreach (var edge in (outgoing ?? []).Concat(anywhere.Select(e=>e with{From=current.Node})))
             {
+                if (edge.RequiresTransportArrival && !Landed(current)) continue;
                 // This is the known subtotal, not an estimate of an unobserved flight fare.
                 // Never let the -1 sentinel reduce a later leg's budget or label the flight free.
                 var knownFare = Math.Max(0, edge.CostCopper);
@@ -249,7 +255,7 @@ public static class NavigationSolver
                 var wait=Math.Max(0,edge.NotBefore-now-current.Seconds)+edge.BoardingWaitSeconds;
                 var next = new Label(edge.To, Advance(edge.To, current.Stop), current.Seconds + wait + edge.Seconds,
                     current.Cost + knownFare, current.Consumed | consumed, current, edge);
-                var key = (next.Node, next.Stop, next.Consumed);
+                var key = (next.Node, next.Stop, next.Consumed, Landed(next));
                 if (!frontier.TryGetValue(key, out var labels)) frontier[key] = labels = [];
                 if (labels.Any(l => l.Cost <= next.Cost && l.Seconds <= next.Seconds)) continue;
                 labels.RemoveAll(l => next.Cost <= l.Cost && next.Seconds <= l.Seconds);

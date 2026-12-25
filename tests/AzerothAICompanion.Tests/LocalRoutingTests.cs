@@ -7,6 +7,28 @@ namespace AzerothAICompanion.Tests;
 
 public sealed class LocalRoutingTests
 {
+    [Fact]
+    public void AssessmentBoundaryUsesOnlyMatchingCitedPinsWithoutChangingResearch()
+    {
+        const long now=2000000000;
+        const string url="https://example.com/fixture";
+        var state=ContextMerger.Apply(null,ContextTests.Update());
+        var pin=new MapPoi("target",1453,"Contact","Custom",.45,.52,"Fixture",url,NextStep:true);
+        var receipt=new Receipt(1,state.CharacterId,state.SessionId,"batch",state.Version,now,"Answer",
+            [new("Source",url)],true,MapPins:[pin],Purpose:RequestPurpose.Assessment);
+        var entry=new ResearchKnowledge(SqliteKnowledgeStore.ClientKey(state)!,now+1,now+1+604800,pin,
+            OwnerCharacterId:state.CharacterId);
+        state=state with {AssessedAt=now,AssessedVersion=state.Version,AssessedSections=state.Sections,
+            LastAdviceBatchId="batch",Receipts=new(){["batch"]=new("",receipt)},Research=[entry],AdviceMapPins=[pin]};
+        Assert.Single(ResearchMapPins.ForLocalPlan(state,now));
+        Assert.Equal(now+1,state.Research.Single().ResearchedAt);
+        Assert.Empty(ResearchMapPins.ForLocalPlan(state,now-1));
+        Assert.Empty(ResearchMapPins.ForLocalPlan(state,entry.ExpiresAt));
+        Assert.Empty(ResearchMapPins.ForLocalPlan(state with {Research=[entry with {ClientKey="other"}]},now));
+        Assert.Empty(ResearchMapPins.ForLocalPlan(state with {AdviceMapPins=[pin with {X=.46}]},now));
+        Assert.Empty(ResearchMapPins.ForLocalPlan(state with {Receipts=new(){["batch"]=new("",receipt with {Sources=[]})}},now));
+        Assert.Single(ResearchMapPins.ForLocalPlan(state,now+1));
+    }
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -121,6 +143,8 @@ public sealed class LocalRoutingTests
         var walk=Assert.Single(plan.Route.Legs,l=>l.Edge.HasGroundGeometry);
         Assert.InRange(walk.Edge.Seconds,1,55);
         Assert.Contains("Both floors",plan.LocalRouteNotice);
+        Assert.Contains("1. Contact",plan.Text);
+        Assert.Contains("final approach",plan.Text);
         Assert.Empty(state.AutomaticAttempts);
     }
 
@@ -183,6 +207,29 @@ public sealed class LocalRoutingTests
         Assert.True(before.Yards+after.Yards<900);
         Assert.All(before.Points.Concat(after.Points),p=>Assert.True(terrain.OnMap(p,1453)!.Value.Point.Y<.65));
         Assert.Null(terrain.SplitDetour(after,default));
+    }
+    [Fact]
+    public void LearnedFlightCanEndWithAnUnresolvedDestinationApproach()
+    {
+        var now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();const string url="https://example.com/destination";
+        var state=ContextMerger.Apply(null,ContextTests.Update()) with{Advice=new(NextSteps:"1. Visit Destination."),AssessedAt=now};
+        state=state with{NavigationNetwork=new(LocalTerrain.Client,now,now+3600,
+            [new("goal","Destination",1453,.486,.491,url)],[],[new(1,"goal")],[new("Source",url)],
+            AdviceFingerprint:NavigationNetworks.Fingerprint(state.Advice.NextSteps))};
+        state.Sections["character"]=new("available",now,new(){["faction"]="Alliance",["classToken"]="PALADIN",["moneyCopper"]=10000});
+        state.Sections["travel"]=new("partial",now,new(){["flights"]=JsonSerializer.SerializeToNode(new[]{
+            new FlightObservation("flight:2","City",1453,false,now,"TaxiWindow"),
+            new FlightObservation("flight:12","Darkshire",1431,false,now,"TaxiWindow")},Protocol.Json)});
+        var snapshot=new PlayerMapSnapshot(1431,"Area",new(.7404,.4492),null,now,[],"");
+        var plan=LocalNavigationPlanner.Build(state,snapshot,now);
+        var flight=Assert.Single(plan.Route.Legs,leg=>leg.Edge.Mode=="Flight");
+        Assert.Equal("flight:12",flight.From.AccessToken);
+        Assert.Equal("flight:2",flight.To.AccessToken);
+        Assert.True(plan.UnresolvedApproach);
+        Assert.Equal(0,plan.Route.CompletedStops);
+        Assert.True(plan.Route.HasUnknownFare);
+        Assert.Contains(plan.Route.Legs.SkipWhile(l=>l!=flight),l=>l.Edge.HasGroundGeometry);
+        Assert.Null(plan.Hearthstone);
     }
     [Fact]
     public void NativeLakeshireToDarkshireFlightNeedsLearnedAccessButNoFareQuote()
