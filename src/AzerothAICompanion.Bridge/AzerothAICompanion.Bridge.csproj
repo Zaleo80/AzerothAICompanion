@@ -23,7 +23,7 @@
     <AssemblyTitle>AzerothAICompanion</AssemblyTitle>
     <Description>Your journey. Your goals. Your AI companion.</Description>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
-    <Version>0.9.6</Version>
+    <Version>0.9.7</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
