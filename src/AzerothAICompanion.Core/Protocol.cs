@@ -93,6 +93,7 @@ public sealed record CharacterState
     [JsonIgnore] public SessionActivity? Activity { get; init; }
     [JsonIgnore] public long? ExpectedSharedStrategyVersion { get; init; }
     [JsonIgnore] internal List<WorldFact>? WorldFacts { get; init; }
+    [JsonIgnore] internal IReadOnlyList<GameDataRecord> QuestLeads { get; init; } = [];
     public string CharacterId { get; init; } = "";
     public string SessionId { get; init; } = "";
     public long Version { get; init; }

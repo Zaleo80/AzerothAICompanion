@@ -312,33 +312,40 @@ internal sealed partial class MapForm
                 +$"Local search · {atlas.SearchAreas.Count()} named areas\n"
                 +$"Wago Tools · https://wago.tools/db2/UiMap\n{atlas.TravelUrl}\n"
                 +$"Fishing · {atlas.Fishing?.Total.ToString()??"no verified"} catches · {RetailAtlas.FishingUrl}\n"
+                +$"Everything Quests · Retail 12.1.7 · source build unknown\n{QuestChainUpdates.Publisher(key)}\n{questUpdates.Status(key)}\n"
                 +"Public crossings are conditional. Retail walking previews do not verify access.\n\n"
                 +map.Name+"\n"+(HasIndexedArtwork(atlas,map) ? "Downloaded Retail map artwork" : url??"No unique unphased artwork. Schematic view available.")+"\n\n"+message).ReplaceLineEndings();
         }
         Describe(retailDiagnostic);
         check.Click+=async (_,_)=>{
-            check.Enabled=false;
+            check.Enabled=collect.Enabled=false;
+            pending=null;
+            var chains=false;
             try
             {
+                chains=await questUpdates.CheckAsync(key,publicPoiCancellation.Token);
+                if(form.IsDisposed)return;
                 using var http=PublicRevisionChecks.CreateClient();
                 pending=await atlas.CheckAsync(http,key,publicPoiCancellation.Token,manual:true);
-                if(!form.IsDisposed){Describe(retailDiagnostic=pending.Status);collect.Enabled=pending.Available;}
+                if(!form.IsDisposed){Describe(retailDiagnostic=pending.Status);collect.Enabled=pending.Available||chains;}
             }
             catch(Exception e) when(e is IOException or HttpRequestException or OperationCanceledException or InvalidDataException)
-            { if(!form.IsDisposed)Describe(e.Message); }
+            { if(!form.IsDisposed){Describe(e.Message);collect.Enabled=chains;} }
             finally { if(!form.IsDisposed)check.Enabled=true; }
         };
+        collect.Enabled=questUpdates.Available(key);
         close.Click+=(_,_)=>form.Close();
         var artwork=false;
+        var fetchChains=false;
         var allMaps=false;
         offline.Click+=(_,_)=>{allMaps=true;form.AcceptInside();};
         picture.Click+=(_,_)=>{artwork=true;form.AcceptInside();};
         fish.Click+=(_,_)=>{pending=new(null,null,true,"");form.AcceptInside();};
-        collect.Click+=(_,_)=>form.AcceptInside();
+        collect.Click+=(_,_)=>{fetchChains=questUpdates.Available(key);form.AcceptInside();};
         if(await form.ShowInsideAsync(this)!=DialogResult.OK || character is null || SqliteKnowledgeStore.ClientKey(character)!=key)return;
         if(allMaps)await FetchRetailMaps([],prepareMissing:true);
         else if(artwork)await FetchRetailMaps([map.Id]);
-        else if(pending?.Available==true)await FetchRetailMaps([],pending);
+        else if(pending?.Available==true||fetchChains)await FetchRetailMaps([],pending,chains:fetchChains);
     }
 
     private async Task CheckRetailStartup()
@@ -349,6 +356,7 @@ internal sealed partial class MapForm
         RetailAtlas.Changes? updates=null;
         updatePublicPois.Enabled=false;
         var changed=new List<int>();
+        var chains=questUpdates.CheckAsync(key,publicPoiCancellation.Token);
         try
         {
             using var http=PublicRevisionChecks.CreateClient();
@@ -361,15 +369,17 @@ internal sealed partial class MapForm
         }
         catch(Exception e) when(e is IOException or UnauthorizedAccessException or HttpRequestException or OperationCanceledException)
         { retailDiagnostic="Retail revision check incomplete. Cached maps retained."; }
-        finally { if(!IsDisposed)updatePublicPois.Enabled=true; }
+        finally { try { await chains; } catch(OperationCanceledException) { } if(!IsDisposed)updatePublicPois.Enabled=true; }
         if(IsDisposed || character is null || SqliteKnowledgeStore.ClientKey(character)!=key)return;
-        if(changed.Count>0 || updates?.Available==true)await FetchRetailMaps(changed,updates);
+        if(changed.Count>0 || updates?.Available==true || questUpdates.Available(key))
+            await FetchRetailMaps(changed,updates,chains:questUpdates.Available(key));
     }
 
-    private async Task FetchRetailMaps(List<int> ids,RetailAtlas.Changes? updates=null,bool prepareMissing=false)
+    private async Task FetchRetailMaps(List<int> ids,RetailAtlas.Changes? updates=null,bool prepareMissing=false,bool chains=false)
     {
         if(character is null || !GameProduct.Retail(character) || !updatePublicPois.Enabled)return;
         var key=SqliteKnowledgeStore.ClientKey(character);
+        if(key is null)return;
         bool SameClient()=>!IsDisposed && character is not null && SqliteKnowledgeStore.ClientKey(character)==key;
         updatePublicPois.Enabled=false;
         try
@@ -381,7 +391,7 @@ internal sealed partial class MapForm
             if(updates?.Commit!=null)Add(PublicResourceComponent.TerrainTransport,"Retail transport endpoints");
             if(updates?.Fishing==true)Add(PublicResourceComponent.FishingCatalogue,"Retail catch samples");
             if(prepareMissing || ids.Count>0)Add(PublicResourceComponent.WorldArtwork,"Retail world artwork");
-            if(pending.Count==0)return;
+            if(pending.Count==0&&!chains)return;
             string? coverage = null;
             using var dialog=new StartupUpdatesForm(pending,async (component,token)=>
             {
@@ -414,7 +424,7 @@ internal sealed partial class MapForm
                     await RetailMapImage.Fetch(http,publicPoiDirectory,id,token);
                     if(SameClient() && maps.SelectedItem is MapDefinition selected && selected.Id==id)ChangeMap();
                 }
-            },SameClient);
+            },SameClient,QuestChainUpdates.Name(key),chains ? token=>questUpdates.FetchAsync(key,SameClient,token) : null);
             await dialog.ShowInsideAsync(this,modal:false);
             await dialog.Work;
             retailDiagnostic=dialog.Failed?"Previous valid data retained. "+retailDiagnostic:
