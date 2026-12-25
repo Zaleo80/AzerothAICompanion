@@ -192,26 +192,11 @@ public sealed class LocalTerrain : IDisposable, IRouteTerrain
             // A missing or disconnected origin can use a nearby start. Never
             // relocate the other endpoint or silently switch between floors.
             var range=origin?IRouteTerrain.OriginApproachYards:IRouteTerrain.AreaApproachYards;
-            var cs=TileYards/map.Cells;
-            var x=(int)Math.Floor(area.X/cs)-map.Cx0*map.Cells;var y=(int)Math.Floor(area.Y/cs)-map.Cy0*map.Cells;
-            var candidates=new List<(TerrainPoint Point,double Distance)>();var radius=(int)Math.Ceiling(range/cs);
-            for(var dx=-radius;dx<=radius;dx++)for(var dy=-radius;dy<=radius;dy++)
-            {
-                token.ThrowIfCancellationRequested();
-                var gx=x+dx;var gy=y+dy;if(gx<0||gy<0||gx>=map.Nx*map.Cells||gy>=Gh(map))continue;
-                var node=((long)gx*Gh(map)+gy)*64;if(Surface(map,node) is null)continue;
-                var point=Point(map,node);var distance=HorizontalSquared(point,area);
-                if(distance<=range*range)candidates.Add((point,distance));
-            }
             var attempts=0;
-            foreach(var candidate in candidates.OrderBy(candidate=>candidate.Distance))
+            foreach(var snapped in NearbyAnchors(map,area,range,levels,token))
             {
-                token.ThrowIfCancellationRequested();
-                if(Snap(map,candidate.Point with{Z=null}).Node is not {} snapped||snapped==anchor.Node
-                    ||origin&&snapped==otherNode)continue;
+                if(snapped==anchor.Node||origin&&snapped==otherNode)continue;
                 var actual=Point(map,snapped);
-                if(HorizontalSquared(actual,candidate.Point)>0||levels.Any(level=>Math.Abs(level.Height-actual.Z!.Value)>40)
-                    ||area.Z is {} height&&!IRouteTerrain.MatchesHeight(actual.Z!.Value,height))continue;
                 if(++attempts>IRouteTerrain.ApproachCandidates)break;
                 if((origin?Find(actual,other,token):Find(other,actual,token)) is not {} path)continue;
                 if(!anchor.Ambiguous)return path with{NearbyStart=true};
@@ -253,66 +238,75 @@ public sealed class LocalTerrain : IDisposable, IRouteTerrain
         }
     }
 
-    // When no exact walk or nearby approach works, a distant multi-level building
-    // can still have a common road leading toward it. Compare original directed
-    // cells, including layer IDs, before any simplification. Never route a transfer
-    // through this partial walk or choose a destination floor.
-    public TerrainWalk? SharedApproach(TerrainPoint from,TerrainPoint to,CancellationToken token)
+    private IEnumerable<(long Node,double Distance)> NearbyCells(TerrainMap map,TerrainPoint area,int range,CancellationToken token)
     {
-        const int clearance=IRouteTerrain.AreaApproachYards;
-        const int outer=4*clearance;
-        if(from.Map!=to.Map||to.Z is not null||HorizontalSquared(from,to)<=outer*outer||Map(from.Map) is not {} map)return null;
+        var cs=TileYards/map.Cells;
+        var x=(int)Math.Floor(area.X/cs)-map.Cx0*map.Cells;var y=(int)Math.Floor(area.Y/cs)-map.Cy0*map.Cells;
+        var candidates=new List<(long Node,double Distance)>();var radius=(int)Math.Ceiling(range/cs);
+        for(var dx=-radius;dx<=radius;dx++)for(var dy=-radius;dy<=radius;dy++)
+        {
+            token.ThrowIfCancellationRequested();
+            var gx=x+dx;var gy=y+dy;if(gx<0||gy<0||gx>=map.Nx*map.Cells||gy>=Gh(map))continue;
+            var node=((long)gx*Gh(map)+gy)*64;if(Surface(map,node) is null&&Surface(map,node+1) is null)continue;
+            var point=Point(map,node);var distance=HorizontalSquared(point,area);
+            if(distance<=range*range)candidates.Add((node,distance));
+        }
+        return candidates.OrderBy(c=>c.Distance);
+    }
+
+    private IEnumerable<long> NearbyAnchors(TerrainMap map,TerrainPoint area,int range,
+        List<(long Node,float Height)> levels,CancellationToken token)
+    {
+        foreach(var (node,_) in NearbyCells(map,area,range,token))
+        {
+            token.ThrowIfCancellationRequested();
+            var point=Point(map,node);
+            if(Snap(map,point with{Z=null}).Node is not {} snapped||snapped/64!=node/64)continue;
+            var actual=Point(map,snapped);
+            if(levels.Any(level=>Math.Abs(level.Height-actual.Z!.Value)>40)
+                ||area.Z is {} height&&!IRouteTerrain.MatchesHeight(actual.Z!.Value,height))continue;
+            yield return snapped;
+        }
+    }
+
+    // Display only. Distance on a 2D map can select a nearby walkable cell,
+    // never a destination floor, an arrival or a transport connection.
+    public TerrainWalk? FindDestinationApproach(TerrainPoint from,TerrainPoint to,CancellationToken token)
+    {
+        if(from.Map!=to.Map||Map(from.Map) is not {} map)return null;
         lock(gate)
         {
             token.ThrowIfCancellationRequested();
-            if(!Snap(map,to,out var ends).Ambiguous||ends.Count>IRouteTerrain.ApproachCandidates
-                ||HorizontalSquared(Point(map,ends[0].Node),to)>clearance*clearance)return null;
-            var anchor=Snap(map,from,out var starts);
-            if(anchor.Node is {} known)starts=[(known,Surface(map,known)!.Value.Height)];
-            else if(!anchor.Ambiguous||!NearbyLevels(map,from,starts))return null;
-            if(starts.Count*ends.Count>IRouteTerrain.ApproachCandidates)return null;
+            var origin=Snap(map,from,out var levels);
+            if(origin.Ambiguous&&!NearbyLevels(map,from,levels))return null;
+            var start=origin.Node ?? NearbyAnchors(map,from,IRouteTerrain.OriginApproachYards,levels,token)
+                .Select(node=>(long?)node).FirstOrDefault();
+            if(start is null)return null;
 
-            var walks=new List<List<long>>();
-            foreach(var start in starts)
+            // Prefer the closest reachable point in the plane. For stacked cells at
+            // the same distance prefer the shorter directed walk, never a vertical join.
+            TerrainWalk? best=null;
+            var attempts=0;
+            var distance=HorizontalSquared(Point(map,start.Value),to);
+            foreach(var (cell,squared) in NearbyCells(map,to,IRouteTerrain.AreaApproachYards,token))
             {
-                var count=walks.Count;
-                foreach(var end in ends)
+                if(squared>distance||attempts>=IRouteTerrain.ApproachCandidates)break;
+                if(cell/64==start.Value/64)continue;
+                for(var layer=0;layer<64&&attempts<IRouteTerrain.ApproachCandidates;layer++)
                 {
                     token.ThrowIfCancellationRequested();
-                    if(FindNodes(map,start.Node,end.Node,token) is {} path)walks.Add(path);
+                    var id=cell+layer;
+                    if(Surface(map,id) is not {} surface){if(layer==0)continue;break;}
+                    if(surface.Value==0||to.Z is {} height&&!IRouteTerrain.MatchesHeight(surface.Height,height))continue;
+                    attempts++;
+                    if(FindNodes(map,start.Value,id,token) is not {Count:>1} cells)continue;
+                    var walk=BuildWalk(map,cells);
+                    if(walk.Yards<=0||best!=null&&walk.Yards>=best.Yards)continue;
+                    best=walk;
+                    distance=squared;
                 }
-                // A single reachable level does not identify the right floor.
-                if(walks.Count-count<2)return null;
             }
-
-            var basis=walks[0];
-            for(var first=0;first<basis.Count;first++)
-            {
-                var origin=Point(map,basis[first]);
-                var distance=HorizontalSquared(origin,from);
-                if(distance>IRouteTerrain.OriginApproachYards*IRouteTerrain.OriginApproachYards)break;
-                if(anchor.Ambiguous&&(distance<16*16||Snap(map,origin with{Z=null}).Node!=basis[first]))continue;
-                var offsets=walks.Select(path=>path.IndexOf(basis[first])).ToArray();
-                if(offsets.Any(index=>index<0))continue;
-                // Do not skip a detour to reach a cell that merely projects near the start.
-                for(var i=0;i<walks.Count;i++)
-                    for(var j=0;j<offsets[i];j++)
-                        if(HorizontalSquared(Point(map,walks[i][j]),from)>IRouteTerrain.OriginApproachYards*IRouteTerrain.OriginApproachYards)return null;
-                int last=-1;
-                for(var offset=1;first+offset<basis.Count;offset++)
-                {
-                    var id=basis[first+offset];
-                    if((offset&255)==0)token.ThrowIfCancellationRequested();
-                    if(walks.Where((path,i)=>offsets[i]+offset>=path.Count||path[offsets[i]+offset]!=id).Any())break;
-                    var point=Point(map,id);
-                    var remaining=HorizontalSquared(point,to);
-                    if(remaining<clearance*clearance)break;
-                    if(remaining<=outer*outer&&ends.All(end=>Math.Abs(end.Height-point.Z!.Value)<=clearance))last=first+offset;
-                }
-                if(last<=first)return null;
-                return BuildWalk(map,basis[first..(last+1)]) with{NearbyStart=anchor.Ambiguous,PartialFloorApproach=true};
-            }
-            return null;
+            return best is null?null:best with{NearbyStart=origin.Node is null,PartialFloorApproach=true};
         }
     }
 

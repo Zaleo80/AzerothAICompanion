@@ -22,6 +22,7 @@ public sealed class LocalRoutingTests
             var surfaces=new byte[count];var moves=new byte[count];
             if(isolated)surfaces[size]=1;
             surfaces[9*size]=1; // Closer, but disconnected from the one-way path.
+            surfaces[17*size]=1; // Equally disconnected at the far end.
             for(var x=10;x<=16;x++)
             {
                 surfaces[x*size]=1;
@@ -44,6 +45,15 @@ public sealed class LocalRoutingTests
         Assert.Null(terrain.FindOriginApproach(At(0),At(16),default));
         Assert.Null(terrain.FindOriginApproach(At(1) with{Z=80},At(16),default));
         Assert.Null(terrain.FindQuestAreaApproach(At(16),At(1),default));
+        // No incoming path to the exact cell. Stop at the nearest reachable
+        // neighbour in the forward direction and never reverse the lane.
+        Assert.Null(terrain.Find(At(10),At(18)));
+        var approach=terrain.FindDestinationApproach(At(10),At(18),default);
+        Assert.NotNull(approach);
+        Assert.Equal(At(16).X,approach.Points[^1].X,8);
+        Assert.Null(terrain.FindDestinationApproach(At(16),At(10),default));
+        Assert.Null(terrain.FindDestinationApproach(At(10),At(22),default));
+        Assert.Null(terrain.FindDestinationApproach(At(10),At(18) with{Z=80},default));
     }
 
     private static LocalTerrain ReleaseTerrain()
@@ -311,15 +321,12 @@ public sealed class LocalRoutingTests
         Assert.Equal(before,JsonSerializer.Serialize(state,Protocol.Json));
     }
     [Fact]
-    public void DistantStackedSurfacesCanShareOnlyTheMiddleOfADirectedWalk()
+    public void DistantStackedDestinationKeepsItsMarkerAndEndsTheWalkNearby()
     {
         using var baseline=PublicNavigationData.Use(null);
         const long now=2000000000;
         const string url="https://example.com/fixture";
         var origin=new PlayerMapSnapshot(1431,"Area",new(.7404,.4492),null,now,[],"");
-        // The earlier reference has divergent paths. Do not mix its cells with the release.
-        var prior=LocalTerrain.Current;
-        Assert.Null(prior.SharedApproach(prior.World(1431,origin.Position!)!,prior.World(1453,new(.486,.492))!,default));
         using var terrain=ReleaseTerrain();
         var client=terrain.ReferenceMetadata.ClientKey;
         using var scope=PublicNavigationData.Use(new(terrain,LocalNavigationPlanner.Travel,
@@ -329,9 +336,9 @@ public sealed class LocalRoutingTests
         Assert.True(terrain.HasAmbiguousFloor(from));
         Assert.True(terrain.HasAmbiguousFloor(to));
         Assert.Null(terrain.Find(from,to));
-        Assert.Null(terrain.SharedApproach(from,to with{Map=1},default));
-        Assert.Null(terrain.SharedApproach(from,to with{Z=60},default));
-        Assert.Throws<OperationCanceledException>(()=>terrain.SharedApproach(from,to,new(true)));
+        Assert.Null(terrain.FindDestinationApproach(from,to with{Map=1},default));
+        Assert.Null(terrain.FindDestinationApproach(from,to with{Z=500},default));
+        Assert.Throws<OperationCanceledException>(()=>terrain.FindDestinationApproach(from,to,new(true)));
 
         var state=ContextMerger.Apply(null,ContextTests.Update()) with{Advice=new(NextSteps:"1. Visit Destination."),AssessedAt=now};
         state=state with{NavigationNetwork=new(LocalTerrain.Client,now,now+3600,
@@ -354,8 +361,8 @@ public sealed class LocalRoutingTests
             var point=terrain.World(n.MapId,n.Position)!;
             return Math.Sqrt(Math.Pow(point.X-p.X,2)+Math.Pow(point.Y-p.Y,2));
         }
-        Assert.InRange(Distance(leg.From,from),16,80);
-        Assert.InRange(Distance(leg.To,to),40,160);
+        Assert.InRange(Distance(leg.From,from),0.01,80);
+        Assert.InRange(Distance(leg.To,to),0.01,10);
         var progress=new LocalRouteProgress();
         progress.Reset(plan);
         var atEnd=progress.Apply(state,new(leg.To.MapId,"Area",leg.To.Position,null,now+1,[],""),now+1,true);

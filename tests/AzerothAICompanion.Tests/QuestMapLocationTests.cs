@@ -211,9 +211,8 @@ public sealed class QuestMapLocationTests
             Assert.Empty(display.Update(state,saved,1006,false).Progression.Paths);
             await Task.Delay(10);
         }
-        // The bundled terrain has widely separated floors here. The old route must
-        // stay gone even after the solver returns an empty result from a fresh origin.
-        var fresh=origin with {ObservedAt=1007};
+        // An unknown starting floor with no safe anchor still clears the obsolete line.
+        var fresh=new PlayerMapSnapshot(1455,"Interior",new(.459,.582),null,1007,[],"");
         var deadline=DateTime.UtcNow.AddSeconds(15);
         NavigationPresentation blocked;
         do
@@ -225,10 +224,18 @@ public sealed class QuestMapLocationTests
         }while(DateTime.UtcNow<deadline);
         Assert.Contains("floor is uncertain",blocked.LocalRouteNotice);
 
-        // A nearby observation supports a verified partial approach at the same origin.
+        // From a usable origin a stacked destination can now show a nearby walk.
+        // Its marker must match the new observation, never the obsolete hand-in.
+        var nearby=await WaitForPath(origin with {ObservedAt=1020});
+        var marker=Assert.Single(nearby.Paths,p=>p.RouteDestination);
+        Assert.Equal((observed.X,observed.Y),(marker.X,marker.Y));
+        Assert.True(nearby.UnresolvedApproach);
+        Assert.Equal(0,nearby.Route.CompletedStops);
+        Assert.Null(nearby.CompletionKey);
+
         observed=observed with {X=.402};
-        state=state with {MapObservation=State(observed).MapObservation! with {ObservedAt=1008}};
-        var updated=await WaitForPath(origin with {ObservedAt=1008});
+        state=state with {MapObservation=State(observed).MapObservation! with {ObservedAt=1021}};
+        var updated=await WaitForPath(origin with {ObservedAt=1021});
         var end=Assert.Single(updated.Paths,p=>p.RouteDestination);
         Assert.Equal((observed.X,observed.Y),(end.X,end.Y));
         Assert.True(updated.Retained);

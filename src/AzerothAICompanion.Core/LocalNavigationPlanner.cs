@@ -540,11 +540,10 @@ public static class LocalNavigationPlanner
                     ? "Only the middle of the walk toward "+station.Name+" is shown. Check both the start and the approach to the flight master."
                     : "Walk toward "+station.Name+". Check the final approach to the flight master."))break;
             }
-            if(partialNotice is null&&AllowsArea(stops[0].NodeId)&&terrain.SharedApproach(origin,goal,token) is {} shared)
+            if(partialNotice is null&&AllowsArea(stops[0].NodeId)&&terrain.FindDestinationApproach(origin,goal,token) is {} nearby)
             {
                 var name=original[stops[0].NodeId].Name;
-                ShowApproach(shared,name,"Walking option toward "+name+
-                    (shared.NearbyStart?" · check both ends of the path.":" · check the final approach."));
+                ShowApproach(nearby,name,"Walking option toward "+name+" · ends nearby.");
             }
         }
         var unresolvedApproach=partialNotice!=null;
