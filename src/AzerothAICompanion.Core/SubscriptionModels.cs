@@ -22,6 +22,17 @@ internal sealed record SubscriptionModels(IReadOnlyList<string> Names)
         ModelWindows.Reset(rpc);
     }
 
+    private Dictionary<string, string[]> Efforts { get; init; } = new();
+
+    internal IEnumerable<string> EffortOptions(string model) =>
+        (model == Automatic ? Names.SelectMany(name => Efforts[name]) : Efforts.GetValueOrDefault(model) ?? [])
+        .Distinct().OrderBy(value => Array.IndexOf(EffortLevels, value));
+
+    private static readonly string[] EffortLevels = ["none", "minimal", "low", "medium", "high", "xhigh"];
+
+    internal string? EffortOverride(string model, string preference) =>
+        EffortOptions(model).Contains(preference) ? preference : null;
+
     internal string Resolve(string preference) => Names.Contains(preference) ? preference : Names[0];
 
     internal string Routine { get; private init; } = Names[0];
@@ -76,6 +87,7 @@ internal sealed record SubscriptionModels(IReadOnlyList<string> Names)
             // never counts as evidence that a specific turn actually searched the web.
             var windows = ModelWindows.For(rpc);
             var models = new List<(string Name, Version? Version, bool Default, int Fit, bool TextOnly)>();
+            var efforts = new Dictionary<string, string[]>();
             var cursors = new HashSet<string>();
             string? cursor = null;
             do
@@ -93,6 +105,9 @@ internal sealed record SubscriptionModels(IReadOnlyList<string> Names)
                     Version.TryParse(match.Groups[1].Value + "." + minor, out var version);
                     models.Add((name, version, item["isDefault"]?.GetValue<bool>() == true, RoutineFit(item),
                         item["inputModalities"] is JsonArray modes && !modes.Any(x => x?.ToString() == "image")));
+                    efforts[name] = item["supportedReasoningEfforts"] is JsonArray levels
+                        ? levels.OfType<JsonObject>().Select(level => level["reasoningEffort"]?.ToString() ?? "")
+                            .Intersect(EffortLevels).ToArray() : [];
                     windows.Observe(name, item["modelContextWindow"] ?? item["contextWindow"], catalog: true);
                 }
                 cursor = response["nextCursor"]?.GetValue<string>();
@@ -109,6 +124,7 @@ internal sealed record SubscriptionModels(IReadOnlyList<string> Names)
                 throw new ProviderRejectedException("No compatible ChatGPT models found. Check your account in Settings.");
             return new(names)
             {
+                Efforts = efforts,
                 Routine = ranked.Where(m => m.Fit > 0).OrderByDescending(m => m.Fit)
                     .Select(m => m.Name).FirstOrDefault() ?? names[0],
                 Efficient = ranked.FirstOrDefault(m => m.Fit == 2).Name,

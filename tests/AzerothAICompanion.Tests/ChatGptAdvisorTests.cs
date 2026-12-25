@@ -9,6 +9,22 @@ namespace AzerothAICompanion.Tests;
 public sealed class ChatGptAdvisorTests
 {
     [Fact]
+    public async Task OnlyAdvertisedEffortOverridesTheTaskPlan()
+    {
+        var rpc = new FakeRpc();
+        var models = await SubscriptionModels.ReadAsync(rpc, default, signedIn: true);
+        var model = models.Resolve("auto");
+        Assert.Null(models.EffortOverride(model, "auto"));
+        Assert.Null(models.EffortOverride(model, "high"));
+        var effort = models.EffortOverride(model, "low");
+        Assert.Equal("low", effort);
+        var update = ContextTests.Update() with { Purpose = RequestPurpose.Chat, Question = "Where am I?" };
+        await new ChatGptAdvisor(rpc, model, "fixture", effortOverride: effort)
+            .RecommendAsync(ContextMerger.Apply(null, update), update, default);
+        Assert.Equal("low", Assert.Single(rpc.Calls, c => c.Method == "turn/start").Parameters["effort"]!.ToString());
+    }
+
+    [Fact]
     public void RetentionNeedsCurrentItemEvidenceAndLeavesAcquisitionAndHistoryIntact()
     {
         var state = new CharacterState { Advice = new(Professions: "Keep the carried [Iron Ore] for smithing.\nGather [Iron Ore] on the way.") };
@@ -816,7 +832,7 @@ public sealed class ChatGptAdvisorTests
             {
                 "account/read" => new JsonObject { ["account"] = new JsonObject { ["type"] = Authentication } },
                 "modelProvider/capabilities/read" => new JsonObject { ["webSearch"] = true },
-                "model/list" => JsonNode.Parse("""{"data":[{"model":"gpt-6.1-terra"},{"model":"gpt-6.2-sol"}]}""")!.AsObject(),
+                "model/list" => JsonNode.Parse("""{"data":[{"model":"gpt-6.1-terra","supportedReasoningEfforts":[{"reasoningEffort":"high"}]},{"model":"gpt-6.2-sol","supportedReasoningEfforts":[{"reasoningEffort":"low"}]}]}""")!.AsObject(),
                 "account/login/start" => new JsonObject { ["type"] = "chatgpt", ["loginId"] = "test", ["authUrl"] = "https://auth.openai.com/authorize?test=1" },
                 "thread/start" => Thread(),
                 "turn/start" => Turn(json),

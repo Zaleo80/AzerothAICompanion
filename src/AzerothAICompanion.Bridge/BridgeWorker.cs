@@ -81,8 +81,9 @@ internal sealed class SubscriptionAdvisor(RuntimeSettings settings, ICodexRpc rp
             feedback.Metrics = null;
         }
         var selectedModel = choice.Name;
+        var effort = models.EffortOverride(selectedModel, navigation ? current.NavigationEffort : current.AdviceEffort);
         var atlas = GameProduct.Retail(context) ? RetailAtlas.For(context) : null;
-        var key = (atlas is not null ? "Retail:" + SqliteKnowledgeStore.ClientKey(context) + ":" + atlas.Revision : context.CharacterId == ObservationEngine.GeneralChat ? "General" : "Forever:" + GameFiles.Forever) + ":" + current.StateDirectory + ":" + current.CodexWorkspace + ":" + selectedModel + ":" + (activity == "Navigation" ? "navigation" : "advice");
+        var key = (atlas is not null ? "Retail:" + SqliteKnowledgeStore.ClientKey(context) + ":" + atlas.Revision : context.CharacterId == ObservationEngine.GeneralChat ? "General" : "Forever:" + GameFiles.Forever) + ":" + current.StateDirectory + ":" + current.CodexWorkspace + ":" + selectedModel + ":" + effort + ":" + (activity == "Navigation" ? "navigation" : "advice");
         IAdvisor selected;
         lock (routeGate)
         {
@@ -90,7 +91,7 @@ internal sealed class SubscriptionAdvisor(RuntimeSettings settings, ICodexRpc rp
           {
             var maps = context.CharacterId == ObservationEngine.GeneralChat ? [] : (atlas is not null ? atlas.World : MapCatalog.WorldMaps).Select(m => new AdvisorMap(m.Id, m.Name, m.ImageSource, m.SourceUrl, atlas is null ? "Forever" : "Retail")).ToArray();
             selected = new ChatGptAdvisor(rpc, selectedModel, current.CodexWorkspace, maps, RecordUsage, debug.Record,
-                state => GameDataReferenceCatalog.Capture(state, current.StateDirectory, atlas), retailAtlas: atlas);
+                state => GameDataReferenceCatalog.Capture(state, current.StateDirectory, atlas), retailAtlas: atlas, effortOverride: effort);
             advisors.Add(key, selected);
           }
         }
