@@ -9,18 +9,22 @@ namespace AzerothAICompanion.Bridge;
 internal sealed class RuntimeSettings(BridgeSettings settings)
 {
     private BridgeSettings current = settings;
+    internal sealed record VisibleClient(string Folder, string? Product, bool Missing);
+    internal volatile VisibleClient? Visible;
     public BridgeSettings Current { get => Volatile.Read(ref current); set => Volatile.Write(ref current, value); }
     internal void FollowVisibleGame(BridgeSettings snapshot, IReadOnlyList<VisibleGame> windows)
     {
-        if (!snapshot.EnableVisualLocationCapture || windows.Count == 0 || !ReferenceEquals(snapshot, Current)) return;
+        if (!ReferenceEquals(snapshot, Current)) return;
+        if (!snapshot.EnableVisualLocationCapture || windows.Count == 0) { Visible = null; return; }
         var foreground = windows.Any(w => w.Foreground);
         var candidates = windows.Where(w => !foreground || w.Foreground)
             .Select(w => Path.TrimEndingDirectorySeparator(w.Directory)).Distinct(StringComparer.OrdinalIgnoreCase).Take(2).ToArray();
-        if (candidates.Length != 1) return;
+        if (candidates.Length != 1) { Visible = new("", null, false); return; }
         var folder = candidates[0];
+        var client = new VisibleClient(folder, BundledAssets.Product(folder), !BundledAssets.HasAddon(folder));
+        Visible = client;
         if (folder.Equals(Path.TrimEndingDirectorySeparator(snapshot.GameDirectory), StringComparison.OrdinalIgnoreCase)
-            || BundledAssets.Product(folder) is not { } product
-            || !BundledAssets.HasAddon(folder)) return;
+            || client.Product is not { } product || client.Missing) return;
 
         // Only switch between products. Never silently replace a chosen installation or account.
         if (BundledAssets.Product(snapshot.GameDirectory) is not { } previous || product == previous) return;

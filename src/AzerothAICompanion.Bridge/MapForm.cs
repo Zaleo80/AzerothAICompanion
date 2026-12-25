@@ -8,6 +8,8 @@ internal sealed partial class MapForm : Form
     private readonly Func<string>? gameDirectory;
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal Action<string>? SelectInstallation { get; set; }
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal Action? OpenWowSettings { get; set; }
     private readonly SqliteMapPreferencesStore preferences;
     private string? preferenceCharacter;
     private bool adviceMuted;
@@ -218,6 +220,9 @@ internal sealed partial class MapForm : Form
         var viewMenu = new ToolStripMenuItem("View");
         menu.Items.Add(characterMenu);
         menu.Items.Add(viewMenu);
+        var wowMenu = new ToolStripMenuItem("WoW");
+        wowMenu.DropDownItems.Add("Settings…", null, (_, _) => OpenWowSettings?.Invoke());
+        menu.Items.Add(wowMenu);
         viewMenu.DropDownItems.Add(mapMenu);
         void Command(string text, Action action)
         {

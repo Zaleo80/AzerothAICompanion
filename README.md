@@ -49,7 +49,9 @@ Keep the executable in a writable folder and retain its original filename. Your 
 
 ## Switch characters or games
 
-Log in with the next character and choose **Character → Add new character…**. Check the game, realm and character, then choose **Done**. Use the character selector to return to a saved profile. If you play both Retail and Forever, set up the collector separately for each game.
+Open **WoW → Settings…** to review the detected Forever and Retail folders, choose a saved context file per game or install and update each Collector independently. Select the default game and choose **Save settings**.
+
+Log in with the next character and choose **Character → Add new character…**. Keep the game visible. If the Collector is missing for Retail or Forever, choose **Install addon** for the detected game and confirm the folder. Leave the dialog open, restart that game and log back in. Check the game, realm and character, choose **Continue** and finish with **Done**. Use the character selector to return to a saved profile.
 
 ## Move the visual stripe
 

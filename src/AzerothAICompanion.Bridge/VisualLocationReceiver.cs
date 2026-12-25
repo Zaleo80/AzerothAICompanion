@@ -452,7 +452,7 @@ internal sealed class VisualLocationReceiver : BackgroundService
             try { settings.FollowVisibleGame(current, capture.VisibleGames()); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException
                 or System.ComponentModel.Win32Exception or InvalidOperationException)
-            { /* Retain the configured connection if Windows cannot identify the active client. */ }
+            { settings.Visible = null; }
             current = settings.Current;
         }
         if (captureDirectory != current.GameDirectory)

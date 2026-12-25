@@ -467,7 +467,7 @@ public sealed class CharacterOnboardingTests
                     readActiveCharacter: () => active)
                     { Opacity = 0, ShowInTaskbar = false };
                 map.Show();
-                using var connection = new SettingsDialog(new() { GameDirectory = directory })
+                using var connection = new WowSettingsDialog(new() { GameDirectory = directory }, [])
                     { Opacity = 0, ShowInTaskbar = false };
                 var shown = 0;
                 var deferred = true;
@@ -488,20 +488,17 @@ public sealed class CharacterOnboardingTests
                 };
                 dismiss.Start();
                 var detected = false;
-                var expanded = false;
+                var bothPaths = false;
                 connection.Shown += (_, _) =>
                 {
                     try
                     {
-                        var overrides = Find<TableLayoutPanel>(connection, "ConnectionOverrides");
-                        detected = !overrides.Visible && Descendants(connection).OfType<Button>().Single(b => b.Text == "Install / update addon").Enabled;
+                        detected = Find<Button>(connection, "ForeverInstall").Enabled;
                         Preview(connection, "connection");
                         Assert.IsType<DialogCard>(map.Controls[0]);
                         Assert.Same(map, connection.TopLevelControl);
                         Assert.Empty(map.OwnedForms);
-                        Find<Button>(connection, "AdvancedConnection").PerformClick();
-                        expanded = overrides.Visible;
-                        Preview(connection, "connection-advanced");
+                        bothPaths = Find<TextBox>(connection, "ForeverFolder").Visible && Find<TextBox>(connection, "RetailFolder").Visible;
                         states.Add(new() { CharacterId = "first" });
                         active = "first";
                         map.SelectCharacter("first");
@@ -515,7 +512,7 @@ public sealed class CharacterOnboardingTests
                 PumpUntil(() => shown > 0);
                 map.SelectCharacter("first");
                 Application.DoEvents();
-                Assert.True(detected && expanded && deferred);
+                Assert.True(detected && bothPaths && deferred);
                 Assert.Contains("Describe", heading);
                 Assert.Empty(description);
                 Assert.Equal(1, shown);
@@ -601,7 +598,8 @@ public sealed class CharacterOnboardingTests
             try
             {
                 var store=new SqliteCharacterStore(directory);
-                using var worker=new BridgeWorker(new RuntimeSettings(new BridgeSettings { StateDirectory=directory }),
+                var runtime=new RuntimeSettings(new BridgeSettings { StateDirectory=directory, EnableVisualLocationCapture=true });
+                using var worker=new BridgeWorker(runtime,
                     store,new(store,new NoRegistrationAdvice(),TimeProvider.System),
                     Microsoft.Extensions.Logging.Abstractions.NullLogger<BridgeWorker>.Instance);
                 worker.Characters["Player-main"]=new() { CharacterId="Player-main",Preferences=new() { Playstyle=new(), BankAlt=new(true,"Second Adventurer") } };
@@ -615,6 +613,22 @@ public sealed class CharacterOnboardingTests
                 PumpUntil(()=>form.Dialogs().Any(d=>d.Name=="AddCharacter"));
                 var add=form.Dialogs().Single(d=>d.Name=="AddCharacter");
                 var confirm=Find<Button>(add,"ConfirmCharacter");
+                var retail=Directory.CreateDirectory(Path.Combine(directory,"_retail_")).FullName;
+                File.WriteAllText(Path.Combine(retail,".flavor.info"),"wow");
+                File.WriteAllText(Path.Combine(retail,"Wow.exe"),"");
+                runtime.FollowVisibleGame(runtime.Current,[new(retail,true)]);
+                var install=Find<Button>(add,"InstallCollector");
+                PumpUntil(()=>install.Visible);
+                Assert.Equal("Install Retail addon",install.Text);
+                Assert.False(confirm.Enabled);
+                install.PerformClick();
+                PumpUntil(()=>form.Dialogs().Any(d=>d.Text=="Install addon"));
+                var prompt=form.Dialogs().Single(d=>d.Text=="Install addon");
+                prompt.CancelButton!.PerformClick();
+                PumpUntil(()=>!form.Dialogs().Contains(prompt));
+                Assert.False(BundledAssets.HasAddon(retail));
+                runtime.FollowVisibleGame(runtime.Current,[]);
+                PumpUntil(()=>!install.Visible);
                 var incoming=ContextTests.Update() with { CharacterId="Player-alt" };
                 incoming.Sections["character"].Data!["fullName"]="Second Adventurer";
                 worker.ImportVisualAsync(ObservationProtocol.Read(JsonSerializer.Serialize(incoming,Protocol.Json)),default)
@@ -638,6 +652,98 @@ public sealed class CharacterOnboardingTests
             }
             finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); if (Directory.Exists(directory)) Directory.Delete(directory,true); }
         });
+    }
+
+    [Fact]
+    public void WowSettingsDetectBothFoldersAndSaveIndependentConnectionsWithoutScrolling()
+    {
+        InWindow(() =>
+        {
+            var root=Directory.CreateTempSubdirectory("wow-settings-");
+            try
+            {
+                var forever=root.CreateSubdirectory("_forever_").FullName;
+                var retail=root.CreateSubdirectory("_retail_").FullName;
+                File.WriteAllText(Path.Combine(forever,".flavor.info"),"wowf");
+                File.WriteAllText(Path.Combine(retail,".flavor.info"),"wow");
+                File.WriteAllText(Path.Combine(retail,"Wow.exe"),"");
+                var file=Path.Combine(forever,"WTF","Account","sample","SavedVariables","AIAssistant.lua");
+                using var shell=new Form { ClientSize=new(1024,680), Opacity=0, ShowInTaskbar=false };
+                shell.Show();
+                using var dialog=new WowSettingsDialog(new BridgeSettings().WithGame(forever,file),[]);
+                dialog.Location=new(140,140);
+                var task=dialog.ShowInsideAsync(shell);
+                PumpUntil(()=>dialog.Visible);
+                var viewport=Assert.IsType<Panel>(dialog.Parent);
+                Assert.False(viewport.VerticalScroll.Visible || viewport.HorizontalScroll.Visible);
+                var layout=Assert.IsType<TableLayoutPanel>(dialog.Controls[0]);
+                Assert.False(layout.VerticalScroll.Visible || layout.HorizontalScroll.Visible);
+                Assert.Equal(forever,Find<TextBox>(dialog,"ForeverFolder").Text);
+                var path=Find<TextBox>(dialog,"RetailFolder");
+                Assert.Equal(retail,path.Text);
+                path.Text=forever;
+                Assert.False(Find<Button>(dialog,"RetailInstall").Enabled);
+                path.Text=retail;
+                Find<RadioButton>(dialog,"RetailActive").Checked=true;
+                dialog.AcceptButton!.PerformClick();
+                PumpUntil(()=>task.IsCompleted);
+                Assert.Equal(retail,dialog.Settings.GameDirectory);
+                Assert.Equal(file,dialog.Settings.AccountFiles["Forever"]);
+                Assert.Equal("",dialog.Settings.AccountFiles["Retail"]);
+                Assert.False(BundledAssets.HasAddon(retail));
+            }
+            finally { root.Delete(true); }
+        });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RegistrationOffersOnlyTheVisibleMissingCollector(bool toRetail)
+    {
+        var root=Directory.CreateTempSubdirectory("registration-switch-");
+        try
+        {
+            string Game(string folder, string flavor)
+            {
+                var path=root.CreateSubdirectory(folder).FullName;
+                File.WriteAllText(Path.Combine(path,".flavor.info"),flavor);
+                File.WriteAllText(Path.Combine(path,"Wow.exe"),"");
+                return path;
+            }
+            var retail=Game("_retail_","wow");
+            var forever=Game("_forever_","wowf");
+            var source=toRetail ? forever : retail;
+            var target=toRetail ? retail : forever;
+            var initial=new BridgeSettings { StateDirectory=root.FullName, EnableVisualLocationCapture=true }
+                .WithGame(source,"original account");
+            var runtime=new RuntimeSettings(initial);
+            var store=new SqliteCharacterStore(root.FullName);
+            using var worker=new BridgeWorker(runtime,store,new(store,new NoRegistrationAdvice(),TimeProvider.System),
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<BridgeWorker>.Instance);
+            using var registration=worker.BeginRegistration();
+            runtime.FollowVisibleGame(initial,[new(target,true)]);
+            var offer=Assert.IsType<RuntimeSettings.VisibleClient>(registration.Client);
+            Assert.Equal(toRetail ? "Retail" : "Forever",offer.Product);
+            Assert.True(offer.Missing);
+            Assert.Same(initial,runtime.Current);
+            runtime.FollowVisibleGame(initial,[new(target,false),new(source,false)]);
+            Assert.Throws<InvalidOperationException>(()=>registration.InstallCollector(offer));
+            runtime.FollowVisibleGame(initial,[new(Game("_ptr_","wowt"),true)]);
+            Assert.Null(registration.Client!.Product);
+            Assert.False(BundledAssets.HasAddon(target));
+            runtime.FollowVisibleGame(initial,[new(target,true)]);
+            registration.InstallCollector(offer);
+            Assert.True(BundledAssets.HasAddon(target));
+            Assert.False(BundledAssets.HasAddon(source));
+            Assert.Throws<InvalidOperationException>(()=>registration.InstallCollector(offer));
+            runtime.FollowVisibleGame(initial,[new(target,true)]);
+            Assert.Equal(target,runtime.Current.GameDirectory);
+            Assert.Equal("",runtime.Current.SavedVariablesPath);
+            Assert.Equal("original account",runtime.Current.AccountFiles[toRetail ? "Forever" : "Retail"]);
+            Assert.False(registration.Client!.Missing);
+        }
+        finally { root.Delete(true); }
     }
 
     private sealed class NoRegistrationAdvice : IAdvisor
@@ -664,6 +770,7 @@ public sealed class CharacterOnboardingTests
                     openBrowser: openedUrls.Add);
                 var menus = form.MainMenuStrip!.Items.OfType<ToolStripMenuItem>().ToList();
                 Assert.DoesNotContain(menus, item => item.Text is "Assistant" or "Settings / Sign in");
+                Assert.Equal("Settings…", menus.Single(m => m.Text == "WoW").DropDownItems[0].Text);
                 var character = menus.Single(item => item.Text == "Character");
                 Assert.Equal(4, character.DropDownItems.Count);
                 Assert.Equal(new[] { "Add new character…", "Preferences…", "Advanced settings…" }, character.DropDownItems.OfType<ToolStripMenuItem>().Select(item => item.Text));

@@ -40,6 +40,16 @@ internal sealed partial class BridgeWorker
     {
         internal readonly ConcurrentDictionary<string,ObservationExport> Candidates = new();
         internal CharacterState? Draft { get; private set; }
+        internal RuntimeSettings.VisibleClient? Client => worker.settings.Current.EnableVisualLocationCapture
+            ? worker.settings.Visible : null;
+
+        internal void InstallCollector(RuntimeSettings.VisibleClient target)
+        {
+            if (worker.registration != this || target != Client || !target.Missing || target.Product is null
+                || BundledAssets.Product(target.Folder) != target.Product || BundledAssets.HasAddon(target.Folder))
+                throw new InvalidOperationException("The visible game or addon changed. Check the game and try again.");
+            BundledAssets.InstallAddon(target.Folder, worker.settings.Current.StateDirectory);
+        }
 
         internal void Observe(ObservationExport export)
         {
@@ -98,18 +108,49 @@ internal sealed partial class MapForm
                 FlowDirection=FlowDirection.RightToLeft, Padding=new Padding(10,4,10,4) };
             var next = new Button { Name="ConfirmCharacter", Text="Continue", AutoSize=true, Enabled=false };
             var cancel = new Button { Text="Cancel", AutoSize=true, DialogResult=DialogResult.Cancel };
-            buttons.Controls.AddRange([next,cancel]);
+            var install = new Button { Name="InstallCollector", AutoSize=true, Visible=false };
+            buttons.Controls.AddRange([next,cancel,install]);
             dialog.CancelButton=cancel;
             dialog.Controls.AddRange([instructions,status,buttons]);
             WowTheme.Apply(dialog);
             using var poll = new System.Windows.Forms.Timer { Interval=300 };
             string? selected=null;
+            RuntimeSettings.VisibleClient? offer=null;
+            string? installed=null;
             void UpdateCandidate()
             {
                 var id = readActiveCharacter?.Invoke();
                 selected=null;
+                next.Enabled=false;
+                var client = registration.Client;
+                offer = client is { Product: not null, Missing: true } && installed != client.Folder ? client : null;
+                install.Visible=offer is not null;
+                if (offer is not null)
+                {
+                    install.Text="Install " + offer.Product + " addon";
+                    status.Text=$"WoW {offer.Product} detected. Install the missing addon here, then restart WoW.";
+                    return;
+                }
+                if (client is { Product: null })
+                {
+                    status.Text=client.Folder.Length == 0 ? "Keep only the WoW window you want to set up visible."
+                        : "Open live WoW Retail or Forever to add a character.";
+                    return;
+                }
+                if (installed is not null && (client is null || client.Folder == installed) && id is null)
+                {
+                    status.Text="Addon installed. Restart WoW and log back in. Leave this dialog open.";
+                    return;
+                }
+                if (client is not null && gameDirectory is not null &&
+                    !client.Folder.Equals(Path.TrimEndingDirectorySeparator(gameDirectory()),StringComparison.OrdinalIgnoreCase))
+                {
+                    status.Text=$"WoW {client.Product} detected. If the connection does not switch, check the folder and account in WoW → Settings.";
+                    return;
+                }
                 if (id is null)
-                    status.Text="Waiting for the addon to identify your character…";
+                    status.Text=client is null ? "Log in and keep WoW visible so the companion can detect your game."
+                        : $"WoW {client.Product} detected. Check that the addon is enabled and keep WoW visible.";
                 else if (readStates().Any(s=>s.CharacterId==id && s.Preferences.Playstyle is not null))
                     status.Text="This character is already set up. Switch characters or use Preferences.";
                 else if (registration.Candidates.TryGetValue(id,out var export))
@@ -120,10 +161,27 @@ internal sealed partial class MapForm
                 else status.Text="Waiting for character data. If needed, use /acc update in WoW.";
                 next.Enabled=selected is not null;
             }
+            install.Click += async (_,_) =>
+            {
+                if (offer is not { } target) return;
+                poll.Stop();
+                try
+                {
+                    if (await EmbeddedDialogs.NotifyAsync(dialog,
+                        $"Install the Collector for WoW {target.Product} in {target.Folder}?\r\n\r\nNew characters use local export and a visible strip at 2 FPS.",
+                        "Install addon", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+                    registration.InstallCollector(target);
+                    installed=target.Folder;
+                }
+                catch (Exception error) { await EmbeddedDialogs.NotifyAsync(dialog,error.Message,"Install addon"); }
+                finally { if (!dialog.IsDisposed) { UpdateCandidate(); poll.Start(); } }
+            };
             poll.Tick += (_,_) => UpdateCandidate();
             next.Click += (_,_) =>
             {
-                if (selected is null || selected != readActiveCharacter?.Invoke()) { UpdateCandidate(); return; }
+                var previous=selected;
+                UpdateCandidate();
+                if (selected is null || selected != previous) return;
                 poll.Stop();
                 dialog.DialogResult=DialogResult.OK;
                 dialog.Close();
