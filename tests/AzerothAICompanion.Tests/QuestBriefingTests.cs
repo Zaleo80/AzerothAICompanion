@@ -337,7 +337,7 @@ public sealed class QuestBriefingTests
                 form.Controls.Add(panels);
                 WowTheme.Apply(form);
                 var plan = new ObjectivePlan(Enumerable.Range(1, 5).Select(i =>
-                    new ObjectiveStep(i, "Quest " + i, "TurnIn", 1439, "pin-" + i, "Turn in Quest " + i, "Fixture", [])).ToList(), 1000);
+                    new ObjectiveStep(i, "Chapter " + i, "TurnIn", 1439, "pin-" + i, "Turn in Chapter " + i, "Fixture", [])).ToList(), 1000);
                 panels.Display(new(
                     "The marked search area is your quest destination. **Carved Stone Idols** are the stone figurines needed for the collection objective.",
                     "Gather eligible copper along the researched route. Save a separate training trip for the next confirmed rank cap.",
@@ -382,9 +382,9 @@ public sealed class QuestBriefingTests
                 Assert.DoesNotContain("Professions", text.Text);
                 panels.Display(new("Previous quest details."), [], plan);
                 Assert.DoesNotContain("Inventory", text.Text);
-                Assert.Contains("4. Turn in Quest 4", text.Text);
-                Assert.Contains("5. Turn in Quest 5", text.Text);
-                Assert.DoesNotContain("Quest 6", text.Text);
+                Assert.Contains("4. Turn in Chapter 4", text.Text);
+                Assert.Contains("5. Turn in Chapter 5", text.Text);
+                Assert.DoesNotContain("Chapter 6", text.Text);
                 panels.Display(null, []);
                 Assert.DoesNotContain("Professions", text.Text);
                 Assert.DoesNotContain("[clear]", text.Text);

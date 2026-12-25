@@ -277,7 +277,7 @@ internal sealed class AdvicePanels : UserControl
             && !intentionsChanged && !PriorityScheduling.ContextPending(state)
             && sections is not null)
         {
-            if (Additional(sections.SessionOpening) is { Length: > 0 } benefit) intro = "\n\n" + benefit;
+            if (Additional(sections.SessionOpening) is { Length: > 0 } benefit) intro = "\n\n" + ReferenceBrackets.Format(benefit, items, quests, destinations);
         }
         if (state is { Preferences.LlmRequestsEnabled: true, Preferences.NeedsOnboarding: false,
                 UncertainBatchId: null } && state.CharacterId != ObservationEngine.GeneralChat

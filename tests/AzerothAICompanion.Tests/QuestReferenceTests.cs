@@ -15,6 +15,27 @@ public sealed class QuestReferenceTests
         ["quests"] = new("available", 1000, JsonNode.Parse("""{"active":[{"id":980101,"title":"Fixture Story","level":17,"complete":true,"readyToTurnIn":true,"objectives":[]}]}""")!.AsObject()),
         ["equipment"] = new("available", 1000, JsonNode.Parse("""{"slots":[{"itemId":980201,"name":"Fixture Sash","quality":2}]}""")!.AsObject())
     } };
+    [Theory]
+    [InlineData("Player-fixture", "forever/")]
+    [InlineData("Retail:Player-fixture", "")]
+    public void NumericQuestListsBecomeLinkedTitlesInTheCurrentEdition(string character, string path)
+    {
+        var state = State() with { CharacterId = character };
+        state.Sections["client"].Data!["flavor"] = path == "" ? "Retail" : "Forever";
+        var active = state.Sections["quests"].Data!["active"]!.AsArray();
+        active.Add(new JsonObject { ["id"] = 980102, ["title"] = "Second Story" });
+        active.Add(new JsonObject { ["id"] = 980103, ["title"] = "Final Story" });
+        var catalog = QuestCatalog.From(state, 1001);
+        string Format(string text) => ReferenceBrackets.Format(text, ItemCatalog.Empty, catalog);
+        var result = Format("Hand-ins at quests 980101, 980102 and 980103 remain deferred.");
+        Assert.Equal("Hand-ins at [Fixture Story], [Second Story] and [Final Story] remain deferred.", result);
+        Assert.Equal(result, Format(result));
+        Assert.Equal(new[] { 980101, 980102, 980103 }.Select(id => "https://www.wowhead.com/" + path + "quest=" + id),
+            catalog.Mentions(result, true).Select(m => m.Quest.Url.AbsoluteUri));
+        Assert.Equal("[Fixture Story] and 3 items. `quest 980101`", Format("Quest ID: 980101 and 3 items. `quest 980101`"));
+        Assert.Equal("an unidentified quest", Format("quest #980104"));
+    }
+
     [Fact]
     public void ItemAndQuestNamesGetOnePairOfBracketsWhileCodeAndCountsStayUnchanged()
     {

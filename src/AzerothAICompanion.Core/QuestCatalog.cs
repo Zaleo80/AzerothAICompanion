@@ -83,6 +83,27 @@ public sealed class QuestCatalog
         }
         return quests.Count == Quests.Count ? this : new(quests, retail);
     }
+    // A number after a singular reference may instead be an item count or level.
+    private static readonly Regex NumericQuest = new(
+        @"(?<![\w/])(?:quests(?:[ \t]+IDs?)?|quest[ \t]*IDs)\b[ \t:=#]+(?<id>\d+)\b(?:[ \t]*(?:,[ \t]*(?:and\b|or\b)?|and\b|or\b|&)[ \t]*#?(?<id>\d+)\b)*"
+        + @"|(?<![\w/])quest(?:[ \t]*ID)?\b[ \t:=#]+(?<id>\d+)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    internal string ResolveProse(string text) => NumericQuest.Replace(text, match =>
+    {
+        var result = new System.Text.StringBuilder();
+        var previousEnd = -1;
+        foreach (Capture number in match.Groups["id"].Captures)
+        {
+            if (previousEnd >= 0) result.Append(text[previousEnd..number.Index].TrimEnd('#'));
+            var quest = int.TryParse(number.Value, out var id) ? Quests.FirstOrDefault(q => q.QuestId == id) : null;
+            result.Append(quest is null || NumericQuest.IsMatch(quest.Name) || int.TryParse(quest.Name, out _)
+                ? "an unidentified quest" : quest.Name);
+            previousEnd = number.Index + number.Length;
+        }
+        return result.ToString();
+    });
+
     public List<QuestMention> Mentions(string text, bool bracketedOnly = false)
     {
         var found = new List<QuestMention>(); var occupied = new bool[text.Length];
