@@ -63,7 +63,13 @@ internal static class AdviceCoverage
         key. Spend research on unresolved decisions, not on rediscovering verified stops. Where required,
         verify current claims with fresh citations. Return one self-contained itinerary with new bindings.
 
+        Score every quest and review every domain against the active goals. Keep internal rationales
+        to one short, specific clause per decision. Do not copy the same explanation into multiple
+        fields. Use the supplied summaries first. Fetch only missing details for viable alternatives.
         Before drafting, identify the decision-changing public questions across active goals.
+        Batch related questions, reuse confirmed facts across choices, and stop investigating a
+        decision once supported. Verify only URLs relevant to the proposed claims. Save time for
+        the complete structured answer. Keep every mandatory evidence and citation check.
         Use separate targeted web searches for unrelated questions. A quest search cannot verify
         a build, skill progression or an instance. Resolve missingDestination by exact quest ID, phase,
         destination name and coordinates. Try applicable databases beyond Wowhead when necessary.
