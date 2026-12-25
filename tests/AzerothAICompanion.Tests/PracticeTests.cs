@@ -47,6 +47,8 @@ public sealed class PracticeTests
     {
         var advisor=new ChatGptAdvisor(new ChatGptAdvisorTests.FakeRpc(),"fixture","fixture");
         Assert.True(ChatGptAdvisor.RefreshThread(74368,475000));
+        Assert.Equal(TimeSpan.FromMinutes(10), advisor.TurnLimit);
+        Assert.Equal(TimeSpan.FromMinutes(15), advisor.TurnLimit + advisor.AdviceWritingGrace);
         Assert.Equal(TimeSpan.FromMinutes(5),advisor.IdleLimit(true,2,123684,475000));
         Assert.Equal(TimeSpan.FromMinutes(5),advisor.IdleLimit(true,1,78526,258400));
         Assert.Equal(TimeSpan.FromMinutes(2),advisor.IdleLimit(true,1,14999,100000));

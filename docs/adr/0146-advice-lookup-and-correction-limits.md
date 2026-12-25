@@ -28,5 +28,9 @@ For the large researched advice turns defined by ADR 0109 the Product Owner
 extended the idle allowance from three to five minutes. Apply it as soon as
 both a completed search and a final input of at least 15% of the reported
 window are observed, in either order. Other turns retain two minutes.
-The absolute deadline remains ten minutes per turn, including streaming.
-No change to automatic triggers, request counts, model selection or retries.
+The Product Owner authorized up to five extra minutes for an advice reply
+already being written. Only an observed message delta of the owning advice
+turn can extend the usual ten-minute limit. Returning to research removes
+the extension. The hard limit is fifteen minutes from the original turn
+start, even with continuous output. Other tasks keep ten minutes. Keep idle
+limits, automatic triggers, request counts, model selection and retries.

@@ -12,6 +12,8 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
     private long Now => (clock ?? TimeProvider.System).GetUtcNow().ToUnixTimeSeconds();
     internal TimeSpan NotificationIdleTimeout {get;init;} = TimeSpan.FromMinutes(2);
     internal TimeSpan ResearchIdleTimeout { get; init; } = TimeSpan.FromMinutes(5);
+    internal TimeSpan TurnLimit { get; init; } = TimeSpan.FromMinutes(10);
+    internal TimeSpan AdviceWritingGrace { get; init; } = TimeSpan.FromMinutes(5);
     public bool Available => IntelligenceClient.CanPrepare;
     public bool CanRepairNavigation(bool automatic) => Available;
     private sealed record Conversation(string ThreadId, long Version, bool Pathfinding, string? ClientKey,
@@ -327,14 +329,33 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
         var outputUpdates = 0;
         var actions = new HashSet<string>(StringComparer.Ordinal);
         using var idle = new CancellationTokenSource(NotificationIdleTimeout);
-        using var maximum = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        var turnStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+        var deadline = TurnLimit;
+        using var maximum = new CancellationTokenSource(deadline);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken,idle.Token,maximum.Token);
+
+        void WritingAdvice(bool writing)
+        {
+            if (task != "advice") return;
+            // Both deadlines start with this turn. No delta buys a fresh grace period.
+            var limit = writing ? TurnLimit + AdviceWritingGrace : TurnLimit;
+            if (limit == deadline) return;
+            var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(turnStarted);
+            if (elapsed >= deadline || elapsed >= limit)
+            {
+                maximum.Cancel();
+                timeout.Token.ThrowIfCancellationRequested();
+            }
+            deadline = limit;
+            maximum.CancelAfter(deadline - elapsed);
+        }
         var completed = false;
         string? routeResult=null;
         try
         {
             await foreach (var notification in subscription.ReadAllAsync(timeout.Token))
             {
+                timeout.Token.ThrowIfCancellationRequested();
                 var parameters = notification["params"];
                 if (parameters?["threadId"]?.GetValue<string>() != threadId) continue;
                 // Another concurrent turn cannot keep this request waiting indefinitely.
@@ -343,10 +364,16 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 var method = notification["method"]?.GetValue<string>();
                 if (method == CodexNotifications.OutputProgress)
                 {
-                    if (parameters?["turnId"]?.GetValue<string>() == turnId && ++outputUpdates == 1)
-                        Trace("Receiving output", new { elapsedMs = (long)System.Diagnostics.Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds });
+                    if (parameters?["turnId"]?.GetValue<string>() != turnId) continue;
+                    WritingAdvice(true);
+                    if (++outputUpdates == 1)
+                        Trace("Receiving output", new { elapsedMs = (long)System.Diagnostics.Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds,
+                            deadlineSeconds = deadline.TotalSeconds });
                     continue;
                 }
+                if (method == "item/completed" && parameters?["turnId"]?.GetValue<string>() == turnId
+                    && parameters["item"]?["type"]?.GetValue<string>() is "webSearch" or "dynamicToolCall")
+                    WritingAdvice(false);
                 if (method == "thread/tokenUsage/updated" && parameters?["turnId"]?.GetValue<string>() == turnId)
                 {
                     Trace("Usage", notification);
@@ -600,9 +627,10 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
             {
                 var message=idle.IsCancellationRequested
                     ? "ChatGPT stopped reporting progress. The request was stopped after the inactivity limit. Review ChatGPT → Recovery before trying again."
-                    : "ChatGPT exceeded the ten-minute request limit. Review ChatGPT → Recovery before trying again.";
+                    : "ChatGPT exceeded the request time limit. Review ChatGPT → Recovery before trying again.";
                 Trace("Timeout",new { Reason=idle.IsCancellationRequested?"No progress":"Maximum duration",threadId,turnId,
                     idleSeconds=IdleLimit(!chat && !navigation,searches,lastInput,contextWindow).TotalSeconds,
+                    deadlineSeconds=deadline.TotalSeconds,
                     durationMs=(long)System.Diagnostics.Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds,
                     searches, lookups, outputUpdates, lookupResultBytes = tools.ResultBytes, lastInput, contextWindow, full, requestUsage, responseReceived=response is not null });
                 if (interrupted && update.RevisionRequest is not null)
