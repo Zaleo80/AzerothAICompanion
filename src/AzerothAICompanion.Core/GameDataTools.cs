@@ -254,7 +254,7 @@ public sealed class GameDataToolSession(GameDataSnapshot snapshot, Action<string
                 if (tool == "game_data_catalog" && arguments.Count == 0) result = snapshot.Index;
                 else if (tool == "game_data_query") result = Query(arguments, out pageKey, out reused);
                 else if (tool == "check_search_sources" && SearchReceipts is not null)
-                    result = SearchReceipts.CheckUrls(arguments);
+                    result = SearchReceipts.CheckUrls(arguments, snapshot.ClientKey);
                 else if (strategy is not null && tool.StartsWith("strategy_", StringComparison.Ordinal)) result = strategy.Invoke(tool, arguments);
                 else return Error("Unknown tool or unsupported arguments.");
                 var json = result is string raw ? raw : JsonSerializer.Serialize(result, Protocol.Json);
@@ -328,6 +328,19 @@ public sealed class GameDataToolSession(GameDataSnapshot snapshot, Action<string
                 || levels.Any(level => row.Range?.Includes(level) == true)
                 || quests.Count > 0 && JsonNode.Parse(row.Json)?["data"]?["questId"] is { } quest
                     && quests.Contains(quest.ToString()))).ToList();
+        // Interleave distinct observation sections before paging. A long first section
+        // must not crowd every other requested subject off the first page.
+        if (dataset == "observations" && literals.Count > 1)
+        {
+            var groups = literals.Select(term => new Queue<GameDataSnapshot.Row>(
+                rows.Where(row => row.Search.Contains(term, StringComparison.Ordinal)))).ToArray();
+            var seen = new HashSet<GameDataSnapshot.Row>(ReferenceEqualityComparer.Instance);
+            rows.Clear();
+            while (groups.Any(group => group.Count > 0))
+                foreach (var group in groups)
+                    while (group.TryDequeue(out var row))
+                        if (seen.Add(row)) { rows.Add(row); break; }
+        }
         // Account for escaped Unicode in the final wire JSON, not just unescaped record JSON.
         var selected = new List<JsonNode>(); var used = 1024;
         var sources = new Dictionary<string, int>(StringComparer.Ordinal);

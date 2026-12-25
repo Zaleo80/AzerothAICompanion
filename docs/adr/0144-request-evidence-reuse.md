@@ -19,3 +19,22 @@ Debug counts completed web actions, visible action descriptions, exact
 repetitions of those descriptions and locally reused pages. An identical
 description does not prove a redundant search. Unavailable descriptions
 remain outside the comparison. No extra inference or retries.
+
+## Assessment evidence and goals
+
+Before choosing a route, the provider records each domain's best candidate
+or concrete blocker and explains its relevance to the current playstyle.
+For feasible domains with active goals the wire schema requires one marginal
+score per active goal, including zero for no gain. Apply planning weights
+once when comparing alternatives. Excluded and infeasible domains retain
+null benefits. The companion projects positive scores to the existing
+ranking contract. Raw response evidence stays in the request log.
+
+Resolve decision-critical missing public facts in this turn, even when
+another action is already possible. Reuse applicable evidence first.
+The domain decisionSource is zero when no external fact is needed, a
+one-based citation index for a sourced fact, or -1 for an unresolved
+question after observed search. Validate citation provenance with the
+existing request checks. A completed search alone cannot prove relevance
+to a particular domain. These fields authorize no new request, gameplay
+action or change to the worker protocol.

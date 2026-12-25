@@ -24,6 +24,30 @@ public sealed class QuestLogSpaceTests
     }
 
     [Fact]
+    public void QuestCategoryStaysWithTheQuestAfterSortingAndStopsAtRestrictedOrMissingHeaders()
+    {
+        Collector().DoString("""
+            local restricted={}
+            issecretvalue=function(value) return rawequal(value,restricted) end
+            local entries={
+                {questID=7,title='No heading'},
+                {isHeader=true,title='First category'},
+                {questID=4,title='A'}, {questID=2,title='B'},
+                {isHeader=true,title=restricted}, {questID=1,title='C'},
+                {isHeader=true,title='Second category'}, {questID=3,title='D'},
+                false, {questID=5,title='E'},
+                {isHeader=true,title=string.rep('x',161)}, {questID=6,title='F'}}
+            C_QuestLog.GetNumQuestLogEntries=function() return #entries,7 end
+            C_QuestLog.GetInfo=function(i) return entries[i] or nil end
+            local quests=A.collectors.quests().active
+            assert(#quests==7)
+            assert(quests[2].logHeader=='First category' and quests[4].logHeader=='First category')
+            assert(quests[3].logHeader=='Second category')
+            for _,i in ipairs({1,5,6,7}) do assert(quests[i].logHeader==nil) end
+            """);
+    }
+
+    [Fact]
     public void CollectorKeepsReportedCountSeparateFromHeadersAndReadsTheActualStandardLimit()
     {
         Collector().DoString("""

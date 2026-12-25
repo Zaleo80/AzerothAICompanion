@@ -44,6 +44,33 @@ public sealed class NavigationRepairTests
             NavigationRefresh = new(MainAdvice.DestinationKey(state), 9990, NavigationNetworks.Goals(state)) },9000);
         return state with { PendingAutomaticRefresh = AutomaticRefresh.Required(state, 9990) };
     }
+    [Theory]
+    [InlineData(0, false, 2, "Corrected")]
+    [InlineData(0, true, 2, "Original")]
+    [InlineData(20, false, 1, "Original")]
+    public async Task AdviceRepairUsesOnePacedSlotAndKeepsIndependentAdvice(int used, bool rejected, int calls, string expected)
+    {
+        var captured = State() with { PendingAutomaticRefresh = null, NavigationRefresh = null, AutomaticAttempts = Enumerable.Repeat(9990L, used).ToList() };
+        var store = new Store(captured);
+        var clock = new Clock();
+        var advisor = new Advisor(clock, n => n == 1
+            ? new Recommendation("Original", [], "first", Advice: new(NextSteps: "1. Original")) { ReviewGaps = ["Check preparation"] }
+            : rejected ? throw new ProviderRejectedException("Fixture rejected")
+            : new Recommendation("Corrected", [], "second", Advice: new(NextSteps: "1. Corrected")));
+        var receipt = await new ObservationEngine(store, advisor, clock)
+            .AskAsync(captured.CharacterId, ConversationHistory.UpdateAdviceQuestion, null, false, default);
+        Assert.True(receipt.Applied);
+        Assert.Equal(calls, advisor.Calls.Count);
+        Assert.Equal(used + calls - 1, store.State.AutomaticAttempts.Count);
+        Assert.Contains(expected, store.State.Advice.NextSteps);
+        if (calls == 2)
+        {
+            Assert.Equal(advisor.Calls[0].Update.BatchId, advisor.Calls[1].Update.BatchId);
+            Assert.Equal(advisor.Calls[0].Update.SnapshotVersion, advisor.Calls[1].Update.SnapshotVersion);
+            Assert.Equal("Check preparation", Assert.Single(advisor.Calls[1].Update.RevisionRequest!.Gaps));
+        }
+    }
+
     private static Recommendation Answer(CharacterState state, bool complete)
     {
         var start = new NavigationNode("start", "Start", 1455, .2, .3, Source);

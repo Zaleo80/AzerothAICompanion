@@ -19,6 +19,49 @@ public sealed class NavigationLoopTests
         return state with{AssessedSections=new(state.Sections)};
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReuseOnlyOwnedUnexpiredQuestStopsForTheSamePhaseWithoutRenewingEvidence(bool retail)
+    {
+        const string url = "https://example.com/quest";
+        var state=RetailTests.State(retail);
+        state.Sections["quests"].Data!["active"]![0]!["readyToTurnIn"]=true;
+        var step = new ItineraryAction("report",1,"Report to the contact.",[new(7,"TurnIn")],true,[],[],"",[]);
+        var trip = new ProgressionItinerary([step]);
+        var receipt = new Receipt(1,state.CharacterId,"one","batch",1,100,"Route",[new("Contact",url)],
+            true,Purpose:RequestPurpose.Assessment);
+        state=state with { Advice=new(NextSteps:trip.Text,Itinerary:trip), WorldFacts=[],
+            Receipts=new() { ["batch"]=new("",receipt) } };
+        var graph=new NavigationNetwork(SqliteKnowledgeStore.ClientKey(state)!,100,200,
+            [new("contact","Contact",42,.3,.2,url)],[],[new(1,"contact",7,"TurnIn")],receipt.Sources)
+            { ItineraryFingerprint=ProgressionItineraries.ConfirmationScope(state) };
+        state=state with { NavigationNetwork=graph };
+        var entry=Assert.Single(ResearchMapPins.JourneyStops(state,101));
+        Assert.Equal(100,entry.ResearchedAt);
+        Assert.Equal(200,entry.ExpiresAt);
+        Assert.False(entry.Location.NextStep);
+        Assert.Empty(ResearchMapPins.Evidence(state,101));
+        var request=state with { Research=[entry] };
+        var update=new ContextUpdate(1,"snapshot",state.CharacterId,"one","batch2",0,1,101,[],[],ConversationHistory.UpdateAdviceQuestion);
+        var summary=JsonSerializer.SerializeToNode(new KnowledgeRequest(request,update,101).Summary,Protocol.Json)!;
+        var offered=Assert.Single(summary["researchLocationIds"]!.AsArray())!;
+        Assert.Equal(entry.Location.Id,offered["id"]!.ToString());
+        Assert.Null(offered["x"]); Assert.Null(offered["y"]);
+        var selected=step with { DestinationKeys=[entry.Location.Id] };
+        Recommendation Plan(ItineraryAction action)=>new("Report",[],"id",Advice:new(Itinerary:new([action])));
+        Assert.Empty(ResearchMapPins.SelectedStops(state,Plan(step),101));
+        Assert.Empty(ResearchMapPins.SelectedStops(state,Plan(selected with { Requirements=[new(7,"Objective")] }),101));
+        Assert.Equal(entry,Assert.Single(ResearchMapPins.SelectedStops(state,Plan(selected),101)));
+        ProgressionItineraries.ValidateBindings(request,Plan(selected),101);
+        Assert.Empty(ResearchMapPins.JourneyStops(state,200));
+        Assert.Empty(ResearchMapPins.JourneyStops(state with { CharacterId="different" },101));
+        Assert.Empty(ResearchMapPins.JourneyStops(state with { NavigationNetwork=graph with { ClientKey="other" } },101));
+        Assert.Empty(ResearchMapPins.JourneyStops(state with { NavigationNetwork=graph with { Stops=[new(1,"contact",7,"Objective")] } },101));
+        Assert.Empty(ResearchMapPins.JourneyStops(state with { Receipts=new() { ["batch"]=new("",receipt with { Purpose=RequestPurpose.Chat }) } },101));
+        Assert.Empty(ResearchMapPins.JourneyStops(state with { Receipts=new() { ["batch"]=new("",receipt with { WebResearchPerformed=false }) } },101));
+    }
+
     [Fact]
     public void RemovingOnlyAConfirmedActionDoesNotRenewTransportResearch()
     {

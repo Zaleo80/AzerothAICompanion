@@ -173,8 +173,11 @@ public static class LocalNavigationPlanner
             Name = d.QuestId > 0 ? "" : d.Name };
     }
 
-    public static bool NeedsFactResearch(CharacterState state,long now)
+    public static bool NeedsFactResearch(CharacterState state,long now) => NeedsFactResearch(state,now,out _);
+
+    private static bool NeedsFactResearch(CharacterState state,long now,out bool onlyMissingBind)
     {
+        onlyMissingBind=false;
         if(!state.NavigationOptions.Enabled)return false;
         if(state.AssessedAt > 0 && NextStepChecklist.UsesLocalPlan(state))return false;
         if(!RouteSources.Available(state))return true;
@@ -182,8 +185,9 @@ public static class LocalNavigationPlanner
         var actions=ProgressionItineraries.For(state).Actions.Take(MainAdvice.DisplayLimit(state))
             .Where(action=>action.RequiresDestination&&!checks.Any(check=>check.Number==action.Number&&check.CompletedAt is not null)).ToList();
         var destinations=Destinations(state,now);
-        return MissingSteps(state, now, actions, destinations).Length != 0
-            || MissingBind(state,now,destinations) || MissingCrossing(state,now,destinations);
+        if(MissingSteps(state,now,actions,destinations).Length!=0 || MissingCrossing(state,now,destinations))return true;
+        onlyMissingBind=MissingBind(state,now,destinations);
+        return onlyMissingBind;
     }
 
     private static int[] MissingSteps(CharacterState state,long now,List<ItineraryAction> actions,List<LocalDestination> destinations)
@@ -633,11 +637,12 @@ public static class LocalNavigationPlanner
                 destinationPoint.SourceUrl==NavigationNetworks.ObservedQuestMapSource?null:destinationPoint.SourceUrl,
                 Notes:destinationPoint.ObservedAt>0?$"Quest-map hint observed at {destinationPoint.ObservedAt}; approximate area, not an exact spawn.":null,
                 CharacterId:state.CharacterId,NextStep:true,RouteDestination:true));
-        var complete=!gap&&!unresolvedOrigin&&route.CompletedStops==stops.Count&&stops.Count==destinations.Count&&!NeedsFactResearch(state,now);
+        var needsFacts=NeedsFactResearch(state,now,out var onlyMissingBind);
+        var complete=!gap&&!unresolvedOrigin&&route.CompletedStops==stops.Count&&stops.Count==destinations.Count&&!needsFacts;
         if(retained)route=route with{Status="Previous itinerary. "+route.Status};
-        return new(route,paths,string.Join("\n",lines),sources,Complete:complete,Retained:retained,NeedsResearch:NeedsFactResearch(state,now),UpdatedAt:state.AssessedAt,
+        return new(route,paths,string.Join("\n",lines),sources,Complete:complete,Retained:retained,NeedsResearch:needsFacts,UpdatedAt:state.AssessedAt,
             DirectionsCurrent:!retained,LocalDirections:true,RouteDestinationKey:MainAdvice.DestinationKey(state))
-            {UnresolvedApproach=unresolvedApproach,UnresolvedOriginApproach=unresolvedOrigin,
+            {OnlyMissingBind=onlyMissingBind,UnresolvedApproach=unresolvedApproach,UnresolvedOriginApproach=unresolvedOrigin,
                 BlockedByOriginFloor=blockedOrigin||route.Legs.Count==0&&route.CompletedStops<stops.Count&&terrain.MissingOriginSurface(origin),
                 WalkingGap=gap,LocalRouteNotice=(swimNotice+(gap?"Walking path has a gap · check the way ahead."
                 :nearbyStart&&unresolvedApproach&&route.CompletedStops==0?"Only the middle of the walk is shown. Check both ends of the path."

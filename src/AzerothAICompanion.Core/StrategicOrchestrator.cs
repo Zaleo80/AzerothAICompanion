@@ -87,9 +87,7 @@ public static class StrategicOrchestrator
         {
             var members = chosen.Where(opportunity => opportunity.AdviceStep == action.Number).ToList();
             foreach (var member in members)
-                foreach (var objectiveId in member.ObjectiveIds.Where(id => !(action.ObjectiveIds ?? []).Contains(id)))
-                    throw new ProtocolException($"Strategic opportunity '{member.Id}' at adviceStep {action.Number} references objective '{objectiveId}', "
-                        + "but that objective's Advancing strategicReview decision does not include this step. Pending advice is not applied.");
+                StrategicPlanning.ValidateMemberLinks(action, member);
             var reason = string.Join(" ", updated.Advice.StrategicReview?.Goals.Where(goal => goal.AdviceSteps.Contains(action.Number)).Select(goal => goal.Reason) ?? []);
             return new StrategicPlanStep(action.Id, action.Number, action.ObjectiveIds ?? [], members.Select(opportunity => opportunity.Id).ToList(),
                 action.DependsOn, action.DestinationKeys, members.Count > 0 ? string.Join("; ", members.Select(opportunity => opportunity.ExpectedOutcome)) : action.Text,
