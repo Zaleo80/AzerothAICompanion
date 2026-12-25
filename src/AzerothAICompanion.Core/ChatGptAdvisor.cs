@@ -313,6 +313,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
         TokenUsage? cumulative = null;
         long lastInput=0, contextWindow=budget.Window, occupied=0;
         var restored = new List<string>();
+        var projectedMembers = new HashSet<string>(StringComparer.Ordinal);
         Recommendation? parsed = null;
         JsonObject? domains = null;
         string? locationResult = null;
@@ -402,7 +403,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 if (intent is not null && answer is not null)
                 {
                     domains = answer["sessionReview"] as JsonObject;
-                    AssessmentContract.Expand(answer, schema, restored);
+                    AssessmentContract.Expand(answer, schema, restored, projectedMembers);
                 }
                 if (navigation) answer = NavigationRequests.ExpandResponse(answer)?.AsObject();
                 if (mapSearch) locationResult = "Incomplete response";
@@ -519,6 +520,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                     ProgressionItineraries.ValidateBindings(context,recommendation,Now);
                     JourneyPlanning.Validate(context, recommendation);
                     recommendation = StrategicPlanning.Bind(context, recommendation, update.ObservedAt);
+                    recommendation = StrategicPlanning.LinkSelected(context, recommendation, projectedMembers);
                     recommendation = recommendation with
                     {
                         RelatedBenefits = PlanLinks.Benefits(answer, recommendation.StrategyResponse, PlanLinks.Active(context))

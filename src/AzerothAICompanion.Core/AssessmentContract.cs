@@ -104,7 +104,7 @@ internal static class AssessmentContract
             Record concrete decisions in independentReview.pairs before writing the itinerary.
             SameStep: two distinct player actions share a verified stop or time window and can be done
             together. Name BOTH in the text. Encode one selectedOpportunity and the other as a full
-            entry in supportingOpportunities with its own source, objectives, contribution and incremental resources.
+            entry in supportingOpportunities with its own source, contribution and incremental resources.
             Sequence: a different stop or prerequisite needs another numbered action. Preserve order and
             use dependsOn only for actual dependencies. Explain what this unlocks or saves.
             BenefitOnly: removing the extra benefit changes no player action. Use relatedDomains only
@@ -171,7 +171,8 @@ internal static class AssessmentContract
         var opportunities = fields["strategy"]!["properties"]!["opportunities"]!;
         var primary = opportunities["items"]!.DeepClone().AsObject();
         RemoveField(primary, "adviceStep");
-        primary["description"] = "Selected work at the enclosing action number. Include its own evidence and only its incremental time, costs and required items. Unknown is not free.";
+        RemoveField(primary, "objectiveIds");
+        primary["description"] = "Selected work at the enclosing action number. Bind objectives once via strategicReview.adviceSteps. Report each activity's own weighted contributions, evidence and incremental time, costs and items. Unknown is not free.";
         definitions["selected"] = primary;
         var action = fields["itinerary"]!["items"]!;
         action["properties"]!["selectedOpportunity"] = new JsonObject { ["$ref"] = "#/$defs/selected" };
@@ -206,7 +207,7 @@ internal static class AssessmentContract
         fields["questAdvice"]!["description"] = "Distinct quest details, useful dungeon bundles or preparation and verified quest-log cleanup suggestions. Use [clear] if none. Keep blocked retries and unresolved research in structured review.";
         fields["nextSteps"]!["enum"] = new JsonArray("[itinerary]", "[clear]");
         fields["nextSteps"]!["description"] = "Return [itinerary] for a nonempty plan. Windows numbers its text and derives stepCompletion from each action. Use [clear] only if no supported action remains.";
-        action["properties"]!["text"]!["description"] = "Give a concrete action, target and useful location or prerequisite. Include the benefit when it informs the choice. Continue through supported follow-up actions. Use Markdown without the number. Windows uses identical wording in nextSteps.";
+        action["properties"]!["text"]!["description"] = "Give a concrete action, target and useful location or prerequisite. Waiting, withholding a choice or reporting missing evidence belongs in review, never a step. Continue through supported follow-up actions. Use Markdown without the number. Windows uses identical wording in nextSteps.";
         action["properties"]!["text"]!["minLength"] = 1;
         action["properties"]!["text"]!["maxLength"] = 4000;
         action["properties"]!["requirements"]!["maxItems"] = 32;
@@ -327,7 +328,8 @@ internal static class AssessmentContract
         required.Remove(required.Single(key => key!.ToString() == name));
     }
 
-    internal static void Expand(JsonObject answer, JsonObject schema, List<string>? restored = null)
+    internal static void Expand(JsonObject answer, JsonObject schema, List<string>? restored = null,
+        ISet<string>? projectedMembers = null)
     {
         // Original array responses continue through their existing validators.
         if (answer["strategicReview"]?["goals"] is not JsonObject &&
@@ -447,7 +449,8 @@ internal static class AssessmentContract
                 !number.TryGetValue<int>(out var step) || step != lines.Count + 1 ||
                 action["text"] is not JsonValue text || !text.TryGetValue<string>(out var description))
                 throw new ProtocolException("Invalid action number or description.");
-            if (!action.ContainsKey("selectedOpportunity"))
+            var nested = action.ContainsKey("selectedOpportunity");
+            if (!nested)
             {
                 // Some models use the original flat format. Only an explicit, unique binding is usable.
                 var candidates = extras.OfType<JsonObject>().Where(row => row["adviceStep"] is JsonValue value &&
@@ -477,6 +480,15 @@ internal static class AssessmentContract
                 if (member is null || member.ContainsKey("adviceStep") || !member.ContainsKey("costCopper") ||
                     member["requiredItems"] is not JsonArray || member["source"] is not JsonObject || extras.Count >= 128)
                     throw new ProtocolException("Missing or conflicting selected opportunity accounting.");
+                // Only the compact nested schema delegates links to the validated action.
+                // Keep explicit links, including conflicting legacy claims, for normal validation.
+                if (nested && !member.ContainsKey("objectiveIds") &&
+                    schema["$defs"]?["selected"]?["properties"] is JsonObject spec && !spec.ContainsKey("objectiveIds"))
+                {
+                    member["objectiveIds"] = new JsonArray();
+                    if (member["id"] is JsonValue id && id.TryGetValue<string>(out var key))
+                        projectedMembers?.Add(key);
+                }
                 // Some replies echo the identical selected work as an unselected
                 // alternative. Never deduplicate different costs, criteria or sources.
                 member["adviceStep"] = 0;

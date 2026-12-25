@@ -63,6 +63,9 @@ public static class QuestDifficulty
             var id = Number(row?["id"]); var title = row?["title"] is JsonValue name && name.TryGetValue<string>(out var text) ? text : "Quest";
             var assessed = Assess(new("quest:" + id, 1, title, "Quest", 0, 0, "Observed quest log", QuestId: id), character);
             return new { id, title, failed = Bool(row?["failed"]), observationId = "quests/active/" + index, level = assessed.Level, assessed.RequiresGroup, assessed.GroupKnown, assessed.ReadyToTurnIn,
+                logHeader = row?["logHeader"] is JsonValue category && category.TryGetValue<string>(out var header)
+                    && header.Length is > 0 and <= 160 && !string.IsNullOrWhiteSpace(header)
+                    && !header.Any(char.IsControl) ? header : null,
                 // Preserve the observed type. The solo difficulty band alone cannot distinguish
                 // an instance objective from a group objective in the open world.
                 tag = row?["tag"] is JsonObject tag ? new
