@@ -19,7 +19,13 @@ internal sealed class ResearchCheck
         for costs and prerequisites and verify effects for the current client. When selected by
         the weighted review, give one eligible rank and its benefit once in the relevant action.
         Never infer a balance from choice counts or spend points with staged or conflicting evidence.
+        An available point is an independent decision. Check actual choices before deciding
+        relevance. For a useful upgrade name the talent, next rank and specific effect for this
+        character. Verify missing public effects by spell identity rather than guessing from IDs.
         For every learned profession, compare skill, training cap and local requirements with the route.
+        For worthwhile progress name a specific eligible practice, recipe or training action,
+        its requirements and a sensible time or place. Check known inputs and the spending reserve.
+        Evaluate feasible alternatives even when a trainer is unobserved. Avoid generic reminders.
         Suggest nearby practice only when reachable, suitable and capable of improving the observed skill.
         At cap require a separate concrete benefit such as a needed material or objective. Use recipes
         independently of trainer offers. Give actionable additions only, without skill recaps or caveats.
@@ -101,6 +107,19 @@ internal sealed class ResearchCheck
             && missing.TryGetValue<bool>(out var blocked) && blocked && !completed)
             throw new ProtocolException("No search completed for the missing destination. Previous guidance is retained.");
         if (answer["sources"] is not JsonArray citations) return;
+        if (!mapSearch && answer["sessionReview"] is JsonObject domains)
+        {
+            foreach (var (domain, row) in domains)
+            {
+                if (row is not JsonObject assessment || !assessment.ContainsKey("decisionSource")) continue;
+                if (assessment["decisionSource"] is not JsonValue source || !source.TryGetValue<int>(out var index) ||
+                    index < -1 || index > citations.Count || (index == -1 && !completed))
+                    throw new ProtocolException("Missing evidence for a domain decision.");
+                // Validate() checks exact live or reusable URLs across the entire turn.
+                trace?.Invoke("Domain source check", new { domain, index,
+                    live = index > 0 && Contains(citations[index - 1]?["url"]?.ToString() ?? "") });
+            }
+        }
         if (mapSearch && answer["researchCheck"]?.ToString() == "Live" && answer["mapPins"] is JsonArray { Count: > 0 } pins)
         {
             // Map search has no shared plan, prose or spend. Only project individually evidenced rows.
@@ -144,6 +163,15 @@ internal sealed class ResearchCheck
 
     internal static void AddSchema(JsonObject schema)
     {
+        if (schema["$defs"]?["domainReview"] is JsonObject review)
+        {
+            review["properties"]!["decisionSource"] = new JsonObject
+            {
+                ["type"] = "integer", ["minimum"] = -1,
+                ["description"] = "One-based sources index for the decisive public fact (reuse applicable evidence). Use 0 only when no external fact is needed. If a missing public fact could change this decision, search now. Use -1 only after an observed search left that fact unresolved. Never use 0 for an unverified external blocker."
+            };
+            review["required"]!.AsArray().Add("decisionSource");
+        }
         if (schema["$defs"]?["selected"] is JsonObject selected)
         {
             selected["properties"]!["sourceNumbers"] = new JsonObject

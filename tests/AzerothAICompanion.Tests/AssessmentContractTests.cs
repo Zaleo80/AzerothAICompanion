@@ -48,8 +48,18 @@ public sealed class AssessmentContractTests
         foreach (var domain in StrategicOpportunities.Domains)
         {
             Assert.Equal("#/$defs/domainReview", fields["sessionReview"]!["properties"]![domain]!["$ref"]!.ToString());
-            answer["sessionReview"]![domain] = new JsonObject { ["basis"]="Current eligibility checked.",
-                ["benefits"]=domain=="Professions" ? JsonNode.Parse("""[{"goalId":"craft","value":35}]""") : null };
+            answer["sessionReview"]![domain] = new JsonObject { ["basis"]="Current eligibility checked.", ["candidate"]="Use available supplies.",
+                ["benefits"]=domain=="Professions" ? JsonNode.Parse("""{"craft":35,"journey":0}""") : null };
+        }
+        Assert.Equal(19, fields["sessionReview"]!["required"]!.AsArray().Count);
+        var scores = schema["$defs"]!["domainReview"]!["properties"]!["benefits"]!["anyOf"]![0]!;
+        Assert.Equal(new[] { "craft", "journey" }, scores["required"]!.AsArray().Select(v => v!.ToString()));
+        foreach (var bad in new[] { """{"craft":35}""", """{"craft":35,"excluded":10}""",
+            """{"craft":35,"journey":-1}""", """{"craft":35,"journey":10001}""" })
+        {
+            var invalid = answer.DeepClone().AsObject();
+            invalid["sessionReview"]!["Professions"]!["benefits"] = JsonNode.Parse(bad);
+            Assert.Throws<ProtocolException>(() => AssessmentContract.Expand(invalid, schema));
         }
         var incomplete = answer.DeepClone().AsObject();
         incomplete["sessionReview"]!["Quests"]!.AsObject().Remove("basis");

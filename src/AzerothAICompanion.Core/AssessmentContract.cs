@@ -42,6 +42,19 @@ internal static class AssessmentContract
             Compare every sessionReview domain against this character's onboarding description,
             active goals, planning weights, constraints and current observations. Start each domain
             from its own strongest feasible opportunity. Record a short concrete benefit or blocker.
+            Review before routing. For each domain compare the best candidate with doing nothing,
+            including low-cost actions between stops and preparation that unlocks later goals.
+            Use the player's actual progression stage. While levelling, consider gains over upcoming
+            levels as well as today's route. At cap compare remaining benefits independently.
+            Separate missing character observations from missing public facts. Query the former
+            locally. For the latter, if a fact could change selection, eligibility or the concrete
+            recommendation, check applicable current evidence first. If still missing, perform live
+            web search THIS turn before deferring, even when another step is already playable.
+            Verify and cite the exact edition and applicable build. Do not search for private state,
+            excluded work or facts already established unless a live check is mandatory.
+            Keep independent supported actions if research is inconclusive. Before finalizing,
+            reconcile each high-value candidate with the itinerary. Explain any competing constraint
+            in its basis. Do not stop at one convenient action when compatible progress remains.
             Score benefits before weighting. Compare combined weighted progress per time and cost.
             No domain has automatic priority. Include useful non-travel work in the itinerary with
             requiresDestination false. A comparison alone never gives the player an action.
@@ -238,7 +251,16 @@ internal static class AssessmentContract
             definitions["activeGoal"] = new JsonObject { ["type"] = "string",
                 ["enum"] = new JsonArray(goals.Select(id => (JsonNode?)JsonValue.Create(id)).ToArray()) };
             JsonObject Goal() => new() { ["$ref"] = "#/$defs/activeGoal" };
-            benefits["anyOf"]![0]!["items"]!["properties"]!["goalId"] = Goal();
+            // Score every active goal once. Keep null for hard exclusions and infeasibility.
+            var scores = new JsonObject();
+            foreach (var id in goals)
+                scores[id] = new JsonObject { ["type"] = "integer", ["minimum"] = 0, ["maximum"] = GoalPreferences.Total };
+            benefits["anyOf"]![0] = new JsonObject
+            {
+                ["type"] = "object", ["additionalProperties"] = false, ["properties"] = scores,
+                ["required"] = new JsonArray(goals.Select(id => (JsonNode?)JsonValue.Create(id)).ToArray()),
+                ["description"] = "Estimate marginal benefit for each active goal before weighting on a common scale. Zero means no gain. Account for indirect progress and opportunity cost."
+            };
             fields["sessionChoices"]!["anyOf"]![0]!["items"]!["properties"]!["goalIds"]!["items"] = Goal();
             fields["itinerary"]!["items"]!["properties"]!["relatedDomains"]!["items"]!["properties"]!["goalId"] = Goal();
             foreach (var opportunity in new[] { definitions["selected"], fields["strategy"]!["properties"]!["opportunities"]!["items"] })
@@ -249,11 +271,13 @@ internal static class AssessmentContract
             ["type"] = "object", ["additionalProperties"] = false,
             ["properties"] = new JsonObject
             {
+                ["candidate"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 160,
+                    ["description"] = "Best concrete action supported by character evidence, or specific exclusion or blocker. Check missing decision-critical facts before ruling it out." },
                 ["basis"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 160,
-                    ["description"] = "One observed opportunity or concrete constraint in light of this player's goals." },
+                    ["description"] = "Cite the decisive observation or finding and its trade-off against the player's weighted goals. State why selected, combined or deferred." },
                 ["benefits"] = benefits
             },
-            ["required"] = new JsonArray("basis", "benefits")
+            ["required"] = new JsonArray("candidate", "basis", "benefits")
         };
         foreach (var domain in StrategicOpportunities.Domains)
             domains[domain] = new JsonObject { ["$ref"] = "#/$defs/domainReview" };
@@ -281,8 +305,24 @@ internal static class AssessmentContract
             {
                 if (reviews[domain] is not JsonObject row || row["basis"] is not JsonValue basis ||
                     !basis.TryGetValue<string>(out var text) || string.IsNullOrWhiteSpace(text) || text.Length > 160 ||
-                    !row.Remove("benefits", out var benefits))
+                    row["candidate"] is not JsonValue candidate || !candidate.TryGetValue<string>(out var action) ||
+                    string.IsNullOrWhiteSpace(action) || action.Length > 160 || !row.Remove("benefits", out var benefits))
                     throw new ProtocolException("Incomplete domain assessment.");
+                if (benefits is not null && schema["$defs"]?["activeGoal"]?["enum"] is JsonArray goals)
+                {
+                    if (benefits is not JsonObject scores || scores.Count != goals.Count)
+                        throw new ProtocolException("Incomplete goal comparison.");
+                    var positive = new JsonArray();
+                    foreach (var goal in goals)
+                    {
+                        var id = goal!.GetValue<string>();
+                        if (scores[id] is not JsonValue score || !score.TryGetValue<int>(out var value) ||
+                            value < 0 || value > GoalPreferences.Total)
+                            throw new ProtocolException("Invalid goal comparison.");
+                        if (value > 0) positive.Add(new JsonObject { ["goalId"] = id, ["value"] = value });
+                    }
+                    benefits = positive;
+                }
                 reviews[domain] = benefits;
             }
         if (answer["sessionReview"] is not JsonObject domains || domains.Count != StrategicOpportunities.Domains.Length ||

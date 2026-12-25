@@ -6,6 +6,29 @@ namespace AzerothAICompanion.Tests;
 public sealed class ResearchCheckTests
 {
     [Fact]
+    public void DomainChecksAllowLocalDecisionsAndRequireReceiptsForExternalEvidence()
+    {
+        var check = new ResearchCheck();
+        var answer = JsonNode.Parse("""{"sessionReview":{"Travel":{"decisionSource":0}},"sources":[]}""")!.AsObject();
+        var row = answer["sessionReview"]!["Travel"]!;
+        check.CheckActivities(answer, false);
+        check.Validate("Local", [], _ => false, false);
+        row["decisionSource"] = -1;
+        Assert.Throws<ProtocolException>(() => check.CheckActivities(answer, false));
+        check.Observe(JsonNode.Parse("""{"results":[]}""")!);
+        check.CheckActivities(answer, false);
+        row["decisionSource"] = 1;
+        Assert.Throws<ProtocolException>(() => check.CheckActivities(answer, false));
+        const string url = "https://example.com/place";
+        answer["sources"]!.AsArray().Add(new JsonObject { ["url"] = url });
+        check.CheckActivities(answer, false);
+        check.Validate("Cached", [new("place", url)], u => u == url, false);
+        Assert.Throws<ProtocolException>(() => check.Validate("Live", [new("place", url)], _ => false, false));
+        check.Observe(JsonNode.Parse("""{"results":[{"url":"https://example.com/place"}]}""")!);
+        check.Validate("Live", [new("place", url)], _ => false, false);
+    }
+
+    [Fact]
     public void MissingDestinationsCannotClearThePlanAfterLocalLookupsAlone()
     {
         var check = new ResearchCheck();
