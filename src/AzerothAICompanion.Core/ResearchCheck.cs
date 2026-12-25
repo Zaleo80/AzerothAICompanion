@@ -9,7 +9,7 @@ internal sealed class ResearchCheck
     internal bool Contains(string url) => results.Contains(url);
 
     internal static JsonObject VerificationTool() => JsonNode.Parse("""
-        {"type":"function","name":"check_search_sources","description":"Check proposed exact URLs against completed web results for this turn. Returns one boolean per URL in order. No network access. A match proves retrieval only, never applicability.","inputSchema":{"type":"object","properties":{"urls":{"type":"array","minItems":1,"maxItems":24,"items":{"type":"string","minLength":1,"maxLength":500}}},"required":["urls"],"additionalProperties":false}}
+        {"type":"function","name":"check_search_sources","description":"Check proposed exact URLs against completed web results for this turn. Returns observed and, with a known client, usableEdition flags per URL. Exclude every false match. No network access. A match proves retrieval only, never applicability.","inputSchema":{"type":"object","properties":{"urls":{"type":"array","minItems":1,"maxItems":24,"items":{"type":"string","minLength":1,"maxLength":500}}},"required":["urls"],"additionalProperties":false}}
         """)!.AsObject();
 
     internal const string DevelopmentGuidance = """
@@ -19,7 +19,13 @@ internal sealed class ResearchCheck
         for costs and prerequisites and verify effects for the current client. When selected by
         the weighted review, give one eligible rank and its benefit once in the relevant action.
         Never infer a balance from choice counts or spend points with staged or conflicting evidence.
+        An available point is an independent decision. Check actual choices before deciding
+        relevance. For a useful upgrade name the talent, next rank and specific effect for this
+        character. Verify missing public effects by spell identity rather than guessing from IDs.
         For every learned profession, compare skill, training cap and local requirements with the route.
+        For worthwhile progress name a specific eligible practice, recipe or training action,
+        its requirements and a sensible time or place. Check known inputs and the spending reserve.
+        Evaluate feasible alternatives even when a trainer is unobserved. Avoid generic reminders.
         Suggest nearby practice only when reachable, suitable and capable of improving the observed skill.
         At cap require a separate concrete benefit such as a needed material or objective. Use recipes
         independently of trainer offers. Give actionable additions only, without skill recaps or caveats.
@@ -75,6 +81,9 @@ internal sealed class ResearchCheck
             && answer["independentReview"]?["blockedByMissingDestination"]?.GetValue<bool>() == true) return true;
         // A local-only review may overlook a usable quest stop even when it reports
         // no blockers. Keep the prior result only for unfinished, still observed work.
+        if (answer["sessionReview"] is JsonObject domains && domains.Any(d =>
+                d.Value is JsonObject candidate && candidate["decision"]?.ToString() is "Ready" or "Preparation")
+            && NextStepChecklist.Current(state, now).Any(check => check.CompletedAt is null)) return true;
         if (answer["researchCheck"]?.ToString() is not ("Local" or "Inconclusive") || state.RequestedSteps.Count != 0
             || string.IsNullOrWhiteSpace(state.Advice.NextSteps)) return false;
         var observed = state.Plan.ObservedSteps(state).Select(step => new StepQuestRequirement(step.QuestId, step.Phase)).ToHashSet();
@@ -82,13 +91,27 @@ internal sealed class ResearchCheck
             check.CompletedAt is null && check.Requirements.Count > 0 && check.Requirements.All(observed.Contains));
     }
 
-    internal object CheckUrls(JsonObject arguments)
+    internal object CheckUrls(JsonObject arguments, string? clientKey = null)
     {
         if (arguments.Count != 1 || arguments["urls"] is not JsonArray { Count: >= 1 and <= 24 } urls)
             throw new ArgumentException();
         var values = urls.Select(node => node?.GetValue<string>() ?? throw new ArgumentException()).ToArray();
         if (values.Any(url => url.Length is < 1 or > 500 || url.Any(char.IsControl))) throw new ArgumentException();
-        lock (results) return new { observed = values.Select(results.Contains).ToArray() };
+        lock (results)
+        {
+            var observed = values.Select(results.Contains).ToArray();
+            if (clientKey is null) return new { observed };
+            bool Allowed(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri)
+                && uri.Scheme is "http" or "https" && !GameProduct.ConflictingSource(uri, GameProduct.RetailKey(clientKey));
+            var usableEdition = values.Select(url => results.Contains(url) && Allowed(url)).ToArray();
+            return new
+            {
+                observed, usableEdition,
+                eligibleUrls = values.Where((url, index) => usableEdition[index]).Distinct(StringComparer.Ordinal).ToArray(),
+                alternativesToCheck = usableEdition.All(x => x) ? [] :
+                    results.Where(Allowed).TakeLast(12).ToArray()
+            };
+        }
     }
 
     // Validate before expanding the wire format, while source positions and activity ownership are intact.
@@ -101,6 +124,29 @@ internal sealed class ResearchCheck
             && missing.TryGetValue<bool>(out var blocked) && blocked && !completed)
             throw new ProtocolException("No search completed for the missing destination. Previous guidance is retained.");
         if (answer["sources"] is not JsonArray citations) return;
+        if (!mapSearch && answer["sessionReview"] is JsonObject domains)
+        {
+            if (answer["abandonQuestIds"] is JsonArray { Count: > 0 } abandon)
+            {
+                var evidence = answer["independentReview"]?["cleanupSources"] as JsonArray;
+                if (answer["questAdvice"]?.ToString().Trim() is null or "" or "[clear]" ||
+                    evidence is null || abandon.Any(id => !evidence.OfType<JsonObject>().Any(link =>
+                        JsonNode.DeepEquals(id, link["questId"]) && link["sourceNumber"] is JsonValue number &&
+                        number.TryGetValue<int>(out var i) && i > 0 && i <= citations.Count &&
+                        Contains(citations[i - 1]?["url"]?.ToString() ?? ""))))
+                    throw new ProtocolException("Quest cleanup requires an explanation and verified research for each quest.");
+            }
+            foreach (var (domain, row) in domains)
+            {
+                if (row is not JsonObject assessment || !assessment.ContainsKey("decisionSource")) continue;
+                if (assessment["decisionSource"] is not JsonValue source || !source.TryGetValue<int>(out var index) ||
+                    index < -1 || index > citations.Count || (index == -1 && !completed))
+                    throw new ProtocolException("Missing evidence for a domain decision.");
+                // Validate() checks exact live or reusable URLs across the entire turn.
+                trace?.Invoke("Domain source check", new { domain, index,
+                    live = index > 0 && Contains(citations[index - 1]?["url"]?.ToString() ?? "") });
+            }
+        }
         if (mapSearch && answer["researchCheck"]?.ToString() == "Live" && answer["mapPins"] is JsonArray { Count: > 0 } pins)
         {
             // Map search has no shared plan, prose or spend. Only project individually evidenced rows.
@@ -144,6 +190,35 @@ internal sealed class ResearchCheck
 
     internal static void AddSchema(JsonObject schema)
     {
+        if (schema["properties"]?["independentReview"] is JsonObject independent)
+        {
+            independent["properties"]!["cleanupSources"] = JsonNode.Parse("""
+                {"type":"array","maxItems":128,"description":"Empty unless advising abandonment. For each Abandon ID link the exact live citation verifying standalone status and consequences. Defer uncertain cases.",
+                 "items":{"type":"object","additionalProperties":false,"properties":{"questId":{"type":"integer","minimum":1},"sourceNumber":{"type":"integer","minimum":1}},"required":["questId","sourceNumber"]}}
+                """);
+            independent["required"]!.AsArray().Add("cleanupSources");
+        }
+        if (schema["$defs"]?["domainReview"] is JsonObject review)
+        {
+            // Put citations before per-goal options that reference them by number. Keep the
+            // original session-first contract for requests without a weighted goal review.
+            var fields = schema["properties"]!.AsObject();
+            if (fields["optionsByGoal"] is JsonObject && fields.Remove("sources", out var sources) && sources is JsonObject list)
+            {
+                list["description"] = "Fix this list before numbering claims. Copy live URLs verbatim from eligibleUrls in check_search_sources. Include only relevant, edition-matched sources and applicable cached evidence. No PTR or beta. Use the positions in this final list for all references.";
+                fields.Insert(0,"sources",list);
+                var required = schema["required"]!.AsArray();
+                var index = required.Select(item => item?.ToString()).ToList().IndexOf("sources");
+                if (index >= 0) required.RemoveAt(index);
+                required.Insert(0,JsonValue.Create("sources"));
+            }
+            review["properties"]!["decisionSource"] = new JsonObject
+            {
+                ["type"] = "integer", ["minimum"] = -1,
+                ["description"] = "One-based sources index for the decisive public fact (reuse applicable evidence). Use 0 only when no external fact is needed. If a missing public fact could change this decision, search now. Use -1 only after an observed search left that fact unresolved. Use 0 for a pending PublicGap only until the missing search is performed."
+            };
+            review["required"]!.AsArray().Add("decisionSource");
+        }
         if (schema["$defs"]?["selected"] is JsonObject selected)
         {
             selected["properties"]!["sourceNumbers"] = new JsonObject

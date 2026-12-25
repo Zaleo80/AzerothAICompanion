@@ -40,8 +40,14 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 (!Uri.TryCreate(m.SourceUrl, UriKind.Absolute, out var url) ||
                     !GameProduct.ConflictingSource(url, GameProduct.Retail(context)))).ToList();
         // Filter only the request view. Keep the player's original local evidence intact.
-        context = context with { Research = CharacterResearch.Read(context).Where(entry =>
-            entry.ClientKey == SqliteKnowledgeStore.ClientKey(context)
+        var capturedAt = Now;
+        var researchView = CharacterResearch.Read(context);
+        if (update.Purpose == RequestPurpose.Assessment && update.CharacterSetup is null && !context.Preferences.IsBankAlt
+            && !NavigationRequests.IsNavigationOnly(update.Question,context))
+            researchView.AddRange(ResearchMapPins.JourneyStops(context,capturedAt));
+        context = context with { Research = researchView.Where(entry =>
+            !AdviceMaps.Conflicts(editionMaps, entry.Location.MapId, entry.Location.Name)
+            && entry.ClientKey == SqliteKnowledgeStore.ClientKey(context)
             && Uri.TryCreate(entry.Location.SourceUrl, UriKind.Absolute, out var source)
             && !GameProduct.ConflictingSource(source, GameProduct.Retail(context))).ToList() };
         var effectivePlayerMemory = PlayerMemory.Context(context, update.ObservedAt);
@@ -57,7 +63,6 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
             stage, images.Length == 0 && referenceImages.Length == 0 ? JsonSerializer.Serialize(payload, Protocol.Json)
                 : SqliteLlmDebugStore.Sanitize(JsonSerializer.Serialize(payload, Protocol.Json))));
         GameDataSnapshot gameData;
-        var capturedAt = Now;
         var startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         var mapSearch = update.MapSearch && update.Purpose == RequestPurpose.Chat && update.CharacterSetup is null;
         var chatDestination = chat && !mapSearch && update.CharacterSetup is null && NavigationRequests.HasChatDestination(update.Question);
@@ -224,7 +229,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
             nextStepChecklist = chat ? NextStepChecklist.Current(context, Now).Select(check => new
                 { check.Number, check.Text, check.CreatedAt, check.CompletedAt, check.CompletionSource, check.ManualOnly, check.Requirements })
                 : CompactAdviceContext.Checklist(context,Now), travelPlanning = CompactAdviceContext.Travel(context,gameData),
-            pathfindingEnabled = context.NavigationOptions.Enabled, update.Question
+            pathfindingEnabled = context.NavigationOptions.Enabled, update.Question, update.RevisionRequest
         }, Protocol.Json) : DeltaInput(context, update, gameData, knowledge, intent!, plan, gameContext);
         JsonNode? measuredScope=null;
         if (navigation)
@@ -232,6 +237,9 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
             var navigationInput = JsonNode.Parse(NavigationRequests.Input(context, Now, referenceImages, navigationRepair, navigationScope))!.AsObject();
             navigationInput["gameContext"] = JsonSerializer.SerializeToNode(gameContext, Protocol.Json);
             measuredScope=navigationInput["researchScope"];
+            if (measuredScope?["missingSteps"] is JsonArray { Count: > 0 })
+                navigationInput["unverifiedMapLeads"] = JsonSerializer.SerializeToNode(
+                    NavigationRequestContext.MapLeads(context, editionMaps), Protocol.Json);
             // Retail supplies a bounded lookup index. Keep full catalogues out of requests.
             if (navigationScope?.Atlas is null) navigationInput.Remove("flightReferences");
             navigationInput["gameData"] = JsonSerializer.SerializeToNode(gameData.Index, Protocol.Json);
@@ -240,7 +248,15 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
         }
         var schema = bank ? BankAdvice.Schema(chat) : setupDraft is not null ? SetupRole.Schema()
             : navigation || localRoute ? NavigationRequests.Schema() : chat ? ChatFormat.Schema(context.NavigationOptions.Enabled, mapSearch) : AdviceFormat.Schema(false);
-        if (intent is not null) AdviceFormat.ConstrainAssessment(schema, context, intent);
+        if (intent is not null)
+        {
+            AdviceFormat.ConstrainAssessment(schema, context, intent);
+            AdviceMaps.Bind(schema, editionMaps);
+            var payload = JsonNode.Parse(input)!.AsObject();
+            AdviceCoverage.Project(payload, context, update, capturedAt);
+            AdviceCoverage.BindOptions(schema, payload);
+            input = payload.ToJsonString(Protocol.Json);
+        }
         if (knowledge is not null) WorldFinding.AddSchema(schema);
 
         if (checkEvidence) ResearchCheck.AddSchema(schema);
@@ -257,6 +273,18 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
             Trace("Context budget", budget.Measure(input, plan, schema, toolBytes, instructionBytes));
         RuntimeMeasurements.Record("Provider input",System.Diagnostics.Stopwatch.GetElapsedTime(inputStarted).TotalMilliseconds,System.Text.Encoding.UTF8.GetByteCount(input));
         var content = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = input });
+        if (intent is not null)
+            content.Add(new JsonObject { ["type"] = "text", ["text"] = AdviceCoverage.Assignment });
+        if (navigation && referenceImages.Length == 0 && measuredScope?["missingSteps"] is JsonArray { Count: > 0 })
+            content.Add(new JsonObject { ["type"] = "text", ["text"] = """
+                Resolve the missing travel steps now. Start with a live web search for the specific
+                destination, quest ID, phase and coordinates in gameContext's edition. Verify each
+                endpoint with a matching direct citation. Try another applicable public database
+                when the first guide only names the destination. Exclude PTR, beta and Classic.
+                navigationArea describes known geography, not a restriction to the origin map.
+                Check unverifiedMapLeads against the destination source and game_data_query maps.
+                Only return verified stops. Leave non-travel preparation out of the route.
+                """ });
         foreach (var image in images) content.Add(new JsonObject { ["type"] = "image", ["url"] = image.DataUrl });
         foreach (var map in referenceImages) content.Add(new JsonObject { ["type"] = "image", ["url"] = map.Image.DataUrl });
         using var subscription = rpc.SubscribeNotifications(threadId);
@@ -287,6 +315,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
         TokenUsage? cumulative = null;
         long lastInput=0, contextWindow=budget.Window, occupied=0;
         var restored = new List<string>();
+        var projectedMembers = new HashSet<string>(StringComparer.Ordinal);
         Recommendation? parsed = null;
         JsonObject? domains = null;
         string? locationResult = null;
@@ -361,12 +390,22 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 completed = true;
                 var answer = response is null ? null : JsonNode.Parse(response,
                     documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }) as JsonObject;
+                if (intent is not null && answer is not null)
+                {
+                    AdviceMaps.Resolve(answer, editionMaps);
+                    answer.Remove("optionsByGoal");
+                    if (schema["properties"]?["itinerary"]?["items"]?["properties"]?["planQuestIds"] is not null)
+                        SessionQuestLinks.Expand(answer);
+                }
                 if (checkEvidence && answer is not null) receipts.CheckActivities(answer, mapSearch, Trace);
+                var reviewGaps = task == "advice" && answer is not null
+                    ? AdviceCoverage.Inspect(answer, context, research) : Array.Empty<string>();
+
                 var unresolved = task == "advice" && ResearchCheck.RetainDestinations(context, answer, Now);
                 if (intent is not null && answer is not null)
                 {
                     domains = answer["sessionReview"] as JsonObject;
-                    AssessmentContract.Expand(answer, schema, restored);
+                    AssessmentContract.Expand(answer, schema, restored, projectedMembers);
                 }
                 if (navigation) answer = NavigationRequests.ExpandResponse(answer)?.AsObject();
                 if (mapSearch) locationResult = "Incomplete response";
@@ -483,12 +522,23 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                     ProgressionItineraries.ValidateBindings(context,recommendation,Now);
                     JourneyPlanning.Validate(context, recommendation);
                     recommendation = StrategicPlanning.Bind(context, recommendation, update.ObservedAt);
+                    recommendation = StrategicPlanning.LinkSelected(context, recommendation, projectedMembers);
                     recommendation = recommendation with
                     {
                         RelatedBenefits = PlanLinks.Benefits(answer, recommendation.StrategyResponse, PlanLinks.Active(context))
                     };
                 }
                 var result = NavigationRequests.Normalize(recommendation,update.Question,context);
+                // A partially researched route alone does not authorize a new request. If another
+                // gap already qualifies, use the same repair to cover unresolved stops as well.
+                if (task == "advice" && (!research || reviewGaps.Length > 0) && result.Advice?.Itinerary?.Actions
+                    .Any(action => AdviceCoverage.MissingDestination(context, action)) == true)
+                    reviewGaps = [..reviewGaps, "Verify missing destinations for travel actions or retain independent steps."];
+                if (reviewGaps.Length > 0)
+                {
+                    Trace("Advice coverage gaps", new { reviewGaps, repair = update.RevisionRequest is not null });
+                    result = result with { ReviewGaps = reviewGaps };
+                }
                 if (unresolved) result = result with { DestinationUnresolved = true };
                 if (navigation) routeResult=result.NavigationNetwork is null ? "No route" : "Validated network";
                 Measure(result,requestUsage);

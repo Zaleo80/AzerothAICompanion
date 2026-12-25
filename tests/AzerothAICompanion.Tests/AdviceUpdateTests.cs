@@ -250,7 +250,7 @@ public sealed class AdviceUpdateTests
             var age = Children(view).OfType<Label>().Single(c => c.Name == "AdviceUpdateAge");
             var reload = Children(view).OfType<Button>().Single(c => c.Name == "ReloadAdvice");
             Assert.False(reload.Enabled);
-            Assert.Equal("Last update · Just now", age.Text);
+            Assert.Equal("Last update · 2m ago", age.Text);
             Assert.Equal(0, advisor.Calls);
             view.SelectCharacter(initial.CharacterId);
             Assert.True(view.Controls.OfType<AdvicePanels>().Single().Visible);
@@ -265,7 +265,7 @@ public sealed class AdviceUpdateTests
             view.SelectCharacter(initial.CharacterId);
             Assert.Equal("Last update · 1h 1m ago", age.Text);
             Assert.True(view.Controls.OfType<AdvicePanels>().Single().Visible);
-            Assert.Contains("Advice displayed since:", age.AccessibleDescription);
+            Assert.Contains("Last advice update:", age.AccessibleDescription);
 
             view.SelectCharacter(other.CharacterId);
             Assert.Equal("Last update · Never", age.Text);
@@ -349,13 +349,13 @@ public sealed class AdviceUpdateTests
             Assert.Contains("Delivery", paper.Text);
             Assert.DoesNotContain("Confirm the destination before travelling.", paper.Text);
             Assert.Contains("☐ 1.", paper.Text);
-            Assert.Equal("Last update · Just now", age.Text);
+            Assert.Equal("Last update · 16m ago", age.Text);
             clock.Seconds += 60;
             state = state with { ImportedAt = clock.Seconds, UncertainBatchId = "pending" };
             view.SelectCharacter(otherId);
             Assert.Equal("Last update · Never", age.Text);
             view.SelectCharacter(id);
-            Assert.Equal("Last update · 1m ago", age.Text);
+            Assert.Equal("Last update · 17m ago", age.Text);
             state = state with { UncertainBatchId = null, AssessedAt = clock.Seconds, LastAdviceBatchId = "first",
                 Advice = new(NextSteps: "1. **Visit the trainer**.", Quests: "- Visit the trainer",
                     Professions: "Visit the trainer.\nBring two tokens.", SessionOpening: "Visit the trainer.") };
@@ -385,11 +385,11 @@ public sealed class AdviceUpdateTests
             form.Controls.Add(view); form.Show(); view.SelectCharacter(state.CharacterId);
             var age = Children(view).OfType<Label>().Single(label => label.Name == "AdviceUpdateAge");
             var paper = Children(view).OfType<RichTextBox>().Single(box => box.Name == "QuestBriefing");
-            Assert.Equal("Last update · Just now", age.Text);
+            Assert.Equal("Last update · 3m ago", age.Text);
             clock.Seconds += 120;
             state = state with { UncertainBatchId = "processing", UncertainWorkKind = AdviceWorkKind.Advice };
             view.SelectCharacter(state.CharacterId);
-            Assert.Contains("Old next step.", paper.Text); Assert.Equal("Last update · 2m ago", age.Text);
+            Assert.Contains("Old next step.", paper.Text); Assert.Equal("Last update · 5m ago", age.Text);
 
             // The result was captured earlier; only now can this view publish it.
             state = state with { UncertainBatchId = null, AssessedAt = clock.Seconds,

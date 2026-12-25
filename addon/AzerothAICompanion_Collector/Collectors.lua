@@ -154,15 +154,29 @@ local function questFailed(api, id)
     local ok, value = pcall(api.IsFailed, id)
     if ok and not (issecretvalue and issecretvalue(value)) and type(value) == "boolean" then return value end
 end
+-- Keep the visible log category as a grouping hint only. A heading need not
+-- name the destination, the quest phase or even an instance.
+local function questLogHeader(info)
+    local ok, title = pcall(function()
+        local value = info.title
+        if issecretvalue and issecretvalue(value) then return nil end
+        if type(value) == "string" and #value <= 160 and value:find("%S") then return value end
+    end)
+    return ok and title or nil
+end
 A.collectors.quests = function()
     local api = C_QuestLog or {}
     local count, reportedCount = requireApi(api.GetNumQuestLogEntries, "C_QuestLog.GetNumQuestLogEntries")()
-    local quests = {}
+    local quests, header = {}, nil
     for index = 1, count do
         local info = requireApi(api.GetInfo, "C_QuestLog.GetInfo")(index)
-        if info and not info.isHeader then
+        if not info then
+            header = nil
+        elseif info.isHeader then
+            header = questLogHeader(info)
+        else
             local metadata=A.QuestMetadata(info.questID,info)
-            quests[#quests + 1] = { id = info.questID, title = info.title, level = info.level,
+            quests[#quests + 1] = { id = info.questID, title = info.title, level = info.level, logHeader = header,
                 retail = A.RetailQuest and A.RetailQuest(info),
                 difficultyLevel=metadata.difficultyLevel,suggestedGroup=metadata.suggestedGroup,
                 tag=metadata.tag,requiresGroup=metadata.requiresGroup,

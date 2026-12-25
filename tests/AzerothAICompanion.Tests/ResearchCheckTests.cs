@@ -6,6 +6,63 @@ namespace AzerothAICompanion.Tests;
 public sealed class ResearchCheckTests
 {
     [Fact]
+    public void SearchPreflightDistinguishesObservedFromEditionCompatible()
+    {
+        var check = new ResearchCheck();
+        var input = JsonNode.Parse("""{"urls":["https://www.wowhead.com/forever-ptr/quest=1","https://www.wowhead.com/forever/quest=1"]}""")!.AsObject();
+        check.Observe(JsonNode.Parse("""{"results":[{"url":"https://www.wowhead.com/forever-ptr/quest=1"},{"url":"https://www.wowhead.com/forever/quest=1"}]}""")!);
+        string Verify(string key) => System.Text.Json.JsonSerializer.Serialize(check.CheckUrls(input, key));
+        Assert.Contains("\"observed\":[true,true]", Verify("Forever/1/1"));
+        Assert.Contains("\"usableEdition\":[false,true]", Verify("Forever/1/1"));
+        Assert.Contains("\"usableEdition\":[false,false]", Verify("Retail/1/1"));
+        Assert.Equal("https://www.wowhead.com/forever/quest=1",
+            Assert.Single(JsonNode.Parse(Verify("Forever/1/1"))!["eligibleUrls"]!.AsArray())!.ToString());
+        Assert.Empty(JsonNode.Parse(Verify("Retail/1/1"))!["eligibleUrls"]!.AsArray());
+    }
+
+    [Fact]
+    public void CleanupRequiresLiveCitationForEachSuggestedQuestAndPlayerFacingAdvice()
+    {
+        var check = new ResearchCheck();
+        var answer = JsonNode.Parse("""
+            {"sessionReview":{},"questAdvice":"Standalone quest with no remaining benefit.",
+             "abandonQuestIds":[81],"independentReview":{"cleanupSources":[{"questId":81,"sourceNumber":1}]},
+             "sources":[{"url":"https://example.com/standalone"}]}
+            """)!.AsObject();
+        Assert.Throws<ProtocolException>(() => check.CheckActivities(answer, false));
+        check.Observe(JsonNode.Parse("""{"results":[{"url":"https://example.com/standalone"}]}""")!);
+        check.CheckActivities(answer, false);
+        answer["abandonQuestIds"]!.AsArray().Add(82);
+        Assert.Throws<ProtocolException>(() => check.CheckActivities(answer, false));
+        answer["abandonQuestIds"]!.AsArray().RemoveAt(1);
+        answer["questAdvice"] = "[clear]";
+        Assert.Throws<ProtocolException>(() => check.CheckActivities(answer, false));
+    }
+
+    [Fact]
+    public void DomainChecksAllowLocalDecisionsAndRequireReceiptsForExternalEvidence()
+    {
+        var check = new ResearchCheck();
+        var answer = JsonNode.Parse("""{"sessionReview":{"Travel":{"decisionSource":0}},"sources":[]}""")!.AsObject();
+        var row = answer["sessionReview"]!["Travel"]!;
+        check.CheckActivities(answer, false);
+        check.Validate("Local", [], _ => false, false);
+        row["decisionSource"] = -1;
+        Assert.Throws<ProtocolException>(() => check.CheckActivities(answer, false));
+        check.Observe(JsonNode.Parse("""{"results":[]}""")!);
+        check.CheckActivities(answer, false);
+        row["decisionSource"] = 1;
+        Assert.Throws<ProtocolException>(() => check.CheckActivities(answer, false));
+        const string url = "https://example.com/place";
+        answer["sources"]!.AsArray().Add(new JsonObject { ["url"] = url });
+        check.CheckActivities(answer, false);
+        check.Validate("Cached", [new("place", url)], u => u == url, false);
+        Assert.Throws<ProtocolException>(() => check.Validate("Live", [new("place", url)], _ => false, false));
+        check.Observe(JsonNode.Parse("""{"results":[{"url":"https://example.com/place"}]}""")!);
+        check.Validate("Live", [new("place", url)], _ => false, false);
+    }
+
+    [Fact]
     public void MissingDestinationsCannotClearThePlanAfterLocalLookupsAlone()
     {
         var check = new ResearchCheck();

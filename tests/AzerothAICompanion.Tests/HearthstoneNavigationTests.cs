@@ -52,6 +52,10 @@ public sealed class HearthstoneNavigationTests
         Assert.False(LocalNavigationPlanner.NeedsFactResearch(state,1000));
         state=state with{NavigationNetwork=state.NavigationNetwork! with{Edges=[]}};
         Assert.True(LocalNavigationPlanner.NeedsFactResearch(state,1000));
+        var origin=new PlayerMapSnapshot(1431,"Fixture",new(.73,.46),null,1000,[],"");
+        var plan=LocalNavigationPlanner.Build(state,origin,1000);
+        Assert.True(plan.NeedsResearch);
+        Assert.True(plan.OnlyMissingBind);
         Assert.Null(AutomaticRefresh.Required(state,1000));Assert.Null(state.NavigationRefresh);
         state=state with{NavigationRefresh=new(MainAdvice.DestinationKey(state),1000,NavigationNetworks.Goals(state))};
         Assert.Equal(NavigationRequests.Question,AutomaticRefresh.Required(state,1000)!.Question);

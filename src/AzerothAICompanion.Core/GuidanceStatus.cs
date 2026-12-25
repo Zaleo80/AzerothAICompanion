@@ -33,10 +33,12 @@ public static class GuidanceStatus
             ? "Previous journey · changes apply with the next advice"
             : "Previous journey · ChatGPT → Update advice";
         if(navigation.Retained)return automaticRecovery ? "Previous journey" : "Previous journey · ChatGPT → Update advice";
-        if(navigation.WalkingGap||navigation.UnresolvedOriginApproach&&!navigation.NeedsResearch&&navigation.LocalRouteNotice.Length>0
+        if(navigation.WalkingGap||navigation.UnresolvedOriginApproach&&(!navigation.NeedsResearch||navigation.OnlyMissingBind)&&navigation.LocalRouteNotice.Length>0
             ||navigation.UnresolvedApproach&&navigation.Paths.Any(pin=>pin.Geometry=="Path"))return navigation.LocalRouteNotice;
         if(navigation.LocalDirections&&!navigation.Complete&&navigation.Paths.Count==0&&navigation.Route.RequestedStops>0)
             return navigation.LocalRouteNotice.Length>0?navigation.LocalRouteNotice:"Walking route unavailable locally · destination known";
+        if(navigation.NeedsResearch&&navigation.OnlyMissingBind&&navigation.Route.CompletedStops>0
+            &&navigation.Paths.Any(pin=>pin.Geometry=="Path"))return "Route shown without Hearthstone";
         if(navigation.NeedsResearch)return navigation.Route.CompletedStops>0&&navigation.Paths.Any(pin=>pin.Geometry=="Path")
             ? "Route shown · later destinations unresolved · ChatGPT → Research navigation"
             : "Destination facts incomplete · ChatGPT → Research navigation";

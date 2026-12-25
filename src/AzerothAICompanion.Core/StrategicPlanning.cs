@@ -87,7 +87,7 @@ public static class StrategicPlanning
           "goals":{"type":"array","maxItems":769,"items":{"type":"object","additionalProperties":false,
             "properties":{"intentionId":{"type":"string"},
               "disposition":{"type":"string","enum":["Advancing","Deferred","Blocked","Respected"]},
-              "adviceSteps":{"type":"array","maxItems":10,"items":{"type":"integer"},"description":"All selected itinerary numbers advancing this intention, including conditional later actions. Every selected strategic opportunity linking this intention's objectiveId must have its adviceStep in this list. Deferred, Blocked and Respected require an empty list."},
+              "adviceSteps":{"type":"array","maxItems":10,"items":{"type":"integer"},"description":"All selected itinerary numbers advancing this intention, including conditional later actions. This list alone assigns the intention to selected steps. Deferred, Blocked and Respected require an empty list."},
               "reason":{"type":"string","maxLength":1200},"nextMilestone":{"type":"string","maxLength":1200},
               "reconsiderWhen":{"type":"string","maxLength":1200,"description":"For Deferred or Blocked give a concrete condition for reconsidering this goal."}},
             "required":["intentionId","disposition","adviceSteps","reason","nextMilestone","reconsiderWhen"]}}},
@@ -133,6 +133,37 @@ public static class StrategicPlanning
         return BindSnapshot(Capture(captured,capturedAt),answer);
     }
 
+    // The strategic review owns the step links. Project them before validating source hashes.
+    // A shared stop does not imply that every supporting activity advances every objective.
+    internal static Recommendation LinkSelected(CharacterState captured, Recommendation bound, IReadOnlySet<string> projected)
+    {
+        if (projected.Count == 0 || bound.Advice?.Itinerary is not { } itinerary ||
+            bound.StrategyResponse is not { } strategy) return bound;
+        var active = captured.Objectives.Items.Where(o => o.Status == ObjectiveStatus.Active)
+            .ToDictionary(o => o.Id, PlayerObjectives.SourceReference, StringComparer.Ordinal);
+        var members = strategy.Opportunities.ToLookup(o => o.AdviceStep);
+        var actions = itinerary.Actions.ToDictionary(a => a.Number);
+        StrategicOpportunity Link(StrategicOpportunity member)
+        {
+            if (member.AdviceStep <= 0 || !projected.Contains(member.Id) || member.ObjectiveIds is not { Count: 0 }
+                || !actions.TryGetValue(member.AdviceStep, out var action)) return member;
+            var shared = members[member.AdviceStep].Skip(1).Any();
+            var links = (action.ObjectiveIds ?? []).Where(id => active.TryGetValue(id, out var source)
+                && (!shared || member.Contributions?.Any(c => c is { Value: > 0 } && source == "weighted:" + c.GoalId) == true)).ToList();
+            // The complete review remains on the action even for a larger set of objectives.
+            return links.Count <= 64 ? member with { ObjectiveIds = links } : member;
+        }
+        return bound with { StrategyResponse = strategy with { Opportunities = strategy.Opportunities.Select(Link).ToList() } };
+    }
+
+    internal static void ValidateMemberLinks(ItineraryAction action, StrategicOpportunity member)
+    {
+        if (member.ObjectiveIds is null) throw new ProtocolException("Missing strategic objective links.");
+        foreach (var objectiveId in member.ObjectiveIds.Where(id => !(action.ObjectiveIds ?? []).Contains(id)))
+            throw new ProtocolException($"Strategic opportunity '{member.Id}' at adviceStep {action.Number} references objective '{objectiveId}', "
+                + "but that objective's Advancing strategicReview decision does not include this step. Pending advice is not applied.");
+    }
+
     internal static Recommendation BindSnapshot(PlanningIntentSnapshot snapshot, Recommendation answer)
     {
         if (answer.Advice?.StrategicReview is not { } review) return answer;
@@ -147,6 +178,15 @@ public static class StrategicPlanning
             itinerary = itinerary with { Actions = itinerary.Actions.Select(action => action with { ObjectiveIds = review.Goals
                 .Where(goal => goal.AdviceSteps.Contains(action.Number)).Select(goal => indexed[goal.IntentionId].ObjectiveId)
                 .Where(id => id.Length > 0).Distinct(StringComparer.Ordinal).ToList() }).ToList() };
+        // Reject inconsistent explicit links before a revision can displace a usable draft.
+        if (itinerary is not null && answer.StrategyResponse is { } strategy)
+        {
+            if (strategy.Opportunities is not { Count: <= 128 } || strategy.Opportunities.Any(o => o is null))
+                throw new ProtocolException("Invalid strategic opportunities.");
+            foreach (var action in itinerary.Actions)
+                foreach (var member in strategy.Opportunities.Where(o => o.AdviceStep == action.Number))
+                    ValidateMemberLinks(action, member);
+        }
         return answer with { Advice = answer.Advice with { StrategicReview = review with { IntentSnapshot = snapshot }, Itinerary = itinerary } };
     }
 }

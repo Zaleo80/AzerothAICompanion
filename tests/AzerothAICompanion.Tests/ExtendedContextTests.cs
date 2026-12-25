@@ -60,6 +60,31 @@ public sealed class ExtendedContextTests
     }
 
     [Fact]
+    public void BookSwitchSkipsForeignRowsAndPreservesObservedSkillUpFlags()
+    {
+        Runtime().DoString("""
+            A.tradeSkillOpen=true
+            C_TradeSkillUI={
+                GetFilteredRecipeIDs=function() return {1,2,3,4,5} end,
+                GetBaseProfessionInfo=function() return {professionID=10,professionName='Book'} end,
+                GetRecipeInfo=function(id) return {learned=true,name='Observed',canSkillUp=id==2} end,
+                GetProfessionInfoByRecipeID=function(id)
+                    if id==1 then return {professionID=11} end
+                    if id==2 then return {professionID=10} end
+                    if id==3 then return {professionID=13,parentProfessionID=10} end
+                    if id==4 then error("Not loaded") end
+                    return {professionID=99}
+                end}
+            issecretvalue=function(x) return x==99 end
+            A.Collect()
+            local known=A.sections.recipes.data.professions['10'].knownById
+            assert(known['1']==nil and known['2'].professionID==10 and known['2'].canSkillUp==true)
+            assert(known['3'].parentProfessionID==10 and known['3'].canSkillUp==false)
+            assert(known['4'].professionID==nil and known['5'].professionID==nil)
+            """);
+    }
+
+    [Fact]
     public void SpellBookExcludesFutureAndOffSpecAndGroupContextDoesNotInventAccess()
     {
         Runtime().DoString("""

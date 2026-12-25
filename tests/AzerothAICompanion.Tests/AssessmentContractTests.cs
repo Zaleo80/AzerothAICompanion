@@ -6,6 +6,179 @@ namespace AzerothAICompanion.Tests;
 
 public sealed class AssessmentContractTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CurrentQuestTypesAndDraftPhasesSurviveTheBoundedRevision(bool retail)
+    {
+        var state=RetailTests.State(retail);
+        state.Sections["quests"]=new("partial",1000,JsonNode.Parse("""
+            {"active":[
+                {"id":41,"title":"Report","logHeader":"The Vault","tag":{"tagName":"Dungeon","tagID":12},"level":24,"requiresGroup":true,"readyToTurnIn":true},
+                {"id":42,"title":"Collect","logHeader":123,"tag":{"tagName":"Elite","tagID":13},"level":20,"requiresGroup":true,"suggestedGroup":3},
+                {"id":43,"title":"Unknown","requiresGroup":true}
+            ]}
+            """)!.AsObject());
+        var payload=new JsonObject { ["questPlanning"]=JsonSerializer.SerializeToNode(QuestDifficulty.PlanningContext(state),Protocol.Json) };
+        var first=new ItineraryAction("report",1,"Return to the archivist.",[new(41,"TurnIn")],true,[],[],"",[]);
+        var action=new ItineraryAction("prepare",2,"Form a party.",[],true,[],[],"",[],false);
+        var draft=new Recommendation("Plan",[],"first",Advice:new(Itinerary:new([first,action]))) { ReviewGaps=["Verify"] };
+        var revision=AdviceCoverage.Revision(state,draft);
+        var update=new ContextUpdate(1,"snapshot",state.CharacterId,"session","batch",0,1,1000,[],[],
+            ConversationHistory.UpdateAdviceQuestion) { RevisionRequest=revision };
+        payload["revisionRequest"]=JsonSerializer.SerializeToNode(revision,Protocol.Json);
+        AdviceCoverage.Project(payload,state,update,1000);
+        var group=payload["sessionBrief"]!["groupCandidatesToIdentify"]!;
+        Assert.Equal("Dungeon",group[0]!["observedType"]!.ToString());
+        Assert.Equal("The Vault",group[0]!["logHeader"]!.ToString());
+        Assert.Null(group[1]!["logHeader"]);
+        Assert.Null(group[2]!["logHeader"]);
+        Assert.Equal("Elite",group[1]!["observedType"]!.ToString());
+        Assert.Null(group[2]!["observedType"]);
+        Assert.Equal(3,payload["questPlanning"]!["quests"]![1]!["suggestedGroup"]!.GetValue<int>());
+        var actions=payload["revisionRequest"]!["draftActions"]!;
+        Assert.Equal("TurnIn",actions[0]!["requirements"]![0]!["phase"]!.ToString());
+        Assert.True(actions[0]!["missingDestination"]!.GetValue<bool>());
+        Assert.False(actions[1]!["missingDestination"]!.GetValue<bool>());
+        Assert.Null(actions[0]!["destinationKeys"]);
+        Assert.Same(draft,AdviceCoverage.Prefer(draft,new("Less",[],"second",Advice:new(Itinerary:new([action])))));
+    }
+
+    [Fact]
+    public void QuestLinksReferOnlyToActualActionsAndRejectCompetingRoles()
+    {
+        var answer = JsonNode.Parse("""
+            {"itinerary":[{"number":1,"planQuestIds":[7],"opportunisticQuestIds":[9]},
+                          {"number":2,"planQuestIds":[7],"opportunisticQuestIds":[]}],
+             "journeyReview":{"quests":{"7":{},"8":{},"9":{},"10":{}}},"abandonQuestIds":[10]}
+            """)!.AsObject();
+        var conflict = answer.DeepClone().AsObject();
+        conflict["abandonQuestIds"]!.AsArray().Add(7);
+        Assert.Throws<ProtocolException>(() => SessionQuestLinks.Expand(conflict));
+        SessionQuestLinks.Expand(answer);
+        var rows = answer["journeyReview"]!["quests"]!;
+        Assert.Equal("[1,2]", rows["7"]!["adviceSteps"]!.ToJsonString());
+        Assert.Equal("Deferred", rows["8"]!["role"]!.ToString());
+        Assert.Equal("Opportunity", rows["9"]!["role"]!.ToString());
+        Assert.Equal("Abandon", rows["10"]!["role"]!.ToString());
+        Assert.Equal("[7]", answer["planQuestIds"]!.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FreshReviewSeparatesObservedProgressFromStaleModelDecisions(bool retail)
+    {
+        var state = RetailTests.State(retail) with { Preferences = new() { GoalPreferences = new()
+        {
+            Goals = [new("journey", "Journey", 10000), new("ignored", "Ignored", 0, Rejected:true)]
+        } } };
+        var update = new ContextUpdate(1, "snapshot", state.CharacterId, "session", "batch", 0, 1, 1000, [], [],
+            ConversationHistory.UpdateAdviceQuestion);
+        var input = JsonNode.Parse("""
+            {"currentAdvice":{"nextSteps":"stale"},"strategicContext":{"ranking":[],"resources":{"gold":1}},
+             "acceptedPlanLinks":[{"destinationKeys":["expired"],"questId":5}],"nextStepChecklist":[{"number":1}],
+             "development":{"choices":[{"spell":123}]}}
+            """)!.AsObject();
+        AdviceCoverage.Project(input, state, update, 1000);
+        Assert.Null(input["currentAdvice"]);
+        Assert.Null(input["strategicContext"]!["ranking"]);
+        Assert.NotNull(input["strategicContext"]!["resources"]);
+        Assert.Empty(input["acceptedPlanLinks"]![0]!["destinationKeys"]!.AsArray());
+        Assert.Equal(5, input["acceptedPlanLinks"]![0]!["questId"]!.GetValue<int>());
+        Assert.Single(input["nextStepChecklist"]!.AsArray());
+        var schema = AdviceFormat.Schema(false);
+        AdviceFormat.ConstrainAssessment(schema, state, StrategicPlanning.Capture(state, 1000));
+        AdviceCoverage.BindOptions(schema, input);
+        ResearchCheck.AddSchema(schema);
+        Assert.Equal("sources",schema["properties"]!.AsObject().First().Key);
+        Assert.Equal("sources",schema["required"]![0]!.ToString());
+        Assert.Equal(new[] { "journey", "pointChoice" },
+            schema["properties"]!["optionsByGoal"]!["required"]!.AsArray().Select(v => v!.ToString()));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ExclusionsAreCheapAndUnresolvedPublicFactsAreDistinctFromPrivateState(bool retail)
+    {
+        var state = RetailTests.State(retail) with { Preferences = new() { GoalPreferences = new()
+        {
+            Goals = [new("journey", "Journey", 10000)], HardConstraints = ["Avoid PvP."]
+        } } };
+        var schema = AdviceFormat.Schema(false);
+        AdviceFormat.ConstrainAssessment(schema, state, StrategicPlanning.Capture(state, 1000));
+        var fields = schema["properties"]!;
+        var excluded = fields["sessionReview"]!["properties"]!["PvP"]!;
+        Assert.Equal("Excluded", excluded["enum"]![0]!.ToString());
+        Assert.Null(excluded["anyOf"]);
+        Assert.NotNull(fields["independentReview"]!["properties"]!["goalCoverage"]!["properties"]!["journey"]);
+        var answer = JsonNode.Parse("""
+            {"sessionReview":{"PvP":"Excluded","Travel":"Excluded","Dungeons":{"decision":"MissingObservation"}},
+            "independentReview":{"continuation":"Constraint","goalCoverage":{"journey":"Wait for group readiness."}},
+            "itinerary":[]}
+            """)!.AsObject();
+        Assert.Empty(AdviceCoverage.Inspect(answer, state, false));
+        var row = answer["sessionReview"]!["Dungeons"]!;
+        row["decision"] = "PublicGap";
+        Assert.Contains("Dungeons", Assert.Single(AdviceCoverage.Inspect(answer, state, false)));
+        row["decision"] = "Preparation";
+        Assert.Single(AdviceCoverage.Inspect(answer, state, false));
+        row["decision"] = "Inconclusive";
+        row["decisionSource"] = -1;
+        Assert.Single(AdviceCoverage.Inspect(answer, state, false));
+        Assert.Empty(AdviceCoverage.Inspect(answer, state, true));
+        answer["independentReview"]!["continuation"] = "Limit";
+        Assert.Single(AdviceCoverage.Inspect(answer, state, true));
+        answer["itinerary"]!.AsArray().Add(JsonNode.Parse("""{"selectedOpportunity":{"domain":"PvP"}}"""));
+        Assert.Throws<ProtocolException>(() => AdviceCoverage.Inspect(answer, state, true));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RevisionOrdersUnresolvedChoicesByActiveGoalsWithoutResearchingExclusionsOrPrivateFacts(bool retail)
+    {
+        var state = RetailTests.State(retail) with { Preferences = new() { GoalPreferences = new()
+        {
+            Goals = [new("journey", "Journey", 4000), new("group", "Group", 6000)],
+            HardConstraints = ["Avoid PvP."]
+        } } };
+        var answer = JsonNode.Parse("""
+            {"sessionReview":{
+              "Quests":{"decision":"Ready","benefits":{"journey":3,"group":0}},
+              "Dungeons":{"decision":"Preparation","benefits":{"journey":1,"group":2}},
+              "Gear":{"decision":"MissingObservation","benefits":{"journey":9,"group":9}},
+              "PvP":{"decision":"PublicGap","benefits":{"journey":9,"group":9}}},
+             "independentReview":{"continuation":"Constraint","goalCoverage":{"journey":"Quest","group":"Prepare"}},
+             "itinerary":[]}
+            """)!.AsObject();
+        var gaps = AdviceCoverage.Inspect(answer, state, true);
+        Assert.Equal(2, gaps.Length);
+        Assert.Contains("Dungeons for group, journey", gaps[0]);
+        Assert.Contains("Quests for journey", gaps[1]);
+        answer["sessionReview"]!["Quests"]!["benefits"]!["journey"] = 5;
+        Assert.Contains("Quests for journey", AdviceCoverage.Inspect(answer, state, true)[0]);
+    }
+
+    [Fact]
+    public void SeparateQuestStopsKeepTheirOwnGoalScoresAndRespectThePlayersLimit()
+    {
+        var profile = new GoalPreferenceProfile { Goals = [new("journey", "Journey", 6000), new("story", "Story", 4000)] };
+        var quests = JsonNode.Parse("""
+            {"10":{"role":"Deferred","timing":"Shared","benefits":{"journey":0,"story":60}},
+             "11":{"role":"Deferred","timing":"Separate","benefits":{"journey":50,"story":0}},
+             "12":{"role":"Deferred","timing":"Excluded","benefits":"Excluded"},
+             "13":{"role":"Deferred","timing":"Prerequisite","benefits":{"journey":95,"story":40}}}
+            """)!.AsObject();
+        Assert.EndsWith("11, 10", Assert.Single(AdviceCoverage.QuestGaps(quests, profile, true, false)));
+        Assert.Empty(AdviceCoverage.QuestGaps(quests, profile, false, false));
+        quests["13"]!["timing"] = "PublicGap";
+        Assert.EndsWith("13", Assert.Single(AdviceCoverage.QuestGaps(quests, profile, false, false)));
+        quests["13"]!["timing"] = "Inconclusive";
+        Assert.Empty(AdviceCoverage.QuestGaps(quests, profile, false, true));
+    }
+
     [Fact]
     public void AdaptationRequiresCurrentEvidenceAndExactNonRejectedGoalSet()
     {
@@ -44,15 +217,30 @@ public sealed class AssessmentContractTests
         var fields = schema["properties"]!;
         Assert.Equal(new[]{"craft", "journey"}, schema["$defs"]!["activeGoal"]!["enum"]!.AsArray().Select(v=>v!.ToString()));
         Assert.Null(fields["independentReview"]!["properties"]!["available"]);
+        var quest = schema["$defs"]!["quests"]!;
+        Assert.Contains(quest["required"]!.AsArray(), item => item!.ToString() == "benefits");
+        Assert.Contains(quest["required"]!.AsArray(), item => item!.ToString() == "timing");
+        Assert.Equal(new[] { "craft", "journey" }, quest["properties"]!["benefits"]!["anyOf"]![0]!["required"]!
+            .AsArray().Select(v => v!.ToString()));
         var answer = Reply(state, 1000);
         foreach (var domain in StrategicOpportunities.Domains)
         {
-            Assert.Equal("#/$defs/domainReview", fields["sessionReview"]!["properties"]![domain]!["$ref"]!.ToString());
-            answer["sessionReview"]![domain] = new JsonObject { ["basis"]="Current eligibility checked.",
-                ["benefits"]=domain=="Professions" ? JsonNode.Parse("""[{"goalId":"craft","value":35}]""") : null };
+            Assert.Equal("#/$defs/domainReview", fields["sessionReview"]!["properties"]![domain]!["anyOf"]![1]!["$ref"]!.ToString());
+            answer["sessionReview"]![domain] = domain == "Quests" ? JsonValue.Create("Excluded") : new JsonObject { ["decision"]="Tradeoff", ["basis"]="Current eligibility checked.", ["candidate"]="Use available supplies.",
+                ["benefits"]=domain=="Professions" ? JsonNode.Parse("""{"craft":35,"journey":0}""") : JsonNode.Parse("""{"craft":0,"journey":0}""") };
+        }
+        Assert.Equal(19, fields["sessionReview"]!["required"]!.AsArray().Count);
+        var scores = schema["$defs"]!["domainReview"]!["properties"]!["benefits"]!;
+        Assert.Equal(new[] { "craft", "journey" }, scores["required"]!.AsArray().Select(v => v!.ToString()));
+        foreach (var bad in new[] { """{"craft":35}""", """{"craft":35,"excluded":10}""",
+            """{"craft":35,"journey":-1}""", """{"craft":35,"journey":10001}""" })
+        {
+            var invalid = answer.DeepClone().AsObject();
+            invalid["sessionReview"]!["Professions"]!["benefits"] = JsonNode.Parse(bad);
+            Assert.Throws<ProtocolException>(() => AssessmentContract.Expand(invalid, schema));
         }
         var incomplete = answer.DeepClone().AsObject();
-        incomplete["sessionReview"]!["Quests"]!.AsObject().Remove("basis");
+        incomplete["sessionReview"]!["Gear"]!.AsObject().Remove("basis");
         Assert.Throws<ProtocolException>(()=>AssessmentContract.Expand(incomplete,schema));
         AssessmentContract.Expand(answer, schema);
         Assert.Equal("craft", answer["sessionReview"]!["Professions"]![0]!["goalId"]!.ToString());
@@ -137,6 +325,90 @@ public sealed class AssessmentContractTests
         Assert.Equal(new[] { 1, 0 }, choices.Select(o => o.AdviceStep));
         Assert.Equal(55L, choices[0].CostCopper);
         Assert.Equal(3, choices[0].RequiredItems[42]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CompactSelectionUsesOnlyAdvancingObjectivesAndPreservesLegacyConflicts(bool retail)
+    {
+        var state = RetailTests.State(retail);
+        var update = ContextTests.Update() with { CharacterId = state.CharacterId, SessionId = state.SessionId };
+        var now = update.ObservedAt;
+        const string active = "objective:prepare", later = "objective:later";
+        foreach (var id in new[] { active, later })
+        {
+            state = PlayerObjectives.Apply(state, new("Create", id, new("Prepare for " + id)), now);
+            state = PlayerObjectives.Apply(state, new("Accept", id), now);
+        }
+        var reply = Reply(state, now);
+        reply["strategicReview"]!["goals"]![later] = JsonNode.Parse("""
+            {"disposition":"Deferred","adviceSteps":[],"reason":"Requires supplies.",
+             "nextMilestone":"Collect supplies.","reconsiderWhen":"Supplies are available."}
+            """);
+        var member = reply["itinerary"]![0]!["selectedOpportunity"]!.AsObject();
+        member.Remove("objectiveIds");
+        member["requiredItems"] = new JsonArray();
+        member["costCopper"] = 0;
+        reply["strategy"]!["opportunities"]![0]!["objectiveIds"] = new JsonArray(later);
+
+        async Task<Recommendation> Receive()
+        {
+            var rpc = new ChatGptAdvisorTests.FakeRpc { Response = reply.ToJsonString() };
+            var result = await new ChatGptAdvisor(rpc, "fixture", "fixture").RecommendAsync(state, update, default);
+            var schema = Assert.Single(rpc.Calls, c => c.Method == "turn/start").Parameters["outputSchema"]!;
+            var selected = schema["$defs"]!["selected"]!;
+            Assert.Null(selected["properties"]!["objectiveIds"]);
+            Assert.DoesNotContain(selected["required"]!.AsArray(), item => item!.ToString() == "objectiveIds");
+            return result with { StrategyResponse = StrategicValidation.BindSources(state,
+                result.StrategyResponse!, [], false, "fixture", now) };
+        }
+
+        CharacterState Commit(Recommendation result) => StrategicOrchestrator.Commit(state,
+            state with { Advice = result.Advice! }, state, result, "fixture", now, false, true);
+        var answer = await Receive();
+        Assert.Equal([active], answer.StrategyResponse!.Opportunities[0].ObjectiveIds);
+        Assert.Equal([later], answer.StrategyResponse.Opportunities[1].ObjectiveIds);
+        Assert.Equal([active], Assert.Single(Commit(answer).Strategy.Plan!.Steps).ObjectiveIds);
+
+        member["objectiveIds"] = new JsonArray(later);
+        Assert.Contains("Advancing strategicReview", (await Assert.ThrowsAsync<RecommendationRejectedException>(Receive)).Message);
+        answer.StrategyResponse.Opportunities[0].ObjectiveIds.Add(later);
+        Assert.Contains("Advancing strategicReview", Assert.Throws<ProtocolException>(() => Commit(answer)).Message);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SharedStepProjectsOnlyTheIndividualPositiveContributions(bool retail)
+    {
+        var state = RetailTests.State(retail) with { Preferences = new() { GoalPreferences = new()
+        {
+            Goals = [new("learn", "Learn", 5000), new("stock", "Stock", 5000)]
+        } } };
+        var update = ContextTests.Update() with { CharacterId = state.CharacterId, SessionId = state.SessionId };
+        state = PlayerObjectives.Reconcile(state, update.ObservedAt);
+        foreach (var objective in state.Objectives.Items.ToList())
+            state = PlayerObjectives.Apply(state, new("Accept", objective.Id), update.ObservedAt);
+        var reply = Reply(state, update.ObservedAt);
+        var action = reply["itinerary"]![0]!;
+        var primary = action["selectedOpportunity"]!.AsObject();
+        primary.Remove("objectiveIds");
+        var support = primary.DeepClone();
+        primary["contributions"] = JsonNode.Parse("""[{"goalId":"learn","value":2},{"goalId":"stock","value":0}]""");
+        support["id"] = "count";
+        support["domain"] = "Inventory";
+        support["contributions"] = JsonNode.Parse("""[{"goalId":"stock","value":1}]""");
+        support["requiredItems"] = new JsonArray();
+        support["costCopper"] = 0;
+        action["supportingOpportunities"] = new JsonArray(support);
+        var rpc = new ChatGptAdvisorTests.FakeRpc { Response = reply.ToJsonString() };
+        var result = await new ChatGptAdvisor(rpc,"fixture","fixture").RecommendAsync(state,update,default);
+        var members = result.StrategyResponse!.Opportunities;
+        Assert.Equal(2, Assert.Single(result.Advice!.Itinerary!.Actions).ObjectiveIds!.Count);
+        string Objective(string goal) => state.Objectives.Items.Single(o => PlayerObjectives.SourceReference(o) == "weighted:" + goal).Id;
+        Assert.Equal([Objective("learn")], members[0].ObjectiveIds);
+        Assert.Equal([Objective("stock")], members[1].ObjectiveIds);
     }
 
     [Fact]

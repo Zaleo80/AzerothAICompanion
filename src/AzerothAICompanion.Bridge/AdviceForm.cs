@@ -65,6 +65,7 @@ internal sealed class AdviceView : UserControl
     private readonly System.Windows.Forms.Timer chatTyping = new() { Interval = 30 };
     private bool resourcesDisposed;
     private readonly ComboBox characters = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 240 };
+    private readonly long openedAt;
     private Receipt? displayed;
     private sealed record DisplayedUpdate(string Revision, long AvailableAt);
     private readonly Dictionary<string, DisplayedUpdate> displayedAdviceUpdates = [];
@@ -163,6 +164,7 @@ internal sealed class AdviceView : UserControl
     {
         (string Character, string? Batch)? soundBaseline = null;
         clock = timeProvider ?? TimeProvider.System;
+        openedAt = clock.GetUtcNow().ToUnixTimeSeconds();
         this.readModel = readModel;
         Dock = DockStyle.Fill;
         chatItems = new(advice);
@@ -764,9 +766,9 @@ internal sealed class AdviceView : UserControl
                     panels.Display(active.Advice, last?.Sources ?? [], active.Plan, displayedState,
                         navigationPlan: navigationCharacter == active.CharacterId ? navigationPlan : null);
                     if (active.AssessedAt > 0)
-                        RecordDisplayed(displayedAdviceUpdates, selected, active.LastAdviceBatchId ?? active.AssessedAt.ToString());
+                        RecordDisplayed(displayedAdviceUpdates, selected, active.LastAdviceBatchId ?? active.AssessedAt.ToString(), active.AssessedAt);
                     else if (panels.DisplayedFallbackPlanRevision is { } revision)
-                        RecordDisplayed(displayedAdviceUpdates, selected, $"local-plan:{revision}");
+                        RecordDisplayed(displayedAdviceUpdates, selected, $"local-plan:{revision}", revision);
                     // Track published batches even while muted. Restoring a character establishes a silent baseline.
                     var previous = soundBaseline;
                     soundBaseline = (selected, active.LastAdviceBatchId);
@@ -891,7 +893,7 @@ internal sealed class AdviceView : UserControl
             if (researchAction is not null) researchAction.Enabled = canResearch && selected!=ObservationEngine.GeneralChat;
             var showingAdvice = known is null || activeState is { AssessedAt: > 0 } || panels.DisplayedFallbackPlanRevision.HasValue;
             UpdateAge(updateAge, showingAdvice ? displayedAdviceUpdates.GetValueOrDefault(selected)?.AvailableAt ?? 0 : 0,
-                "Advice displayed since");
+                "Last advice update");
             UpdateNavigationAge();
         }
         chatTyping.Tick += (_, _) =>
@@ -908,12 +910,14 @@ internal sealed class AdviceView : UserControl
         RefreshAdvice();
     }
 
-    private void RecordDisplayed(Dictionary<string, DisplayedUpdate> updates, string characterId, string revision)
+    private void RecordDisplayed(Dictionary<string, DisplayedUpdate> updates, string characterId, string revision,
+        long completedAt = 0)
     {
-        // Request/evidence timestamps are provenance. The paper's age starts only after rendering
-        // the completed result, and survives polling, tab switches and retained-content labels.
-        if (!updates.TryGetValue(characterId, out var previous) || previous.Revision != revision)
-            updates[characterId] = new(revision, clock.GetUtcNow().ToUnixTimeSeconds());
+        if (updates.TryGetValue(characterId, out var previous) && previous.Revision == revision) return;
+
+        // Restored advice predates this view. New results start aging when first rendered.
+        var restored = previous is null && completedAt > 0 && completedAt < openedAt;
+        updates[characterId] = new(revision, restored ? completedAt : clock.GetUtcNow().ToUnixTimeSeconds());
     }
 
     private void UpdateNavigationAge() => UpdateAge(navigationAge,
@@ -956,7 +960,7 @@ internal sealed class AdviceView : UserControl
         context.Text = $"Character: {label} • Assessed context: {receipt.SnapshotVersion}\nGenerated {DateTimeOffset.FromUnixTimeSeconds(receipt.GeneratedAt).ToLocalTime():g}. In-game changes may be newer.";
         panels.Display(receipt.Advice, receipt.Sources);
         if (receipt.Applied && receipt.Purpose != RequestPurpose.Chat && receipt.Advice is not null)
-            RecordDisplayed(displayedAdviceUpdates, receipt.CharacterId, receipt.BatchId);
+            RecordDisplayed(displayedAdviceUpdates, receipt.CharacterId, receipt.BatchId, receipt.GeneratedAt);
         if (receipt.Purpose == RequestPurpose.Assessment) return;
         messages.Add(new(false, receipt.Text, Journey: receipt.ChatJourney));
         RenderMessages();

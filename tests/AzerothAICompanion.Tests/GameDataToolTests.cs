@@ -25,6 +25,34 @@ public sealed class GameDataToolTests
             [text is null ? "limit" : "text"] = text is null ? JsonValue.Create(50) : JsonValue.Create(text),
             [instance is null ? "offset" : "instance"] = instance is null ? JsonValue.Create(0) : JsonValue.Create(instance) }));
 
+    [Fact]
+    public void MixedObservationPagesShareCapacityAndDoNotDuplicateOverlappingMatches()
+    {
+        GameDataRecord Fact(string id) => Record(id) with { Dataset = "observations" };
+        var tools = new GameDataToolSession(new GameDataSnapshot(
+            [Fact("alpha1"), Fact("alpha2"), Fact("alpha3-beta"), Fact("beta4")], Client, Now));
+        string[] Page(int offset) => Read(tools.Invoke("game_data_query", new()
+        {
+            ["dataset"] = "observations", ["textAny"] = new JsonArray("beta", "alpha"),
+            ["limit"] = 2, ["offset"] = offset
+        }))["records"]!.AsArray().Select(v => v!["id"]!.ToString()).ToArray();
+        Assert.Equal(new[] { "alpha1", "alpha3-beta" }, Page(0));
+        Assert.Equal(new[] { "alpha2", "beta4" }, Page(2));
+    }
+
+    [Fact]
+    public void DestinationUsesExactCatalogueFrameAndRejectsMismatchedCachedZone()
+    {
+        AdvisorMap[] maps = [new(10, "Origin"), new(11, "Other Zone")];
+        var answer = JsonNode.Parse("""{"mapPins":[{"mapId":"Other Zone [11]","name":"Other Zone camp"}]}""")!.AsObject();
+        AdviceMaps.Resolve(answer, maps);
+        Assert.Equal(11, answer["mapPins"]![0]!["mapId"]!.GetValue<int>());
+        Assert.True(AdviceMaps.Conflicts(maps, 10, "Other Zone camp"));
+        Assert.False(AdviceMaps.Conflicts(maps, 10, "Boat to Other Zone"));
+        answer["mapPins"]![0]!["mapId"] = "Other Zone [10]";
+        Assert.Throws<ProtocolException>(() => AdviceMaps.Resolve(answer, maps));
+    }
+
     [Theory]
     [InlineData(Client)]
     [InlineData("Retail/12.1.7/71586")]

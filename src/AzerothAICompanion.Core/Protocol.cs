@@ -54,13 +54,20 @@ public sealed record ContextUpdate(int SchemaVersion, string Type, string Charac
     [property: System.Text.Json.Serialization.JsonIgnore] ChatObjectiveContext? ChatObjective = null,
     [property: System.Text.Json.Serialization.JsonIgnore] CharacterSetupContext? CharacterSetup = null,
     [property: System.Text.Json.Serialization.JsonIgnore] string[]? ConcurrentActivities = null,
-    [property: JsonIgnore] bool MapSearch = false);
+    [property: JsonIgnore] bool MapSearch = false)
+{
+    [JsonIgnore] internal AdviceRevision? RevisionRequest { get; init; }
+}
+internal sealed record AdviceRevision(string[] Gaps, RevisionAction[] DraftActions);
+internal sealed record RevisionAction(int Number, string Action, StepQuestRequirement[] Requirements,
+    bool RequiresDestination, bool MissingDestination);
 public sealed record Citation(string Title, string Url);
 public sealed record Recommendation(string Text, List<Citation> Sources, string ProviderResponseId, bool ContextRebuilt = false,
     bool WebResearchPerformed = false, AdviceSections? Advice = null, List<MapPoi>? MapPins = null,
     List<int>? PlannedQuestIds = null, NavigationNetwork? NavigationNetwork = null, List<int>? OpportunisticQuestIds = null,
     List<int>? AbandonQuestIds = null, ChatJourney? ChatJourney = null, PlayerMemoryUpdate? Memory = null)
 {
+    [JsonIgnore] internal string[] ReviewGaps { get; init; } = [];
     [JsonIgnore] internal bool AppendPins { get; init; }
     [JsonIgnore] internal bool UnresolvedBindings { get; init; }
     [JsonIgnore] internal bool NoRouteEvidence { get; init; }
