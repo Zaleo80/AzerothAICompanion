@@ -7,6 +7,38 @@ namespace AzerothAICompanion.Tests;
 public sealed class ModelSettingsTests
 {
     [Fact]
+    public void EmbeddedSettingsGrowToFitAdvancedFields()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                using var shell = new System.Windows.Forms.Form
+                    { ClientSize = new(1100, 900), Opacity = 0, ShowInTaskbar = false };
+                shell.Show();
+                using var form = new SettingsDialog(new BridgeSettings { CodexExecutable = Environment.ProcessPath! },
+                    new ChatGptAdvisorTests.FakeRpc());
+                _ = form.ShowInsideAsync(shell);
+                var toggle = (System.Windows.Forms.Button)form.Controls.Find("AdvancedConnection", true).Single();
+                if (toggle.Text.StartsWith("Hide")) toggle.PerformClick();
+                var compact = form.Height;
+                toggle.PerformClick();
+                Assert.True(form.Height > compact);
+                var layout = Assert.IsType<System.Windows.Forms.TableLayoutPanel>(form.Controls[0]);
+                Assert.False(layout.VerticalScroll.Visible);
+                Assert.False(layout.HorizontalScroll.Visible);
+                form.Close();
+            }
+            catch (Exception error) { failure = error; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(15)));
+        Assert.Null(failure);
+    }
+
+    [Fact]
     public void FormerDefaultsMigrateOnceAndCanBeSelectedExplicitlyAfterwards()
     {
         var directory = Directory.CreateTempSubdirectory();
@@ -37,7 +69,12 @@ public sealed class ModelSettingsTests
                 form.Shown += (_, _) =>
                 {
                     var controls = Descendants(form).ToList();
-                    var boxes = controls.OfType<System.Windows.Forms.ComboBox>().ToArray();
+                    var pickers = controls.OfType<System.Windows.Forms.ComboBox>().ToArray();
+                    var boxes = pickers.Where(box => !box.Name.EndsWith("Effort")).ToArray();
+                    var advice = pickers.Single(box => box.Name == "AdviceEffort");
+                    var navigation = pickers.Single(box => box.Name == "NavigationEffort");
+                    Assert.Equal("Auto", advice.Text);
+                    Assert.Equal("Auto", navigation.Text);
                     Assert.Equal(2, boxes.Length);
                     Assert.All(boxes, box => {
                         Assert.Equal(System.Windows.Forms.ComboBoxStyle.DropDownList, box.DropDownStyle);
@@ -45,12 +82,18 @@ public sealed class ModelSettingsTests
                     });
                     Assert.DoesNotContain(controls.OfType<System.Windows.Forms.TextBox>(), box => box.UseSystemPasswordChar);
                     Assert.Contains(controls.OfType<System.Windows.Forms.Label>(), label => label.Text.Contains("ChatGPT subscription"));
+                    advice.SelectedItem = "low";
                     boxes[0].SelectedItem = "gpt-6.1-terra";
                     boxes[1].SelectedItem = "gpt-6.2-sol";
+                    Assert.Equal("Auto", advice.Text);
+                    advice.SelectedItem = "high";
+                    navigation.SelectedItem = "low";
                     controls.OfType<System.Windows.Forms.Button>().Single(button => button.Text == "Save settings").PerformClick();
                     form.Close();
                 };
                 System.Windows.Forms.Application.Run(form);
+                Assert.Equal("high", form.Settings.AdviceEffort);
+                Assert.Equal("low", form.Settings.NavigationEffort);
                 Assert.Equal("gpt-6.1-terra", form.Settings.Model);
                 Assert.Equal("gpt-6.2-sol", form.Settings.NavigationModel);
             }

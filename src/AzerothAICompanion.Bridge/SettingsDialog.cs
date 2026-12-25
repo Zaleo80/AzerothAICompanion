@@ -2,6 +2,8 @@ using AzerothAICompanion.Core;
 namespace AzerothAICompanion.Bridge;
 internal sealed class SettingsDialog : Form
 {
+    internal event EventHandler? PreferredHeightChanged;
+    internal int PreferredHeight { get; private set; }
     public BridgeSettings Settings { get; private set; }
     private readonly SubscriptionSignIn authentication;
     internal event Action? AccountSignedIn;
@@ -14,7 +16,7 @@ internal sealed class SettingsDialog : Form
         Settings = settings;
         authentication = new(settings, browse: openBrowser, sharedRpc: sharedRpc);
         Text = "AzerothAICompanion — Connect game and ChatGPT";
-        Width = 700; Height = 475; MinimumSize = new Size(640, 425);
+        ClientSize = new Size(730, 500);
         StartPosition = FormStartPosition.CenterParent;
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Padding = new Padding(18), AutoScroll = true };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 155));
@@ -75,7 +77,27 @@ internal sealed class SettingsDialog : Form
             return box;
         }
         var model = ModelPicker("Advice / Chat model");
+        var adviceEffort = ModelPicker("Advice / Chat effort");
         var navigationModel = ModelPicker("Navigation model");
+        var navigationEffort = ModelPicker("Navigation effort");
+        SubscriptionModels? catalog = null;
+        void BindEffort(ComboBox picker, ComboBox effort, string saved)
+        {
+            effort.Name = picker == model ? "AdviceEffort" : "NavigationEffort";
+            picker.SelectedIndexChanged += (_, _) =>
+            {
+                if (picker.SelectedIndex < 0 || catalog is null) return;
+                var preference = Choice(effort, saved);
+                effort.Items.Clear();
+                effort.Items.Add("Auto");
+                foreach (var level in catalog.EffortOptions(Choice(picker, SubscriptionModels.Automatic)))
+                    effort.Items.Add(level);
+                effort.SelectedIndex = Math.Max(0, effort.Items.IndexOf(preference));
+                effort.Enabled = effort.Items.Count > 1;
+            };
+        }
+        BindEffort(model, adviceEffort, settings.AdviceEffort);
+        BindEffort(navigationModel, navigationEffort, settings.NavigationEffort);
         static string Choice(ComboBox box, string saved) => box.SelectedIndex switch
         {
             -1 => saved, 0 => SubscriptionModels.Automatic, _ => (string)box.SelectedItem!
@@ -100,7 +122,14 @@ internal sealed class SettingsDialog : Form
             expanded = value;
             advanced.Visible = value;
             toggle.Text = value ? "Hide advanced settings" : "Advanced settings";
-            Height = Math.Min(Screen.FromControl(this).WorkingArea.Height, (value ? 665 : 475) * DeviceDpi / 96);
+            FitContent();
+        }
+        void FitContent()
+        {
+            PreferredHeight = layout.GetPreferredSize(new Size(ClientSize.Width, 0)).Height + LogicalToDeviceUnits(12);
+            if (TopLevel)
+                Height = Math.Min(Screen.FromControl(this).WorkingArea.Height, PreferredHeight + Height - ClientSize.Height);
+            PreferredHeightChanged?.Invoke(this, EventArgs.Empty);
         }
         toggle.Click += (_, _) => Expand(!expanded);
         void RefreshGame()
@@ -152,6 +181,8 @@ internal sealed class SettingsDialog : Form
             try
             {
                 var result = settings.WithGame(game.Text.Trim(), export.Text.Trim()) with {
+                    AdviceEffort = Choice(adviceEffort, settings.AdviceEffort),
+                    NavigationEffort = Choice(navigationEffort, settings.NavigationEffort),
                     Model = Choice(model, settings.Model), NavigationModel = Choice(navigationModel, settings.NavigationModel) };
                 result.Validate();
                 Settings = result; this.AcceptInside();
@@ -162,6 +193,7 @@ internal sealed class SettingsDialog : Form
         {
             var advice = Choice(model, settings.Model);
             var navigation = Choice(navigationModel, settings.NavigationModel);
+            adviceEffort.Enabled = navigationEffort.Enabled = false;
             model.Enabled = navigationModel.Enabled = false;
             model.Items.Clear();
             navigationModel.Items.Clear();
@@ -172,6 +204,7 @@ internal sealed class SettingsDialog : Form
                 if (action != AccountAction.Check) AccountSignedIn?.Invoke();
                 var models = await authentication.ReadModelsAsync(lifetime.Token);
                 if (IsDisposed) return;
+                catalog = models;
                 Populate(model, models, advice, mixed: true);
                 Populate(navigationModel, models, navigation);
                 account.Text += " Web search enabled.";
@@ -186,6 +219,9 @@ internal sealed class SettingsDialog : Form
         check.Click += async (_, _) => await HandleAccountAsync(AccountAction.Check);
         switchAccount.Click += async (_, _) => await HandleAccountAsync(AccountAction.Switch);
         WowTheme.Apply(this);
+        account.TextChanged += (_, _) => FitContent();
+        Shown += (_, _) => FitContent();
+        FitContent();
     }
     protected override void Dispose(bool disposing)
     {

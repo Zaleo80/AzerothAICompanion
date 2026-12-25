@@ -33,6 +33,8 @@ internal sealed record BridgeSettings
     internal static bool MatchesId(string id, string? product) => product == (GameProduct.RetailId(id) ? "Retail" : "Forever");
     public int ModelSelectionVersion => 1;
     public string Model { get; init; } = SubscriptionModels.Automatic;
+    public string AdviceEffort { get; init; } = SubscriptionModels.Automatic;
+    public string NavigationEffort { get; init; } = SubscriptionModels.Automatic;
     public string NavigationModel { get; init; } = SubscriptionModels.Automatic;
     public string CodexExecutable { get; init; } = "";
     public string AuthenticationDirectory { get; init; } = "";

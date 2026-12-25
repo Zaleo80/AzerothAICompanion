@@ -7,7 +7,7 @@ namespace AzerothAICompanion.Core;
 public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace, IReadOnlyList<AdvisorMap>? maps = null,
     Action<TokenUsageReport>? reportUsage = null, Action<LlmCommunication>? reportCommunication = null,
     Func<CharacterState, IEnumerable<GameDataRecord>>? referenceData = null, TimeProvider? clock = null,
-    RetailAtlas? retailAtlas = null) : IAdvisor, INavigationRepairPolicy
+    RetailAtlas? retailAtlas = null, string? effortOverride = null) : IAdvisor, INavigationRepairPolicy
 {
     private long Now => (clock ?? TimeProvider.System).GetUtcNow().ToUnixTimeSeconds();
     internal TimeSpan NotificationIdleTimeout {get;init;} = TimeSpan.FromMinutes(2);
@@ -296,7 +296,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
         var turnRequest = new
         {
             threadId, input = content,
-            effort = plan.Effort,
+            effort = effortOverride ?? plan.Effort,
             outputSchema = schema, serviceTierForTurn = "default"
         };
         Trace("Request", new { method = "turn/start", parameters = turnRequest });
