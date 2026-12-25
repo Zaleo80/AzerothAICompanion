@@ -107,6 +107,7 @@ internal sealed class ResearchCheck
             return new
             {
                 observed, usableEdition,
+                eligibleUrls = values.Where((url, index) => usableEdition[index]).Distinct(StringComparer.Ordinal).ToArray(),
                 alternativesToCheck = usableEdition.All(x => x) ? [] :
                     results.Where(Allowed).TakeLast(12).ToArray()
             };
@@ -199,6 +200,18 @@ internal sealed class ResearchCheck
         }
         if (schema["$defs"]?["domainReview"] is JsonObject review)
         {
+            // Put citations before per-goal options that reference them by number. Keep the
+            // original session-first contract for requests without a weighted goal review.
+            var fields = schema["properties"]!.AsObject();
+            if (fields["optionsByGoal"] is JsonObject && fields.Remove("sources", out var sources) && sources is JsonObject list)
+            {
+                list["description"] = "Fix this list before numbering claims. Copy live URLs verbatim from eligibleUrls in check_search_sources. Include only relevant, edition-matched sources and applicable cached evidence. No PTR or beta. Use the positions in this final list for all references.";
+                fields.Insert(0,"sources",list);
+                var required = schema["required"]!.AsArray();
+                var index = required.Select(item => item?.ToString()).ToList().IndexOf("sources");
+                if (index >= 0) required.RemoveAt(index);
+                required.Insert(0,JsonValue.Create("sources"));
+            }
             review["properties"]!["decisionSource"] = new JsonObject
             {
                 ["type"] = "integer", ["minimum"] = -1,

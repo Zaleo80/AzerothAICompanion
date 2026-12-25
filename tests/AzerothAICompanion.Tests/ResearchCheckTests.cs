@@ -15,6 +15,9 @@ public sealed class ResearchCheckTests
         Assert.Contains("\"observed\":[true,true]", Verify("Forever/1/1"));
         Assert.Contains("\"usableEdition\":[false,true]", Verify("Forever/1/1"));
         Assert.Contains("\"usableEdition\":[false,false]", Verify("Retail/1/1"));
+        Assert.Equal("https://www.wowhead.com/forever/quest=1",
+            Assert.Single(JsonNode.Parse(Verify("Forever/1/1"))!["eligibleUrls"]!.AsArray())!.ToString());
+        Assert.Empty(JsonNode.Parse(Verify("Retail/1/1"))!["eligibleUrls"]!.AsArray());
     }
 
     [Fact]

@@ -95,7 +95,8 @@ internal static class AdviceCoverage
         Investigate useful destinations by name, zone and coordinates in dedicated searches outside
         general guides, including edition-specific quest databases. Resolve hand-ins by phase.
         Check game_data_query maps for the destination
-        frame. Supply matching sourced pins for travel without observed stops. Never copy old keys.
+        frame. Reuse an exact quest and phase match in priorResearch.researchLocationIds by id
+        as a destinationKey. Never copy expired keys. Supply sourced pins for new stops.
         Sequence compatible moves up to sessionBrief.capacity. Compare a follow-up with doing nothing
         AFTER the first action, not with replacing it. Independent improvements and preparation
         need no destination. Give each distinct action its own step. Only defer for actual constraints.

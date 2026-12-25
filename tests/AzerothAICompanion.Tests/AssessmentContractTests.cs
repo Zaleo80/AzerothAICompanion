@@ -87,6 +87,9 @@ public sealed class AssessmentContractTests
         var schema = AdviceFormat.Schema(false);
         AdviceFormat.ConstrainAssessment(schema, state, StrategicPlanning.Capture(state, 1000));
         AdviceCoverage.BindOptions(schema, input);
+        ResearchCheck.AddSchema(schema);
+        Assert.Equal("sources",schema["properties"]!.AsObject().First().Key);
+        Assert.Equal("sources",schema["required"]![0]!.ToString());
         Assert.Equal(new[] { "journey", "pointChoice" },
             schema["properties"]!["optionsByGoal"]!["required"]!.AsArray().Select(v => v!.ToString()));
     }

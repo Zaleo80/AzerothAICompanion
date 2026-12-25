@@ -102,6 +102,49 @@ public static class ResearchMapPins
             .Where(p=>!chatOnly.Contains(p.Id) && (p.QuestId is not >0 || !scopes.Contains(Scope(p))))).DistinctBy(p=>p.Id).ToList();
     }
 
+    // Offer verified quest stops to the next assessment without treating an old route, a chat
+    // journey, an access point or the player's position as evidence for a new objective.
+    internal static IEnumerable<ResearchKnowledge> JourneyStops(CharacterState state, long now)
+    {
+        if (!state.NavigationOptions.Enabled || state.NavigationNetwork is not { NativeRoutes: false } graph
+            || graph.ClientKey != SqliteKnowledgeStore.ClientKey(state) || !NavigationNetworks.Valid(graph)
+            || graph.ResearchedAt > now || graph.ExpiresAt <= now || graph.ExpiresAt - graph.ResearchedAt > Lifetime
+            || !ProgressionItineraries.MatchesNetwork(state, graph)) yield break;
+        var at = Math.Max(graph.ResearchedAt, graph.UpdatedAt);
+        var cited = state.Receipts.Values.Select(item => item.Receipt).Where(receipt =>
+                receipt.CharacterId == state.CharacterId && receipt.Purpose == RequestPurpose.Assessment
+                && receipt.Applied && receipt.WebResearchPerformed && receipt.GeneratedAt >= at
+                && receipt.GeneratedAt <= now && receipt.GeneratedAt - at <= 300)
+            .SelectMany(receipt => receipt.Sources).Select(source => source.Url).ToHashSet(StringComparer.Ordinal);
+        if (cited.Count == 0) yield break;
+        var itinerary = ProgressionItineraries.For(state);
+        if (!itinerary.Structured) yield break;
+        var known = Evidence(state,now);
+        foreach (var stop in graph.Stops)
+        {
+            if (stop.QuestId <= 0 || stop.QuestPhase is not ("TurnIn" or "Objective")
+                || known.Any(pin => pin.QuestId == stop.QuestId && pin.QuestPhase == stop.QuestPhase)
+                || !itinerary.Actions.Any(action => action.Number == stop.AdviceStep && action.RequiresDestination
+                    && action.Requirements.Contains(new(stop.QuestId,stop.QuestPhase)))) continue;
+            var node = graph.Nodes.Single(n => n.Id == stop.NodeId);
+            if (node.AccessToken.Length != 0 || !cited.Contains(node.SourceUrl)) continue;
+            var id = "journey:" + NavigationNetworks.Fingerprint(JsonSerializer.Serialize(new
+                { graph.ClientKey, stop.QuestId, stop.QuestPhase, node.MapId, node.Name, node.X, node.Y, node.SourceUrl }, Protocol.Json));
+            var pin = new MapPoi(id, node.MapId, node.Name, "Quest", node.X, node.Y, "Sourced quest destination",
+                node.SourceUrl, QuestId:stop.QuestId, QuestPhase:stop.QuestPhase);
+            if (pin.Valid && MapRelevance.Includes(pin,state))
+                yield return new(graph.ClientKey, graph.ResearchedAt, graph.ExpiresAt, pin,
+                    "Cited quest phase from accepted navigation research", state.CharacterId);
+        }
+    }
+
+    internal static IEnumerable<ResearchKnowledge> SelectedStops(CharacterState state, Recommendation answer, long now)
+    {
+        if (answer.Advice?.Itinerary is not { Structured:true } itinerary) return [];
+        return JourneyStops(state,now).Where(stop => itinerary.Actions.Any(action => action.RequiresDestination
+            && action.DestinationKeys.Contains(stop.Location.Id) && MatchesPhase(action,stop.Location)));
+    }
+
     internal static List<ResearchKnowledge> FromAnswer(CharacterState state, Recommendation answer, long now)
     {
         var key = SqliteKnowledgeStore.ClientKey(state);

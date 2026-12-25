@@ -40,7 +40,12 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 (!Uri.TryCreate(m.SourceUrl, UriKind.Absolute, out var url) ||
                     !GameProduct.ConflictingSource(url, GameProduct.Retail(context)))).ToList();
         // Filter only the request view. Keep the player's original local evidence intact.
-        context = context with { Research = CharacterResearch.Read(context).Where(entry =>
+        var capturedAt = Now;
+        var researchView = CharacterResearch.Read(context);
+        if (update.Purpose == RequestPurpose.Assessment && update.CharacterSetup is null && !context.Preferences.IsBankAlt
+            && !NavigationRequests.IsNavigationOnly(update.Question,context))
+            researchView.AddRange(ResearchMapPins.JourneyStops(context,capturedAt));
+        context = context with { Research = researchView.Where(entry =>
             !AdviceMaps.Conflicts(editionMaps, entry.Location.MapId, entry.Location.Name)
             && entry.ClientKey == SqliteKnowledgeStore.ClientKey(context)
             && Uri.TryCreate(entry.Location.SourceUrl, UriKind.Absolute, out var source)
@@ -58,7 +63,6 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
             stage, images.Length == 0 && referenceImages.Length == 0 ? JsonSerializer.Serialize(payload, Protocol.Json)
                 : SqliteLlmDebugStore.Sanitize(JsonSerializer.Serialize(payload, Protocol.Json))));
         GameDataSnapshot gameData;
-        var capturedAt = Now;
         var startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         var mapSearch = update.MapSearch && update.Purpose == RequestPurpose.Chat && update.CharacterSetup is null;
         var chatDestination = chat && !mapSearch && update.CharacterSetup is null && NavigationRequests.HasChatDestination(update.Question);

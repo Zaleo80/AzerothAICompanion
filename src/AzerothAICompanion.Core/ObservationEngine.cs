@@ -1024,6 +1024,7 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
                 Activity = selection ?? current.Activity,
                 Advice = panels, AdviceMapPins = mapPins,
                 Research = navigationOnly ? current.Research : ResearchMapPins.Latest(CharacterResearch.Read(current)
+                    .Concat(ResearchMapPins.SelectedStops(captured,answer,Now))
                     .Concat(ResearchMapPins.FromAnswer(captured,answer,Now))),
                 NavigationNetwork = NavigationNetworkUpdates.Apply(current.NavigationNetwork, answer.NavigationNetwork, Now),
                 Receipts = receipts, ProviderResponseId = newerAdvice ? current.ProviderResponseId : answer.ProviderResponseId,
