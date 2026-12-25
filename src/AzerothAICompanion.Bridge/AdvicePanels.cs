@@ -237,6 +237,8 @@ internal sealed class AdvicePanels : UserControl
             ("Quests", QuestActions.NeutralAdvice(sections?.Quests ?? "", state)),
             ("Professions", sections?.Professions), ("Gear", sections?.Gear), ("Inventory", sections?.Inventory) })
         {
+            // Quest and profession notes explain selected actions and cannot stand in for a plan.
+            if (opening.Length == 0 && state is { AssessedAt: > 0 } && heading is "Quests" or "Professions") continue;
             var text = Additional(Clean(detail));
             if(heading=="Quests" && requirements.Length>0)
                 text="Required items:\n"+requirements+(text.Length>0 ? "\n\n"+text : "");
@@ -266,6 +268,7 @@ internal sealed class AdvicePanels : UserControl
         var markdown = ReferenceBrackets.Format(string.Join("\n\n", paragraphs), items, quests, destinations);
         var rows = new List<(AdventureChoice Choice, string Text)>();
         var intro = "";
+        var askFocus = false;
         if (state is { Preferences.LlmRequestsEnabled: true, Preferences.NeedsOnboarding: false }
             && state.CharacterId != ObservationEngine.GeneralChat && opening.Length > 0
             && (checks.Count == 0 || focus is not null) && requests.Count == 0
@@ -277,14 +280,21 @@ internal sealed class AdvicePanels : UserControl
         if (state is { Preferences.LlmRequestsEnabled: true, Preferences.NeedsOnboarding: false,
                 UncertainBatchId: null } && state.CharacterId != ObservationEngine.GeneralChat
             && !dismissedMenus.Contains(state.CharacterId)
-            && !PriorityScheduling.ContextPending(state) && SessionMenu.IsOpening(state))
+            && !PriorityScheduling.ContextPending(state) && !state.Preferences.IsBankAlt)
         {
-            foreach (var choice in SessionMenu.Options(state))
-                rows.Add((choice, rows.Count == 0 ? choice.Label + " (Recommended)" : choice.Label));
+            askFocus = opening.Length == 0 && state.AssessedAt > 0 && state.Strategy.PendingPresentation is null
+                && !PriorityScheduling.IsUnloadedSnapshot(state) && SessionActivity.Current(state) is null
+                && requests.Count == 0 && !intentionsChanged;
+            if (!askFocus && SessionMenu.IsOpening(state))
+            {
+                foreach (var choice in SessionMenu.Options(state))
+                    rows.Add((choice, rows.Count == 0 ? choice.Label + " (Recommended)" : choice.Label));
+            }
         }
         const string dismiss = "Dismiss";
         var prompt = SessionMenu.Prompt + "   " + dismiss;
         if (rows.Count > 0) intro += "\n\n" + prompt + "\n" + string.Join("\n", rows.Select(r => r.Text)) + "\nOther";
+        if (askFocus) intro += "\n\n" + prompt + "\nChoose a focus";
         markdown = markdown.Insert(paragraphs[0].Length, intro);
         MarkdownView.Set(briefing, markdown, questDialog: true);
         var activities = new List<InlineTextAction>();
@@ -328,10 +338,13 @@ internal sealed class AdvicePanels : UserControl
         if (rows.Count > 0 && state is not null && briefing.Text.IndexOf("\nOther\n", offset, StringComparison.Ordinal) is >= 0 and var other)
             activities.Add(new(other + 1, 5, "Other", SessionActivity.Request(state, ""),
                 () => FocusRequested?.Invoke(state), "Describe another focus for this session.", MapPoiSymbol.Pin));
+        if (askFocus && state is not null && briefing.Text.IndexOf("\nChoose a focus", StringComparison.Ordinal) is >= 0 and var choose)
+            activities.Add(new(choose + 1, "Choose a focus".Length, "Choose a focus", SessionActivity.Request(state, ""),
+                () => FocusRequested?.Invoke(state), "Describe your focus for this session.", MapPoiSymbol.Pin));
         ActivityActions = activities;
         var menuLinks = new List<InlineTextAction>(activities);
         var promptIndex = briefing.Text.IndexOf(prompt, StringComparison.Ordinal);
-        if (rows.Count > 0 && state is not null && promptIndex >= 0)
+        if ((rows.Count > 0 || askFocus) && state is not null && promptIndex >= 0)
             menuLinks.Add(new(promptIndex + prompt.Length - dismiss.Length, dismiss.Length, dismiss,
                 "dismiss-session-menu:" + state.CharacterId, () =>
                 {

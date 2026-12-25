@@ -36,6 +36,18 @@ internal static class AssessmentContract
     private static string TaskGuidance(string task) => task switch
     {
         "advice" => """
+            Build a playable sequence, starting with what to do now and following through to the
+            next useful stops within the configured limit. A failed or blocked objective must not
+            crowd out other work. Resolve its restart and safety requirements or defer it in review.
+            Check observed pointCurrencies, available choices, class, role and build before travel.
+            Address confirmed unspent points in the itinerary. Recommend a specific allocation only
+            with verified eligibility and fit. Otherwise give a useful concrete decision to make.
+            Compare accessible dungeon objectives and class preparation with independent solo work.
+            Check on-route skill progression against local difficulty, current rank, usable bonuses,
+            supplies and costs. Missing recipe or trainer data alone does not rule out practice.
+            When useful, explain where, what to use and why now. Omit unsupported or irrelevant topics.
+            Supply distinct sessionChoices tied to goals when feasible. Keep the recommended plan
+            usable without waiting for an answer. Never fill space with ranks or research gaps.
             For quest travel, check game_data_query pois for observed game markers first.
             When each quest ID and phase has a unique eligible observed marker, supply the
             requirements and leave destinationKeys and mapPins empty for those local stops.
@@ -153,9 +165,11 @@ internal static class AssessmentContract
         opportunities["description"] = "Only unselected alternatives (adviceStep 0). Put all selected work inside its action. At most 128 opportunities total including selected work.";
         opportunities["items"]!["properties"]!["adviceStep"]!["maximum"] = 0;
         RemoveField(schema, "stepCompletion");
+        fields["professionAdvice"]!["description"] = "Only practical details for a selected profession action, such as a verified tool, bonus or training threshold. Use [clear] if none. Never list skill balances or missing evidence.";
+        fields["questAdvice"]!["description"] = "Only practical details for selected quest actions. Use [clear] if none. Keep blocked retries and unresolved research in structured review.";
         fields["nextSteps"]!["enum"] = new JsonArray("[itinerary]", "[clear]");
         fields["nextSteps"]!["description"] = "Return [itinerary] for a nonempty plan. Windows numbers its text and derives stepCompletion from each action. Use [clear] only if no supported action remains.";
-        action["properties"]!["text"]!["description"] = "Complete action text including Markdown, without the number. Windows uses identical wording in nextSteps.";
+        action["properties"]!["text"]!["description"] = "Give a concrete action, target and useful location or prerequisite. Include the benefit when it informs the choice. Continue through supported follow-up actions. Use Markdown without the number. Windows uses identical wording in nextSteps.";
         action["properties"]!["text"]!["minLength"] = 1;
         action["properties"]!["text"]!["maxLength"] = 4000;
         action["properties"]!["requirements"]!["maxItems"] = 32;

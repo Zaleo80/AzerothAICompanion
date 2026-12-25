@@ -49,7 +49,7 @@ Log in with the next character and choose **Character → Add new character…**
 
 ## Move the visual stripe
 
-Open **Settings → AddOns → AzerothAICompanion** in the game. Choose local export, display visibility, update rate and the original or automatic display. Move the stripe with the position slider or choose **Unlock**, close Settings and drag the handle. Click the handle to lock it. **Reset stripe** restores automatic mode at the top. Changes apply immediately to the current character.
+Open **Settings → AddOns → AzerothAICompanion** in the game. Choose local export, display visibility, update rate and the original or automatic display. New characters start with a 2 px stripe on the left edge at offset 0. **Reset stripe** restores this placement. Existing characters keep their settings. Changes apply immediately to the current character.
 
 **Refresh data** collects a new local snapshot. Choose **Reload UI** or type `/acc update` in WoW chat to reload the interface and save data to disk. **Print diagnostics** shows collector details in game chat.
 

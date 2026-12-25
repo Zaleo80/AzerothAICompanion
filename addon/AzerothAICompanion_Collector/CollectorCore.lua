@@ -414,7 +414,11 @@ local function event(_, name, ...)
         -- Scope the wire ID before hashing, restoring a baseline or queuing any events.
         if WOW_PROJECT_MAINLINE and WOW_PROJECT_ID == WOW_PROJECT_MAINLINE and GetBuildInfo
             and select(4, GetBuildInfo()) == 120107 then id = "Retail:" .. id end
-        local s = AzerothAICompanionDB.characters[id] or { characterId = id }
+        local s = AzerothAICompanionDB.characters[id]
+        if not s then
+            s = { characterId = id }
+            A.ResetStripeGeometry(s)
+        end
         AzerothAICompanionDB.characters[id] = s
         restoreBaseline(id, s)
         A.state = s
