@@ -26,7 +26,14 @@ there are no race-specific gameplay branches, new settings or character-specific
 Saved human-language playstyle/archetype descriptions refine the voice. Current language or voice
 requests take precedence over the default style.
 
-The shared voice catalogue covers Human, Dwarf, Gnome, Night Elf, Orc, Troll, Tauren,
+The companion preserves existing vocabulary, signature expressions and class flavour. A light
+cadence can colour an existing sentence without adding a greeting or rewriting game terms.
+Accent choices are creative directions. Roster and culture references include
+[Blizzard's Retail roster](https://worldofwarcraft.blizzard.com/en-us/game/races/) and
+[Blizzard's Skyborne introduction](https://news.blizzard.com/en-us/article/24302071/wow-forever-meet-the-new-skyborne).
+The London and New York cues also draw on [community impressions of the voice acting](https://us.forums.blizzard.com/en/wow/t/racial-coding-in-wow/198189).
+
+The Forever voice catalogue covers Human, Dwarf, Gnome, Night Elf, Orc, Troll, Tauren,
 Undead/Forsaken and Skyborne, including High Order and Windshaper. Dwarves use a sturdy, warm,
 practical version of the human fantasy register, with only a light optional accent. The Skyborne
 defaults are restrained presentation choices, not assertions about canonical dialects.

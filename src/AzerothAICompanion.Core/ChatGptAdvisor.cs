@@ -109,6 +109,8 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 ? "\nNo game edition is selected. Ask which edition applies before giving edition-specific guidance."
                 : "\nUse only sources explicitly applicable to " + (spec.Retail ? "Retail" : "Forever")
                     + " and verify version and build against gameContext for every lookup. Exclude ambiguous and mixed-edition facts.");
+            if (context.CharacterId != ObservationEngine.GeneralChat && task != "setup")
+                instructions += "\n" + CharacterVoice.ReplyStyle;
             if (!bank && !mapSearch && !localRoute && update.CharacterSetup is null)
                 instructions += "\nUse acceptedPlanLinks as background for the same itinerary. Respect shared prerequisites, item needs and spending across domains. Missing cost is unknown. A plan proves neither location nor completion. "
                     + (navigation ? "Research only requested destinations by displayStep. Keep the order and budget. Never add stops for other benefits."
