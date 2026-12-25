@@ -103,6 +103,8 @@ internal static class AdviceCoverage
         Check game_data_query maps for the destination
         frame. Reuse an exact quest and phase match in priorResearch.researchLocationIds by id
         as a destinationKey. Never copy expired keys. Supply sourced pins for new stops.
+        Never select activities that violate a hard constraint. A respected spending reserve or
+        supported mandatory goal is a benefit. Use contributions and strategicReview to link it.
         A future reward is not carried. Put conditional use after acquisition in dependsOn and
         condition or outlook, never in requiredItems. Defer any current action with missing inputs.
         Sequence compatible moves up to sessionBrief.capacity. Compare a follow-up with doing nothing
@@ -285,10 +287,10 @@ internal static class AdviceCoverage
 
     internal static Recommendation Prefer(Recommendation first, Recommendation second)
     {
-        if (second.ResourceConflict || second.DestinationUnresolved || second.UnresolvedBindings ||
+        if (second.SelectionConflict || second.DestinationUnresolved || second.UnresolvedBindings ||
             string.IsNullOrWhiteSpace(second.Text)) return first;
-        // A plan that cannot pass the resource ledger is not a viable baseline.
-        if (first.ResourceConflict && second.Advice?.Itinerary?.Actions.Count > 0) return second;
+        // A plan that cannot pass the eligibility checks is not a viable baseline.
+        if (first.SelectionConflict && second.Advice?.Itinerary?.Actions.Count > 0) return second;
         if (second.ReviewGaps.Length >= first.ReviewGaps.Length) return first;
         var before = first.Advice?.Itinerary?.Actions ?? [];
         var after = second.Advice?.Itinerary?.Actions ?? [];

@@ -359,6 +359,8 @@ public sealed class AssessmentContractTests
             var schema = Assert.Single(rpc.Calls, c => c.Method == "turn/start").Parameters["outputSchema"]!;
             var selected = schema["$defs"]!["selected"]!;
             Assert.Null(selected["properties"]!["objectiveIds"]);
+            Assert.Null(selected["properties"]!["constraintTags"]);
+            Assert.Contains("VIOLATE", selected["properties"]!["violatedHardConstraints"]!["description"]!.ToString());
             Assert.DoesNotContain(selected["required"]!.AsArray(), item => item!.ToString() == "objectiveIds");
             return result with { StrategyResponse = StrategicValidation.BindSources(state,
                 result.StrategyResponse!, [], false, "fixture", now) };
@@ -370,6 +372,16 @@ public sealed class AssessmentContractTests
         Assert.Equal([active], answer.StrategyResponse!.Opportunities[0].ObjectiveIds);
         Assert.Equal([later], answer.StrategyResponse.Opportunities[1].ObjectiveIds);
         Assert.Equal([active], Assert.Single(Commit(answer).Strategy.Plan!.Steps).ObjectiveIds);
+
+        member.Remove("constraintTags");
+        member["violatedHardConstraints"] = new JsonArray("A declared conflict");
+        var explicitConflict = await Receive();
+        Assert.Equal(["A declared conflict"], explicitConflict.StrategyResponse!.Opportunities[0].ConstraintTags);
+        member["constraintTags"] = new JsonArray();
+        Assert.Contains("Conflicting selected activity constraints", (await Assert.ThrowsAsync<RecommendationRejectedException>(Receive)).Message);
+        member.Remove("constraintTags");
+        member["violatedHardConstraints"] = new JsonArray();
+        Assert.Equal([active], Assert.Single(Commit(await Receive()).Strategy.Plan!.Steps).ObjectiveIds);
 
         member["objectiveIds"] = new JsonArray(later);
         Assert.Contains("Advancing strategicReview", (await Assert.ThrowsAsync<RecommendationRejectedException>(Receive)).Message);

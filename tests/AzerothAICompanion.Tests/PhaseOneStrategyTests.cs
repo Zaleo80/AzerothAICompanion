@@ -196,7 +196,7 @@ public sealed class PhaseOneStrategyTests
         Assert.Throws<ProtocolException>(() => StrategicResources.PlanConflict(resources, [material with { RequiredItems = new() { [77] = -1 } }]));
         var step = new ItineraryAction("report", 1, "Report.", [], true, [], [], "", [], false);
         var blocked = new Recommendation("Blocked", [], "first", Advice: new(Itinerary: new([step, step with { Number = 2 }])))
-            { ResourceConflict = true, ReviewGaps = [conflict!] };
+            { SelectionConflict = true, ReviewGaps = [conflict!] };
         var usable = new Recommendation("Report.", [], "second", Advice: new(Itinerary: new([step])));
         Assert.Same(usable, AdviceCoverage.Prefer(blocked, usable));
         Assert.Same(usable, AdviceCoverage.Prefer(usable, blocked));
@@ -353,7 +353,14 @@ public sealed class PhaseOneStrategyTests
     {
         var state = State(); state = PlayerObjectives.Apply(state, new("Create", "objective:mandatory", new("Protect essential training funds") { Mandatory = true }), 1000);
         state = PlayerObjectives.Apply(state, new("Accept", "objective:mandatory"), 1000);
-        var expensive = Opportunity(state, "unnecessary-upgrade") with { ConstraintTags = ["objective:mandatory"] };
-        Assert.False(StrategicOpportunities.Rank(state, [expensive], 1001).Single().Eligible);
+        var expensive = Opportunity(state, "unnecessary-upgrade") with { AdviceStep = 3, ConstraintTags = ["objective:mandatory"] };
+        var ranking = StrategicOpportunities.Rank(state, [expensive], 1001);
+        Assert.False(ranking.Single().Eligible);
+        var conflict = StrategicOrchestrator.SelectionConflict(state, [expensive], ranking, 1001);
+        Assert.Contains("Step 3", conflict);
+        Assert.Contains("mandatory objective", conflict);
+        var compatible = expensive with { ConstraintTags = [] };
+        Assert.Null(StrategicOrchestrator.SelectionConflict(state, [compatible],
+            StrategicOpportunities.Rank(state, [compatible], 1001), 1001));
     }
 }

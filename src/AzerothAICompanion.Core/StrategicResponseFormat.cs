@@ -108,7 +108,11 @@ public static class StrategicResponseFormat
         { target["maxItems"] = name == "destinationKeys" ? 32 : 64; target["items"]!["maxLength"] = 100; }
         if (name is "successCriteria" or "outcomeCriteria" or "requirementCriteria" or "citations" or "horizons" or "proposals") target["maxItems"] = 32;
         if (name is "contributions" or "constraintTags") target["maxItems"] = 64;
-        if (name == "constraintTags") target["items"]!["maxLength"] = 1000;
+        if (name == "constraintTags")
+        {
+            target["items"]!["maxLength"] = 1000;
+            target["description"] = "Only violated hard constraints or mandatory objectives. Use [] for compatible work. Goal benefits belong in contributions.";
+        }
     }
 
     public static StrategicResponse? Read(JsonNode? node)

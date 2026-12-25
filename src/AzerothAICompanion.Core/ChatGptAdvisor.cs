@@ -568,11 +568,19 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                     };
                 }
                 var result = NavigationRequests.Normalize(recommendation,update.Question,context);
-                if (task == "advice" && result.StrategyResponse is { } proposal &&
-                    StrategicResources.PlanConflict(StrategicResources.Capture(context, capturedAt), proposal.Opportunities) is { } conflict)
+                if (task == "advice" && result.StrategyResponse is { Opportunities.Count: > 0 } proposal)
                 {
-                    result = result with { ResourceConflict = true };
-                    reviewGaps = [conflict + " Respect reservations and mandatory costs. Defer unsupported work. Put conditional future rewards in the prerequisite's outlook. Preserve independent actions.", ..reviewGaps];
+                    // Evaluate the same sourced candidates before spending the single repair slot.
+                    // Commit still binds the original evidence against the latest accepted state.
+                    var checkedAt = Now;
+                    var preview = StrategicValidation.BindSources(context, proposal, result.Sources, research,
+                        update.BatchId, checkedAt, out var ranking);
+                    var chosen = preview.Opportunities.Where(o => o.AdviceStep > 0).ToArray();
+                    if (StrategicOrchestrator.SelectionConflict(context, chosen, ranking, checkedAt) is { } conflict)
+                    {
+                        result = result with { SelectionConflict = true };
+                        reviewGaps = [conflict + " Defer conflicting work. Respect constraints, keep conditional rewards separate from costs and preserve independent actions.", ..reviewGaps];
+                    }
                 }
                 // A partially researched route alone does not authorize a new request. If another
                 // gap already qualifies, use the same repair to cover unresolved stops as well.

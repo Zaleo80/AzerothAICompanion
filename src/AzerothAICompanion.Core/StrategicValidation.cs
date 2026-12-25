@@ -162,7 +162,11 @@ public static class StrategicValidation
     { var list = ids.ToList(); if (list.Distinct(StringComparer.Ordinal).Count() != list.Count) throw new ProtocolException("Duplicate strategic identifiers."); }
 
     public static StrategicResponse BindSources(CharacterState captured, StrategicResponse response, List<Citation> citations,
-        bool searched, string requestId, long now)
+        bool searched, string requestId, long now) =>
+        BindSources(captured, response, citations, searched, requestId, now, out _);
+
+    internal static StrategicResponse BindSources(CharacterState captured, StrategicResponse response, List<Citation> citations,
+        bool searched, string requestId, long now, out List<OpportunityDecision> ranking)
     {
         if (response is null || response.Opportunities is null || response.Opportunities.Count > 128 || response.Milestones is null || response.Milestones.Count > 128
             || response.Reservations is null || response.Reservations.Count > 128 || response.Gear is null || response.Gear.Count > 128
@@ -295,7 +299,7 @@ public static class StrategicValidation
         foreach (var opportunity in bound.Opportunities)
             if (opportunity.Contributions.Any(value => planning.Goals.All(goal => goal.Id != value.GoalId || goal.Rejected)))
                 throw new ProtocolException("An opportunity references an unknown or excluded weighted goal.");
-        _ = StrategicOpportunities.Rank(candidate, bound.Opportunities, now);
+        ranking = StrategicOpportunities.Rank(candidate, bound.Opportunities, now);
         return bound;
     }
 }
