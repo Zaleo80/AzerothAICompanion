@@ -231,6 +231,9 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
             var navigationInput = JsonNode.Parse(NavigationRequests.Input(context, Now, referenceImages, navigationRepair, navigationScope))!.AsObject();
             navigationInput["gameContext"] = JsonSerializer.SerializeToNode(gameContext, Protocol.Json);
             measuredScope=navigationInput["researchScope"];
+            if (measuredScope?["missingSteps"] is JsonArray { Count: > 0 })
+                navigationInput["unverifiedMapLeads"] = JsonSerializer.SerializeToNode(
+                    NavigationRequestContext.MapLeads(context, editionMaps), Protocol.Json);
             // Retail supplies a bounded lookup index. Keep full catalogues out of requests.
             if (navigationScope?.Atlas is null) navigationInput.Remove("flightReferences");
             navigationInput["gameData"] = JsonSerializer.SerializeToNode(gameData.Index, Protocol.Json);
@@ -266,6 +269,16 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
         var content = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = input });
         if (intent is not null)
             content.Add(new JsonObject { ["type"] = "text", ["text"] = AdviceCoverage.Assignment });
+        if (navigation && referenceImages.Length == 0 && measuredScope?["missingSteps"] is JsonArray { Count: > 0 })
+            content.Add(new JsonObject { ["type"] = "text", ["text"] = """
+                Resolve the missing travel steps now. Start with a live web search for the specific
+                destination, quest ID, phase and coordinates in gameContext's edition. Verify each
+                endpoint with a matching direct citation. Try another applicable public database
+                when the first guide only names the destination. Exclude PTR, beta and Classic.
+                navigationArea describes known geography, not a restriction to the origin map.
+                Check unverifiedMapLeads against the destination source and game_data_query maps.
+                Only return verified stops. Leave non-travel preparation out of the route.
+                """ });
         foreach (var image in images) content.Add(new JsonObject { ["type"] = "image", ["url"] = image.DataUrl });
         foreach (var map in referenceImages) content.Add(new JsonObject { ["type"] = "image", ["url"] = map.Image.DataUrl });
         using var subscription = rpc.SubscribeNotifications(threadId);

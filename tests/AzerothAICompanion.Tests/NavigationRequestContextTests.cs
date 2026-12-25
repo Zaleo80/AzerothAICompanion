@@ -49,6 +49,17 @@ public sealed class NavigationRequestContextTests
     }
 
     [Fact]
+    public void MapLeadsAreUnambiguousWholeNamesAndDoNotCreateStops()
+    {
+        var state = State() with { Advice = new(NextSteps: "1. Travel to [Green Valley] near Northport."),
+            AdviceMapPins = [], NavigationNetwork = null, Plan = ObjectivePlan.Empty };
+        AdvisorMap[] maps = [new(10, "Green Valley"), new(11, "Port"), new(12, "Northport"), new(13, "Northport")];
+        Assert.Equal("Green Valley [10]", Assert.Single(NavigationRequestContext.MapLeads(state, maps)));
+        Assert.Empty(NavigationRequestContext.For(state, Now, Geography).Destinations);
+        Assert.Empty(NavigationRequestContext.MapLeads(state, null));
+    }
+
+    [Fact]
     public void NextStepsScopeRetainsSpellsBagsBindBudgetAndFuturePhasesWithoutUnrelatedAdviceOrQuests()
     {
         var state=State(); var before=JsonSerializer.Serialize(state,Protocol.Json);
