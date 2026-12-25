@@ -7,7 +7,7 @@ namespace AzerothAICompanion.Tests;
 public sealed class ModelSettingsTests
 {
     [Fact]
-    public void EmbeddedSettingsGrowToFitAdvancedFields()
+    public void EmbeddedChatSettingsFitWithoutGameControlsOrScrolling()
     {
         Exception? failure = null;
         var thread = new Thread(() =>
@@ -20,11 +20,11 @@ public sealed class ModelSettingsTests
                 using var form = new SettingsDialog(new BridgeSettings { CodexExecutable = Environment.ProcessPath! },
                     new ChatGptAdvisorTests.FakeRpc());
                 _ = form.ShowInsideAsync(shell);
-                var toggle = (System.Windows.Forms.Button)form.Controls.Find("AdvancedConnection", true).Single();
-                if (toggle.Text.StartsWith("Hide")) toggle.PerformClick();
-                var compact = form.Height;
-                toggle.PerformClick();
-                Assert.True(form.Height > compact);
+                Assert.Empty(form.Controls.Find("AdvancedConnection", true));
+                Assert.Equal(System.Drawing.Point.Empty, form.Location);
+                var viewport = Assert.IsType<System.Windows.Forms.Panel>(form.Parent);
+                Assert.False(viewport.VerticalScroll.Visible);
+                Assert.False(viewport.HorizontalScroll.Visible);
                 var layout = Assert.IsType<System.Windows.Forms.TableLayoutPanel>(form.Controls[0]);
                 Assert.False(layout.VerticalScroll.Visible);
                 Assert.False(layout.HorizontalScroll.Visible);

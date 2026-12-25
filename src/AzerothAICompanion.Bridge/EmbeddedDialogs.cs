@@ -103,6 +103,8 @@ internal sealed class DialogCard : Panel
         dialog.ShowInTaskbar = false;
         dialog.TopLevel = false;
         dialog.FormBorderStyle = FormBorderStyle.None;
+        // A form can retain its desktop offset when reparented into the scrollable viewport.
+        dialog.Location = Point.Empty;
         dialog.ClientSize = size;
         dialog.DialogResult = DialogResult.None;
         Name = "DialogCard";

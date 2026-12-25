@@ -49,8 +49,18 @@ internal sealed class DesktopContext : ApplicationContext
         if (subscriptionUsage is not null)
             dialog.AccountSignedIn += () => _ = subscriptionUsage.RefreshAsync(CancellationToken.None);
         if (await dialog.ShowInsideAsync(window) != DialogResult.OK) return;
-        try { SaveConnection(dialog.Settings); }
+        var choices = dialog.Settings;
+        try { SaveConnection(settings.Current with { Model = choices.Model, NavigationModel = choices.NavigationModel,
+            AdviceEffort = choices.AdviceEffort, NavigationEffort = choices.NavigationEffort }); }
         catch (Exception error) { _ = EmbeddedDialogs.NotifyAsync(window, error.Message, "AzerothAICompanion"); return; }
+    }
+    private async void ConfigureWow()
+    {
+        if (worker.Busy) { await EmbeddedDialogs.NotifyAsync(window, "Wait for the current AI request before changing game settings."); return; }
+        using var dialog = new WowSettingsDialog(settings.Current);
+        if (await dialog.ShowInsideAsync(window) != DialogResult.OK) return;
+        try { SaveConnection(dialog.Settings); }
+        catch (Exception error) { await EmbeddedDialogs.NotifyAsync(window, error.Message, "WoW settings"); return; }
         if (dialog.StartGuide) GuideInstallation();
     }
     private void SaveConnection(BridgeSettings value)
@@ -124,7 +134,7 @@ internal sealed class DesktopContext : ApplicationContext
                 startupPublicResources:startupPublicResources,saveMemoryReview:worker.SaveMemoryReviewAsync, saveObjective:worker.SaveObjectiveAsync, saveStrategy:worker.SaveStrategyAsync,
                 readWorkProgress: worker.ProgressFor, readActiveWork: id => worker.WorkBusy && worker.WorkCharacterId == id ? worker.WorkKind : AdviceWorkKind.None,
                 readAutomaticAdvice: () => settings.Current.AutomaticAdvice);
-            // Only a deliberate change in the character selector can switch remembered installations.
+            window.OpenWowSettings = ConfigureWow;
             window.SelectInstallation = id =>
             {
                 if (!GameProduct.IsPlayer(id)) return;
