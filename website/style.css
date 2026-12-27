@@ -183,28 +183,25 @@ footer .wrap{gap:15px}
   /* Match the water detail crop in the original 1983 x 793 artwork. */
   .journey .water{
     display:block;position:absolute;left:calc(145000% / 1983);top:calc(27000% / 793);
-    width:calc(53300% / 1983);height:auto;stroke:#e6fcff;mix-blend-mode:screen;
+    width:calc(53300% / 1983);height:auto;filter:blur(.55px);
   }
-  .falls{stroke-width:3;opacity:.48;stroke-dasharray:9 17 4 22;--period:52;--duration:1.55s}
-  .current{stroke-width:2;opacity:.38;stroke-dasharray:7 21 3 19;--period:50;--duration:4.8s}
-  .water path{animation:flow var(--duration) linear infinite}
-  .water path:nth-child(2){animation-delay:-.76s;animation-duration:calc(var(--duration) * 1.17)}
-  .water path:nth-child(3){animation-delay:-2.3s;animation-duration:calc(var(--duration) * .86)}
-  @keyframes flow{to{stroke-dashoffset:calc(-1 * var(--period))}}
+  .falls{stroke:url(#cascade);stroke-width:6}
+  .current{stroke:url(#ripples);stroke-width:4}
+  .falls path:nth-child(2){stroke-width:4;transform:translateY(2px)}
   /* Two fans of light drift independently around the fixed sun. */
   .journey::before,.journey::after{
-    content:"";position:absolute;left:79.1%;top:33.7%;width:18%;aspect-ratio:1;
-    background:conic-gradient(transparent 108deg,#fff3be 114deg,transparent 121deg,
+    content:"";position:absolute;left:79.1%;top:33.7%;width:22%;aspect-ratio:1;
+    background:radial-gradient(closest-side,#fffecb 6%,#ffb93955 32%,transparent 80%),conic-gradient(transparent 108deg,#fff3be 114deg,transparent 121deg,
       transparent 140deg,#ffe6a1 149deg,transparent 156deg,
       transparent 191deg,#fff6cb 196deg,transparent 202deg,
       transparent 224deg,#ffedb3 233deg,transparent 239deg);
-    mask-image:radial-gradient(closest-side,transparent 3%,black 22%,transparent 100%);
-    animation:sunlight 8s ease-in-out infinite alternate;
+    mask-image:radial-gradient(closest-side,transparent 3%,black 17%,#0009 56%,transparent 100%);
+    animation:sunlight 3.8s ease-in-out infinite alternate;
   }
-  .journey::after{width:14%;--angle:19deg;animation-duration:11s;animation-delay:-6s}
+  .journey::after{width:17%;--angle:19deg;animation-duration:5.3s;animation-delay:-6s}
   @keyframes sunlight{
-    from{transform:translate(-50%,-50%) rotate(calc(var(--angle,0deg) - 2deg)) scaleY(.95);opacity:.07}
-    to{transform:translate(-50%,-50%) rotate(calc(var(--angle,0deg) + 2deg)) scaleY(1.05);opacity:.24}
+    from{transform:translate(-50%,-50%) rotate(calc(var(--angle,0deg) - 5deg)) scaleY(.88);opacity:.16}
+    to{transform:translate(-50%,-50%) rotate(calc(var(--angle,0deg) + 5deg)) scaleY(1.12);opacity:.72}
   }
   .journey i{position:absolute;left:64.2%;top:34.5%;width:5%;aspect-ratio:1;background:radial-gradient(white, #51faff80 24%, transparent 68%);animation:glint 6.7s ease-in-out infinite}
   .journey i::before,.journey i::after{content:"";position:absolute;inset:0;background:white;clip-path:polygon(50% 0,54% 46%,100% 50%,54% 54%,50% 100%,46% 54%,0 50%,46% 46%)}
