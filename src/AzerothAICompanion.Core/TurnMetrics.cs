@@ -6,6 +6,7 @@ namespace AzerothAICompanion.Core;
 internal sealed record TurnMetrics(string Edition, string Outcome, TokenUsage? Usage, long Window,
     long LastInput, int Target, long DurationMs, int Searches, int Lookups, List<string> Restored, TurnLinks? Links)
 {
+    public string? Effort { get; init; }
     public int IdentifiedSearches { get; init; }
     public int RepeatedSearches { get; init; }
     public int ReusedPages { get; init; }
@@ -26,6 +27,7 @@ internal sealed record TurnLinks
     public List<string> ChatStep { get; init; } = [];
     public List<string> ChatMatch { get; init; } = [];
     public int Steps { get; set; }
+    public int GroundedDestinations { get; set; }
     public bool? ConcreteResult { get; init; }
     public int? CombinedSteps { get; set; }
     public int Accounted { get; set; }
@@ -36,6 +38,64 @@ internal sealed record TurnLinks
     public bool? ResearchedWithSources { get; set; }
     public bool HasProposal { get; set; }
     public bool Unresolved { get; set; }
+    internal int PublishedGoals { get; private init; }
+    internal int PublishedGoalWeight { get; init; }
+    internal int PublishedPriorityGoals { get; init; }
+    internal int PublishedQuestPhases { get; private init; }
+    internal int? PublishedLocations { get; private init; }
+    internal bool PublishedQuestAdvice { get; private init; }
+    internal bool PublishedProfessionAdvice { get; private init; }
+    internal bool PublishedGearAdvice { get; init; }
+    internal bool PublishedInventoryAdvice { get; init; }
+
+    internal TurnLinks? ConfirmPublishedAdvice(CharacterState state, Recommendation answer, long now,
+        CharacterState? capturedIntent = null)
+    {
+        if (state.Strategy.PendingPresentation is not null ||
+            state.Advice.Itinerary is not { Structured: true } published ||
+            answer.Advice is not { Itinerary: { Structured: true } draft } response ||
+            !published.Actions.Select(action => action.Id).SequenceEqual(draft.Actions.Select(action => action.Id)))
+            return null;
+
+        var goals = GameplayProgression.Planning(capturedIntent ?? state).Goals
+            .Where(goal => !goal.Rejected && goal.Weight > 0).ToArray();
+        var highestWeight = goals.Select(goal => goal.Weight).DefaultIfEmpty().Max();
+        var selected = PlanLinks.Selected(state, now).ToList();
+        var linkedGoals = selected.SelectMany(row => row.Members).SelectMany(member => member.Contributions)
+            .Where(contribution => contribution.Value is > 0 and <= GoalPreferences.Total)
+            .Select(contribution => contribution.GoalId).ToHashSet(StringComparer.Ordinal);
+        var covered = goals.Where(goal => linkedGoals.Contains(goal.Id)).ToArray();
+        var locations = MainAdvice.StepLocations(state with { RequestedSteps = [] }, now);
+        var travel = published.Actions.Where(action => action.RequiresDestination).ToArray();
+        var distinct = new HashSet<(int Map, double X, double Y, int? Quest, string Phase)>();
+        var grounded = 0;
+        foreach (var action in travel)
+        {
+            if (!locations.TryGetValue(action.Number, out var shown)) continue;
+            var pins = shown.Select(location => location.Point).ToArray();
+            if (!MainAdvice.HasDestinations(action, pins)) continue;
+            grounded++;
+            distinct.UnionWith(pins.Select(pin => (pin.MapId, pin.X, pin.Y, pin.QuestId, pin.QuestPhase)));
+        }
+        return this with
+        {
+            Unresolved = Unresolved || grounded != travel.Length,
+            Accounted = selected.Count,
+            PublishedGoals = covered.Length,
+            PublishedGoalWeight = covered.Sum(goal => goal.Weight),
+            PublishedPriorityGoals = covered.Count(goal => goal.Weight == highestWeight),
+            PublishedQuestPhases = published.Actions.SelectMany(action => action.Requirements).Distinct().Count(),
+            PublishedLocations = distinct.Count,
+            PublishedQuestAdvice = PublishedPanel(response.Quests, state.Advice.Quests),
+            PublishedProfessionAdvice = PublishedPanel(response.Professions, state.Advice.Professions),
+            PublishedGearAdvice = PublishedPanel(response.Gear, state.Advice.Gear),
+            PublishedInventoryAdvice = PublishedPanel(response.Inventory, state.Advice.Inventory)
+        };
+    }
+
+    private static bool PublishedPanel(string? response, string? current) =>
+        response?.Trim() is { Length: > 0 } text && text != "[clear]" &&
+        string.Equals(text, current?.Trim(), StringComparison.Ordinal);
 
     internal static TurnLinks? Capture(CharacterState state, ContextUpdate request, Recommendation? reply,
         JsonObject? review, string activity, long? capturedAt = null)
@@ -47,7 +107,7 @@ internal sealed record TurnLinks
             {
                 ConcreteResult = activity switch
                 {
-                    "Advice" => reply.Advice?.Itinerary?.Actions.Count > 0 && !reply.UnresolvedBindings,
+                    "Advice" => reply.Advice?.Itinerary?.Actions.Count > 0 && !reply.UnresolvedBindings && reply.ConflictingActivitySteps.Length == 0,
                     "Navigation" => reply.NavigationNetwork?.Stops.Count > 0 && !reply.NoRouteEvidence,
                     "Map search" => reply.MapPins?.Count > 0,
                     "Onboarding" => reply.SetupSuggestions.Count > 0,
@@ -67,6 +127,10 @@ internal sealed record TurnLinks
                 var selected = (reply.StrategyResponse?.Opportunities ?? []).Where(o =>
                     actions.Any(a => a.Number == o.AdviceStep)).ToList();
                 links.Steps = actions.Count;
+                var travel = actions.Where(action => action.RequiresDestination).ToArray();
+                links.GroundedDestinations = travel.Length -
+                    MainAdvice.MissingDestinations(state, reply, capturedAt ?? request.ObservedAt).Count;
+                links.Unresolved |= links.GroundedDestinations != travel.Length;
                 links.Secondary.AddRange(reply.RelatedBenefits.Values.SelectMany(items => items)
                     .Select(b => b.Domain).Distinct());
                 links.CombinedSteps = selected.GroupBy(o => o.AdviceStep)

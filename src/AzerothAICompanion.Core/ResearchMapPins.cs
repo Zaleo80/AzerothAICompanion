@@ -49,13 +49,43 @@ public static class ResearchMapPins
     private static ProgressionItinerary? ActiveItinerary(CharacterState state) =>
         state.Advice.Itinerary is {Structured:true} plan && plan.Text==state.Advice.NextSteps.Trim() ? plan : null;
 
+    internal static List<MapPoi> AppliedPins(CharacterState captured, Recommendation answer) => answer.AppendPins
+        ? (answer.MapPins ?? []).Concat(captured.AdviceMapPins).DistinctBy(p => p.Id).Take(128).ToList()
+        : answer.MapPins ?? captured.AdviceMapPins;
+
+    internal static List<ResearchKnowledge> AppliedResearch(CharacterState current, CharacterState captured,
+        Recommendation answer, long now)
+    {
+        var prior = CharacterResearch.Read(current);
+        if (answer.CapturedResearch is { } cache && answer.Advice?.Itinerary is { } plan)
+        {
+            // A repair may refer to a verified cache record not yet in the character
+            // snapshot. Carry only selected, owned records with their original lifetime.
+            var keys = plan.Actions.SelectMany(a => a.DestinationKeys).ToHashSet(StringComparer.Ordinal);
+            prior.AddRange(cache.Where(r => r.OwnerCharacterId == captured.CharacterId &&
+                r.ClientKey == SqliteKnowledgeStore.ClientKey(captured) && r.ResearchedAt <= now && r.ExpiresAt > now &&
+                (keys.Contains(r.Location.Id) || r.Location.ItineraryKey is { } key && keys.Contains(key))));
+        }
+        return Latest(prior.Concat(SelectedStops(captured, answer, now)).Concat(FromAnswer(captured, answer, now)));
+    }
+
     internal static List<MapPoi> Candidates(CharacterState state,Recommendation answer,long now)
     {
         var incoming = FromAnswer(state,answer,now).Select(entry=>entry.Location).Where(pin => pin.MapId < 1_000_000_000).ToList();
         var replaced = incoming.Where(p=>p.QuestId is >0).Select(Scope).ToHashSet();
         // Match the phase supersession used by Latest after persistence. A repeated
         // itinerary key for the same phase must not compete with its previous version.
-        return [..Evidence(state,now).Where(p=>!replaced.Contains(Scope(p))),..incoming];
+        return [..PriorDestinations(Evidence(state,now), incoming).Where(p=>!replaced.Contains(Scope(p))),..incoming];
+    }
+
+    // Corrections can cite a new position under the same plan-local key. Keep the
+    // older record searchable by ID, but never let it bind a second stop to the key.
+    private static IEnumerable<MapPoi> PriorDestinations(IEnumerable<MapPoi> prior, List<MapPoi> current)
+    {
+        var keys = current.Where(p => p.QuestId is not > 0 && p.ItineraryKey is { Length: > 0 })
+            .Select(p => p.ItineraryKey).ToHashSet(StringComparer.Ordinal);
+        return prior.Select(p => p.QuestId is not > 0 && keys.Contains(p.ItineraryKey)
+            ? p with { ItineraryKey = null } : p);
     }
 
     // Selection belongs to this itinerary. Never write a derived flag back into research.
@@ -114,7 +144,7 @@ public static class ResearchMapPins
         return Combine(state, state.AdviceMapPins.Where(pin => supported.Contains(Identity(pin))), research, at);
     }
 
-    private static List<ResearchKnowledge> VerifiedEntries(CharacterState state,long at)
+    internal static List<ResearchKnowledge> VerifiedEntries(CharacterState state,long at)
     {
         var key = SqliteKnowledgeStore.ClientKey(state);
         if (key is null) return [];
@@ -138,7 +168,7 @@ public static class ResearchMapPins
         var chatOnly = ChatMapAnnotations.Read(state, now)
             .Select(entry => entry.Location.Id).Except(current.Select(pin => pin.Id)).ToHashSet(StringComparer.Ordinal);
         var scopes=current.Where(p=>p.QuestId is >0).Select(Scope).ToHashSet();
-        return current.Concat(research.Select(e=>e.Location)
+        return current.Concat(PriorDestinations(research.Select(e=>e.Location), current)
             .Where(p=>!chatOnly.Contains(p.Id) && (p.QuestId is not >0 || !scopes.Contains(Scope(p))))).DistinctBy(p=>p.Id).ToList();
     }
 

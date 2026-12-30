@@ -100,6 +100,11 @@ public sealed class ResearchCachingAdvisor(IAdvisor inner,SqliteKnowledgeStore s
         }
         var answer=await inner.RecommendAsync(context,update,token);
         if (update.CharacterSetup is not null) return answer;
+        // Selection runs outside this advisor. Keep each draft's own local evidence
+        // view before writing new research learned during the request to the store.
+        if (update.Purpose == RequestPurpose.Assessment && (update.RevisionRequest is not null || answer.ReviewGaps.Length > 0
+            || answer.Advice?.Itinerary?.Actions.Any(a => a.RequiresDestination && a.DestinationKeys.Count > 0) == true))
+            answer = answer with { CapturedResearch = [..context.Research] };
         try
         {
             if (update.Purpose != RequestPurpose.Chat) store.Record(context,answer,now);

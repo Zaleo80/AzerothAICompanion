@@ -200,9 +200,8 @@ public sealed class CharacterOnboardingTests
             Assert.Contains("Your companion",Find<Label>(wizard,"OnboardingHeading").Text);
             next.PerformClick();
             var checklist = Find<TextBox>(wizard,"OnboardingReview").Text;
-            foreach (var instruction in new[] { "bank at a banker", "recipe list", "Flight Map at a flight master", "/acc update" })
+            foreach (var instruction in new[] { "bank at a banker", "recipe list", "Flight Map at a flight master", "/ai update" })
                 Assert.Contains(instruction,checklist);
-            Assert.DoesNotContain("/accupdate", checklist);
             Assert.Null(saved);
             next.PerformClick();
             Assert.True(saved?.IsBankAlt);

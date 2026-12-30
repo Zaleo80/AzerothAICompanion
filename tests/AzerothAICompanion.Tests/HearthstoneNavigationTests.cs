@@ -8,7 +8,7 @@ public sealed class HearthstoneNavigationTests
 {
     private const string Source="https://example.com/inn";
 
-    private static CharacterState NativeState(long money=10000,long reserve=0)
+    internal static CharacterState NativeState(long money=10000,long reserve=0)
     {
         var state=ContextMerger.Apply(null,ContextTests.Update()) with{AssessedAt=1000,Advice=new(NextSteps:"1. Visit Destination.")};
         state.Sections["character"]=new("available",1000,new(){["faction"]="Alliance",["classToken"]="PALADIN",["moneyCopper"]=money});
@@ -49,6 +49,13 @@ public sealed class HearthstoneNavigationTests
         Assert.Null(plan.Hearthstone);
         if(mode=="Portal")
         {
+            var transfer=Assert.Single(state.NavigationNetwork!.Edges);
+            var current=TravelInputs.Capture(state,snapshot,1000,false).Describe(state,snapshot,1000);
+            Assert.Equal("spell:123",Assert.Single(current.ReadyPortalAbilities));
+            var expired=TravelInputs.Capture(state,snapshot,1121,false).Describe(state,snapshot,1121);
+            Assert.Empty(expired.ReadyPortalAbilities);
+            Assert.False(NavigationNetworks.Valid(state.NavigationNetwork with
+                {Edges=[transfer with {Requirements=["spell:123","ready:spell:456"]}]}));
             Assert.DoesNotContain("ready:spell:123",NavigationPlanner.Access(state,999));
             Assert.DoesNotContain("ready:spell:123",NavigationPlanner.Access(state,1121));
             Assert.DoesNotContain(LocalNavigationPlanner.Build(state,snapshot,1121).Route.Legs,leg=>leg.Edge.Mode=="Portal");
@@ -85,6 +92,10 @@ public sealed class HearthstoneNavigationTests
         var plan=LocalNavigationPlanner.Build(state,origin,1000);
         Assert.True(plan.NeedsResearch);
         Assert.True(plan.OnlyMissingBind);
+        Assert.True(plan.Complete,plan.Route.Status);
+        Assert.Equal(1,plan.Route.CompletedStops);
+        Assert.Contains(plan.Paths,p=>p.Geometry=="Path");
+        Assert.DoesNotContain(plan.Route.Legs,leg=>leg.Edge.Mode=="Hearthstone");
         Assert.Null(plan.Hearthstone);
         Assert.Null(AutomaticRefresh.Required(state,1000));Assert.Null(state.NavigationRefresh);
         state=state with{NavigationRefresh=new(MainAdvice.DestinationKey(state),1000,NavigationNetworks.Goals(state))};

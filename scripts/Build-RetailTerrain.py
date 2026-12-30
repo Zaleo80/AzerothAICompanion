@@ -264,7 +264,7 @@ def water_objects(directory):
     return objects
 
 
-def tile(read, tx, ty, ids, textures, large_alpha, structures, decoration, objects):
+def tile(read, tx, ty, ids, textures, large_alpha, structures, decoration, objects, corridors=False):
     terrain, obj, _, tex = ids
     art = chunks(read(tex))
     if not art["MDID"] or not art["MDID"][0]:
@@ -303,7 +303,7 @@ def tile(read, tx, ty, ids, textures, large_alpha, structures, decoration, objec
 
     samples = heights[:,CORNERS]
     blocked = np.unpackbits(excluded.view(np.uint8),bitorder="little").reshape(256,8,8)
-    land, faces = land_faces(samples,blocked)
+    land, faces = land_faces(samples,blocked,corridors)
     valid = grid(land)
     faces = grid(faces)
     floor = grid(samples.min(axis=3))
@@ -374,7 +374,7 @@ def tile(read, tx, ty, ids, textures, large_alpha, structures, decoration, objec
     return z, grid(paved)&valid&~swim, swim&valid, faces
 
 
-def extract(store, wid, wdt_id, names, out, objects):
+def extract(store, wid, wdt_id, names, out, objects, corridors=False):
     sources = {}
     def read(key):
         data = store.read(key)
@@ -408,7 +408,7 @@ def extract(store, wid, wdt_id, names, out, objects):
             continue
         x,y = i%64,i//64
         try:
-            item = tile(read,x,y,ids,names,large_alpha,structures,decoration,objects)
+            item = tile(read,x,y,ids,names,large_alpha,structures,decoration,objects,corridors)
         except (ValueError,OSError,IndexError,struct.error) as error:
             missing[str(error)] += 1
             continue
@@ -462,6 +462,8 @@ def extract(store, wid, wdt_id, names, out, objects):
     meta = dict(client=CLIENT,world=wid,wdt=wdt_id,tiles=len(tiles),cells=count,roads=paved_count,cellMasks=True,
                 modelBounds=True,subdividedBounds=True,corridorYards=1,directionalClearance=True,planeClearance=True,modernDecorations=True,edgeClearance=True,water=wet_count,coastalMask=True,directionalSlopes=True,
                 heightSha256=digest(elevations),liquidHashes=LIQUID_HASHES,missing=missing,sha256=digest(raw),sources=sources)
+    if corridors:
+        meta["cardinalCorridors"] = True
     (out / f"{wid}.bin").write_bytes(raw)
     (out / f"{wid}.height").write_bytes(elevations)
     (out / f"{wid}.json").write_text(json.dumps(meta,separators=(",",":")))
@@ -474,6 +476,7 @@ if __name__ == "__main__":
         parser.add_argument(key,type=Path)
     parser.add_argument("--worlds",nargs="+",type=int)
     parser.add_argument("--liquids",type=Path,required=True)
+    parser.add_argument("--corridors",action="store_true",help="Prepare a separate transit grid for continental walks")
     args = parser.parse_args()
     worlds, maps, frames = tables()
     names = roads(args.listfile)
@@ -482,7 +485,7 @@ if __name__ == "__main__":
     try:
         for world in sorted({p[0] for group in frames.values() for p in group}):
             if not args.worlds or world in args.worlds:
-                extract(source,world,int(worlds[world]["WdtFileDataID"]),names,args.out,objects)
+                extract(source,world,int(worlds[world]["WdtFileDataID"]),names,args.out,objects,args.corridors)
     finally:
         source.close()
 

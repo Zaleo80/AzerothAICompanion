@@ -32,8 +32,7 @@ public static class QuestDifficulty
             if (matches.Length == 1) { row = matches[0]; id = Number(row?["id"]); }
         }
         var level = Number(row?["level"]) is > 0 and var observed ? observed : pin.QuestLevel;
-        var group = Bool(row?["requiresGroup"]) == true || Bool(row?["isElite"]) == true || Bool(row?["tag"]?["isElite"]) == true
-            || Number(row?["suggestedGroup"]) > 1 || pin.GroupQuest == true;
+        var group = RequiresGroup(row) || pin.GroupQuest == true;
         var groupKnown = group || Bool(row?["requiresGroup"]) is not null || pin.GroupQuest is not null;
         var ready = QuestActions.Ready(row);
         // A map marker can cover an entire quest. Only classify an untyped marker as combat
@@ -90,6 +89,7 @@ public static class QuestDifficulty
                     itemId = objective["itemId"]?.DeepClone(), finished = objective["finished"]?.DeepClone(),
                     numRequired = objective["numRequired"]?.DeepClone(), numFulfilled = objective["numFulfilled"]?.DeepClone()
                 }).ToArray(),
+                fullCountersUnconfirmed = QuestActions.FullCountersUnconfirmed(row),
                 advancedSinceAssessment = QuestActions.AdvancedSinceAssessment(character,row),
                 objectiveAction = QuestActions.ObjectiveAction(row,title), observedObjectiveProgress = QuestActions.HasObservedProgress(row),
                 difficulty = assessed.Difficulty.ToString() };
@@ -98,6 +98,11 @@ public static class QuestDifficulty
     private static IEnumerable<JsonNode?> Active(CharacterState? character) =>
         character?.Sections.GetValueOrDefault("quests") is { Status: "available" or "partial", Data: { } data }
             && data["active"] is JsonArray rows ? rows : [];
+    internal static HashSet<int> ObservedGroupQuestIds(CharacterState character) => Active(character)
+        .Where(row => RequiresGroup(row) && !QuestActions.Failed(row))
+        .Select(row => Number(row?["id"])).OfType<int>().Where(id => id > 0).ToHashSet();
+    private static bool RequiresGroup(JsonNode? row) => Bool(row?["requiresGroup"]) == true
+        || Bool(row?["isElite"]) == true || Bool(row?["tag"]?["isElite"]) == true || Number(row?["suggestedGroup"]) > 1;
     private static int? Number(JsonNode? node) => node is JsonValue value && value.TryGetValue<int>(out var number) ? number : null;
     private static bool? Bool(JsonNode? node) => node is JsonValue value && value.TryGetValue<bool>(out var boolean) ? boolean : null;
 }

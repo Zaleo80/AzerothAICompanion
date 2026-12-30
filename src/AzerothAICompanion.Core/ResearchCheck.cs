@@ -5,24 +5,32 @@ namespace AzerothAICompanion.Core;
 internal sealed class ResearchCheck
 {
     private readonly HashSet<string> results = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> sourceReferences = new(StringComparer.Ordinal);
+    private readonly string sourceReferenceScope = Guid.NewGuid().ToString("N")[..12];
+    private const string SourceReferencePrefix = "checked-source:";
     private bool completed;
     internal bool Contains(string url) => results.Contains(url);
 
     internal static JsonObject VerificationTool() => JsonNode.Parse("""
-        {"type":"function","name":"check_search_sources","description":"Check proposed exact URLs against completed web results for this turn. Returns observed and, with a known client, usableEdition flags per URL. Exclude every false match. No network access. A match proves retrieval only, never applicability.","inputSchema":{"type":"object","properties":{"urls":{"type":"array","minItems":1,"maxItems":24,"items":{"type":"string","minLength":1,"maxLength":500}}},"required":["urls"],"additionalProperties":false}}
+        {"type":"function","name":"check_search_sources","description":"Before selecting source-dependent work, check exact URLs against completed web results and, for advice, applicable previously consulted facts. For advice, cite the matching eligibleSourceReferences value in URL fields to avoid retyping a URL. References and eligibleUrls have the same order. For other tasks use eligibleUrls. observed and usableEdition describe live results. cached describes eligible saved facts. Empty eligibleUrls means use verified local actions or defer the affected work. No network access. A match does not establish claim applicability.","inputSchema":{"type":"object","properties":{"urls":{"type":"array","minItems":1,"maxItems":24,"items":{"type":"string","minLength":1,"maxLength":500}}},"required":["urls"],"additionalProperties":false}}
         """)!.AsObject();
 
     internal const string DevelopmentGuidance = """
         In progression advice and directly relevant Chat answers, use development as the current
-        observation summary. For each confirmed unspent talent balance, compare purchasable choices
-        against allocated ranks, role and goals. Look up talents/allocatedNodes and talents/purchasableEntries
-        for costs and prerequisites and verify effects for the current client. When selected by
+        observation summary. When talent advice is relevant and the unspent balance is confirmed,
+        compare purchasable choices against allocated ranks, role and goals. Look up
+        talents/allocatedNodes and talents/purchasableEntries for costs and prerequisites and
+        verify effects for the current client. When selected by
         the weighted review, give one eligible rank and its benefit once in the relevant action.
+        Bind a selected talent purchase to one Talent outcome criterion with the observed node ID.
+        Set its amount to the currentRank plus one, within maximumRanks. Use the observed next-rank
+        costs and reserve the matching currencies across every selected step. Defer the purchase if
+        its observation, next rank or full cost is unconfirmed. Keep independent actions.
         Never infer a balance from choice counts or spend points with staged or conflicting evidence.
-        An available point is an independent decision. Check actual choices before deciding
-        relevance. For a useful upgrade name the talent, next rank and specific effect for this
+        An available point can support an independent decision. Check actual choices before ranking
+        an applicable upgrade. Name the talent, next rank and specific effect for this
         character. Verify missing public effects by spell identity rather than guessing from IDs.
-        For every learned profession, compare skill, training cap and local requirements with the route.
+        For relevant learned professions, compare skill, training cap and local requirements with the route.
         For worthwhile progress name a specific eligible practice, recipe or training action,
         its requirements and a sensible time or place. Check known inputs and the spending reserve.
         Evaluate feasible alternatives even when a trainer is unobserved. Avoid generic reminders.
@@ -59,19 +67,15 @@ internal sealed class ResearchCheck
     }
 
     internal const string Guidance = """
-        A search can return relevant pages without resolving every destination. Cite the exact
-        pages consulted. Use Live for supported actions even if another destination remains open.
-        Before deferring the whole itinerary, check independent hand-ins and local objectives
-        separately using observed quest details and applicable sources within this turn.
-        Before finalizing live research, use check_search_sources in batches to verify the exact
-        result URLs you intend to cite. Keep URLs verbatim including query strings and fragments.
-        A match confirms retrieval only. Verify relevance, edition, build, phase and eligibility separately.
-        Check each activity independently. For a missing match find an applicable observed source or defer
-        only the unsupported activity and its dependents. Rebuild numbering, goal links, quest decisions,
-        shared stops, time and costs around the remaining supported work. Preserve all domain reviews.
-        Omit unverified pins, claims and unused references. Never relabel external facts as local.
-        In each selected or supporting opportunity use sourceNumbers for its 1-based positions in sources.
-        Use [] only for work grounded entirely in supplied observations or explicit player intent.
+        Research each action separately, including independent hand-ins and local objectives.
+        Verify exact consulted URLs with check_search_sources in batches. Keep query strings and
+        fragments. Retrieval alone does not establish edition, build, phase or eligibility.
+        When a source fails, defer only that action and its dependents. Keep supported work and
+        every domain review. Reconcile step numbers, goals, quests, shared stops, time and costs.
+        Omit unverified pins, claims and unused references. Do not treat external facts as local.
+        A lookup can supply a cached fact. Only a source check confirms whether its exact URL
+        is admissible. Link each activity through 1-based sourceNumbers. Use [] only for
+        supplied observations or explicit player intent.
         """;
 
     internal static bool RetainDestinations(CharacterState state, JsonObject? answer, long now)
@@ -91,7 +95,8 @@ internal sealed class ResearchCheck
             check.CompletedAt is null && check.Requirements.Count > 0 && check.Requirements.All(observed.Contains));
     }
 
-    internal object CheckUrls(JsonObject arguments, string? clientKey = null)
+    internal object CheckUrls(JsonObject arguments, string? clientKey = null, Func<string, bool>? supportsCached = null,
+        bool issueReferences = false)
     {
         if (arguments.Count != 1 || arguments["urls"] is not JsonArray { Count: >= 1 and <= 24 } urls)
             throw new ArgumentException();
@@ -100,18 +105,65 @@ internal sealed class ResearchCheck
         lock (results)
         {
             var observed = values.Select(results.Contains).ToArray();
-            if (clientKey is null) return new { observed };
+            if (clientKey is null) return new { observed, searchCompleted = completed };
             bool Allowed(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri)
                 && uri.Scheme is "http" or "https" && !GameProduct.ConflictingSource(uri, GameProduct.RetailKey(clientKey));
-            var usableEdition = values.Select(url => results.Contains(url) && Allowed(url)).ToArray();
+            var usableEdition = values.Select((url, index) => observed[index] && Allowed(url)).ToArray();
+            var cached = values.Select(url => Allowed(url) && supportsCached?.Invoke(url) == true).ToArray();
+            var eligible = values.Where((_, index) => usableEdition[index] || cached[index]).Distinct(StringComparer.Ordinal).ToArray();
+            string Reference(string url)
+            {
+                if (!sourceReferences.TryGetValue(url, out var reference))
+                {
+                    reference = SourceReferencePrefix + sourceReferenceScope + "-" + (sourceReferences.Count + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    sourceReferences.Add(url, reference);
+                }
+                return reference;
+            }
             return new
             {
-                observed, usableEdition,
-                eligibleUrls = values.Where((url, index) => usableEdition[index]).Distinct(StringComparer.Ordinal).ToArray(),
-                alternativesToCheck = usableEdition.All(x => x) ? [] :
-                    results.Where(Allowed).TakeLast(12).ToArray()
+                observed, usableEdition, cached, searchCompleted = completed,
+                eligibleUrls = eligible,
+                eligibleSourceReferences = issueReferences ? eligible.Select(Reference).ToArray() : null,
+                alternativesToCheck = usableEdition.Where((usable, index) => !usable && !cached[index]).Any() ?
+                    results.Where(Allowed).TakeLast(12).ToArray() : []
             };
         }
+    }
+
+    internal void ResolveAdviceSourceReferences(JsonObject answer)
+    {
+        Dictionary<string, string> urls;
+        lock (results) urls = sourceReferences.ToDictionary(pair => pair.Value, pair => pair.Key, StringComparer.Ordinal);
+
+        string? Replacement(JsonNode? value)
+        {
+            if (value is not JsonValue literal || !literal.TryGetValue<string>(out var text) ||
+                !text.StartsWith(SourceReferencePrefix, StringComparison.Ordinal)) return null;
+            return urls.TryGetValue(text, out var url) ? url :
+                throw new ProtocolException("An advice source reference was not issued in this request.");
+        }
+
+        // Project only structured citation fields. Never rewrite prose, evidence or source order.
+        void Resolve(JsonNode? node)
+        {
+            if (node is JsonArray array)
+                foreach (var child in array) Resolve(child);
+            else if (node is JsonObject row)
+            {
+                foreach (var key in row.Select(pair => pair.Key).ToArray())
+                {
+                    if (key is "url" or "sourceUrl" && Replacement(row[key]) is { } url) row[key] = url;
+                    else if (key == "sourceUrls" && row[key] is JsonArray list)
+                    {
+                        for (var index = 0; index < list.Count; index++)
+                            if (Replacement(list[index]) is { } item) list[index] = item;
+                    }
+                    else Resolve(row[key]);
+                }
+            }
+        }
+        Resolve(answer);
     }
 
     // Validate before expanding the wire format, while source positions and activity ownership are intact.
@@ -188,7 +240,15 @@ internal sealed class ResearchCheck
     }
 
 
-    internal static void AddSchema(JsonObject schema)
+    internal string AdviceMode(JsonArray? sources)
+    {
+        if (sources is not { Count: > 0 }) return completed ? "Inconclusive" : "Local";
+        return completed && sources.OfType<JsonObject>().Any(source =>
+            source["url"] is JsonValue value && value.TryGetValue<string>(out var url) && Contains(url))
+            ? "Live" : "Cached";
+    }
+
+    internal static void AddSchema(JsonObject schema, bool deriveAdviceMode = false)
     {
         if (schema["properties"]?["independentReview"] is JsonObject independent)
         {
@@ -198,26 +258,32 @@ internal sealed class ResearchCheck
                 """);
             independent["required"]!.AsArray().Add("cleanupSources");
         }
-        if (schema["$defs"]?["domainReview"] is JsonObject review)
+        if (schema["$defs"] is JsonObject definitions && definitions["domainReview"] is JsonObject domainReview)
         {
             // Put citations before per-goal options that reference them by number. Keep the
             // original session-first contract for requests without a weighted goal review.
             var fields = schema["properties"]!.AsObject();
             if (fields["optionsByGoal"] is JsonObject && fields.Remove("sources", out var sources) && sources is JsonObject list)
             {
-                list["description"] = "Fix this list before numbering claims. Copy live URLs verbatim from eligibleUrls in check_search_sources. Include only relevant, edition-matched sources and applicable cached evidence. No PTR or beta. Use the positions in this final list for all references.";
+                list["description"] = "Fix this list before numbering claims. In each url field copy the matching eligibleSourceReferences value from check_search_sources. Use the same reference for structured sourceUrl and sourceUrls fields. Exact eligibleUrls are also accepted. If none qualify, use an empty list and select actions grounded in current observations. Use the positions in this final list for numbered citations.";
                 fields.Insert(0,"sources",list);
                 var required = schema["required"]!.AsArray();
                 var index = required.Select(item => item?.ToString()).ToList().IndexOf("sources");
                 if (index >= 0) required.RemoveAt(index);
                 required.Insert(0,JsonValue.Create("sources"));
             }
-            review["properties"]!["decisionSource"] = new JsonObject
+            AddDecisionSource(domainReview);
+            if (definitions["gearReview"] is JsonObject gearReview) AddDecisionSource(gearReview);
+
+            static void AddDecisionSource(JsonObject review)
             {
-                ["type"] = "integer", ["minimum"] = -1,
-                ["description"] = "One-based sources index for the decisive public fact (reuse applicable evidence). Use 0 only when no external fact is needed. If a missing public fact could change this decision, search now. Use -1 only after an observed search left that fact unresolved. Use 0 for a pending PublicGap only until the missing search is performed."
-            };
-            review["required"]!.AsArray().Add("decisionSource");
+                review["properties"]!["decisionSource"] = new JsonObject
+                {
+                    ["type"] = "integer", ["minimum"] = -1,
+                    ["description"] = "One-based sources index for the decisive public fact (reuse applicable evidence). Use 0 only when no external fact is needed. If a missing public fact could change this decision, search now. Use -1 only after an observed search left that fact unresolved. Use 0 for a pending PublicGap only until the missing search is performed."
+                };
+                review["required"]!.AsArray().Add("decisionSource");
+            }
         }
         if (schema["$defs"]?["selected"] is JsonObject selected)
         {
@@ -228,6 +294,7 @@ internal sealed class ResearchCheck
             };
             selected["required"]!.AsArray().Add("sourceNumbers");
         }
+        if (deriveAdviceMode) return;
         schema["properties"]!["researchCheck"] = new JsonObject
         {
             ["type"] = "string",
@@ -238,14 +305,17 @@ internal sealed class ResearchCheck
 
     internal void Observe(JsonNode item, Action<string, JsonObject>? onResult = null)
     {
-        completed = true;
-        if (item["results"] is JsonArray rows)
-            foreach (var row in rows.OfType<JsonObject>().Take(128))
-                if (row["url"] is JsonValue value && value.TryGetValue<string>(out var url) && url.Length <= 500)
-                {
-                    lock (results) results.Add(url);
-                    onResult?.Invoke(url, row);
-                }
+        lock (results)
+        {
+            if (item["results"] is JsonArray rows)
+                foreach (var row in rows.OfType<JsonObject>().Take(128))
+                    if (row["url"] is JsonValue value && value.TryGetValue<string>(out var url) && url.Length <= 500)
+                    {
+                        results.Add(url);
+                        onResult?.Invoke(url, row);
+                    }
+            completed = true;
+        }
     }
 
     internal void Validate(string? mode, List<Citation> sources, Func<string, bool> cached, bool mandatory)

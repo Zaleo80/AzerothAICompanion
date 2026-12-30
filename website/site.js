@@ -95,3 +95,48 @@ if (goalPanel && /^https?:$/.test(location.protocol)) {
   setInterval(refreshGoal, 15 * 60 * 1000);
   document.addEventListener('visibilitychange', refreshGoal);
 }
+
+// Only redraw the cape crop. The shoulder stays fixed as waves travel to the hem.
+function animateCape(canvas) {
+  const image = canvas.previousElementSibling;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+  let visible = false, frame, last = -Infinity;
+  // Feather the crop into the stationary scene around the fabric.
+  const mask = canvas.cloneNode();
+  const brush = mask.getContext('2d');
+  brush.filter = 'blur(6px)';
+  brush.fill(new Path2D('M8 239 L145 90 L336 56 L440 12 L485 12 L414 204 L320 369 L215 357 L135 278 L33 292 Z'));
+  function paint(time) {
+    frame = requestAnimationFrame(paint);
+    if (time - last < 40) return;
+    last = time;
+    const t = time / 1000;
+    for (let x = 0; x < canvas.width; x += 2) {
+      const distance = 1 - x / canvas.width;
+      const shift = distance ** 1.4 * (8 * Math.sin(t * 1.18 - distance * 6)
+        + 3 * Math.sin(t * 1.83 - distance * 10));
+      ctx.drawImage(image, 860 + x, 310 - shift, 2, canvas.height, x, 0, 2, canvas.height);
+    }
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(mask, 0, 0);
+    ctx.restore();
+  }
+  function update() {
+    cancelAnimationFrame(frame);
+    if (visible && motion.matches && image.naturalWidth && !document.hidden)
+      frame = requestAnimationFrame(paint);
+  }
+  image.addEventListener('load', update);
+  motion.addEventListener('change', update);
+  document.addEventListener('visibilitychange', update);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    update();
+  }).observe(canvas);
+}
+const cape = document.querySelector('.journey canvas');
+if (cape && 'IntersectionObserver' in window) animateCape(cape);

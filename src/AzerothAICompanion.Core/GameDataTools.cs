@@ -132,6 +132,7 @@ public sealed class GameDataSnapshot
                 client, ObservedAt: value.ObservedAt);
             // Split collections and objects into addressable leaves instead of returning a whole large bank/recipe section.
             const string history="completedQuests/historicalCompletedIds/";
+            const string activeQuest = "quests/active/";
             var historyProof=provenance with { Evidence="Historical quest flag only. Personal turn-in and current progress unknown. Status="+value.Status };
             foreach (var row in Leaves(value.Data, section))
             {
@@ -141,10 +142,15 @@ public sealed class GameDataSnapshot
                     && int.TryParse(row.Path.AsSpan(history.Length),out _) && row.Value is JsonValue flag
                     && flag.TryGetValue<int>(out var number) && number>0) questId=number;
                 var proof=questId!=null ? historyProof : provenance;
+                var questObservation = section == "quests" && value.Status is "available" or "partial"
+                    && row.Path.StartsWith(activeQuest, StringComparison.Ordinal)
+                    && row.Path.Length > activeQuest.Length && char.IsAsciiDigit(row.Path[activeQuest.Length]);
                 yield return new("observations", row.Path, section + " " + row.Path,
                     new { section, path = row.Path, value.Status, value.Diagnostic, value = row.Value },
                     row.ExpiresAt is {} until ? proof with { ExpiresAt=until } : proof,
-                    Category:questId!=null ? "QuestHistory" : null) { HistoricalQuestId=questId };
+                    Category:questId!=null ? "QuestHistory" : questObservation ? "Quest" :
+                        value.Status is ("available" or "partial") && IsGearInstance(section, row.Path, row.Value) ? "Gear" : null)
+                    { HistoricalQuestId=questId };
             }
         }
         foreach (var item in state.ItemReferences)
@@ -185,6 +191,17 @@ public sealed class GameDataSnapshot
             yield return new("navigation", "itinerary", "Selected itinerary", new { graph.Stops, graph.ReservedCopper,
                 graph.NonTravelAdviceSteps, graph.AdviceFingerprint, graph.GoalFingerprint }, provenance, Category: "Itinerary");
         }
+    }
+
+    private static bool IsGearInstance(string section, string path, JsonNode? value)
+    {
+        var prefix = section switch { "equipment" => "equipment/slots/", "inventory" => "inventory/items/", _ => null };
+        return prefix is not null && path.StartsWith(prefix, StringComparison.Ordinal)
+            && int.TryParse(path.AsSpan(prefix.Length), out _)
+            && value is JsonObject item && item["itemId"] is JsonValue identity
+            && identity.TryGetValue<int>(out var itemId) && itemId > 0
+            && item["equipLocation"] is JsonValue location && location.TryGetValue<string>(out var slot)
+            && slot.StartsWith("INVTYPE_", StringComparison.Ordinal) && slot is not "INVTYPE_NON_EQUIP_IGNORE";
     }
 
     private static IEnumerable<(string Path, JsonNode? Value,long? ExpiresAt)> Leaves(
@@ -256,7 +273,9 @@ public sealed class GameDataToolSession(GameDataSnapshot snapshot, Action<string
     public const int MaximumCalls = 64;
     internal const int AdviceSessionBytes = 256 * 1024;
     internal bool Advice { get; init; }
+    internal AdviceTravelLookup? Travel { get; init; }
     internal ResearchCheck? SearchReceipts { get; init; }
+    internal Func<string, IReadOnlySet<string>, bool>? SupportsCachedAdviceSource { get; init; }
     private int calls, bytes, sourceBytes;
     private int SessionLimit => Advice ? AdviceSessionBytes : MaximumSessionBytes;
     private int LookupLimit => !Advice || SearchReceipts is null ? SessionLimit : SessionLimit - MaximumResultBytes;
@@ -269,10 +288,12 @@ public sealed class GameDataToolSession(GameDataSnapshot snapshot, Action<string
     private readonly object gate = new();
     public static JsonArray Definitions() => JsonNode.Parse("""
         [{"type":"function","name":"game_data_catalog","description":"List queryable local game-data datasets and record counts for this immutable request snapshot. Read-only; no downloads.","inputSchema":{"type":"object","properties":{},"required":[],"additionalProperties":false}},
-         {"type":"function","name":"game_data_query","description":"Search imported game facts and selected-character observations with provenance. Use gameData.datasets directly. Only request the catalog if missing. Use textAny instead of text for the union of up to eight related literal filters. Reuse results across steps. For bosses filter instance by slug or name. For observations filter text by section/path or item/quest name. With category QuestHistory use text or textAny for exact numeric historical quest IDs. Missing flags are unknown. Artwork is metadata, not binary pixels. Read-only; no arbitrary filesystem, SQL, HTTP or game access.","inputSchema":{"type":"object","properties":{"dataset":{"type":"string"},"text":{"type":"string","maxLength":200},"textAny":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"string","minLength":1,"maxLength":200}},"id":{"type":"string","maxLength":300},"mapId":{"type":"integer","minimum":1},"instance":{"type":"string","maxLength":200},"category":{"type":"string","maxLength":80},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":50}},"required":["dataset"],"additionalProperties":false}}]
+         {"type":"function","name":"game_data_query","description":"Search imported game facts and selected-character observations with provenance. Use gameData.datasets directly. Only request the catalog if missing. Use textAny instead of text for the union of up to eight related literal filters. Reuse results across steps. For bosses filter instance by slug or name. For observations filter text by section/path or item/quest name. With category Quest, use a quest observationId as a text filter. Query other observation categories separately. With category QuestHistory use text or textAny for exact numeric historical quest IDs. Missing flags are unknown. Artwork is metadata, not binary pixels. Read-only; no arbitrary filesystem, SQL, HTTP or game access.","inputSchema":{"type":"object","properties":{"dataset":{"type":"string"},"text":{"type":"string","maxLength":200},"textAny":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"string","minLength":1,"maxLength":200}},"id":{"type":"string","maxLength":300},"mapId":{"type":"integer","minimum":1},"instance":{"type":"string","maxLength":200},"category":{"type":"string","maxLength":80},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":50}},"required":["dataset"],"additionalProperties":false}}]
         """)!.AsArray();
 
-    public JsonObject Invoke(string tool, JsonObject arguments)
+    public JsonObject Invoke(string tool, JsonObject arguments) => InvokeScoped(tool, arguments, CancellationToken.None);
+
+    internal JsonObject InvokeScoped(string tool, JsonObject arguments, CancellationToken token)
     {
         lock (gate)
         {
@@ -289,8 +310,16 @@ public sealed class GameDataToolSession(GameDataSnapshot snapshot, Action<string
                 string? pageKey = null;
                 if (tool == "game_data_catalog" && arguments.Count == 0) result = snapshot.Index;
                 else if (tool == "game_data_query") result = Query(arguments, out pageKey, out reused);
+                else if (tool == AdviceTravelLookup.Name && Advice && Travel is not null)
+                {
+                    pageKey = tool + ":" + arguments.ToJsonString();
+                    reused = pages.TryGetValue(pageKey, out var cached);
+                    result = reused ? cached! : Travel.Compare(arguments, token);
+                }
                 else if (tool == "check_search_sources" && SearchReceipts is not null)
-                    result = SearchReceipts.CheckUrls(arguments, snapshot.ClientKey);
+                    result = SearchReceipts.CheckUrls(arguments, snapshot.ClientKey,
+                        SupportsCachedAdviceSource is { } supports ? url => supports(url, retrieved) : null,
+                        issueReferences: Advice);
                 else if (strategy is not null && tool.StartsWith("strategy_", StringComparison.Ordinal)) result = strategy.Invoke(tool, arguments);
                 else return Error("Unknown tool or unsupported arguments.");
                 var json = result is string raw ? raw : JsonSerializer.Serialize(result, Protocol.Json);
@@ -311,7 +340,9 @@ public sealed class GameDataToolSession(GameDataSnapshot snapshot, Action<string
                 return Output(parsed?["error"] is null, json);
             }
             catch (Exception error) when (error is ArgumentException or InvalidOperationException or FormatException or OverflowException or JsonException or ProtocolException)
-            { return Error(tool.StartsWith("strategy_", StringComparison.Ordinal)
+            { return Error(tool == AdviceTravelLookup.Name
+                ? "Use distinct travelId values from this assessment only, in the intended order."
+                : tool.StartsWith("strategy_", StringComparison.Ordinal)
                 ? "Strategic proposal rejected: " + error.Message
                 : "Invalid lookup arguments. Use a known dataset, short literal filters, offset >= 0 and limit 1–50."); }
         }
@@ -415,8 +446,12 @@ public sealed class GameDataToolSession(GameDataSnapshot snapshot, Action<string
                 observation.Remove("path");
                 if (observation["diagnostic"] is null) observation.Remove("diagnostic");
                 observation["detailsById"]=true;
-                foreach(var field in new[]{"link","classId","subclassId","itemType","subType","texture","iconFileId"})
-                    item.Remove(field);
+                // A gear comparison page needs instance stats and location rather than full tooltip prose.
+                // Exact-id lookups retain procs, requirements, restrictions and the complete item link.
+                var fields = row.Category == "Gear" && string.Equals(category, "Gear", StringComparison.OrdinalIgnoreCase)
+                    ? new[] { "link", "tooltip", "texture", "iconFileId" }
+                    : new[] { "link", "classId", "subclassId", "itemType", "subType", "texture", "iconFileId" };
+                foreach (var field in fields) item.Remove(field);
             }
             record.Remove("dataset"); // Common to the whole page.
             foreach (var field in new[] { "mapId", "instance", "category" })

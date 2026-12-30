@@ -47,6 +47,10 @@ public static class MapPoiTooltip
             if (!(pin.Category == "Flight" && pin.Source.StartsWith("Exported game", StringComparison.Ordinal))
                 && !string.IsNullOrWhiteSpace(pin.Notes)) lines.Add(pin.Notes);
         }
+        if (pin.AdviceAvailability is { } availability && availability != AdviceLocationAvailability.Current)
+            lines.Add(MainAdvice.LocationLabel(availability, pin.Geometry == "Area"));
+        if (pin.AdviceSourceMapId is not null)
+            lines.Add("Position projected from the sourced map. Availability can vary by map version.");
         if (pin.Geometry == "Area") lines.Add("Search this area");
         lines.Add("Click for details");
         return AdviceFormat.DisplayText(string.Join("\n", lines));

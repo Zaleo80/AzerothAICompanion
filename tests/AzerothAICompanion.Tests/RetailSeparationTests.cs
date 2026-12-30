@@ -79,7 +79,12 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
         var objective=pickup with {Id="d",QuestId=null,QuestPhase="Objective"};
         var choices=Place.Locations([pickup,other,second,objective,objective with {Id="e",QuestStart=true}],state).ToList();
         Assert.Equal(4,choices.Count);
-        var result=Assert.Single(choices,p=>p.Detail.Contains("#901"));
+        var result=Assert.Single(choices,p=>p.Sources.Any(source=>source.QuestId==901));
+        Assert.All(choices, p => Assert.DoesNotContain("#", p.Detail));
+        Assert.Contains("Multiple locations", result.Detail);
+        Assert.Contains(choices, p => p.Sources.Any(source => source.QuestId == 902) && p.Detail.Contains("20.0, 20.0"));
+        var named = Assert.Single(Place.Locations([objective with { QuestId = 7 }], state));
+        Assert.Contains("Example", named.Detail);
         Assert.Contains("Pick up",result.Detail);
         Assert.True(result.SeparateSites);
         Assert.False(result.Reached(map,new(.5,.5)));
@@ -169,7 +174,7 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
         var root=Directory.CreateTempSubdirectory();
         try
         {
-            using var old=Without(GameFiles.Open("Retail.references.zip")!,"ContentTuning.csv");
+            using var old=Without(GameFiles.Open("Retail.references.zip")!,"ContentTuning.csv","UiMapLink.csv");
             using (var zip=new System.IO.Compression.ZipArchive(old,System.IO.Compression.ZipArchiveMode.Update,true))
             {
                 var manifest=zip.GetEntry("manifest.json")!;
@@ -202,6 +207,7 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
             Assert.Equal(newerBuild?"12.1.7.71587":"12.1.7.71586",active.Build);
             Assert.Empty(active.BaseLevels);
             Assert.NotEmpty(active.SkillLines);
+            Assert.Null(active.MapSelections(946));
         }
         finally {root.Delete(true);RetailAtlas.Restore(root.FullName);}
     }
@@ -221,7 +227,7 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
             await package.RefreshAsync(http,root.FullName,new(null,null,true,""),default);
             var path=Path.Combine(root.FullName,"RetailReferences","current.zip");
             using var old=Without(File.OpenRead(path),"AreaTable.csv","UiMapArt.csv","UiMapArtStyleLayer.csv",
-                "WorldMapOverlay.csv","SkillLine.csv","ContentTuning.csv");
+                "WorldMapOverlay.csv","SkillLine.csv","ContentTuning.csv","UiMapLink.csv");
             var original=old.ToArray();
             File.WriteAllBytes(path,original);
             RetailAtlas.Restore(root.FullName);
@@ -231,6 +237,7 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
             Assert.Equal(package.BaseLevels.Count,restored.BaseLevels.Count);
             Assert.Equal(package.SkillLines.Count,restored.SkillLines.Count);
             Assert.Equal(package.AreaViews.Count(),restored.AreaViews.Count());
+            Assert.Equal(package.MapSelections(946)![947],restored.MapSelections(946)![947]);
             Assert.Equal(original,File.ReadAllBytes(path));
             Assert.False((await restored.CheckAsync(http,RetailAtlas.Client,default,manual:true)).Available);
             RetailAtlas.Restore(root.FullName);
@@ -365,7 +372,8 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
             var place=byName[(v.MapId,v.Name)];
             Assert.Null(place.Center);
             Assert.Empty(place.TerrainParts);
-            Assert.Contains($"conditional map {v.MapId}",place.Detail);
+            Assert.Contains("conditional map, zone only",place.Detail);
+            Assert.DoesNotContain($"map {v.MapId}", place.Detail);
         });
         var entrances=zones.SelectMany(z=>z.Points).Where(p=>p.JournalInstanceId!=null).ToArray();
         var state=RetailTests.State();
@@ -509,7 +517,7 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
         using var canvas=new MapCanvas {Size=new(1002,668),RetailTargets=true};
         foreach (var id in atlas.FlightContinents)
         {
-            canvas.MapTargets=RetailMapImage.Targets(atlas.Hierarchy,id);
+            canvas.MapTargets=RetailMapImage.Targets(atlas,id);
             var land=new MapNeighbors(id,state);
             var stale=new MapNeighbors(id,mismatch);
             foreach (var (target,part) in atlas.ContinentStrips(id))
@@ -1357,20 +1365,25 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
     [Fact]
     public void EveryRetailMapAndFloorHasReadableArtOrAnExplicitSourceGap()
     {
-        var atlas = RetailAtlas.For(RetailTests.State());
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
         Assert.Equal(398, atlas.World.Count);
         Assert.Equal(355, atlas.Floors.Count(m => m.Instance!.Kind == "Dungeon"));
         Assert.Equal(314, atlas.Floors.Count(m => m.Instance!.Kind == "Raid"));
-        Assert.Equal(1974, atlas.Maps.Select(m => m.Instance?.UiMapId ?? m.Id).Distinct().Count());
+        Assert.Equal(1974, atlas.Maps.Where(map => atlas.StandaloneTerrain(map.Id) is null)
+            .Select(map => map.Instance?.UiMapId ?? map.Id).Distinct().Count());
         Assert.Contains(atlas.Floors, m => m.Points.Count == 0 && m.Instance!.UiMapId == 351);
         var missing = new List<int>();
         var empty = new List<int>();
         foreach (var map in atlas.Maps)
         {
             var id = map.Instance?.UiMapId ?? map.Id;
-            using var image = RetailMapImage.IndexedBackground(atlas, map);
+            var standalone = atlas.StandaloneTerrain(map.Id) is not null;
+            using var image = standalone ? RetailMapImage.UnpositionedTerrainOverview(state, map)
+                : RetailMapImage.IndexedBackground(atlas, map);
             if (image == null)
             {
+                Assert.False(standalone, $"Missing standalone Retail artwork for {id} ({map.Name})");
                 if (atlas.FlightArt.ContainsKey(id) || atlas.PhasedBaseArt.ContainsKey(id)) empty.Add(id);
                 else missing.Add(id);
                 continue;
@@ -1383,14 +1396,1879 @@ public sealed class RetailSeparationTests(Xunit.Abstractions.ITestOutputHelper o
             Assert.True(colours.Count > 16, $"Blank Retail image for {id} ({map.Name})");
         }
         int[] phased = [14,17,18,62,70,81,174,179,198,241,249,418,582,590];
-        int[] unlinked = [997,1009,1158,1343,1515,1523,1611,1614,1615,1616,1617,1643,1656,1658,
-            1659,1661,1705,1715,1720,1724,1728,1762,2026,2063,2107,2252,2275,2668];
+        int[] withoutIllustrations = [997,1158,1343,1515,1523,1614,1615,1643,1658,
+            1705,1715,1724,1728,1762,2026,2063,2107,2252,2275,2668];
         Assert.Equal(phased, atlas.PhasedBaseArt.Keys.Order());
         Assert.All(phased, id => Assert.Null(atlas.Artwork(id)));
-        Assert.Equal(unlinked, missing.Order());
+        Assert.Equal(withoutIllustrations, missing.Order());
         int[] filler = [1716,1834,1835,1837,1839,1841,1842,1844,1848,1849,1858,1859,1861,1863,
             1864,1865,1880,1881,1887,1889,1891,1894,1895,1896,1899,1900,1901,1909,1910,1914,2009,2010,2011,2012];
         Assert.Equal(filler, empty.Order());
+        var root = Directory.CreateTempSubdirectory("retail-torghast-");
+        try
+        {
+            foreach (var id in filler)
+            {
+                var map = Assert.Single(atlas.Maps, m => (m.Instance?.UiMapId ?? m.Id) == id);
+                using var image = RetailMapImage.Create(map, root.FullName, out var build);
+                Assert.Equal(atlas.Build, build);
+                Assert.NotNull(image);
+                var colours = (from x in Enumerable.Range(1, 23)
+                               from y in Enumerable.Range(1, 23)
+                               select image.GetPixel(x * image.Width / 24, y * image.Height / 24).ToArgb());
+                Assert.True(colours.Distinct().Count() > 16, $"Blank revealed Retail image for {id}");
+                Assert.DoesNotContain(map, atlas.World);
+                Assert.Null(atlas.Hierarchy.Find(map.Id)?.Bounds);
+            }
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
+    public void RetailRevealedMapsKeepTheirOwnArtworkFrames()
+    {
+        var atlas = RetailAtlas.For(RetailTests.State());
+        int[] microMaps = [179,327,378,594,650,676,694,1181,1543,1603,1618,1619,1620,1621,1623,1627,1629,1631,
+            1632,1636,1641,1648,1688,1689,1751,1752,1763,1764,1766,1767,1768,1771,1773,1774,1782,
+            1793,1794,1801,1803,1804,1805,1808,1811,1888,1913,1960,1967,1968,1969,1979,2005,2090,2091];
+        int[] adventureMaps = [1187,1188,1189,1190,1191,1192,1193,1194,1195,1196,1197,1198,1244,1245,
+            1246,1247,1248,1249,1250,1251,1252,1253,1254,1255,1256,1257,1258,1259,1260,1261,1262,1263,
+            1267,1268,1270,1271,1273,1275,1305,1306,1307,1308,1309,1310,1311,1312,1313,1314,1315,1316,
+            1317,1318,1319,1320,1321,1322,1325,1327,1328,1329,1330,1396,1397,1398,1399,1400,1401,1402,
+            1403,1405,2271,2272];
+        var root = Directory.CreateTempSubdirectory("retail-revealed-maps-");
+        try
+        {
+            foreach (var id in microMaps.Concat(adventureMaps))
+            {
+                var map = Assert.Single(atlas.BrowseMaps, map => map.Id == id && map.Instance is null);
+                using var baseline = RetailMapImage.IndexedBackground(atlas, map);
+                using var artwork = RetailMapImage.Create(map, root.FullName, out var build, out var minimap);
+                Assert.NotNull(baseline);
+                Assert.NotNull(artwork);
+                Assert.Equal(atlas.Build, build);
+                Assert.False(minimap);
+                Assert.Equal(baseline.Size, artwork.Size);
+                var changed = from x in Enumerable.Range(1, 23)
+                              from y in Enumerable.Range(1, 23)
+                              let column = x * artwork.Width / 24
+                              let row = y * artwork.Height / 24
+                              let before = baseline.GetPixel(column, row)
+                              let after = artwork.GetPixel(column, row)
+                              where Math.Abs(before.R - after.R) + Math.Abs(before.G - after.G)
+                                  + Math.Abs(before.B - after.B) > 40
+                              select after;
+                Assert.True(changed.Any(), $"Missing revealed overlay for Retail map {id}");
+            }
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData(650, 674, 3851)]
+    [InlineData(1189, 674, 3851)]
+    [InlineData(1543, 1693, 4728)]
+    [InlineData(1648, 1329, 4342)]
+    [InlineData(1960, 1649, 4608)]
+    public void RetailReviewedExplorationUsesItsOwnMapAndNativeOverlay(int mapId, int artId, int overlayId)
+    {
+        using var pack = GameFiles.Open($"Retail.RevealedMaps.{mapId % 4}.zip");
+        Assert.NotNull(pack);
+        using var archive = new System.IO.Compression.ZipArchive(pack);
+        var entry = Assert.IsType<System.IO.Compression.ZipArchiveEntry>(archive.GetEntry($"{mapId}.json"));
+        using var stream = entry.Open();
+        using var receipt = System.Text.Json.JsonDocument.Parse(stream);
+        var metadata = receipt.RootElement;
+        Assert.Equal(mapId, metadata.GetProperty("mapId").GetInt32());
+        Assert.Equal(artId, metadata.GetProperty("artId").GetInt32());
+        Assert.Contains(overlayId, metadata.GetProperty("overlayIds").EnumerateArray().Select(value => value.GetInt32()));
+        Assert.Contains(overlayId, metadata.GetProperty("revealReview").GetProperty("overlayIds")
+            .EnumerateArray().Select(value => value.GetInt32()));
+    }
+
+    [Fact]
+    public void LegacyMawArtworkUsesAllTwelveNativeDiscoveryLayers()
+    {
+        const int mapId = 1648;
+        using var pack = GameFiles.Open("Retail.RevealedMaps.0.zip");
+        Assert.NotNull(pack);
+        using var archive = new System.IO.Compression.ZipArchive(pack);
+        using var stream = archive.GetEntry($"{mapId}.json")!.Open();
+        using var manifest = System.Text.Json.JsonDocument.Parse(stream);
+        var receipt = manifest.RootElement;
+        Assert.Equal(1329, receipt.GetProperty("artId").GetInt32());
+        var layers = receipt.GetProperty("overlayIds").EnumerateArray().Select(value => value.GetInt32()).ToArray();
+        Assert.Equal(Enumerable.Range(4341, 12).Concat(Enumerable.Range(4446, 6)), layers);
+        var review = receipt.GetProperty("matchingDiscoveryLayers");
+        Assert.Equal(1649, review.GetProperty("referenceArtId").GetInt32());
+        Assert.Equal(
+            new[] { (4343, 4609), (4344, 4610), (4345, 4611), (4347, 4612), (4350, 4615), (4352, 4617) },
+            review.GetProperty("overlayIds").EnumerateObject()
+                .Select(pair => (int.Parse(pair.Name, System.Globalization.CultureInfo.InvariantCulture), pair.Value.GetInt32())));
+
+        var atlas = RetailAtlas.For(RetailTests.State());
+        var map = Assert.Single(atlas.BrowseMaps, candidate => candidate.Id == mapId);
+        using var image = RetailMapImage.Create(map, Path.GetTempPath(), out var build, out var minimap);
+        Assert.Equal(atlas.Build, build);
+        Assert.False(minimap);
+        Assert.NotNull(image);
+        Assert.Equal(new System.Drawing.Size(1920, 1280), image.Size);
+        Assert.InRange(image.GetPixel(110, 85).R, 101, 109);
+        Assert.InRange(image.GetPixel(881, 718).G, 109, 117);
+    }
+
+    [Theory]
+    [InlineData(2472, 1987, 1002, 668, 12)]
+    [InlineData(2509, 2019, 1920, 1280, 150)]
+    [InlineData(2599, 2099, 1002, 668, 12)]
+    [InlineData(2600, 2101, 1002, 668, 12)]
+    public void RetailStandardMapsRenderTheirCompleteOriginalTileGrids(int id, int artId, int width, int height, int tiles)
+    {
+        var atlas = RetailAtlas.For(RetailTests.State());
+        var map = Assert.Single(atlas.BrowseMaps, map => map.Id == id && map.Instance is null);
+        Assert.Equal(artId, atlas.BaseArtId(map.Id));
+        using var source = GameFiles.Open($"Retail.FlightMaps.{id}.json");
+        Assert.NotNull(source);
+        using var receipt = System.Text.Json.JsonDocument.Parse(source);
+        var data = receipt.RootElement;
+        Assert.Equal(atlas.Build, data.GetProperty("build").GetString());
+        var grid = data.GetProperty("sources").EnumerateArray().ToArray();
+        Assert.Equal(tiles, grid.Length);
+        Assert.All(grid, tile => Assert.StartsWith($"casc://wow/{atlas.Build}/", tile.GetProperty("url").GetString()));
+        Assert.Equal(tiles, grid.Select(tile => (tile.GetProperty("x").GetInt32(), tile.GetProperty("y").GetInt32())).Distinct().Count());
+        using var artwork = RetailMapImage.Create(map, Path.GetTempPath(), out var build, out var minimap);
+        Assert.NotNull(artwork);
+        Assert.Equal(atlas.Build, build);
+        Assert.False(minimap);
+        Assert.Equal(new System.Drawing.Size(width, height), artwork.Size);
+    }
+
+    [Fact]
+    public void RetailGilneasAlternatePaintsTheCompleteNativeNorthgateGrid()
+    {
+        using var pack = GameFiles.Open("Retail.phase-art.zip");
+        Assert.NotNull(pack);
+        using var archive = new System.IO.Compression.ZipArchive(pack);
+        var entry = Assert.IsType<System.IO.Compression.ZipArchiveEntry>(
+            archive.GetEntry("179-216.revealed.json"));
+        using var stream = entry.Open();
+        using var manifest = System.Text.Json.JsonDocument.Parse(stream);
+        var receipt = manifest.RootElement;
+        Assert.Equal(179, receipt.GetProperty("mapId").GetInt32());
+        Assert.Equal(216, receipt.GetProperty("artId").GetInt32());
+        var grid = Assert.Single(receipt.GetProperty("overlayGridCorrections").EnumerateArray());
+        Assert.Equal(2799, grid.GetProperty("overlayId").GetInt32());
+        Assert.Equal(new[] { 250, 298 }, grid.GetProperty("declaredSize").EnumerateArray().Select(value => value.GetInt32()));
+        Assert.Equal(new[] { 282, 298 }, grid.GetProperty("paintedSize").EnumerateArray().Select(value => value.GetInt32()));
+        Assert.Equal(new[] { (438552, 0, 0), (438553, 1, 0), (438554, 0, 1), (438555, 1, 1) },
+            grid.GetProperty("tiles").EnumerateArray().Select(tile =>
+                (tile.GetProperty("fileId").GetInt32(), tile.GetProperty("column").GetInt32(), tile.GetProperty("row").GetInt32())));
+        var tileIds = receipt.GetProperty("tileSources").EnumerateArray().Select(row => row[0].GetInt32()).ToArray();
+        Assert.All(new[] { 438552, 438553, 438554, 438555 }, id => Assert.Contains(id, tileIds));
+
+        using var rendered = RetailMapImage.AlternateBackground(RetailAtlas.For(RetailTests.State()), 179, 216);
+        Assert.NotNull(rendered);
+        Assert.Equal(new System.Drawing.Size(1002, 668), rendered.Size);
+        Assert.InRange(rendered.GetPixel(740, 102).R, 78, 91);
+        Assert.InRange(rendered.GetPixel(510, 270).R, 138, 145);
+    }
+
+    [Theory]
+    [InlineData(62, "Teldrassil shown", 2)]
+    [InlineData(1309, "Teldrassil shown", 1)]
+    [InlineData(1364, "Frozen Seas", 1)]
+    [InlineData(423, "North to West Track", 4)]
+    [InlineData(423, "North Track", 4)]
+    [InlineData(423, "East Track", 4)]
+    [InlineData(423, "East to North Track", 4)]
+    [InlineData(1527, "Aqir assault", 3)]
+    [InlineData(1527, "Black Empire assault", 3)]
+    [InlineData(1527, "Amathet assault", 3)]
+    [InlineData(1530, "Mantid assault", 3)]
+    [InlineData(1530, "Black Empire assault", 3)]
+    [InlineData(1530, "Mogu assault", 3)]
+    [InlineData(1525, "After The Master of Lies", 1)]
+    [InlineData(1688, "After The Master of Lies", 1)]
+    [InlineData(1735, "Passage open", 1)]
+    [InlineData(1960, "Altar of Domination", 1)]
+    [InlineData(2248, "Siren Isle inset", 1)]
+    [InlineData(2271, "Siren Isle inset", 1)]
+    [InlineData(2647, "Jan'alai's Refuge", 1)]
+    [InlineData(577, "Iron Worldbreaker", 1)]
+    [InlineData(714, "Marksmanship Hunter scenario", 2)]
+    [InlineData(714, "Death Knight scenario", 2)]
+    [InlineData(2292, "After the platform falls", 1)]
+    public void RetailConditionalArtworkUsesTheSelectedFrameAndExactClient(int uiMapId, string label, int optionCount)
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var map = Assert.Single(atlas.BrowseMaps, map => (map.Instance?.UiMapId ?? map.Id) == uiMapId);
+        var versions = RetailMapImage.ConditionalArtwork(state, map);
+        Assert.Equal(optionCount, versions.Count);
+        var version = Assert.Single(versions, choice => choice.Label == label);
+        Assert.Equal(label, version.Label);
+        using var baseline = RetailMapImage.IndexedBackground(atlas, map);
+        using var conditional = RetailMapImage.ConditionalBackground(state, map, version);
+        Assert.NotNull(baseline);
+        Assert.NotNull(conditional);
+        Assert.Equal(baseline.Size, conditional.Size);
+        var changed = from x in Enumerable.Range(1, 47)
+                      from y in Enumerable.Range(1, 47)
+                      let column = x * baseline.Width / 48
+                      let row = y * baseline.Height / 48
+                      let before = baseline.GetPixel(column, row)
+                      let after = conditional.GetPixel(column, row)
+                      where Math.Abs(before.R - after.R) + Math.Abs(before.G - after.G)
+                          + Math.Abs(before.B - after.B) > 40
+                      select after;
+        Assert.NotEmpty(changed);
+        Assert.Empty(RetailMapImage.ConditionalArtwork(RetailTests.State(false), map));
+        Assert.Null(RetailMapImage.ConditionalBackground(state, map with { SourceUrl = "" }, version));
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Null(RetailMapImage.ConditionalBackground(state, map, version));
+    }
+
+    [Theory]
+    [InlineData(943, 54425, 54426, "High Perch", 506, 330, 88, 216)]
+    [InlineData(943, 54427, 54429, "Circle of Elements", 705, 317, 73, 185)]
+    [InlineData(943, 54432, 54433, "Newstead", 386, 267, 81, 186)]
+    [InlineData(1044, 54425, 54426, "High Perch", 506, 330, 88, 216)]
+    [InlineData(1044, 54427, 54429, "Circle of Elements", 705, 317, 73, 185)]
+    [InlineData(1044, 54432, 54433, "Newstead", 386, 267, 81, 186)]
+    public void RetailStromgardeFootholdArtworkRetainsEachFactionOnItsOriginalFrame(
+        int id, int hordeCondition, int allianceCondition, string name, int x, int y, int hordeRed, int allianceRed)
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var map = Assert.Single(atlas.BrowseMaps, candidate => candidate.Id == id && candidate.Instance is null);
+        var options = RetailMapImage.ConditionalArtwork(state, map);
+        Assert.Equal(6, options.Count);
+        var horde = Assert.Single(options, option => option.ConditionId == hordeCondition);
+        var alliance = Assert.Single(options, option => option.ConditionId == allianceCondition);
+        Assert.Equal(name + " · Horde", horde.Label);
+        Assert.Equal(name + " · Alliance", alliance.Label);
+        Assert.Equal((968, 968), (horde.ArtId, alliance.ArtId));
+
+        using var hordeArt = RetailMapImage.ConditionalBackground(state, map, horde);
+        using var allianceArt = RetailMapImage.ConditionalBackground(state, map, alliance);
+        Assert.NotNull(hordeArt);
+        Assert.NotNull(allianceArt);
+        Assert.Equal(new System.Drawing.Size(1002, 668), hordeArt.Size);
+        Assert.Equal(hordeArt.Size, allianceArt.Size);
+        Assert.InRange(hordeArt.GetPixel(x, y).R, hordeRed - 4, hordeRed + 4);
+        Assert.InRange(allianceArt.GetPixel(x, y).R, allianceRed - 4, allianceRed + 4);
+
+        var other = Assert.Single(atlas.BrowseMaps, candidate => candidate.Id == (id == 943 ? 1044 : 943));
+        Assert.Null(RetailMapImage.ConditionalBackground(state, other, horde));
+        Assert.Null(RetailMapImage.ConditionalBackground(RetailTests.State(false), map, horde));
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Null(RetailMapImage.ConditionalBackground(state, map, alliance));
+    }
+
+    [Theory]
+    [InlineData(62, 1176, 66907, "Darkshore platform (phase 12608)", 477, 90, 80, 199)]
+    [InlineData(2431, 1957, 136072, "Lower Coreway", 162, 435, 136, 118)]
+    public void RetailConditionalArtworkPreservesItsNativeBaseAndCoordinates(
+        int id, int artId, int condition, string label, int x, int y, int before, int after)
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var map = Assert.Single(atlas.BrowseMaps, choice => (choice.Instance?.UiMapId ?? choice.Id) == id);
+        var variant = Assert.Single(RetailMapImage.ConditionalArtwork(state, map), choice => choice.ConditionId == condition);
+        Assert.Equal(artId, variant.ArtId);
+        Assert.Equal(label, variant.Label);
+        using var baseline = atlas.AlternateArtwork(id).Any(alternate => alternate.ArtId == artId)
+            ? RetailMapImage.AlternateBackground(atlas, id, artId)
+            : RetailMapImage.IndexedBackground(atlas, map);
+        using var artwork = RetailMapImage.ConditionalBackground(state, map, variant);
+        Assert.NotNull(baseline);
+        Assert.NotNull(artwork);
+        Assert.Equal(new System.Drawing.Size(1002, 668), artwork.Size);
+        Assert.Equal(baseline.Size, artwork.Size);
+        Assert.InRange(baseline.GetPixel(x, y).R, before - 4, before + 4);
+        Assert.InRange(artwork.GetPixel(x, y).R, after - 4, after + 4);
+        Assert.Null(RetailMapImage.ConditionalBackground(state, map, variant with { ArtId = artId + 1 }));
+        Assert.Empty(RetailMapImage.ConditionalArtwork(RetailTests.State(false), map));
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Null(RetailMapImage.ConditionalBackground(state, map, variant));
+    }
+
+    [Theory]
+    [InlineData(525, 3753, 28705, 34199, 480, 488)]
+    [InlineData(539, 3752, 28714, 34198, 297, 112)]
+    public void RetailDraenorShowsUnbuiltTerrainAndSeparateGarrisonArtwork(
+        int id, int terrainOverlay, int garrisonCondition, int shipyardCondition, int x, int y)
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var map = Assert.Single(atlas.BrowseMaps, candidate => candidate.Id == id);
+        var versions = RetailMapImage.ConditionalArtwork(state, map);
+        Assert.Equal(new[] { garrisonCondition, shipyardCondition }, versions.Select(version => version.ConditionId));
+        using var pack = GameFiles.Open($"Retail.RevealedMaps.{id % 4}.zip");
+        Assert.NotNull(pack);
+        using var archive = new System.IO.Compression.ZipArchive(pack);
+        using var entry = archive.GetEntry($"{id}.json")!.Open();
+        using var receipt = System.Text.Json.JsonDocument.Parse(entry);
+        Assert.Equal(terrainOverlay, receipt.RootElement.GetProperty("baseTerrainOverlay").GetProperty("overlayId").GetInt32());
+
+        var directory = Directory.CreateTempSubdirectory("retail-draenor-art-");
+        try
+        {
+            using var standard = RetailMapImage.Create(map, directory.FullName);
+            using var garrison = RetailMapImage.ConditionalBackground(state, map, versions[0]);
+            using var shipyard = RetailMapImage.ConditionalBackground(state, map, versions[1]);
+            Assert.NotNull(standard);
+            Assert.NotNull(garrison);
+            Assert.NotNull(shipyard);
+            Assert.Equal(standard.Size, garrison.Size);
+            Assert.Equal(standard.Size, shipyard.Size);
+            Assert.NotEqual(standard.GetPixel(x, y), garrison.GetPixel(x, y));
+            Assert.Contains(Enumerable.Range(0, shipyard.Height / 10).SelectMany(row =>
+                    Enumerable.Range(0, shipyard.Width / 10).Select(column => (X: column * 10, Y: row * 10))),
+                point => Math.Abs(garrison.GetPixel(point.X, point.Y).R - shipyard.GetPixel(point.X, point.Y).R) > 24);
+            var other = Assert.Single(atlas.BrowseMaps, candidate => candidate.Id == (id == 525 ? 539 : 525));
+            Assert.Null(RetailMapImage.ConditionalBackground(state, other, versions[0]));
+            Assert.Null(RetailMapImage.ConditionalBackground(RetailTests.State(false), map, versions[0]));
+        }
+        finally { directory.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData(1525, 4301, 84602, 3730768, 3730776, 864, 164)]
+    [InlineData(1688, 4301, 84602, 3730768, 3730776, 864, 164)]
+    [InlineData(2025, 4808, 101044, 4696563, 4696586, 1431, 1041)]
+    public void RetailStandardArtworkUsesTheReviewedNativeTerrainGrid(
+        int id, int overlayId, int conditionId, int firstTile, int lastTile, int x, int y)
+    {
+        var atlas = RetailAtlas.For(RetailTests.State());
+        var map = Assert.Single(atlas.BrowseMaps, candidate => candidate.Id == id && candidate.Instance is null);
+        using var pack = GameFiles.Open($"Retail.RevealedMaps.{id % 4}.zip");
+        Assert.NotNull(pack);
+        using var archive = new System.IO.Compression.ZipArchive(pack);
+        using var entry = archive.GetEntry($"{id}.json")!.Open();
+        using var receipt = System.Text.Json.JsonDocument.Parse(entry);
+        var grid = receipt.RootElement.GetProperty("baseTerrainOverlay");
+        Assert.Equal(overlayId, grid.GetProperty("overlayId").GetInt32());
+        Assert.Equal(conditionId, grid.GetProperty("playerConditionId").GetInt32());
+        var tileIds = receipt.RootElement.GetProperty("tileSources").EnumerateArray().Select(tile => tile[0].GetInt32());
+        Assert.Equal(Enumerable.Range(firstTile, lastTile - firstTile + 1),
+            tileIds.Where(tile => tile >= firstTile && tile <= lastTile));
+
+        using var packedImage = archive.GetEntry($"{id}.jpg")!.Open();
+        using var imageBytes = new MemoryStream();
+        packedImage.CopyTo(imageBytes);
+        imageBytes.Position = 0;
+        using var expected = new System.Drawing.Bitmap(imageBytes);
+        var directory = Directory.CreateTempSubdirectory("retail-reviewed-terrain-");
+        try
+        {
+            using var displayed = RetailMapImage.Create(map, directory.FullName, out var build, out var minimap);
+            Assert.NotNull(displayed);
+            Assert.Equal(atlas.Build, build);
+            Assert.False(minimap);
+            Assert.Equal(expected.Size, displayed.Size);
+            Assert.Equal(expected.GetPixel(x, y), displayed.GetPixel(x, y));
+        }
+        finally { directory.Delete(true); }
+    }
+
+    [Fact]
+    public void RetailTorghastOverlaysRetainPaintedTilesFromPaddedGrids()
+    {
+        using var pack = GameFiles.Open("Retail.RevealedMaps.0.zip");
+        Assert.NotNull(pack);
+        using var archive = new System.IO.Compression.ZipArchive(pack);
+        foreach (var (mapId, overlayId) in new[] { (1804, "4430"), (1888, "4578") })
+        {
+            var entry = Assert.IsType<System.IO.Compression.ZipArchiveEntry>(archive.GetEntry($"{mapId}.json"));
+            using var stream = entry.Open();
+            using var receipt = System.Text.Json.JsonDocument.Parse(stream);
+            Assert.Equal(mapId, receipt.RootElement.GetProperty("mapId").GetInt32());
+            var size = receipt.RootElement.GetProperty("paintedOverlaySizes").GetProperty(overlayId);
+            Assert.Equal(new[] { 754, 2080 }, size.EnumerateArray().Select(value => value.GetInt32()));
+        }
+    }
+
+    [Theory]
+    [InlineData(504, 521, 3564, 3565)]
+    [InlineData(516, 533, 3580, 3574)]
+    public void IsleOfThunderRevealsBothCampsOnEachOriginalFrame(int id, int art, int violetRise, int dawnseeker)
+    {
+        var atlas = RetailAtlas.For(RetailTests.State());
+        var map = Assert.Single(atlas.Maps, map => map.Id == id && map.Instance is null);
+        using var pack = GameFiles.Open("Retail.RevealedMaps.0.zip");
+        using var archive = new System.IO.Compression.ZipArchive(pack!);
+        using var input = archive.GetEntry($"{id}.json")!.Open();
+        using var receipt = System.Text.Json.JsonDocument.Parse(input);
+        Assert.Equal(art, receipt.RootElement.GetProperty("artId").GetInt32());
+        var camps = receipt.RootElement.GetProperty("factionCampOverlays").EnumerateArray()
+            .ToDictionary(camp => camp.GetProperty("name").GetString()!);
+        Assert.Equal(2, camps.Count);
+        Assert.Equal(violetRise, camps["Violet Rise"].GetProperty("overlayId").GetInt32());
+        Assert.Equal(dawnseeker, camps["Dawnseeker Promontory"].GetProperty("overlayId").GetInt32());
+        using var image = RetailMapImage.Create(map, Path.GetTempPath(), out var build, out var minimap);
+        Assert.NotNull(image);
+        Assert.Equal(atlas.Build, build);
+        Assert.False(minimap);
+        Assert.Equal((1002, 668), (image.Width, image.Height));
+    }
+
+    [Theory]
+    [InlineData(76, 39829)]
+    [InlineData(1317, 45887)]
+    [InlineData(108, 39880)]
+    [InlineData(194, 40510)]
+    [InlineData(91, 39853)]
+    [InlineData(92, 39854)]
+    [InlineData(93, 39855)]
+    [InlineData(112, 39884)]
+    [InlineData(397, 42321)]
+    [InlineData(519, 42921)]
+    [InlineData(623, 43368)]
+    [InlineData(837, 44438)]
+    [InlineData(943, 44842)]
+    [InlineData(1044, 45325)]
+    [InlineData(1045, 45326)]
+    [InlineData(1203, 45765)]
+    [InlineData(1332, 45904)]
+    [InlineData(1333, 45905)]
+    [InlineData(1338, 45910)]
+    [InlineData(1339, 45911)]
+    [InlineData(1366, 46027)]
+    [InlineData(1383, 46674)]
+    [InlineData(1537, 47602)]
+    [InlineData(1576, 47928)]
+    [InlineData(2162, 67076)]
+    [InlineData(1960, 64460)]
+    [InlineData(2070, 66589)]
+    [InlineData(2146, 66948)]
+    [InlineData(2228, 67436)]
+    [InlineData(2257, 67564)]
+    [InlineData(2372, 68436)]
+    [InlineData(2451, 68820)]
+    [InlineData(2716, 70122)]
+    [InlineData(2717, 70123)]
+    [InlineData(2718, 70124)]
+    public void RetailTerrainArtworkKeepsTheAuthoredZoneViews(int id, int assignment)
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var map = Assert.Single(atlas.Maps, m => m.Id == id && m.Instance is null);
+        var source = Assert.IsType<RetailAtlas.MinimapSource>(atlas.TerrainArtworkVersion(id));
+        Assert.Equal(assignment, source.AssignmentId);
+        Assert.Null(atlas.MinimapArtworkSource(id));
+        Assert.True(RetailMapImage.HasTerrainArtworkVersion(state, map));
+        Assert.False(RetailMapImage.HasTerrainArtworkVersion(RetailTests.State(false), map));
+        Assert.Null(RetailMapImage.TerrainArtworkBackground(state, map with { SourceUrl = "" }));
+        Assert.Null(RetailMapImage.TerrainArtworkBackground(RetailTests.State(false), map));
+        using var terrain = RetailMapImage.TerrainArtworkBackground(state, map);
+        using var illustration = RetailMapImage.IndexedBackground(atlas, map);
+        Assert.NotNull(terrain);
+        Assert.NotNull(illustration);
+        Assert.Equal((1002, 668), (terrain.Width, terrain.Height));
+        Assert.NotEqual(illustration.GetPixel(illustration.Width / 2, illustration.Height / 2), terrain.GetPixel(501, 334));
+    }
+
+    [Theory]
+    [InlineData(14, 943, "Battle for Stromgarde · Horde")]
+    [InlineData(14, 1044, "Battle for Stromgarde · Alliance")]
+    [InlineData(14, 2372, "Rise of the Red Dawn")]
+    [InlineData(14, 2451, "Catch Up Experience")]
+    [InlineData(62, 1203, "Battle for Darkshore · Alliance")]
+    [InlineData(62, 1332, "Battle for Darkshore · Horde")]
+    [InlineData(62, 1333, "Warfront introduction · Horde")]
+    [InlineData(62, 1338, "In Darkest Night")]
+    [InlineData(91, 1537, "Korrak's Revenge")]
+    [InlineData(91, 2162, "The Old Frostwolf")]
+    [InlineData(112, 397, "Rated Eye of the Storm")]
+    [InlineData(1576, 519, "Original battleground")]
+    [InlineData(1339, 92, "Original battleground")]
+    [InlineData(1366, 93, "Original battleground")]
+    [InlineData(1366, 837, "Arathi Blizzard")]
+    [InlineData(1366, 1383, "Legacy Comp Stomp")]
+    [InlineData(25, 623, "Southshore vs. Tarren Mill")]
+    [InlineData(18, 2070, "Return to Lordaeron")]
+    [InlineData(1543, 1960, "Shadowlands introduction")]
+    public void RetailStoryZonesGroupUnderTheirGeographicMap(int geographic, int alternate, string label)
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        Assert.Equal(geographic, atlas.GeographicMapId(alternate));
+        Assert.Contains(new RetailAtlas.MapVersion(alternate, label), atlas.Versions(geographic));
+        Assert.Equal(atlas.Versions(geographic), atlas.Versions(alternate));
+        Assert.Contains(atlas.LocationReferenceLinks, link => link.MapId == alternate);
+        var objective = new MapPoi("quest", alternate, "Sourced quest objective", "Quest", .5, .5,
+            "Fixture", "https://example.test/quest");
+        Assert.Null(atlas.ProjectAdviceLocation(state, objective, geographic));
+    }
+
+    [Fact]
+    public void JainaLorewalkingViewsKeepTheGeographicNamesAndExactFrames()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var summit = Assert.Single(atlas.Floors, map => map.Instance?.UiMapId == 329);
+        Assert.Equal(summit.Id, atlas.GeographicMapId(2716));
+        Assert.Contains(new RetailAtlas.MapVersion(2716, "Jaina Lorewalking"), atlas.Versions(summit.Id));
+        Assert.Equal(2717, atlas.GeographicMapId(2718));
+        Assert.Equal(new[] { 2717, 2718 }, atlas.Versions(2718).Select(version => version.MapId));
+        Assert.All(new[] { 2716, 2717, 2718 }, id => Assert.Contains(atlas.LocationReferenceLinks, link => link.MapId == id));
+        var ruins = new MapPoi("ruins", 2718, "Sourced quest objective", "Quest", .5, .5, "Fixture", "https://example.test/theramore");
+        Assert.True(ruins.Valid);
+        Assert.Null(atlas.ProjectAdviceLocation(state, ruins, 2717));
+        Assert.Null(atlas.Hierarchy.Project(new(.5, .5), 2716, summit.Id));
+    }
+
+    [Fact]
+    public void RetailTakRethanAbyssKeepsItsIllustrationAndPreviewsItsCaverns()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var map = Assert.Single(atlas.Maps, m => m.Id == 2259);
+        var alternate = Assert.Single(atlas.Maps, m => m.Id == 2314);
+        var source = Assert.IsType<RetailAtlas.MinimapSource>(atlas.TerrainArtworkVersion(map.Id));
+        Assert.Equal((2689, 5363899), (source.GameMapId, source.WdtFileId));
+        Assert.Equal(new[] { 69186, 69187, 69188 }, source.ModelAssignmentIds);
+        Assert.Equal(1856, atlas.BaseArtId(map.Id));
+        Assert.Null(atlas.MinimapArtworkSource(map.Id));
+        Assert.True(RetailMapImage.HasTerrainArtworkVersion(state, map));
+        Assert.False(RetailMapImage.HasTerrainArtworkVersion(state, alternate));
+        Assert.False(RetailMapImage.HasTerrainArtworkVersion(RetailTests.State(false), map));
+        var previews = RetailMapImage.TerrainDetails(state, map);
+        Assert.Contains(previews, preview => preview.AreaId == 15327 && preview.Source.GameMapId == 2768);
+        var flooded = Assert.Single(previews, preview => preview.AreaId == 15008);
+        Assert.Equal((2689, 5363899), (flooded.Source.GameMapId, flooded.Source.WdtFileId));
+        Assert.DoesNotContain(RetailMapImage.TerrainDetails(state, alternate), preview => preview.AreaId == 15008);
+        using var terrain = RetailMapImage.TerrainArtworkBackground(state, map);
+        using var illustration = RetailMapImage.IndexedBackground(atlas, map);
+        Assert.NotNull(terrain);
+        Assert.NotNull(illustration);
+        Assert.Equal((1002, 668), (terrain.Width, terrain.Height));
+        Assert.NotEqual(illustration.GetPixel(530, 185), terrain.GetPixel(530, 185));
+        Assert.InRange(terrain.GetPixel(534, 117).G, 85, 110);
+    }
+
+    [Fact]
+    public void ArdenwealdCanPreviewTheNativeAdventureMapWithoutSharingItsCoordinates()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var world = Assert.Single(atlas.Maps, map => map.Id == 1565);
+        var adventure = Assert.Single(atlas.Maps, map => map.Id == 1643);
+        var source = atlas.TerrainPreview(world.Id);
+        Assert.NotNull(source);
+        Assert.Equal((1643, 49648, 2222, 2852007),
+            (source.Value.MapId, source.Value.Source.AssignmentId, source.Value.Source.GameMapId, source.Value.Source.WdtFileId));
+        Assert.DoesNotContain(atlas.Versions(world.Id), version => version.MapId == adventure.Id);
+        Assert.Equal(1643, atlas.GeographicMapId(adventure.Id));
+        Assert.True(RetailMapImage.HasTerrainArtworkVersion(state, world));
+        Assert.False(RetailMapImage.HasTerrainArtworkVersion(RetailTests.State(false), world));
+        using var terrain = RetailMapImage.TerrainArtworkBackground(state, world);
+        using var original = RetailMapImage.MinimapBackground(atlas, adventure);
+        Assert.NotNull(terrain);
+        Assert.NotNull(original);
+        Assert.Equal(original.Size, terrain.Size);
+        Assert.Equal(original.GetPixel(501, 334), terrain.GetPixel(501, 334));
+    }
+
+    [Fact]
+    public void RetailGroupsTheChillsReachArtworkWithoutMergingItsMapIdentities()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var minimap = Assert.Single(atlas.BrowseMaps, map => map.Id == 1715);
+        var illustration = Assert.Single(atlas.BrowseMaps, map => map.Id == 1717);
+        RetailAtlas.MapVersion[] choices = [new(1715, "Client minimap"), new(1717, "Chill's Reach")];
+        Assert.Equal(choices, RetailMapImage.RelatedIllustratedVersions(state, minimap));
+        Assert.Equal(choices, RetailMapImage.RelatedIllustratedVersions(state, illustration));
+        Assert.Empty(RetailMapImage.RelatedIllustratedVersions(RetailTests.State(false), minimap));
+        Assert.Empty(RetailMapImage.RelatedIllustratedVersions(state, minimap with { SourceUrl = "" }));
+        Assert.Empty(atlas.Versions(minimap.Id));
+        Assert.Equal(illustration.Id, atlas.GeographicMapId(minimap.Id));
+        Assert.Equal(illustration.Id, atlas.GeographicMapId(illustration.Id));
+        Assert.Equal(atlas.Hierarchy.Find(illustration.Id)?.ParentMapId, atlas.Hierarchy.Find(minimap.Id)?.ParentMapId);
+        Assert.Null(atlas.Hierarchy.Project(new(.2, .3), illustration.Id, minimap.Id));
+        Assert.Null(atlas.MatchingTerrainIllustration(1515));
+        Assert.Null(atlas.MatchingTerrainIllustration(2668));
+    }
+
+    [Fact]
+    public void RetailTorghastOverviewOffersItsMatchingMortregarIllustration()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var overview = Assert.Single(atlas.BrowseMaps, map => map.Id == 1762);
+        var illustration = Assert.Single(atlas.BrowseMaps, map => map.Id == 1987);
+        RetailAtlas.MapVersion[] choices = [new(1762, "Client minimap"), new(1987, "Mort'regar illustration")];
+
+        Assert.Equal(choices, RetailMapImage.RelatedIllustratedVersions(state, overview));
+        Assert.Equal(choices, RetailMapImage.RelatedIllustratedVersions(state, illustration));
+        Assert.Empty(RetailMapImage.RelatedIllustratedVersions(RetailTests.State(false), overview));
+        Assert.Equal(illustration.Id, atlas.GeographicMapId(overview.Id));
+        Assert.Equal(illustration.Id, atlas.GeographicMapId(illustration.Id));
+        Assert.Null(atlas.Hierarchy.Project(new(.2, .3), illustration.Id, overview.Id));
+        using var terrain = RetailMapImage.MinimapBackground(atlas, overview);
+        using var authored = RetailMapImage.IndexedBackground(atlas, illustration);
+        Assert.NotNull(terrain);
+        Assert.NotNull(authored);
+        Assert.Equal((1002, 668), (terrain.Width, terrain.Height));
+        Assert.Equal((1920, 1280), (authored.Width, authored.Height));
+
+        state.Sections["client"].Data!["build"] = "71585";
+        Assert.Empty(RetailMapImage.RelatedIllustratedVersions(state, overview));
+    }
+
+    [Fact]
+    public void RetailGreatSeaKeepsItsOwnIdentityAndOffersTheMatchingContinentIllustration()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var sea = Assert.Single(atlas.BrowseMaps, map => map.Id == 2668);
+        Assert.Equal(13, atlas.MatchingContinentArtwork(sea.Id));
+        Assert.Equal(sea.Id, atlas.GeographicMapId(sea.Id));
+        Assert.Empty(atlas.Versions(sea.Id));
+        Assert.Null(RetailMapImage.ContinentArtworkBackground(RetailTests.State(false), sea));
+        Assert.Null(RetailMapImage.ContinentArtworkBackground(state, sea with { SourceUrl = "" }));
+
+        var (illustration, label) = Assert.IsType<(System.Drawing.Bitmap Image, string Label)>(
+            RetailMapImage.ContinentArtworkBackground(state, sea));
+        using (illustration)
+        using (var continent = RetailMapImage.FlightBackground(atlas, 13))
+        {
+            Assert.Equal("Eastern Kingdoms illustration", label);
+            Assert.NotNull(continent);
+            Assert.Equal(continent.Size, illustration.Size);
+            Assert.Equal(continent.GetPixel(300, 450), illustration.GetPixel(300, 450));
+        }
+
+        Assert.True(RetailMapImage.HasTerrainArtworkVersion(state, sea));
+        using var terrain = RetailMapImage.TerrainArtworkBackground(state, sea);
+        Assert.NotNull(terrain);
+        Assert.Equal((3006, 2004), (terrain.Width, terrain.Height));
+    }
+
+    [Fact]
+    public void RetailMinimapArtworkFillsOnlyItsOwnUnlinkedFrames()
+    {
+        var atlas = RetailAtlas.For(RetailTests.State());
+        var root = Directory.CreateTempSubdirectory("retail-minimap-art-");
+        try
+        {
+            foreach (var (id, assignment, world) in new[] { (1515, 47530, 2164), (1643, 49648, 2222),
+                         (1715, 51048, 2368), (1762, 52474, 2162), (2063, 66442, 2444), (2668, 69857, 0) })
+            {
+                var map = Assert.Single(atlas.Maps, m => (m.Instance?.UiMapId ?? m.Id) == id);
+                var source = Assert.IsType<RetailAtlas.MinimapSource>(atlas.MinimapArtworkSource(id));
+                Assert.Equal((assignment, world), (source.AssignmentId, source.GameMapId));
+                Assert.Equal(id == 2668, source.ExtendsPastTileGrid);
+                Assert.False(atlas.FlightArt.ContainsKey(id));
+                Assert.False(atlas.PhasedBaseArt.ContainsKey(id));
+                Assert.Null(RetailMapImage.IndexedBackground(atlas, map));
+                Assert.Null(RetailMapImage.MinimapBackground(atlas, map with { SourceUrl = "" }));
+                using var image = RetailMapImage.Create(map, root.FullName, out var build, out var minimap);
+                Assert.True(minimap);
+                Assert.Equal(atlas.Build, build);
+                var label = id == 2668 ? "Partial minimap imagery" : "Minimap imagery";
+                Assert.Equal($"{label} · {atlas.Build}", RetailMapImage.MapNotice(atlas, map, build));
+                Assert.NotNull(image);
+                Assert.Equal(id is 2063 or 2668 ? (3006, 2004) : (1002, 668), (image.Width, image.Height));
+                var colours = from x in Enumerable.Range(1, 23)
+                              from y in Enumerable.Range(1, 23)
+                              select image.GetPixel(x * image.Width / 24, y * image.Height / 24).ToArgb();
+                Assert.True(colours.Distinct().Count() > 16);
+                if (source.ExtendsPastTileGrid)
+                {
+                    // This footprint extends beyond both horizontal edges of the WDT.
+                    foreach (var x in new[] { 0, image.Width - 1 })
+                    {
+                        var margin = image.GetPixel(x, image.Height / 2);
+                        Assert.InRange(margin.R, 17, 25);
+                        Assert.InRange(margin.G, 20, 28);
+                        Assert.InRange(margin.B, 20, 28);
+                    }
+                }
+            }
+
+            var linked = atlas.World.Single(m => m.Id == 1565);
+            Assert.Null(RetailMapImage.MinimapBackground(atlas, linked));
+            foreach (var (id, count, world) in new[] { (1009, 9, 1642), (1614, 87, 2162), (1656, 153, 2162), (1659, 80, 2162),
+                         (1661, 80, 2162), (1705, 20, 2162), (1720, 60, 2354) })
+            {
+                var map = Assert.Single(atlas.Maps, m => (m.Instance?.UiMapId ?? m.Id) == id);
+                var source = Assert.IsType<RetailAtlas.MinimapSource>(atlas.MinimapArtworkSource(id));
+                Assert.Null(source.AssignmentId);
+                Assert.Equal(world, source.GameMapId);
+                Assert.Equal(count, source.ModelAssignmentIds?.Length);
+                var hasIllustration = id is 1009 or 1656 or 1659 or 1661 or 1720;
+                using var illustration = RetailMapImage.IndexedBackground(atlas, map);
+                Assert.Equal(hasIllustration, illustration is not null);
+                Assert.Null(RetailMapImage.MinimapBackground(atlas, map with { SourceUrl = "" }));
+                using var image = RetailMapImage.Create(map, root.FullName, out var build, out var minimap);
+                Assert.Equal(!hasIllustration, minimap);
+                Assert.Equal(atlas.Build, build);
+                Assert.NotNull(image);
+                Assert.Equal(id == 1656 ? (1920, 1280) : (1002, 668), (image.Width, image.Height));
+                Assert.Equal(hasIllustration, RetailMapImage.HasIllustrationMinimapVersion(RetailTests.State(), map));
+                Assert.False(RetailMapImage.HasIllustrationMinimapVersion(RetailTests.State(false), map));
+                if (hasIllustration)
+                {
+                    Assert.Null(RetailMapImage.IndexedBackground(atlas, map with { SourceUrl = "" }));
+                    Assert.Null(RetailMapImage.MapNotice(atlas, map, hasVerifiedArtwork: true));
+                }
+                else
+                    Assert.Equal($"Partial minimap imagery · {atlas.Build}", RetailMapImage.MapNotice(atlas, map, build));
+                if (id == 1009)
+                {
+                    Assert.InRange(image.GetPixel(711, 237).R, 110, 140);
+                    Assert.InRange(image.GetPixel(445, 563).R, 130, 170);
+                    using var modelMinimap = RetailMapImage.MinimapBackground(atlas, map);
+                    Assert.NotNull(modelMinimap);
+                    Assert.InRange(modelMinimap.GetPixel(680, 93).R, 100, 120);
+                    Assert.InRange(modelMinimap.GetPixel(725, 130).R, 16, 25);
+                }
+                if (id == 1614)
+                {
+                    Assert.Equal("JT_New_A", map.Name);
+                    Assert.InRange(image.GetPixel(546, 182).R, 56, 76);
+                    Assert.InRange(image.GetPixel(532, 550).R, 95, 125);
+                    Assert.InRange(image.GetPixel(80, 340).R, 16, 25);
+                    Assert.Null(atlas.Hierarchy.Find(map.Id)?.Bounds);
+                }
+                if (id == 1656)
+                {
+                    var painting = image.GetPixel(920, 660);
+                    var parchment = image.GetPixel(320, 660);
+                    Assert.True(painting.B > painting.R);
+                    Assert.True(parchment.R > parchment.B + 50);
+                    using var modelMinimap = RetailMapImage.MinimapBackground(atlas, map);
+                    Assert.NotNull(modelMinimap);
+                    Assert.Equal((1002, 668), (modelMinimap.Width, modelMinimap.Height));
+                }
+                if (id is 1659 or 1661)
+                {
+                    using var modelMinimap = RetailMapImage.MinimapBackground(atlas, map);
+                    Assert.NotNull(modelMinimap);
+                    Assert.Equal(image.Size, modelMinimap.Size);
+                    var (x, y) = id == 1659 ? (448, 405) : (540, 305);
+                    Assert.InRange(modelMinimap.GetPixel(x, y).R, 17, 25);
+                    Assert.InRange(image.GetPixel(x, y).R, 45, 70);
+                    var (entranceX, entranceY) = id == 1659 ? (496, 128) : (533, 79);
+                    Assert.NotEqual(image.GetPixel(0, 0), image.GetPixel(entranceX, entranceY));
+                }
+                Assert.True(Enumerable.Range(1, 23).SelectMany(x => Enumerable.Range(1, 23)
+                    .Select(y => image.GetPixel(x * image.Width / 24, y * image.Height / 24).ToArgb())).Distinct().Count() > 16);
+            }
+            const string scenarioName = "Ardenweald Covenant Chapter 2 Scenario";
+            var scenario = Assert.Single(atlas.BrowseMaps, map => map.Name == scenarioName);
+            Assert.Equal(1720, scenario.Id);
+            Assert.Equal(1720, Assert.Single(Place.Find(Place.Maps(atlas.BrowseMaps, atlas), scenarioName)).MapId);
+            Assert.DoesNotContain(scenario, atlas.World);
+            Assert.Null(atlas.Hierarchy.Project(new(.3, .4), 1720, 1543));
+            Assert.DoesNotContain(MapCatalog.For(RetailTests.State(false)), map => map.Name == scenarioName);
+            var seaMaps = Place.Find(Place.Maps(atlas.BrowseMaps, atlas), "The Great Sea");
+            Assert.Equal("Minimap overview", Assert.Single(seaMaps, place => place.MapId == 2668).Detail);
+            Assert.Contains(seaMaps, place => place.MapId is 1156 or 1157 && place.Detail.Contains("Battle for Azeroth"));
+            Assert.All(seaMaps, place => Assert.DoesNotContain($"Map {place.MapId}", place.Detail));
+            using var missing = new GameFilesTests.IsolatedCache(keepBaseline: true);
+            Assert.Equal(new[] { 1978, 2057 }, atlas.Versions(1978).Select(version => version.MapId));
+            Assert.Empty(atlas.Versions(2063));
+            Assert.Null(RetailMapImage.MinimapBackground(atlas, scenario));
+            var unlinked = atlas.Maps.Single(m => (m.Instance?.UiMapId ?? m.Id) == 1762);
+            using var fallback = RetailMapImage.Create(unlinked, root.FullName, out var fallbackBuild, out var fallbackMinimap);
+            Assert.NotNull(fallback);
+            Assert.Null(fallbackBuild);
+            Assert.False(fallbackMinimap);
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
+    public void LegacyTorghastFloorWithConflictingFramesDisplaysOnlyVerifiedDetails()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var map = Assert.Single(atlas.BrowseMaps, map => (map.Instance?.UiMapId ?? map.Id) == 1615);
+        Assert.Null(RetailMapImage.IndexedBackground(atlas, map));
+        Assert.Null(RetailMapImage.MinimapBackground(atlas, map));
+        var details = RetailMapImage.ModelDetails(state, map);
+        Assert.Equal(new int?[] { 48177, 48178, 48180 }, details.Select(detail => detail.AssignmentId));
+        Assert.Empty(RetailMapImage.ModelDetails(RetailTests.State(false), map));
+        Assert.Empty(RetailMapImage.ModelDetails(state, map with { SourceUrl = "" }));
+        using var display = RetailMapImage.ModelDetailOverview(state, map);
+        Assert.NotNull(display);
+        Assert.Equal((1096, 1096), (display.Width, display.Height));
+        var frames = RetailMapImage.ModelDetails(state, map, positioned: true);
+        Assert.Equal(new int?[] { 48177, 48184, 48188 }, frames.Select(frame => frame.AssignmentId));
+        Assert.Null(frames[2].ModelGroupId);
+        Assert.Empty(RetailMapImage.ModelDetails(RetailTests.State(false), map, positioned: true));
+        Assert.Empty(RetailMapImage.ModelDetails(state, map with { SourceUrl = "" }, positioned: true));
+        foreach (var frame in frames)
+        {
+            using var picture = RetailMapImage.ModelDetail(state, map, frame, positioned: true);
+            Assert.NotNull(picture);
+            Assert.Equal((1002, 668), (picture.Width, picture.Height));
+        }
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Empty(RetailMapImage.ModelDetails(state, map, positioned: true));
+    }
+
+    [Fact]
+    public void PairedTorghastVersionsExposeBothOriginalMapsOnlyForTheReviewedClient()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var maps = atlas.BrowseMaps.ToDictionary(map => map.Id);
+        using var pack = GameFiles.Open("Retail.phase-art.zip");
+        Assert.NotNull(pack);
+        using var archive = new System.IO.Compression.ZipArchive(pack);
+        using var entry = archive.GetEntry("torghast-pairs.json")!.Open();
+        using var receipt = System.Text.Json.JsonDocument.Parse(entry);
+        var pairs = receipt.RootElement.GetProperty("pairs").EnumerateArray().ToArray();
+        Assert.Equal(82, pairs.Length);
+        foreach (var pair in pairs)
+        {
+            var minimap = pair.GetProperty("minimapMapId").GetInt32();
+            var illustrated = pair.GetProperty("illustrationMapId").GetInt32();
+            var expected = new[] { new RetailAtlas.MapVersion(minimap, "Client minimap"),
+                new RetailAtlas.MapVersion(illustrated, "Illustrated floor") };
+            Assert.Equal(expected, RetailMapImage.RelatedIllustratedVersions(state, maps[minimap]));
+            Assert.Equal(expected, RetailMapImage.RelatedIllustratedVersions(state, maps[illustrated]));
+            Assert.Equal(minimap, atlas.GeographicMapId(minimap));
+            Assert.Equal(minimap, atlas.GeographicMapId(illustrated));
+            Assert.Empty(atlas.Versions(minimap));
+            Assert.Empty(atlas.Versions(illustrated));
+        }
+        // These layouts share filename families but have different model assignments.
+        Assert.Empty(RetailMapImage.RelatedIllustratedVersions(state, maps[1716]));
+        Assert.Empty(RetailMapImage.RelatedIllustratedVersions(state, maps[1843]));
+        Assert.Null(atlas.RelatedTorghastFloor(1716));
+        Assert.Null(atlas.RelatedTorghastFloor(1843));
+        Assert.Equal(1624, RetailMapImage.PreferredGeographicMap(state, maps[1836]));
+        Assert.Equal(1624, RetailMapImage.PreferredGeographicMap(state, maps[1624]));
+        Assert.Equal(1843, RetailMapImage.PreferredGeographicMap(state, maps[1843]));
+        Assert.Equal(1836, RetailMapImage.PreferredGeographicMap(RetailTests.State(false), maps[1836]));
+        using (new GameFilesTests.IsolatedCache(keepBaseline: true))
+            Assert.Equal(1836, RetailMapImage.PreferredGeographicMap(state, maps[1836]));
+        Assert.Empty(RetailMapImage.RelatedIllustratedVersions(RetailTests.State(false), maps[1836]));
+        Assert.Empty(RetailMapImage.RelatedIllustratedVersions(state, maps[1836] with { SourceUrl = "" }));
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Empty(RetailMapImage.RelatedIllustratedVersions(state, maps[1836]));
+        Assert.Equal(1836, RetailMapImage.PreferredGeographicMap(state, maps[1836]));
+    }
+
+    [Theory]
+    [InlineData(1616, 710, 455)]
+    [InlineData(1617, 687, 435)]
+    public void ArchivedTorghastIllustrationUsesItsOwnMapAndFrame(int id, int x, int y)
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var map = Assert.Single(atlas.BrowseMaps, map => map.Id == id);
+        Assert.False(atlas.FlightArt.ContainsKey(id));
+        using var image = RetailMapImage.IndexedBackground(atlas, map);
+        Assert.NotNull(image);
+        Assert.Equal((1920, 1280), (image.Width, image.Height));
+        var centre = image.GetPixel(x, y);
+        Assert.True(centre.B > centre.R + 20);
+        Assert.Null(RetailMapImage.IndexedBackground(atlas, map with { SourceUrl = "" }));
+        Assert.False(RetailMapImage.HasIllustrationMinimapVersion(state, map));
+        Assert.DoesNotContain(MapCatalog.For(RetailTests.State(false)), candidate => candidate.Name == map.Name);
+    }
+
+    [Fact]
+    public void DarkCitadelMinimapDetailsStaySeparateFromTheFloorAndOtherClients()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var citadel = Assert.Single(atlas.Floors, map => map.Instance?.UiMapId == 1611);
+        var lower = Assert.Single(atlas.Floors, map => map.Instance?.UiMapId == 1610);
+        var details = RetailMapImage.ModelDetails(state, citadel);
+        Assert.Equal(new int?[] { 48083, 48084 }, details.Select(detail => detail.AssignmentId));
+        Assert.Equal(new int?[] { 61801, 61807 }, details.Select(detail => detail.ModelGroupId));
+        var positioned = Assert.Single(RetailMapImage.ModelDetails(state, citadel, positioned: true));
+        Assert.Equal(61801, positioned.ModelGroupId);
+        using var frame = RetailMapImage.ModelDetail(state, citadel, positioned, positioned: true);
+        Assert.NotNull(frame);
+        Assert.Equal((1002, 668), (frame.Width, frame.Height));
+        Assert.True(Enumerable.Range(1, 7).SelectMany(x => Enumerable.Range(1, 7)
+            .Select(y => frame.GetPixel(434 + x * 24, 450 + y * 22).ToArgb())).Distinct().Count() > 16);
+        Assert.True(Enumerable.Range(1, 7).SelectMany(x => Enumerable.Range(1, 7)
+            .Select(y => frame.GetPixel(524 + x * 24, 145 + y * 24).ToArgb())).Distinct().Count() > 16);
+        Assert.Null(RetailMapImage.ModelDetail(state, lower, positioned, positioned: true));
+        Assert.Null(RetailMapImage.ModelDetail(RetailTests.State(false), citadel, positioned, positioned: true));
+        Assert.Null(RetailMapImage.ModelDetail(state, citadel, details[1], positioned: true));
+        Assert.Null(RetailMapImage.MinimapBackground(atlas, citadel));
+        using var illustration = RetailMapImage.IndexedBackground(atlas, citadel);
+        Assert.NotNull(illustration);
+        Assert.Equal((1002, 668), (illustration.Width, illustration.Height));
+        Assert.NotEqual(frame.GetPixel(559, 350), illustration.GetPixel(559, 350));
+        Assert.Null(RetailMapImage.IndexedBackground(atlas, citadel with { SourceUrl = "" }));
+        using var overview = RetailMapImage.ModelDetailOverview(state, citadel);
+        Assert.NotNull(overview);
+        Assert.Equal((1096, 560), (overview.Width, overview.Height));
+        Assert.Null(RetailMapImage.ModelDetailOverview(state, lower));
+        Assert.Empty(RetailMapImage.ModelDetails(state, lower));
+        Assert.Empty(RetailMapImage.ModelDetails(state, citadel with { SourceUrl = "" }));
+        foreach (var detail in details)
+        {
+            Assert.Equal(2236, detail.GameMapId);
+            Assert.Equal(27720521, detail.ModelPlacementId);
+            Assert.Null(RetailMapImage.ModelDetail(state, lower, detail));
+            Assert.Null(RetailMapImage.ModelDetail(state, citadel, detail with { ModelGroupId = 61797 }));
+            Assert.Null(RetailMapImage.ModelDetail(RetailTests.State(false), citadel, detail));
+            using var image = RetailMapImage.ModelDetail(state, citadel, detail);
+            Assert.NotNull(image);
+            Assert.Equal((512, 512), (image.Width, image.Height));
+            Assert.True(Enumerable.Range(1, 15).SelectMany(x => Enumerable.Range(1, 15)
+                .Select(y => image.GetPixel(x * 32, y * 32).ToArgb())).Distinct().Count() > 16);
+            var column = detail.AssignmentId == details[0].AssignmentId ? 0 : 1;
+            Assert.Equal(image.GetPixel(256, 256), overview.GetPixel(280 + column * 536, 280));
+        }
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Empty(RetailMapImage.ModelDetails(state, citadel));
+        Assert.Null(RetailMapImage.ModelDetailOverview(state, citadel));
+        Assert.Null(RetailMapImage.ModelDetail(state, citadel, positioned, positioned: true));
+        Assert.Null(RetailMapImage.ModelDetail(state, citadel, details[0]));
+        state.Sections["client"].Data!["build"] = "71586";
+        using var missing = new GameFilesTests.IsolatedCache(keepBaseline: true);
+        Assert.Empty(RetailMapImage.ModelDetails(state, citadel));
+    }
+
+    [Fact]
+    public void RetailDarkshoreFinalPhaseUsesItsOwnUnpositionedTerrain()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var standard = atlas.Maps.Single(map => map.Id == 62);
+        var adventure = atlas.Maps.Single(map => map.Id == 1309);
+        var phase = atlas.Maps.Single(map => map.Id == 1343);
+        var detail = Assert.Single(RetailMapImage.TerrainDetails(state, standard));
+        Assert.False(detail.Positioned);
+        Assert.Equal(1343, detail.RelatedUiMapId);
+        Assert.Equal(10288, detail.AreaId);
+        Assert.Equal((2131, 2393025), (detail.Source.GameMapId, detail.Source.WdtFileId));
+        Assert.Null(detail.Source.AssignmentId);
+        Assert.Equal(standard.Id, atlas.GeographicMapId(phase.Id));
+        Assert.Equal(atlas.Versions(standard.Id), atlas.Versions(phase.Id));
+        Assert.Contains(atlas.Versions(standard.Id), version => version.MapId == phase.Id);
+        Assert.DoesNotContain(atlas.LocationReferenceLinks, link => link.MapId == phase.Id);
+        Assert.False(atlas.FlightArt.ContainsKey(phase.Id));
+
+        using var terrain = RetailMapImage.UnpositionedTerrainOverview(state, phase);
+        using var phasePreview = RetailMapImage.TerrainDetailBackground(state, standard, detail);
+        using var standardArt = RetailMapImage.IndexedBackground(atlas, standard);
+        Assert.NotNull(terrain);
+        Assert.NotNull(phasePreview);
+        Assert.NotNull(standardArt);
+        Assert.Equal((668, 1002), (terrain.Width, terrain.Height));
+        Assert.Equal(terrain.Size, phasePreview.Size);
+        Assert.Equal(terrain.GetPixel(410, 675), phasePreview.GetPixel(410, 675));
+        var colours = from x in Enumerable.Range(1, 23)
+                      from y in Enumerable.Range(1, 23)
+                      select terrain.GetPixel(x * terrain.Width / 24, y * terrain.Height / 24).ToArgb();
+        Assert.True(colours.Distinct().Count() > 64);
+        Assert.Null(RetailMapImage.UnpositionedTerrainOverview(state, standard));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, adventure, detail));
+        Assert.Null(RetailMapImage.UnpositionedTerrainOverview(state, phase with { SourceUrl = "" }));
+        Assert.Null(RetailMapImage.UnpositionedTerrainOverview(RetailTests.State(false), phase));
+
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Null(RetailMapImage.UnpositionedTerrainOverview(state, phase));
+        state.Sections["client"].Data!["build"] = "71586";
+        using var missing = new GameFilesTests.IsolatedCache(keepBaseline: true);
+        Assert.Empty(RetailMapImage.TerrainDetails(state, standard));
+        Assert.Null(RetailMapImage.UnpositionedTerrainOverview(state, phase));
+    }
+
+    [Theory]
+    [InlineData(2026)]
+    [InlineData(2107)]
+    public void RetailArchivedForbiddenReachUsesItsHistoricallyLinkedIllustration(int id)
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var map = Assert.Single(atlas.Maps, map => map.Id == id);
+        var donor = Assert.Single(atlas.Maps, map => map.Id == 2118);
+        var (picture, sourceBuild) = RetailMapImage.ArchivedWorldArtwork(state, map)
+            ?? throw new InvalidDataException("Missing archived Forbidden Reach artwork.");
+        using var image = picture;
+        Assert.Equal("10.0.2.46479", sourceBuild);
+        Assert.Equal((1920, 1280), (image.Width, image.Height));
+        Assert.Null(atlas.Artwork(id));
+        Assert.Null(atlas.Hierarchy.Find(id)?.Bounds);
+        Assert.Equal(2118, atlas.GeographicMapId(id));
+        Assert.Equal(atlas.Versions(donor.Id), atlas.Versions(id));
+        Assert.Contains(atlas.Versions(donor.Id), version => version.MapId == id &&
+            version.Label.StartsWith($"Archived illustration · {sourceBuild} · View ", StringComparison.Ordinal));
+        Assert.Null(atlas.ProjectAdviceLocation(state,
+            new MapPoi("archive", id, "Historical point", "Landmark", .3, .4, "Fixture"), donor.Id));
+        using var original = RetailMapImage.Create(donor, Path.GetTempPath(), out var build);
+        Assert.Equal(atlas.Build, build);
+        Assert.NotNull(original);
+        Assert.Equal(image.Size, original.Size);
+        foreach (var (x, y) in new[] { (210, 382), (850, 725), (1600, 445) })
+            Assert.Equal(original.GetPixel(x, y), image.GetPixel(x, y));
+        Assert.Null(RetailMapImage.ArchivedWorldArtwork(state, donor));
+        Assert.Null(RetailMapImage.ArchivedWorldArtwork(state, map with { SourceUrl = "" }));
+        Assert.Null(RetailMapImage.ArchivedWorldArtwork(RetailTests.State(false), map));
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Null(RetailMapImage.ArchivedWorldArtwork(state, map));
+        state.Sections["client"].Data!["build"] = "71586";
+        using var missing = new GameFilesTests.IsolatedCache(keepBaseline: true);
+        Assert.Null(RetailMapImage.ArchivedWorldArtwork(state, map));
+    }
+
+    [Fact]
+    public void RetailSolesaTerrainUsesItsOwnWorldWithoutAnAuthoredFrame()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var map = Assert.Single(atlas.Maps, map => map.Id == 1523);
+        var other = Assert.Single(atlas.Maps, map => map.Id == 1343);
+        var detail = Assert.Single(RetailMapImage.TerrainDetails(state, map));
+        Assert.False(detail.Positioned);
+        Assert.Equal((1523, (int?)1523, 10887), (detail.ParentMapId, detail.RelatedUiMapId, detail.AreaId));
+        Assert.Equal((2246, 2994815), (detail.Source.GameMapId, detail.Source.WdtFileId));
+        Assert.Null(detail.Source.AssignmentId);
+        Assert.Null(atlas.Hierarchy.Find(map.Id)?.Bounds);
+        Assert.Empty(atlas.Versions(map.Id));
+        using var terrain = RetailMapImage.UnpositionedTerrainOverview(state, map);
+        Assert.NotNull(terrain);
+        Assert.Equal((512, 512), (terrain.Width, terrain.Height));
+        Assert.True(Enumerable.Range(1, 15).SelectMany(x => Enumerable.Range(1, 15)
+            .Select(y => terrain.GetPixel(x * 32, y * 32).ToArgb())).Distinct().Count() > 64);
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, other, detail));
+        Assert.Null(RetailMapImage.UnpositionedTerrainOverview(RetailTests.State(false), map));
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Null(RetailMapImage.UnpositionedTerrainOverview(state, map));
+        state.Sections["client"].Data!["build"] = "71586";
+        using var missing = new GameFilesTests.IsolatedCache(keepBaseline: true);
+        Assert.Null(RetailMapImage.UnpositionedTerrainOverview(state, map));
+    }
+
+    [Theory]
+    [InlineData(8044, "Tyr's Fall · Artifact scenario", 768, 768)]
+    [InlineData(7978, "Tomb of Tyr · Interior", 1002, 668)]
+    public void RetailTirisfalArtifactDetailsUseTheirOwnWorld(int areaId, string name, int width, int height)
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var parent = atlas.Maps.Single(map => map.Id == 18);
+        var legacy = atlas.Maps.Single(map => map.Id == 997);
+        var preview = Assert.Single(RetailMapImage.TerrainDetails(state, parent), item => item.AreaId == areaId);
+        Assert.Equal(name, preview.Name);
+        Assert.False(preview.Positioned);
+        Assert.Null(preview.RelatedUiMapId);
+        Assert.Null(preview.Source.AssignmentId);
+        Assert.Equal((1539, 1281459), (preview.Source.GameMapId, preview.Source.WdtFileId));
+        using var terrain = RetailMapImage.TerrainDetailBackground(state, parent, preview);
+        Assert.NotNull(terrain);
+        Assert.Equal((width, height), (terrain.Width, terrain.Height));
+        Assert.Null(RetailMapImage.UnpositionedTerrainOverview(state, parent));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, legacy, preview));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(RetailTests.State(false), parent, preview));
+        using var missing = new GameFilesTests.IsolatedCache(keepBaseline: true);
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, parent, preview));
+    }
+
+    [Theory]
+    [InlineData(76, 1256, "The Ruined Reaches", 39829, 1, 782779)]
+    [InlineData(108, 3978, "Lower Veil Shil'ak", 39880, 530, 828395)]
+    [InlineData(194, 4770, "First Bank of Kezan", 40510, 648, 787837)]
+    public void RetailLegacyExplorationDetailsUseNativeTerrainOnTheExactZone(
+        int parentId, int areaId, string name, int assignment, int world, int wdt)
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var parent = atlas.Maps.Single(map => map.Id == parentId);
+        var unrelated = atlas.Maps.Single(map => map.Id == 14);
+        var detail = Assert.Single(RetailMapImage.TerrainDetails(state, parent), item => item.AreaId == areaId);
+        Assert.Equal(name, detail.Name);
+        Assert.Equal((assignment, world, wdt), (detail.Source.AssignmentId, detail.Source.GameMapId, detail.Source.WdtFileId));
+        Assert.Null(detail.RelatedUiMapId);
+        Assert.True(detail.Positioned);
+        using var image = RetailMapImage.TerrainDetailBackground(state, parent, detail);
+        Assert.NotNull(image);
+        Assert.Equal((1002, 668), (image.Width, image.Height));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, unrelated, detail));
+        if (parentId == 76)
+        {
+            var alternate = atlas.Maps.Single(map => map.Id == 1317);
+            Assert.Contains(detail, RetailMapImage.TerrainDetails(state, alternate));
+            using var alternatePreview = RetailMapImage.TerrainDetailBackground(state, alternate, detail);
+            Assert.NotNull(alternatePreview);
+        }
+        Assert.Null(RetailMapImage.TerrainDetailBackground(RetailTests.State(false), parent, detail));
+    }
+
+    [Theory]
+    [InlineData(16777, "Cloudlight Beacon")]
+    [InlineData(16787, "The Forum")]
+    [InlineData(16789, "The Fangs")]
+    [InlineData(16897, "Diver's Arch")]
+    public void CoiledIsleTerrainDetailsUseTheirExactRetailZone(int areaId, string name)
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var isle = atlas.Maps.Single(map => map.Id == 2512);
+        var parent = atlas.Maps.Single(map => map.Id == 2537);
+        var detail = Assert.Single(RetailMapImage.TerrainDetails(state, isle), candidate => candidate.AreaId == areaId);
+        Assert.Equal(name, detail.Name);
+        Assert.Equal((69193, 0, 775971), (detail.Source.AssignmentId, detail.Source.GameMapId, detail.Source.WdtFileId));
+        Assert.Null(detail.RelatedUiMapId);
+        Assert.True(detail.Positioned);
+        using var image = RetailMapImage.TerrainDetailBackground(state, isle, detail);
+        Assert.NotNull(image);
+        Assert.Equal((1002, 668), (image.Width, image.Height));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, parent, detail));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(RetailTests.State(false), isle, detail));
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, isle, detail));
+    }
+
+    [Fact]
+    public void RetailArenaArtworkOpensOnlyFromItsExactGeographicMap()
+    {
+        (int World, int Area, int Parent)[] venues =
+        [
+            (572, 3968, 18), (617, 4378, 126), (980, 6296, 249), (1134, 6732, 379),
+            (1504, 7816, 641), (1505, 7822, 107), (1552, 8008, 641), (1672, 8482, 105),
+            (1825, 9279, 1161), (1911, 9992, 862), (2167, 10497, 1462), (2373, 13428, 1533),
+            (2509, 13972, 1536), (2547, 14083, 1970), (2563, 14436, 2023), (2759, 15332, 2346)
+        ];
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var forever = RetailTests.State(false);
+        var creche = atlas.Maps.Single(map => (map.Instance?.UiMapId ?? map.Id) == 2373);
+        foreach (var (world, area, parentId) in venues)
+        {
+            var parent = atlas.Maps.Single(map => map.Id == parentId);
+            var preview = Assert.Single(RetailMapImage.TerrainDetails(state, parent), item => item.AreaId == area);
+            Assert.EndsWith(" · PvP arena", preview.Name);
+            Assert.False(preview.Positioned);
+            Assert.Null(preview.RelatedUiMapId);
+            Assert.Null(preview.Source.AssignmentId);
+            Assert.Equal(world, preview.Source.GameMapId);
+            Assert.Null(RetailMapImage.UnpositionedTerrainOverview(state, parent));
+            Assert.Null(RetailMapImage.TerrainDetailBackground(state, creche, preview));
+            Assert.Null(RetailMapImage.TerrainDetailBackground(forever, parent, preview));
+            using var artwork = RetailMapImage.TerrainDetailBackground(state, parent, preview);
+            Assert.NotNull(artwork);
+            Assert.InRange(artwork.Width, 256, 1002);
+            Assert.InRange(artwork.Height, 256, 1002);
+        }
+
+        var undermine = atlas.Maps.Single(map => map.Id == 2346);
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Empty(RetailMapImage.TerrainDetails(state, undermine));
+        state.Sections["client"].Data!["build"] = "71586";
+        using var missing = new GameFilesTests.IsolatedCache(keepBaseline: true);
+        Assert.Empty(RetailMapImage.TerrainDetails(state, undermine));
+    }
+
+
+    [Theory]
+    [InlineData(2214, 2710, 15133, "Awakening the Machine", 1002, 363)]
+    [InlineData(2216, 2713, 15134, "Escape the Burrows!", 1002, 1002)]
+    [InlineData(2351, 3081, 16989, "Cursed Keepsake", 835, 1002)]
+    [InlineData(2352, 3081, 16989, "Cursed Keepsake", 835, 1002)]
+    public void RetailScenarioTerrainOpensOnItsSourcedGeographicMaps(int parent, int world, int area, string name, int width, int height)
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var map = atlas.Maps.Single(candidate => candidate.Id == parent);
+        var unrelated = atlas.Maps.Single(candidate => candidate.Id == 18);
+        var preview = Assert.Single(RetailMapImage.TerrainDetails(state, map), detail => detail.AreaId == area);
+        Assert.Equal($"{name} · Scenario", preview.Name);
+        Assert.Equal(world, preview.Source.GameMapId);
+        Assert.Null(preview.RelatedUiMapId);
+        Assert.Null(preview.Source.AssignmentId);
+        Assert.False(preview.Positioned);
+        Assert.Null(RetailMapImage.UnpositionedTerrainOverview(state, map));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, unrelated, preview));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(RetailTests.State(false), map, preview));
+        using var picture = RetailMapImage.TerrainDetailBackground(state, map, preview);
+        Assert.NotNull(picture);
+        Assert.Equal((width, height), (picture.Width, picture.Height));
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, map, preview));
+        state.Sections["client"].Data!["build"] = "71586";
+        using var missing = new GameFilesTests.IsolatedCache(keepBaseline: true);
+        Assert.Empty(RetailMapImage.TerrainDetails(state, map));
+    }
+
+
+    [Theory]
+    [InlineData(84, 1620, 8234, "The Unseen Blade · Artifact scenario", 1002, 723)]
+    [InlineData(23, 1611, 8346, "Light's Hope Chapel · Class campaign", 1002, 501)]
+    [InlineData(2022, 2534, 14007, "Obsidian Citadel · Campaign", 1002, 1002)]
+    [InlineData(192, 2819, 4896, "The Frozen Throne · Arthas Lorewalking", 1002, 533)]
+    [InlineData(862, 3060, 16917, "Battle for Dazar'alor · Jaina Lorewalking", 851, 1002)]
+    [InlineData(14, 1945, 9734, "Battle for Azeroth · Outdoor phase", 1002, 835)]
+    [InlineData(1527, 2241, 10833, "Visions of N'Zoth · Outdoor phase", 1002, 802)]
+    [InlineData(249, 2241, 10833, "Visions of N'Zoth · Outdoor phase", 1002, 802)]
+    [InlineData(525, 1203, 6960, "The Battle of Thunder Pass", 1002, 1002)]
+    [InlineData(539, 1277, 7083, "Karabor · Defense and vision", 1002, 752)]
+    [InlineData(550, 1329, 6755, "And Justice for Thrall · Grommashar", 1002, 1002)]
+    [InlineData(543, 1402, 7415, "The Iron Approach", 501, 1002)]
+    [InlineData(550, 1431, 7462, "Highmaul Coliseum", 832, 1002)]
+    [InlineData(572, 1455, 7519, "Edge of Reality", 1002, 370)]
+    [InlineData(680, 1612, 8259, "Fangs of Ashamane · Falanaar exterior", 1002, 1002)]
+    [InlineData(680, 1626, 8390, "Withered Army Training · Falanaar exterior", 668, 1002)]
+    [InlineData(680, 1662, 7637, "Siege of Suramar · City exterior", 1002, 752)]
+    [InlineData(680, 1812, 9207, "Nightborne · Starting area", 1002, 1002)]
+    [InlineData(198, 1730, 8653, "Defense of Aviana · Shrine of Aviana", 1002, 501)]
+    [InlineData(630, 1731, 8663, "You Can't Take the Sky from Me · Rhut'van Peak", 1002, 1002)]
+    [InlineData(641, 1478, 7708, "The Fate of Val'sharah · Temple of Elune", 1002, 501)]
+    [InlineData(630, 1616, 8207, "The Mage Hunter · Faronaar and Balaadur's realm", 1002, 530)]
+    [InlineData(90, 1617, 8250, "Rescue Koltira · Interior map", 1002, 690)]
+    [InlineData(646, 1695, 7543, "Legion Command Ship · Interior details", 1002, 460)]
+    [InlineData(858, 1695, 7543, "Legion Command Ship · Interior details", 1002, 460)]
+    [InlineData(646, 1698, 8538, "The Highlord's Return · Twisting Nether", 1002, 923)]
+    [InlineData(754, 1710, 8583, "End of the Risen Threat · Exterior", 1002, 800)]
+    [InlineData(754, 1710, 8583, "End of the Risen Threat · The Rook's Roost (model detail)", 1002, 668, null, 48368, 16932868)]
+    [InlineData(349, 1744, 8712, "Trial of Style · Assembly Chamber", 1002, 918)]
+    [InlineData(1533, 2305, 13229, "The Greater Good · Citadel of Loyalty and Elysian Hold", 1002, 429)]
+    [InlineData(717, 1684, 8561, "Thwarting the Twins · Twisting Nether", 935, 1002)]
+    [InlineData(717, 1719, 8644, "The Wrathsteed of Xoroth · Summoning Platform", 935, 1002)]
+    [InlineData(705, 1703, 8645, "The God-Queen's Fury · Hall of Glory", 1002, 946)]
+    [InlineData(141, 1673, 8483, "Closing the Eye · Platform", 894, 1002)]
+    [InlineData(141, 2223, 10526, "Essence of Eternity", 891, 1002)]
+    [InlineData(734, 1737, 8709, "Akazamzarak's Hat · Pocket dimension", 1002, 932)]
+    [InlineData(379, 1014, 6153, "Serenity's End · Peak of Serenity", 1002, 925)]
+    [InlineData(371, 971, 5853, "Garrosh'ar Point · Alliance landing", 1002, 1002)]
+    [InlineData(371, 972, 5876, "Serpent's Heart · Before the battle", 1002, 1002)]
+    [InlineData(371, 1076, 6523, "Honeydew Glade · Horde landing", 1002, 1002)]
+    [InlineData(65, 731, 4944, "Thal'darah Grove · After the bombardment", 1002, 1002)]
+    [InlineData(1, 1074, 6529, "Hellscream's Fist · Departure for Pandaria", 891, 1002)]
+    [InlineData(504, 1120, 6725, "Sunreaver Onslaught · Fleet and landing", 1002, 530)]
+    [InlineData(504, 1121, 6724, "Kirin Tor Offensive · Fleet and landing", 1002, 530)]
+    [InlineData(504, 1126, 6677, "Isle of Thunder · Campaign terrain", 992, 1002)]
+    [InlineData(516, 1126, 6677, "Isle of Thunder · Campaign terrain", 992, 1002)]
+    [InlineData(42, 1533, 7971, "Karazhan Catacombs · Artifact halls", 1002, 668)]
+    [InlineData(46, 1533, 7971, "Karazhan Catacombs · Artifact halls", 1002, 668)]
+    [InlineData(115, 930, 9463, "A Dark Place · Uuna", 688, 1002)]
+    [InlineData(379, 1526, 8451, "The Voice of Thunder · Temple of the White Tiger", 668, 1002)]
+    [InlineData(593, 1374, 7381, "The Trial of Faith · Auchindoun", 1002, 668)]
+    [InlineData(535, 1374, 7381, "The Trial of Faith · Auchindoun", 1002, 668)]
+    [InlineData(567, 1884, 10047, "Echo of Garrosh Hellscream · Inner Sanctum", 1002, 668)]
+    [InlineData(85, 1884, 10047, "Echo of Garrosh Hellscream · Inner Sanctum", 1002, 668)]
+    [InlineData(22, 2465, 13650, "Andorhal · Uther's memory", 1002, 501)]
+    [InlineData(1533, 2465, 13650, "Andorhal · Uther's memory", 1002, 501)]
+    [InlineData(1912, 2471, 13664, "The Primus Returns · Campaign chamber", 1002, 1002)]
+    [InlineData(2300, 2687, 15175, "The Sinkhole · Flooded cavern", 970, 1002)]
+    [InlineData(2300, 2767, 15006, "The Sinkhole · Dry cavern", 1002, 670)]
+    [InlineData(2259, 2689, 15008, "Tak-Rethan Abyss · Flooded cavern", 417, 1002)]
+    [InlineData(2259, 2768, 15327, "Tak-Rethan Abyss · Dry cavern", 501, 1002)]
+    [InlineData(2269, 2836, 16075, "Earthcrawl Mines · Brann's story", 655, 1002)]
+    [InlineData(2125, 2950, 16551, "Story Mode · Raszageth's arena", 1002, 877)]
+    [InlineData(42, 0, 8420, "Forgotten Crypt", 1002, 668, 39586)]
+    [InlineData(517, 1126, 6681, "Lightning Vein Mine · Interior", 1002, 668, null, null, 8513458)]
+    [InlineData(379, 1764, 8980, "Endless Halls · Room scenery", 1002, 1002)]
+    [InlineData(379, 870, 6200, "Tomb of Secrets · Interior", 1002, 668, 42228, null, 6731242)]
+    [InlineData(1705, 2162, 10472, "Torghast Entrance · Expanded corridor view", 1002, 668)]
+    [InlineData(1911, 2162, 10472, "Torghast Entrance · Expanded corridor view", 1002, 668)]
+    [InlineData(1658, 2162, 10472, "Torghast · Legacy floor fragment", 1002, 668, 50137, 61885, 29171388)]
+    [InlineData(1536, 2222, 11462, "Etheric Vault · Interior", 1002, 668, 47601, 62200, 26343933)]
+    public void RetailPhaseArtworkKeepsItsGeographicMap(int parent, int world, int area, string name, int width, int height,
+        int? assignment = null, int? modelGroup = null, int? modelPlacement = null)
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var map = atlas.Maps.Single(candidate => (candidate.Instance?.UiMapId ?? candidate.Id) == parent);
+        var darkCitadel = atlas.Maps.Single(candidate => candidate.Instance?.UiMapId == 1611);
+        var preview = Assert.Single(RetailMapImage.TerrainDetails(state, map),
+            detail => detail.AreaId == area && detail.Source.ModelGroupId == modelGroup);
+        Assert.Equal(name, preview.Name);
+        Assert.Equal(world, preview.Source.GameMapId);
+        Assert.Null(preview.RelatedUiMapId);
+        Assert.Equal(assignment, preview.Source.AssignmentId);
+        Assert.Equal(modelPlacement, preview.Source.ModelPlacementId);
+        Assert.False(preview.Positioned);
+        Assert.Null(RetailMapImage.UnpositionedTerrainOverview(state, map));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, darkCitadel, preview));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(RetailTests.State(false), map, preview));
+        using var picture = RetailMapImage.TerrainDetailBackground(state, map, preview);
+        Assert.NotNull(picture);
+        Assert.Equal((width, height), (picture.Width, picture.Height));
+        using var fallback = RetailMapImage.TerrainFallbackFragment(state, map);
+        if (parent == 1658)
+        {
+            Assert.NotNull(fallback);
+            Assert.Equal(picture.Size, fallback.Size);
+            Assert.Null(RetailMapImage.TerrainFallbackFragment(RetailTests.State(false), map));
+            state.Sections["client"].Data!["build"] = "71585";
+            Assert.Null(RetailMapImage.TerrainFallbackFragment(state, map));
+        }
+        else
+            Assert.Null(fallback);
+    }
+
+    [Theory]
+    [InlineData(1490016533, "Quillgrave", null, 768, 768)]
+    [InlineData(1490016621, "Red Hollow", RetailAtlas.TaleboundHubMapId, 576, 768)]
+    [InlineData(1490016402, "Darkhaven", RetailAtlas.TaleboundHubMapId, 1002, 859)]
+    [InlineData(1490016391, "Greenthistle Wood", RetailAtlas.TaleboundHubMapId, 877, 1002)]
+    [InlineData(1490016409, "Greywake's Expedition", RetailAtlas.TaleboundHubMapId, 1002, 911)]
+    [InlineData(1490016387, "Grove of the Night Court", RetailAtlas.TaleboundHubMapId, 877, 1002)]
+    [InlineData(RetailAtlas.TaleboundFinaleMapId, "Quillgrave", RetailAtlas.TaleboundHubMapId, 1002, 1002)]
+    public void TaleboundTerrainOpensOnlyInTheMatchingRetailBuild(int id, string name, int? parent, int width, int height)
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var map = Assert.Single(MapCatalog.For(state), map => map.Id == id);
+        Assert.Equal(name, map.Name);
+        Assert.Empty(map.Points);
+        var link = Assert.IsType<MapLink>(atlas.Hierarchy.Find(id));
+        Assert.Equal(parent, link.ParentMapId);
+        Assert.Null(link.Bounds);
+        Assert.Null(atlas.Hierarchy.Project(new(.5, .5), id, 947));
+        Assert.DoesNotContain(atlas.World, item => item.Id == id);
+        using var image = RetailMapImage.UnpositionedTerrainOverview(state, map);
+        Assert.NotNull(image);
+        Assert.Equal((width, height), (image.Width, image.Height));
+        Assert.Empty(RetailMapImage.TerrainDetails(state, map));
+
+        var forever = RetailTests.State(false);
+        Assert.DoesNotContain(MapCatalog.For(forever), item => item.Id == id);
+        Assert.Null(RetailMapImage.UnpositionedTerrainOverview(forever, map));
+        state.Sections["client"].Data!["build"] = "71585";
+        Assert.DoesNotContain(MapCatalog.For(state), item => item.Id == id);
+        Assert.Null(RetailMapImage.UnpositionedTerrainOverview(state, map));
+    }
+
+
+    [Fact]
+    public void TaleboundFinaleIsAnExactVersionOfQuillgrave()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var hub = RetailAtlas.TaleboundHubMapId;
+        var finale = RetailAtlas.TaleboundFinaleMapId;
+        Assert.Equal(hub, atlas.GeographicMapId(finale));
+        Assert.Collection(atlas.Versions(hub),
+            choice => Assert.Equal(new RetailAtlas.MapVersion(hub, "Quillgrave"), choice),
+            choice => Assert.Equal(new RetailAtlas.MapVersion(finale, "The Final Confrontation"), choice));
+        Assert.Equal(atlas.Versions(hub), atlas.Versions(finale));
+
+        state.Sections["client"].Data!["build"] = "71585";
+        Assert.DoesNotContain(MapCatalog.For(state), map => map.Id == hub || map.Id == finale);
+    }
+
+    [Fact]
+    public void RetailPillarNestXeshShowsTheLowerChamberOnItsOwnCityMap()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var city = Assert.Single(atlas.Maps, map => map.Id == 2216);
+        var azjKahet = Assert.Single(atlas.Maps, map => map.Id == 2255);
+        var underground = Assert.Single(atlas.BrowseMaps, map => map.Id == 2275);
+        var cave = Assert.Single(RetailMapImage.TerrainDetails(state, city), detail => detail.AreaId == 14948);
+        Assert.Equal("Pillar-nest Xesh · Interior", cave.Name);
+        Assert.Equal((70335, 43938138), (cave.Source.ModelGroupId!.Value, cave.Source.ModelPlacementId!.Value));
+        Assert.False(cave.Positioned);
+        Assert.Contains(cave, RetailMapImage.TerrainDetails(state, underground));
+        Assert.DoesNotContain(RetailMapImage.TerrainDetails(state, azjKahet), detail => detail.AreaId == 14948);
+        Assert.DoesNotContain(RetailMapImage.TerrainDetails(state, city), detail => detail.AreaId == 14946);
+        using var artwork = RetailMapImage.TerrainDetailBackground(state, city, cave);
+        Assert.NotNull(artwork);
+        Assert.Equal((1002, 568), (artwork.Width, artwork.Height));
+        Assert.True(artwork.GetPixel(740, 280).B > artwork.GetPixel(740, 280).R);
+        Assert.Null(RetailMapImage.TerrainDetailBackground(RetailTests.State(false), city, cave));
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, city, cave));
+    }
+
+    [Fact]
+    public void RetailUndergroundQuestMapOpensItsTerrainAndPillarNestVosh()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var khazAlgar = Assert.Single(atlas.Maps, map => map.Id == 2274);
+        var underground = Assert.Single(atlas.BrowseMaps, map => map.Id == 2275);
+        var azjKahet = Assert.Single(atlas.Maps, map => map.Id == 2255);
+        Assert.Equal(khazAlgar.Id, atlas.GeographicMapId(underground.Id));
+        Assert.Contains(new RetailAtlas.MapVersion(underground.Id, "Underground · Client terrain"),
+            atlas.Versions(khazAlgar.Id));
+        Assert.Equal(atlas.Versions(khazAlgar.Id), atlas.Versions(underground.Id));
+        Assert.Null(atlas.Hierarchy.Find(underground.Id)?.Bounds);
+        Assert.Null(atlas.Hierarchy.Project(new(.57, .2), underground.Id, azjKahet.Id));
+
+        using var terrain = RetailMapImage.UnpositionedTerrainOverview(state, underground);
+        using var original = RetailMapImage.IndexedBackground(atlas, khazAlgar);
+        Assert.NotNull(terrain);
+        Assert.NotNull(original);
+        Assert.Equal((939, 1002), (terrain.Width, terrain.Height));
+        Assert.Null(RetailMapImage.UnpositionedTerrainOverview(state, khazAlgar));
+
+        var cave = Assert.Single(RetailMapImage.TerrainDetails(state, azjKahet), detail => detail.AreaId == 14946);
+        Assert.Equal("Pillar-nest Vosh · Interior", cave.Name);
+        Assert.Equal((2601, 4914790, 70335, 44247940), (cave.Source.GameMapId, cave.Source.WdtFileId,
+            cave.Source.ModelGroupId!.Value, cave.Source.ModelPlacementId!.Value));
+        Assert.False(cave.Positioned);
+        Assert.Contains(cave, RetailMapImage.TerrainDetails(state, underground));
+        Assert.DoesNotContain(cave, RetailMapImage.TerrainDetails(state, khazAlgar));
+        using var interior = RetailMapImage.TerrainDetailBackground(state, underground, cave);
+        Assert.NotNull(interior);
+        Assert.Equal((1002, 568), (interior.Width, interior.Height));
+        var pool = interior.GetPixel(740, 280);
+        Assert.True(pool.G > pool.R && pool.B > pool.R);
+        Assert.Null(RetailMapImage.TerrainDetailBackground(RetailTests.State(false), azjKahet, cave));
+        Assert.Null(RetailMapImage.UnpositionedTerrainOverview(RetailTests.State(false), underground));
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, azjKahet, cave));
+        Assert.Null(RetailMapImage.UnpositionedTerrainOverview(state, underground));
+    }
+
+    [Fact]
+    public void ScarletHallsStoryShowsItsOwnTerrainAndExactQuestMap()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var athenaeum = Assert.Single(atlas.Floors, map => map.Instance?.UiMapId == 432);
+        var story = Assert.Single(atlas.BrowseMaps, map => map.Id == 2438);
+        Assert.Equal(athenaeum.Id, atlas.GeographicMapId(story.Id));
+        Assert.Contains(new RetailAtlas.MapVersion(story.Id, "Arator · The Path of Light"), atlas.Versions(athenaeum.Id));
+        Assert.Contains(atlas.LocationReferenceLinks, link => link.MapId == story.Id);
+        Assert.Equal(444, atlas.BaseArtId(story.Id));
+        var objective = new MapPoi("quest", story.Id, "Sourced quest objective", "Quest", .5, .5,
+            "Fixture", "https://example.test/quest");
+        Assert.Null(atlas.ProjectAdviceLocation(state, objective, athenaeum.Id));
+
+        var detail = Assert.Single(RetailMapImage.TerrainDetails(state, story), item => item.AreaId == 16170);
+        Assert.Equal((2857, 6374630), (detail.Source.GameMapId, detail.Source.WdtFileId));
+        Assert.False(detail.Positioned);
+        Assert.Null(detail.Source.AssignmentId);
+        Assert.DoesNotContain(detail, RetailMapImage.TerrainDetails(state, athenaeum));
+        using var terrain = RetailMapImage.TerrainDetailBackground(state, story, detail);
+        using var illustration = RetailMapImage.IndexedBackground(atlas, story);
+        Assert.NotNull(terrain);
+        Assert.NotNull(illustration);
+        Assert.Equal((320, 580), (terrain.Width, terrain.Height));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, athenaeum, detail));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(RetailTests.State(false), story, detail));
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, story, detail));
+    }
+
+    [Fact]
+    public void RetailHeadlessHorsemanArtworkBelongsToScarletMonastery()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var gardens = atlas.Maps.Single(map => map.Instance?.UiMapId == 436);
+        var cloister = atlas.Maps.Single(map => map.Instance?.UiMapId == 435);
+        var halls = atlas.Maps.Single(map => map.Instance?.UiMapId == 431);
+        var preview = Assert.Single(RetailMapImage.TerrainDetails(state, gardens), detail => detail.AreaId == 14872);
+        Assert.Equal("The Headless Horseman", preview.Name);
+        Assert.Equal((2645, 5169538), (preview.Source.GameMapId, preview.Source.WdtFileId));
+        Assert.False(preview.Positioned);
+        Assert.Null(preview.RelatedUiMapId);
+        Assert.Null(preview.Source.AssignmentId);
+        Assert.Contains(preview, RetailMapImage.TerrainDetails(state, cloister));
+        Assert.DoesNotContain(preview, RetailMapImage.TerrainDetails(state, halls));
+        using var terrain = RetailMapImage.TerrainDetailBackground(state, gardens, preview);
+        using var otherFloor = RetailMapImage.TerrainDetailBackground(state, cloister, preview);
+        Assert.NotNull(terrain);
+        Assert.NotNull(otherFloor);
+        Assert.Equal((592, 880), (terrain.Width, terrain.Height));
+        Assert.Equal(terrain.GetPixel(300, 500), otherFloor.GetPixel(300, 500));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, halls, preview));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(RetailTests.State(false), gardens, preview));
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, gardens, preview));
+    }
+
+    [Fact]
+    public void RetailDracthyrStartingTerrainKeepsTheForbiddenReachViewport()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var reach = atlas.Maps.Single(map => map.Id == 2118);
+        var creche = atlas.Maps.Single(map => (map.Instance?.UiMapId ?? map.Id) == 2373);
+        var preview = Assert.Single(RetailMapImage.TerrainDetails(state, reach), item => item.AreaId == 15509);
+        Assert.False(preview.Positioned);
+        Assert.Null(preview.RelatedUiMapId);
+        Assert.Null(preview.Source.AssignmentId);
+        Assert.Equal((2785, 5903065), (preview.Source.GameMapId, preview.Source.WdtFileId));
+        using var terrain = RetailMapImage.TerrainDetailBackground(state, reach, preview);
+        Assert.NotNull(terrain);
+        Assert.Equal((1002, 877), (terrain.Width, terrain.Height));
+        Assert.Null(RetailMapImage.UnpositionedTerrainOverview(state, reach));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, creche, preview));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(RetailTests.State(false), reach, preview));
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, reach, preview));
+        state.Sections["client"].Data!["build"] = "71586";
+        using var missing = new GameFilesTests.IsolatedCache(keepBaseline: true);
+        Assert.Empty(RetailMapImage.TerrainDetails(state, reach));
+    }
+
+    [Fact]
+    public void RetailNazjatarTerrainDetailsKeepTheExteriorSeparateFromRaidFloors()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var nazjatar = atlas.Maps.Single(map => map.Id == 1355);
+        var overview = atlas.Maps.Single(map => map.Instance?.UiMapId == 1515);
+        var floor = atlas.Maps.Single(map => map.Instance?.UiMapId == 1514);
+        var details = RetailMapImage.TerrainDetails(state, nazjatar);
+        Assert.Equal(new[] { "Gate of the Queen", "The Royal Approach" }, details.Select(detail => detail.Name));
+        var gate = details[0];
+        Assert.Equal(10546, gate.AreaId);
+        Assert.Equal(1718, gate.Source.GameMapId);
+        Assert.Equal(45973, gate.Source.AssignmentId);
+        Assert.Equal(gate, Assert.Single(RetailMapImage.TerrainDetails(state, overview)));
+        Assert.Empty(RetailMapImage.TerrainDetails(state, floor));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, floor, gate));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, overview, details[1]));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(RetailTests.State(false), nazjatar, gate));
+
+        using var publishedGate = RetailMapImage.TerrainDetailBackground(state, nazjatar, gate);
+        using var raidPreview = RetailMapImage.TerrainDetailBackground(state, overview, gate);
+        using var royalApproach = RetailMapImage.TerrainDetailBackground(state, nazjatar, details[1]);
+        using var originalRaid = RetailMapImage.MinimapBackground(atlas, overview);
+        Assert.NotNull(publishedGate);
+        Assert.NotNull(raidPreview);
+        Assert.NotNull(royalApproach);
+        Assert.NotNull(originalRaid);
+        Assert.Equal((1002, 668), (publishedGate.Width, publishedGate.Height));
+        Assert.Equal(publishedGate.GetPixel(501, 334), raidPreview.GetPixel(501, 334));
+        Assert.NotEqual(publishedGate.GetPixel(501, 334), originalRaid.GetPixel(501, 334));
+
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Empty(RetailMapImage.TerrainDetails(state, nazjatar));
+        state.Sections["client"].Data!["build"] = "71586";
+        using var missing = new GameFilesTests.IsolatedCache(keepBaseline: true);
+        Assert.Empty(RetailMapImage.TerrainDetails(state, overview));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, overview, gate));
+    }
+
+    [Fact]
+    public void RetailInteriorArtworkUsesTheExactParentAndOriginalFrame()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var nazjatar = atlas.Maps.Single(map => map.Id == 1355);
+        var ardenweald = atlas.Maps.Single(map => map.Id == 1565);
+        var charts = RetailMapImage.InteriorArtwork(state, nazjatar);
+        Assert.Equal(new[] { "Chitterspine Grotto", "Deepsea Slave Pen", "Zin-Azshari" },
+            charts.Select(chart => chart.Label));
+        Assert.Equal(new[] { 1500, 1524, 1499 }, charts.Select(chart => chart.MapId));
+        Assert.Contains(RetailMapImage.InteriorArtwork(state, ardenweald), chart => chart.MapId == 1829);
+        var grotto = charts[0];
+        Assert.Equal(1303, grotto.ArtId);
+        using var preview = RetailMapImage.InteriorBackground(state, nazjatar, grotto);
+        using var original = RetailMapImage.IndexedBackground(atlas, atlas.Maps.Single(map => map.Id == grotto.MapId));
+        Assert.NotNull(preview);
+        Assert.NotNull(original);
+        Assert.Equal(original.Size, preview.Size);
+        Assert.Equal(original.GetPixel(300, 200), preview.GetPixel(300, 200));
+        Assert.Null(RetailMapImage.InteriorBackground(state, ardenweald, grotto));
+        Assert.Null(RetailMapImage.InteriorBackground(state, nazjatar, grotto with { ArtId = 1317 }));
+        Assert.Empty(RetailMapImage.InteriorArtwork(RetailTests.State(false), nazjatar));
+        Assert.Null(RetailMapImage.InteriorBackground(RetailTests.State(false), nazjatar, grotto));
+
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Empty(RetailMapImage.InteriorArtwork(state, nazjatar));
+        Assert.Null(RetailMapImage.InteriorBackground(state, nazjatar, grotto));
+
+        state.Sections["client"].Data!["build"] = "71586";
+        using var missing = new GameFilesTests.IsolatedCache(keepBaseline: true);
+        Assert.Empty(RetailMapImage.InteriorArtwork(state, nazjatar));
+        Assert.Null(RetailMapImage.InteriorBackground(state, nazjatar, grotto));
+    }
+
+    [Theory]
+    [InlineData(226, 1371, 13)]
+    [InlineData(227, 1372, 25)]
+    [InlineData(228, 1380, 23)]
+    [InlineData(229, 1374, 18)]
+    public void RetailGnomereganHeritageUsesItsPlacedModelFloor(int standardUi, int heritageUi, int groups)
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var map = Assert.Single(atlas.Maps, map => map.Id == heritageUi);
+        var standard = Assert.Single(atlas.Floors, map => map.Instance?.UiMapId == standardUi);
+        Assert.True(atlas.IsGnomereganHeritageArtwork(heritageUi));
+        Assert.False(atlas.IsGnomereganHeritageArtwork(standardUi));
+        Assert.Equal(groups, atlas.TerrainPreview(heritageUi)?.Source.ModelAssignmentIds?.Length);
+        using var native = RetailMapImage.TerrainArtworkBackground(state, map);
+        using var ordinary = RetailMapImage.InstanceBackground(atlas, standard);
+        Assert.NotNull(native);
+        Assert.NotNull(ordinary);
+        Assert.NotEqual(ordinary.GetPixel(10, 10), native.GetPixel(10, 10));
+        Assert.Null(RetailMapImage.TerrainArtworkBackground(RetailTests.State(false), map));
+        state.Sections["client"].Data!["build"] = "71584";
+        Assert.Null(RetailMapImage.TerrainArtworkBackground(state, map));
+    }
+
+    [Theory]
+    [InlineData(123, 1334, 1478, 10176, 2118, 2334062, "Battle for Wintergrasp", 1002, 668)]
+    [InlineData(588, 1478, 1334, 8485, 1191, 939189, "Epic Battleground", 573, 1002)]
+    [InlineData(1525, 1688, 1689, 13556, 2278, 3074621, "The Master of Lies", 768, 576)]
+    [InlineData(1536, 1689, 1724, 13313, 2362, 3446043, "Assault on the House of Rituals", 960, 768)]
+    [InlineData(1565, 1603, 2005, 12924, 2303, 3221063, "Battle for Tirna Glayn", 576, 384)]
+    [InlineData(1565, 2005, 1603, 13619, 2464, 3994581, "Battle of Ardenweald", 576, 576)]
+    [InlineData(2393, 2605, 2395, 16948, 3071, 7725080, "Aqir Attack", 768, 768)]
+    public void AssignedVariantTerrainUsesTheExactVariantUnderTheGeographicMap(int parentId, int variantId,
+        int otherMapId, int areaId, int worldId, int wdtId, string label, int width, int height)
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var parent = Assert.Single(atlas.Maps, map => map.Id == parentId);
+        var variant = Assert.Single(atlas.Maps, map => map.Id == variantId);
+        var otherMap = Assert.Single(atlas.Maps, map => map.Id == otherMapId);
+        Assert.Equal(parent.Id, atlas.GeographicMapId(variant.Id));
+        Assert.Contains(atlas.Versions(parent.Id), version => version.MapId == variant.Id && version.Label == label);
+
+        var terrain = Assert.Single(RetailMapImage.TerrainDetails(state, variant), view => view.AreaId == areaId);
+        Assert.Equal($"{label} · Terrain", terrain.Name);
+        Assert.Equal(worldId, terrain.Source.GameMapId);
+        Assert.Equal(wdtId, terrain.Source.WdtFileId);
+        Assert.True(terrain.IsParentMap(variant.Id));
+        Assert.False(terrain.Positioned);
+        Assert.Contains(terrain, RetailMapImage.TerrainDetails(state, parent));
+        using var bitmap = Assert.IsType<System.Drawing.Bitmap>(RetailMapImage.TerrainDetailBackground(state, variant, terrain));
+        Assert.Equal((width, height), (bitmap.Width, bitmap.Height));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, otherMap, terrain));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(RetailTests.State(false), variant, terrain));
+        state.Sections["client"].Data!["build"] = "71427";
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, variant, terrain));
+    }
+
+    [Fact]
+    public void ExoramasTerrainDoesNotUseTheVortrexxisIdentity()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var vortrexxis = Assert.Single(atlas.Maps, map => map.Id == 1724);
+        var maldraxxus = Assert.Single(atlas.Maps, map => map.Id == 1536);
+        var interior = Assert.Single(RetailMapImage.ModelDetails(state, vortrexxis));
+        Assert.Empty(RetailMapImage.ModelDetails(state, vortrexxis, positioned: true));
+        Assert.Empty(RetailMapImage.ExteriorDetails(state, maldraxxus));
+        using var chamber = RetailMapImage.ModelDetail(state, vortrexxis, interior);
+        Assert.NotNull(chamber);
+        Assert.Equal((512, 512), (chamber.Width, chamber.Height));
+
+        var detail = Assert.Single(RetailMapImage.TerrainDetails(state, maldraxxus), view => view.AreaId == 13505);
+        Assert.Equal("Exoramas · Exterior", detail.Name);
+        Assert.Null(detail.RelatedUiMapId);
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, vortrexxis, detail));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(RetailTests.State(false), maldraxxus, detail));
+        var mismatched = RetailTests.State();
+        mismatched.Sections["client"].Data!["build"] = "71427";
+        Assert.Null(RetailMapImage.TerrainDetailBackground(mismatched, maldraxxus, detail));
+        using var exterior = RetailMapImage.TerrainDetailBackground(state, maldraxxus, detail);
+        Assert.NotNull(exterior);
+        Assert.Equal((1002, 668), (exterior.Width, exterior.Height));
+
+        var citadel = Assert.Single(RetailMapImage.TerrainDetails(state, vortrexxis), view => view.AreaId == 12820);
+        Assert.Equal("Vortrexxis · Exterior model", citadel.Name);
+        Assert.False(citadel.Positioned);
+        Assert.Contains(citadel, RetailMapImage.TerrainDetails(state, maldraxxus));
+        using var model = RetailMapImage.TerrainDetailBackground(state, vortrexxis, citadel);
+        Assert.NotNull(model);
+        Assert.Equal((1002, 668), (model.Width, model.Height));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(mismatched, vortrexxis, citadel));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(RetailTests.State(false), vortrexxis, citadel));
+
+        using var pack = GameFiles.Open("Retail.minimap-frames.zip");
+        using var archive = new System.IO.Compression.ZipArchive(pack!);
+        Assert.Null(archive.GetEntry("1724-positioned-51380.json"));
+        using var input = archive.GetEntry("terrain-13505.json")!.Open();
+        using var receipt = System.Text.Json.JsonDocument.Parse(input);
+        var terrain = receipt.RootElement;
+        Assert.Equal(1536, terrain.GetProperty("mapId").GetInt32());
+        Assert.Equal(28138588, terrain.GetProperty("placementId").GetInt32());
+        Assert.Equal(111406, terrain.GetProperty("modelNameRecordId").GetInt32());
+        Assert.Equal(5, terrain.GetProperty("placement")[16].GetInt32());
+        Assert.Equal(new[] { 2853794, 2853795 }, terrain.GetProperty("tiles").EnumerateArray().Select(tile => tile[2].GetInt32()));
+    }
+
+    [Theory]
+    [InlineData(13340, "Nurakkir · Crash site", 71, 4)]
+    [InlineData(12777, "Ossein Foundry · Terrain", 259, 9)]
+    public void MaldraxxusTerrainDetailsUseTheirOwnNativeArea(int area, string name, int chunks, int tiles)
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var parent = atlas.Maps.Single(map => map.Id == 1536);
+        var otherPhase = atlas.Maps.Single(map => map.Id == 1689);
+        var detail = Assert.Single(RetailMapImage.TerrainDetails(state, parent), view => view.AreaId == area);
+        Assert.Equal(name, detail.Name);
+        Assert.Null(detail.RelatedUiMapId);
+        Assert.Equal(((int?)47601, 2222, 2852007), (detail.Source.AssignmentId, detail.Source.GameMapId, detail.Source.WdtFileId));
+        using var rendered = RetailMapImage.TerrainDetailBackground(state, parent, detail);
+        Assert.NotNull(rendered);
+        Assert.Equal((1002, 668), (rendered.Width, rendered.Height));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(state, otherPhase, detail));
+        Assert.Null(RetailMapImage.TerrainDetailBackground(RetailTests.State(false), parent, detail));
+
+        using var pack = GameFiles.Open("Retail.minimap-frames.zip");
+        using var archive = new System.IO.Compression.ZipArchive(pack!);
+        using var receiptStream = archive.GetEntry($"terrain-{area}.json")!.Open();
+        using var receipt = System.Text.Json.JsonDocument.Parse(receiptStream);
+        Assert.Equal(chunks, receipt.RootElement.GetProperty("areaChunks").GetInt32());
+        Assert.Equal(tiles, receipt.RootElement.GetProperty("tiles").GetArrayLength());
+    }
+
+    [Theory]
+    [InlineData(1724, "Vortrexxis", 2277, 0, 1536, new[] { 51380 }, new[] { 63572 })]
+    [InlineData(1728, "The Runecarver", 2162, 28636877, 1705, new[] { 51481, 51482 }, new[] { 63739, 63740 })]
+    public void RetailRootModelDetailsStayInTheirOwnDisplayMap(int id, string name, int gameMap,
+        int placement, int otherMapId, int[] assignments, int[] groups)
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var map = Assert.Single(atlas.BrowseMaps, map => map.Id == id && map.Name == name);
+        var other = Assert.Single(atlas.Maps, map => (map.Instance?.UiMapId ?? map.Id) == otherMapId);
+        var details = RetailMapImage.ModelDetails(state, map);
+        Assert.Equal(assignments, details.Select(detail => detail.AssignmentId!.Value));
+        Assert.Equal(groups, details.Select(detail => detail.ModelGroupId!.Value));
+        Assert.Null(RetailMapImage.MinimapBackground(atlas, map));
+        Assert.Null(RetailMapImage.IndexedBackground(atlas, map));
+        using var overview = RetailMapImage.ModelDetailOverview(state, map);
+        Assert.NotNull(overview);
+        Assert.Equal((24 + assignments.Length * 536, 560), (overview.Width, overview.Height));
+        Assert.Null(RetailMapImage.ModelDetailOverview(RetailTests.State(false), map));
+        Assert.Null(atlas.Hierarchy.Project(new(.3, .4), id, other.Id));
+        foreach (var detail in details)
+        {
+            Assert.Equal(gameMap, detail.GameMapId);
+            Assert.Equal(placement, detail.ModelPlacementId);
+            Assert.Null(RetailMapImage.ModelDetail(state, other, detail));
+            Assert.Null(RetailMapImage.ModelDetail(state, map, detail with { ModelPlacementId = null }));
+            Assert.Null(RetailMapImage.ModelDetail(RetailTests.State(false), map, detail));
+            using var image = RetailMapImage.ModelDetail(state, map, detail);
+            Assert.NotNull(image);
+            Assert.Equal((512, 512), (image.Width, image.Height));
+            Assert.True(Enumerable.Range(1, 15).SelectMany(x => Enumerable.Range(1, 15)
+                .Select(y => image.GetPixel(x * 32, y * 32).ToArgb())).Distinct().Count() > 16);
+        }
+    }
+
+    [Fact]
+    public void RunecarverModelShowsTheCenterAndOuterStatuesInOneLocalFrame()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var map = Assert.Single(atlas.BrowseMaps, map => map.Id == 1728);
+        var other = Assert.Single(atlas.Maps, map => map.Id == 1724);
+        using var image = RetailMapImage.ModelLocalOverview(state, map);
+        Assert.NotNull(image);
+        Assert.Equal((1002, 668), (image.Width, image.Height));
+        Assert.InRange(image.GetPixel(500, 340).B, 155, 185);
+        Assert.InRange(image.GetPixel(230, 345).G, 50, 67);
+        Assert.InRange(image.GetPixel(100, 400).G, 17, 29);
+
+        Assert.Null(RetailMapImage.ModelLocalOverview(state, other));
+        Assert.Null(RetailMapImage.ModelLocalOverview(RetailTests.State(false), map));
+        state.Sections["client"].Data!["build"] = "71427";
+        Assert.Null(RetailMapImage.ModelLocalOverview(state, map));
+    }
+
+    [Fact]
+    public void ForbiddenReachKeepsSeparateSourceFramesInTheSameVersionMenu()
+    {
+        var atlas = RetailAtlas.For(RetailTests.State());
+        int[] liveIds = [2118, 2131, 2151];
+        int[] versionIds = [2026, 2107, .. liveIds];
+        foreach (var id in versionIds)
+        {
+            var versions = atlas.Versions(id);
+            Assert.Equal(versionIds, versions.Select(version => version.MapId).Order());
+            Assert.Equal(versionIds.Length, versions.Select(version => version.Label).Distinct().Count());
+            Assert.Equal(2118, versions[0].MapId);
+            Assert.Equal(2118, atlas.GeographicMapId(id));
+        }
+        Assert.Equal(3, liveIds.Select(id => atlas.FlightArt[id]).Distinct().Count());
+        Assert.All(liveIds, id => Assert.DoesNotContain(MapCatalog.For(RetailTests.State(false)), map => map.Id == id));
+    }
+
+    [Fact]
+    public void ForbiddenReachDragonIslesRestoresTheMissingNativeExplorationTiles()
+    {
+        using var pack = GameFiles.Open("Retail.RevealedMaps.3.zip");
+        Assert.NotNull(pack);
+        using var archive = new System.IO.Compression.ZipArchive(pack);
+        using var stream = archive.GetEntry("2151.json")!.Open();
+        using var manifest = System.Text.Json.JsonDocument.Parse(stream);
+        var receipt = manifest.RootElement;
+        Assert.Equal(2151, receipt.GetProperty("mapId").GetInt32());
+        Assert.Equal(1781, receipt.GetProperty("artId").GetInt32());
+        var restored = receipt.GetProperty("recoveredOverlayTiles").GetProperty("overlays").EnumerateArray().ToArray();
+        Assert.Equal(new[] { 4811, 4814 }, restored.Select(overlay => overlay.GetProperty("overlayId").GetInt32()).Order());
+        var tiles = restored.SelectMany(overlay => overlay.GetProperty("tiles").EnumerateArray())
+            .Select(tile => tile.GetProperty("fileId").GetInt32()).Order();
+        Assert.Equal(Enumerable.Range(5047279, 6).Concat(Enumerable.Range(5047286, 16)), tiles);
+
+        var atlas = RetailAtlas.For(RetailTests.State());
+        var map = Assert.Single(atlas.BrowseMaps, map => map.Id == 2151 && map.Instance is null);
+        using var picture = RetailMapImage.Create(map, Path.GetTempPath(), out var build, out var minimap);
+        Assert.NotNull(picture);
+        Assert.Equal(atlas.Build, build);
+        Assert.False(minimap);
+        Assert.Equal(new System.Drawing.Size(1920, 1280), picture.Size);
+        Assert.InRange(picture.GetPixel(427, 895).R, 136, 152);
+        Assert.InRange(picture.GetPixel(741, 686).R, 57, 78);
+    }
+
+    [Fact]
+    public void KareshRestoresTheMissingNativeExplorationTiles()
+    {
+        using var pack = GameFiles.Open("Retail.RevealedMaps.3.zip");
+        Assert.NotNull(pack);
+        using var archive = new System.IO.Compression.ZipArchive(pack);
+        using var stream = archive.GetEntry("2371.json")!.Open();
+        using var manifest = System.Text.Json.JsonDocument.Parse(stream);
+        var receipt = manifest.RootElement;
+        Assert.Equal(2371, receipt.GetProperty("mapId").GetInt32());
+        Assert.Equal(1923, receipt.GetProperty("artId").GetInt32());
+        var recovered = receipt.GetProperty("recoveredOverlayTiles").GetProperty("overlays").EnumerateArray().ToArray();
+        Assert.Equal(new[] { 4930, 4935, 4937 }, recovered.Select(overlay => overlay.GetProperty("overlayId").GetInt32()).Order());
+        var tiles = recovered.SelectMany(overlay => overlay.GetProperty("tiles").EnumerateArray())
+            .Select(tile => tile.GetProperty("fileId").GetInt32()).Order();
+        Assert.Equal(new[] { 7002084, 7002085, 7002086, 7002087, 7002094, 7002095, 7002096, 7002097, 7002121, 7002126, 7002133 }, tiles);
+
+        var atlas = RetailAtlas.For(RetailTests.State());
+        var map = Assert.Single(atlas.BrowseMaps, map => map.Id == 2371 && map.Instance is null);
+        using var picture = RetailMapImage.Create(map, Path.GetTempPath(), out var build, out var minimap);
+        Assert.NotNull(picture);
+        Assert.Equal(atlas.Build, build);
+        Assert.False(minimap);
+        Assert.Equal(new System.Drawing.Size(1920, 1280), picture.Size);
+        Assert.InRange(picture.GetPixel(1249, 1181).R, 105, 117);
+    }
+
+    [Theory]
+    [InlineData(1452, "The Barrow Deeps entrance", 0.4962, 0.4739)]
+    [InlineData(2482, "Hyjal Summit entrance", 0.8532, 0.3302)]
+    public void ForeverRaidEntrancesUseTheirOwnOutdoorMap(int id, string name, double x, double y)
+    {
+        var map = Assert.Single(MapCatalog.For(RetailTests.State(false)), map => map.Id == id);
+        var entrance = Assert.Single(map.Points, point => point.Name == name);
+        Assert.Equal((id, x, y), (entrance.MapId, entrance.X, entrance.Y));
+        Assert.Contains("ForeverDungeonRoutes", entrance.SourceUrl);
+        Assert.DoesNotContain(MapCatalog.For(RetailTests.State()).SelectMany(map => map.Points), point => point.Id == entrance.Id);
+    }
+
+    [Fact]
+    public void RetailMinimapCanFollowARevealedFloorWithoutProjectingTheParentPosition()
+    {
+        var state = RetailTests.State();
+        var atlas = RetailAtlas.For(state);
+        var snapshot = new PlayerMapSnapshot(1543, "The Maw", new(.4, .5), null, 100, [], "available",
+            MapObservedAt: 100, MinimapMapId: 1716, MinimapObservedAt: 100);
+        var floor = atlas.MinimapDisplayMap(state, snapshot);
+        Assert.NotNull(floor);
+        Assert.Equal(1716, floor.Id);
+        Assert.Null(atlas.Hierarchy.VisiblePosition(snapshot.Position, snapshot.MapId, floor.Id));
+        Assert.Null(atlas.MinimapDisplayMap(state, snapshot with { MapObservedAt = 101 }));
+        Assert.Null(atlas.MinimapDisplayMap(state, snapshot with { MapId = 84 }));
+        Assert.Null(atlas.MinimapDisplayMap(RetailTests.State(false), snapshot));
+        state.Sections["client"].Data!["build"] = "71585";
+        Assert.Null(atlas.MinimapDisplayMap(state, snapshot));
     }
 
     [Fact]

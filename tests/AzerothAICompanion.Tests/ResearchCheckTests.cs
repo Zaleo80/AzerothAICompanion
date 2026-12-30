@@ -6,6 +6,24 @@ namespace AzerothAICompanion.Tests;
 public sealed class ResearchCheckTests
 {
     [Fact]
+    public void AdviceModeUsesReceiptsAndStillRequiresEveryCitedSourceToMatch()
+    {
+        var check = new ResearchCheck();
+        const string url = "https://example.com/place";
+        var citations = new JsonArray(new JsonObject { ["url"] = url });
+        var sources = new List<Citation> { new("Place", url) };
+        Assert.Equal("Local", check.AdviceMode([]));
+        Assert.Equal("Cached", check.AdviceMode(citations));
+        Assert.Throws<ProtocolException>(() => check.Validate(check.AdviceMode(citations), sources, _ => false, false));
+        check.Validate(check.AdviceMode(citations), sources, value => value == url, false);
+        check.Observe(JsonNode.Parse("""{"results":[{"url":"https://example.com/place"}]}""")!);
+        Assert.Equal("Inconclusive", check.AdviceMode([]));
+        Assert.Equal("Live", check.AdviceMode(citations));
+        sources.Add(new("Unobserved", "https://example.com/unobserved"));
+        Assert.Throws<ProtocolException>(() => check.Validate(check.AdviceMode(citations), sources, _ => false, false));
+    }
+
+    [Fact]
     public void SearchPreflightDistinguishesObservedFromEditionCompatible()
     {
         var check = new ResearchCheck();
@@ -18,6 +36,46 @@ public sealed class ResearchCheckTests
         Assert.Equal("https://www.wowhead.com/forever/quest=1",
             Assert.Single(JsonNode.Parse(Verify("Forever/1/1"))!["eligibleUrls"]!.AsArray())!.ToString());
         Assert.Empty(JsonNode.Parse(Verify("Retail/1/1"))!["eligibleUrls"]!.AsArray());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AdviceReferencesResolveToExactEvidenceAndDoNotSurviveTheRequest(bool retail)
+    {
+        var edition = retail ? "Retail/1/1" : "Forever/1/1";
+        var check = new ResearchCheck();
+        const string live = "https://example.com/the-heroes-journey";
+        const string cached = "https://example.com/retained";
+        const string typo = "https://example.com/the-hero-es-journey";
+        check.Observe(new JsonObject { ["results"] = new JsonArray(new JsonObject { ["url"] = live }) });
+        var verification = System.Text.Json.JsonSerializer.SerializeToNode(check.CheckUrls(new JsonObject
+        {
+            ["urls"] = new JsonArray(live, cached, typo)
+        }, edition, url => url == cached, issueReferences: true), Protocol.Json)!;
+        Assert.Equal(new[] { live, cached }, verification["eligibleUrls"]!.AsArray().Select(value => value!.ToString()));
+        var references = verification["eligibleSourceReferences"]!.AsArray().Select(value => value!.ToString()).ToArray();
+        var answer = new JsonObject
+        {
+            ["sources"] = new JsonArray(new JsonObject { ["url"] = references[0] }, new JsonObject { ["url"] = references[1] }),
+            ["sourceUrl"] = references[0], ["sourceUrls"] = new JsonArray(references[0], references[1]),
+            ["text"] = references[0]
+        };
+        var otherRequest = new ResearchCheck();
+        otherRequest.CheckUrls(new JsonObject { ["urls"] = new JsonArray(cached) },
+            edition, url => url == cached, issueReferences: true);
+        Assert.Throws<ProtocolException>(() => otherRequest.ResolveAdviceSourceReferences(answer.DeepClone().AsObject()));
+        check.ResolveAdviceSourceReferences(answer);
+        Assert.Equal(live, answer["sources"]![0]!["url"]!.ToString());
+        Assert.Equal(cached, answer["sources"]![1]!["url"]!.ToString());
+        Assert.Equal(live, answer["sourceUrl"]!.ToString());
+        Assert.Equal(cached, answer["sourceUrls"]![1]!.ToString());
+        Assert.Equal(references[0], answer["text"]!.ToString());
+        var sources = new List<Citation> { new("Live", live), new("Saved", cached) };
+        var mode = check.AdviceMode(answer["sources"]!.AsArray());
+        check.Validate(mode, sources, url => url == cached, false);
+        Assert.Throws<ProtocolException>(() => check.Validate(mode, sources, _ => false, false));
+        Assert.Throws<ProtocolException>(() => check.Validate(mode, [new("Typo", typo)], _ => false, false));
     }
 
     [Fact]
@@ -94,6 +152,65 @@ public sealed class ResearchCheckTests
         Assert.False(tools.Invoke("check_search_sources", new() { ["urls"] = new JsonArray() })["success"]!.GetValue<bool>());
         Assert.False(new GameDataToolSession(new([], null, 0)).Invoke("check_search_sources",
             new() { ["urls"] = new JsonArray("https://example.com/a") })["success"]!.GetValue<bool>());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AdvicePreflightUsesOnlyApplicableConsultedFactsWithoutRecordingResearch(bool retail)
+    {
+        const string consulted = "https://example.com/consulted?version=1";
+        const string expired = "https://example.com/expired";
+        const string restricted = "https://example.com/restricted";
+        const string otherClient = "https://example.com/other-client";
+        var state = retail ? RetailTests.State() : ContextMerger.Apply(null, ContextTests.Update());
+        var client = SqliteKnowledgeStore.ClientKey(state)!;
+        const long lifetime = 180 * 86400;
+        const long checkedAt = 900 + lifetime - 1;
+        WorldFact Fact(string url, long researchedAt = 900) =>
+            new(new("quest:42", "requires", "item:123", "A test requirement", url, client, true), researchedAt, researchedAt + lifetime);
+        var mismatch = Fact(otherClient) with
+        {
+            Finding = Fact(otherClient).Finding with { ClientKey = retail ? "Forever/1/1" : "Retail/1/1" }
+        };
+        var unmet = Fact(restricted) with
+        {
+            Finding = Fact(restricted).Finding with
+            {
+                Universal = false,
+                Requirements = new("", "", 200, 0, 0)
+            }
+        };
+        state = state with { WorldFacts = [Fact(consulted), Fact(expired, 899), unmet, mismatch] };
+        var request = new KnowledgeRequest(state, ContextTests.Update(), checkedAt);
+        long now = checkedAt;
+        var tools = new GameDataToolSession(new(request.Records, client, now))
+        {
+            Advice = true,
+            SearchReceipts = request.Receipts,
+            SupportsCachedAdviceSource = (url, retrieved) => request.Supports(url, retrieved, now)
+        };
+
+        JsonNode Check() => JsonNode.Parse(tools.Invoke("check_search_sources", new()
+        {
+            ["urls"] = new JsonArray(consulted, "https://example.com/consulted", expired, restricted, otherClient)
+        })["contentItems"]![0]!["text"]!.GetValue<string>())!;
+
+        Assert.Empty(Check()["eligibleUrls"]!.AsArray());
+        var page = tools.Invoke("game_data_query", new() { ["dataset"] = "knowledge" });
+        Assert.True(page["success"]!.GetValue<bool>());
+        var verified = Check();
+        Assert.Equal(consulted, Assert.Single(verified["eligibleUrls"]!.AsArray())!.ToString());
+        Assert.False(verified["searchCompleted"]!.GetValue<bool>());
+        Assert.False(verified["observed"]![0]!.GetValue<bool>());
+        Assert.True(verified["cached"]![0]!.GetValue<bool>());
+        var citations = new List<Citation> { new("Requirement", consulted) };
+        bool Supports(string url) => request.Supports(url, tools.RetrievedFacts, now);
+        request.Receipts.Validate("Cached", citations, Supports, false);
+        Assert.Throws<ProtocolException>(() => request.Receipts.Validate("Live", citations, Supports, false));
+        now = checkedAt + 1;
+        Assert.Empty(Check()["eligibleUrls"]!.AsArray());
+        Assert.Throws<ProtocolException>(() => request.Receipts.Validate("Cached", citations, Supports, false));
     }
 
     [Fact]

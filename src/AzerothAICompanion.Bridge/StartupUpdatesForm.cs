@@ -17,8 +17,15 @@ internal sealed class StartupUpdatesForm : Form
     internal StartupUpdatesForm(IReadOnlyList<PublicComponentInfo> pending,
         Func<PublicResourceComponent,CancellationToken,Task> fetch,Func<bool> sameClient,
         string? extraName=null,Func<CancellationToken,Task>? extraFetch=null)
+        : this(pending.Select(item => (item.Name, (Func<CancellationToken, Task>)(token => fetch(item.Component, token))))
+            .Concat(extraFetch is null ? [] : [(extraName!, extraFetch)]).ToArray(), sameClient)
     {
-        var count = pending.Count + (extraFetch == null ? 0 : 1);
+    }
+
+    internal StartupUpdatesForm(IReadOnlyList<(string Name, Func<CancellationToken, Task> Fetch)> pending,
+        Func<bool> sameClient)
+    {
+        var count = pending.Count;
         Name="StartupUpdates";Text="External updates";ClientSize=new(420,158+23*(count-1));ShowInTaskbar=false;
         var layout=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new(14,8,14,10),RowCount=4,ColumnCount=1};
         layout.RowStyles.Add(new(SizeType.Percent,100));
@@ -43,10 +50,10 @@ internal sealed class StartupUpdatesForm : Form
             for (var index = 0; index < count; index++)
             {
                 if(token.IsCancellationRequested||!sameClient()){Skipped=true;break;}
-                var name = index < pending.Count ? pending[index].Name : extraName!;
+                var (name, fetch) = pending[index];
                 summary.Text="Updating "+name;
                 detail.Text=$"Resource {index+1} of {count}";
-                try{await (index < pending.Count ? fetch(pending[index].Component,token) : extraFetch!(token));}
+                try{await fetch(token);}
                 catch(OperationCanceledException) when(token.IsCancellationRequested){break;}
                 catch(Exception){failures.Add(name);}
                 if(disposed||IsDisposed||Disposing)return;

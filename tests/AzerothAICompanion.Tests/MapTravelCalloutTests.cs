@@ -9,6 +9,129 @@ namespace AzerothAICompanion.Tests;
 [Collection("Desktop lifecycle")]
 public sealed class MapTravelCalloutTests
 {
+    [Fact]
+    public void UnassignedRetailFramesOnlyShowRegionalArtworkWithoutPositions()
+    {
+        RunSta(() =>
+        {
+            var directory = Directory.CreateTempSubdirectory("region-views-");
+            try
+            {
+                var state = RetailTests.State();
+                var atlas = RetailAtlas.For(state);
+                using var form = new MapForm(() => [state], directory.FullName, state.CharacterId)
+                    { Opacity = 0, ShowInTaskbar = false };
+                var show = typeof(MapForm).GetMethod("ShowMap", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                var canvas = form.Canvas;
+                form.Show();
+                foreach (var (id, source) in new[] { (997, 18), (1158, 14), (2252, 2057) })
+                {
+                    var map = atlas.Maps.Single(m => m.Id == id);
+                    Assert.Equal(source, atlas.RegionalPreview(id));
+                    Assert.Null(atlas.RegionalPreview(source));
+                    Assert.Null(atlas.Hierarchy.Find(id)?.Bounds);
+                    Assert.Null(RetailMapImage.RegionalPreview(RetailTests.State(false), map));
+                    var wrong = RetailTests.State();
+                    wrong.Sections["client"].Data!["build"] = "71585";
+                    Assert.Null(RetailMapImage.RegionalPreview(wrong, map));
+                    show.Invoke(form, [id]);
+                    Assert.Equal(id, canvas.Tag);
+                    Assert.True(canvas.ShowingRegionPreview, $"Missing preview for {id}");
+                    Assert.Contains($"Map {source}", canvas.AccessibleName);
+                    using var frame = new Bitmap(canvas.Width, canvas.Height);
+                    canvas.DrawToBitmap(frame, canvas.ClientRectangle);
+                    Assert.True((from x in Enumerable.Range(1, 15) from y in Enumerable.Range(1, 15)
+                        select frame.GetPixel(x * frame.Width / 16, y * frame.Height / 16).ToArgb()).Distinct().Count() > 16);
+                    canvas.UpdatePlayer(new(.55, .4), 0, id, false);
+                    Assert.False(canvas.ShowingRegionPreview);
+                    canvas.UpdatePlayer(null, null, id, false);
+                    canvas.Points = [new("objective", id, "Objective", "Quest", .4, .4, "Fixture")];
+                    Assert.False(canvas.ShowingRegionPreview);
+                    show.Invoke(form, [source]);
+                    Assert.Null(canvas.RegionPreview);
+                }
+                using var missing = new GameFilesTests.IsolatedCache(keepBaseline: true);
+                Assert.Null(RetailMapImage.RegionalPreview(state, atlas.Maps.Single(m => m.Id == 997)));
+            }
+            finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); directory.Delete(true); }
+        });
+    }
+
+    [Theory]
+    [InlineData(1453)]
+    [InlineData(84)]
+    public void CityServicesKeepSeparateHitTargetsAroundThePlayerAndAdvice(int map)
+    {
+        RunSta(() =>
+        {
+            var stop = new MapPoi("stop", map, "Door", "Quest", .5, .5, "Fixture")
+                { AdviceAvailability = AdviceLocationAvailability.Current };
+            var services = Enumerable.Range(1, 10).Select(i =>
+                new MapPoi("service-" + i, map, "Portal " + i, "Landmark", .5, .5, "Fixture")).ToList();
+            using var canvas = new MapCanvas { Size = new(800, 540), Tag = map,
+                Points = [stop, ..services], StepNumbers = new() { [stop.Id] = 4 },
+                TravelNotes = [new("transfer", "Take portal", new(.5, .5), "Portal", PoiId: services[0].Id)] };
+            canvas.UpdatePlayer(new(.5, .5), 0, map, false);
+            using var frame = new Bitmap(canvas.Width, canvas.Height);
+            canvas.DrawToBitmap(frame, canvas.ClientRectangle);
+            var positions = canvas.SymbolPositions(canvas.Points);
+            var reversed = canvas.SymbolPositions(canvas.Points.AsEnumerable().Reverse().ToList());
+            Assert.Equal(positions[services[0].Id], Assert.Single(canvas.TravelLabels).Anchor);
+            foreach (var pin in canvas.Points)
+            {
+                var point = positions[pin.Id];
+                Assert.Equal(point, reversed[pin.Id]);
+                Assert.Equal(pin, canvas.HitTest(Point.Round(point)));
+                Assert.Equal((.5, .5), (pin.X, pin.Y));
+                Assert.All(positions.Where(kv => kv.Key != pin.Id), other =>
+                    Assert.True(Math.Max(Math.Abs(other.Value.X - point.X), Math.Abs(other.Value.Y - point.Y)) >= canvas.PoiIconSize));
+            }
+        });
+    }
+
+    [Fact]
+    public void WindingApproachShowsTheStreetBeyondTightTurnsAndClipsOnTheFinalSegment()
+    {
+        RunSta(() =>
+        {
+            using var canvas = new MapCanvas { Size = new(1002, 668) };
+            var points = Enumerable.Range(0, 20).Select(i => new MapPoint(.5 + .01 * Math.Sin(i * Math.PI / 2),
+                .5 + .015 * Math.Cos(i * Math.PI / 2))).ToList();
+            points.Add(new(.5, .515));
+            points.Add(new(.95, .515));
+            var pixels = canvas.ApproachPixels(new("entry", 84, points, true, true));
+            Assert.Equal(points.Count, pixels.Length);
+            Assert.Equal(pixels[0].Y, pixels[^1].Y, 2);
+            Assert.Equal(130f * canvas.DeviceDpi / 96f, pixels[^1].X - pixels[0].X, 2);
+        });
+    }
+
+    [Fact]
+    public void ApproachStopsAtLastSolvedPointAndNeverCrossesAnUnmappedSection()
+    {
+        RunSta(() =>
+        {
+            var pin = new MapPoi("door", 1453, "Door", "Quest", .55, .50, "Fixture")
+                { AdviceAvailability = AdviceLocationAvailability.Current };
+            var hierarchy = new MapHierarchy([new(1415, null, "Parent", null), new(1453, 1415, "City", new(.25, .25, .5, .5))]);
+            NavigationLeg walk = new(new("walk","a","b","Walk",5,0,"Any",[],
+                [new(.3,.4),new(.8,.4),new(.6,.5),new(.5,.5)],"fixture","",GeometryKind:"Road"),
+                new("a","A",1415,.3,.4,"fixture"),new("b","B",1415,.5,.5,"fixture"),2);
+            var preview = MapApproach.Project(pin, walk, hierarchy, true, false);
+            Assert.NotNull(preview);
+            Assert.Equal(2, preview.Tail.Count);
+            Assert.Equal(new MapPoint(.5,.5), preview.Tail[0]);
+            Assert.Null(MapApproach.Project(pin, walk, new MapHierarchy([]), true, false));
+            Assert.Null(MapApproach.Project(pin, walk with { Edge = walk.Edge with { Mode = "Portal" } }, hierarchy, true, false));
+            using var canvas = new MapCanvas { Size = new(800,540), Tag = 1453, Points = [pin], Approach = preview };
+            Assert.Equal(preview.Tail[0], Assert.Single(canvas.TravelLabels).Note.Position);
+            canvas.Points.Clear();
+            Assert.Empty(canvas.TravelLabels);
+            canvas.ClearCharacter();
+            Assert.Null(canvas.Approach);
+        });
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

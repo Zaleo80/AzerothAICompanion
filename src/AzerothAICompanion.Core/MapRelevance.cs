@@ -34,7 +34,19 @@ public static class MapRelevance
             GameProduct.Retail(character) && row.Parent==skillId);
     }
     public static bool Includes(MapPoi pin, CharacterState? character) => Includes(pin, character, false);
-    public static bool Includes(MapPoi pin, CharacterState? character, bool explicitSearch)
+    public static bool Includes(MapPoi pin, CharacterState? character, bool explicitSearch) =>
+        Includes(pin, character, explicitSearch, allowPendingTurnIn: false);
+
+    internal static bool IncludesAdviceTurnIn(MapPoi pin, CharacterState character) =>
+        pin.QuestId is > 0 && pin.QuestPhase == "TurnIn" &&
+        Includes(pin, character, explicitSearch: false, allowPendingTurnIn: true);
+
+    internal static bool IncludesAdviceAfterPickup(MapPoi pin, CharacterState character) =>
+        pin is { QuestId: > 0, QuestPhase: "Objective" or "TurnIn" } &&
+        Includes(pin, character, explicitSearch: false, allowPendingTurnIn: false, allowUnacceptedPhase: true);
+
+    private static bool Includes(MapPoi pin, CharacterState? character, bool explicitSearch, bool allowPendingTurnIn,
+        bool allowUnacceptedPhase = false)
     {
         if (pin.MarkerExpiry is {} until && (until<=DateTimeOffset.UtcNow.ToUnixTimeSeconds()
             || !GameProduct.Retail(character) || SqliteKnowledgeStore.ClientKey(character!)!=RetailAtlas.Client)) return false;
@@ -59,12 +71,19 @@ public static class MapRelevance
         if (pin.QuestId is { } questId && !pickup)
         {
             var quests = character?.Sections.GetValueOrDefault("quests");
-            if (quests?.Status is not ("available" or "partial") || quests.Data?["active"] is not JsonArray active
-                || !active.Any(row => Integer(row?["id"]) == questId)) return false;
-            var row=active.First(q=>Integer(q?["id"])==questId);
-            if (QuestActions.Failed(row)) return false;
-            var complete = QuestActions.Ready(row);
-            if(complete && pin.QuestPhase=="Objective" || !complete && pin.QuestPhase=="TurnIn") return false;
+            if (quests?.Status is not ("available" or "partial") || quests.Data?["active"] is not JsonArray active) return false;
+            var row = active.FirstOrDefault(entry => Integer(entry?["id"]) == questId);
+            if (row is null)
+            {
+                if (!allowUnacceptedPhase) return false;
+            }
+            else
+            {
+                if (allowUnacceptedPhase || QuestActions.Failed(row)) return false;
+                var complete = QuestActions.Ready(row);
+                if (complete && pin.QuestPhase == "Objective" || !complete && pin.QuestPhase == "TurnIn" && !allowPendingTurnIn)
+                    return false;
+            }
         }
         // Only a locally projected taxi observation can supply missing Retail eligibility.
         if (pin.Category == "Flight" && !pin.Personal && string.IsNullOrWhiteSpace(pin.Faction)

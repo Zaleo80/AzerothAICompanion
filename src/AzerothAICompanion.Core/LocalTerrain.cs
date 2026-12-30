@@ -7,6 +7,10 @@ namespace AzerothAICompanion.Core;
 public sealed record TerrainPoint(int Map, double X, double Y, double? Z = null);
 public sealed record TerrainWalk(List<TerrainPoint> Points, double Yards, bool Swimming)
 {
+    internal double WaterYards { get; init; }
+    internal double TravelSeconds(double swimSpeed) => swimSpeed>0 && WaterYards>0
+        ? Math.Max(0,Yards-WaterYards*IRouteTerrain.SwimCost)/7 + WaterYards/swimSpeed : Yards/7;
+    internal bool CityPath { get; init; }
     internal int? PathMapId { get; init; }
     internal bool PartialFloorApproach { get; init; }
     internal bool NearbyStart { get; init; }
@@ -51,6 +55,10 @@ public sealed class LocalTerrain : IDisposable, IRouteTerrain
     private readonly object gate = new();
     private readonly Dictionary<(int Map, int Cluster), Tile> tiles = [];
     private readonly Queue<(int Map, int Cluster)> order = [];
+    // The abstract graph is much smaller than the tiles. Keep it across
+    // queries so a long crossing does not continually inflate the same tiles.
+    private readonly Dictionary<(int Map,int Cluster),List<Entrance>> crossings=[];
+    private int crossingSize;
     private readonly Dictionary<string, TerrainWalk?> walks = [];
     private static readonly (int X, int Y)[] directions = [(1,0),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1)];
     private const double TileYards = 1600d / 3;
@@ -169,11 +177,12 @@ public sealed class LocalTerrain : IDisposable, IRouteTerrain
     private TerrainPoint Point(TerrainMap map,long node)
     { var cell=node/64;return new(map.Id,(map.Cx0*map.Cells+cell/Gh(map)+.5)*TileYards/map.Cells,
         (map.Cy0*map.Cells+cell%Gh(map)+.5)*TileYards/map.Cells,Surface(map,node)?.Height); }
-    public bool HasAmbiguousFloor(TerrainPoint point)
+    internal (long? Node,bool Ambiguous) ResolveCell(TerrainPoint point)
     {
-        if(Map(point.Map) is not {} map)return false;
-        lock(gate)return Snap(map,point).Ambiguous;
+        if(Map(point.Map) is not {} map)return default;
+        lock(gate)return Snap(map,point);
     }
+    public bool HasAmbiguousFloor(TerrainPoint point)=>ResolveCell(point).Ambiguous;
     public bool MissingOriginSurface(TerrainPoint point)
     {
         if(Map(point.Map) is not {} map)return false;
@@ -376,6 +385,8 @@ public sealed class LocalTerrain : IDisposable, IRouteTerrain
             {
                 var candidate=surfaces.MinBy(surface=>Math.Abs(surface.Height-z));
                 if(!IRouteTerrain.MatchesHeight(candidate.Height,z))continue;node=candidate.Node;
+                unknownFloor=surfaces.Any(s=>s.Node!=candidate.Node && Math.Abs(s.Height-candidate.Height)>2.5
+                    && Math.Abs(Math.Abs(s.Height-z)-Math.Abs(candidate.Height-z))<.001);
             }
             else node=surfaces[0].Node;
             var actual=Point(map,node);var d=Math.Pow(actual.X-point.X,2)+Math.Pow(actual.Y-point.Y,2);
@@ -485,6 +496,36 @@ public sealed class LocalTerrain : IDisposable, IRouteTerrain
             return null;
         }
     }
+    internal TerrainWalk? FindStreetApproach(TerrainPoint from,TerrainPoint goal,
+        IEnumerable<TerrainPoint> anchors,CancellationToken token)
+    {
+        if(from.Map!=goal.Map || goal.Z!=null || Map(from.Map) is not {} map)return null;
+        lock(gate)
+        {
+            token.ThrowIfCancellationRequested();
+            if(Snap(map,from).Node is not {} start)return null;
+            const int radius=IRouteTerrain.OriginApproachYards;
+            var limit=Math.Min(radius*radius,HorizontalSquared(Point(map,start),goal));
+            var targets=anchors.Where(p=>p.Map==goal.Map && HorizontalSquared(p,goal)<limit)
+                .Select(p=>Snap(map,p).Node).OfType<long>().Distinct()
+                .Where(id=>id!=start && HorizontalSquared(Point(map,id),goal)<limit)
+                .OrderBy(id=>HorizontalSquared(Point(map,id),goal)).ToArray();
+            if(targets.Length==0)return null;
+            // Share one directed search across the street alternatives. Stop
+            // when the closest candidate is reached or the local budget runs out.
+            var search=Search(map,start,targets[0],null,token:token,limit:32768);
+            foreach(var target in targets)
+            {
+                if(!search.Previous.ContainsKey(target))continue;
+                var path=new List<long>{target};
+                while(path[^1]!=start)path.Add(search.Previous[path[^1]]);
+                path.Reverse();
+                return BuildWalk(map,path) with {NearbyEnd=true};
+            }
+            return null;
+        }
+    }
+
     public TerrainWalk? Find(TerrainPoint from,TerrainPoint to,CancellationToken token=default)
     {
         if(from.Map!=to.Map || Map(from.Map) is not { } map)return null;
@@ -493,15 +534,15 @@ public sealed class LocalTerrain : IDisposable, IRouteTerrain
             var start=Snap(map,from).Node;var end=Snap(map,to).Node;if(start is null||end is null)return null;
             var key=$"{map.Id}:{start}:{end}";if(walks.TryGetValue(key,out var known))return known;
             var nodes=FindNodes(map,start.Value,end.Value,token);
-            if(nodes is null){walks[key]=null;return null;}
-            var result=BuildWalk(map,nodes);if(walks.Count>=512)walks.Clear();walks[key]=result;return result;
+            var result=nodes is null?null:BuildWalk(map,nodes);
+            if(walks.Count>=512)walks.Clear();walks[key]=result;return result;
         }
     }
     private TerrainWalk BuildWalk(TerrainMap map,List<long> nodes)
     {
-        var points=nodes.Select(node=>Point(map,node)).ToList();var yards=0d;var swim=false;
+        var points=nodes.Select(node=>Point(map,node)).ToList();var yards=0d;var swim=false;var waterYards=0d;
         for(var i=1;i<points.Count;i++){var d=Math.Sqrt(Math.Pow(points[i].X-points[i-1].X,2)+Math.Pow(points[i].Y-points[i-1].Y,2));
-            var water=Surface(map,nodes[i])?.Value==2;swim|=water;yards+=d*(water?IRouteTerrain.SwimCost:1);}
+            var water=Surface(map,nodes[i])?.Value==2;swim|=water;if(water)waterYards+=d;yards+=d*(water?IRouteTerrain.SwimCost:1);}
         // Only remove collinear cell centres. Never smooth through an untested wall or missing tile.
         var compact=new List<TerrainPoint>();
         for(var i=0;i<points.Count;i++)
@@ -511,34 +552,51 @@ public sealed class LocalTerrain : IDisposable, IRouteTerrain
                     && Math.Sign(b.X-a.X)==Math.Sign(c.X-b.X)&&Math.Sign(b.Y-a.Y)==Math.Sign(c.Y-b.Y))continue;}
             compact.Add(points[i]);
         }
-        return new TerrainWalk(compact,yards,swim);
+        return new TerrainWalk(compact,yards,swim){WaterYards=waterYards};
+    }
+    private List<Entrance>? Crossings(TerrainMap map,int k)
+    {
+        var key=(map.Id,k);
+        if(crossings.TryGetValue(key,out var entries))return entries;
+        if(Load(map,k) is not {} tile)return null;
+        var size=tile.Entrances.Sum(e=>8+e.Edges.Count);
+        if(size>2_000_000)return tile.Entrances;
+        if(crossingSize+size>2_000_000){crossings.Clear();crossingSize=0;}
+        crossingSize+=size;
+        return crossings[key]=tile.Entrances;
     }
     private List<long>? FindNodes(TerrainMap map,long start,long end,CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         var sk=Cluster(map,start);var ek=Cluster(map,end);
-        List<long>? Fine(long a,long b,int? k)
+        List<long>? Fine(long a,long b,int? k,int limit=1500000)
         {
-            if(a==b)return[a];var search=Search(map,a,b,k,token:token);if(!search.Previous.ContainsKey(b))return null;
+            if(a==b)return[a];var search=Search(map,a,b,k,token:token,limit:limit);if(!search.Previous.ContainsKey(b))return null;
             var list=new List<long>{b};while(list[^1]!=a)list.Add(search.Previous[list[^1]]);list.Reverse();return list;
         }
+        // A narrow street or staircase can cross a nearby tile boundary
+        // outside the sampled entrances. Only follow actual directed moves.
+        List<long>? AcrossSeam()=>Math.Abs(sk/map.Ny-ek/map.Ny)<=1 && Math.Abs(sk%map.Ny-ek%map.Ny)<=1
+            ? Fine(start,end,null,16384) : null;
         if(sk==ek && Fine(start,end,sk) is { } direct)return direct;
         var starts=Search(map,start,null,sk,token:token).Costs;var ends=Search(map,end,null,ek,true,token).Costs;
         var q=new PriorityQueue<int,double>();var costs=new Dictionary<int,double>();var prev=new Dictionary<int,int>();
         var first=Load(map,sk);var last=Load(map,ek);if(first is null||last is null)return null;
+        if(!last.Entrances.Any(entrance=>ends.ContainsKey(entrance.Node)))return AcrossSeam();
         for(var i=0;i<first.Entrances.Count;i++)if(starts.TryGetValue(first.Entrances[i].Node,out var cost)){var id=sk*4096+i;costs[id]=cost;q.Enqueue(id,cost);}
         var best=-1;var total=double.MaxValue;var expansions=0;
         while(q.TryDequeue(out var id,out var cost))
         {
             if(cost!=costs[id])continue;if(cost>=total)break;if(++expansions%512==0)token.ThrowIfCancellationRequested();
-            var k=id/4096;var tile=Load(map,k);var ordinal=id%4096;if(tile is null||ordinal>=tile.Entrances.Count)continue;
-            var entrance=tile.Entrances[ordinal];
+            var k=id/4096;var entries=Crossings(map,k);var ordinal=id%4096;if(entries is null||ordinal>=entries.Count)continue;
+            var entrance=entries[ordinal];
             if(k==ek&&ends.TryGetValue(entrance.Node,out var tail)&&cost+tail<total){total=cost+tail;best=id;}
             foreach(var edge in entrance.Edges){var ncost=cost+edge.Cost;if(costs.TryGetValue(edge.Target,out var old)&&old<=ncost)continue;
                 costs[edge.Target]=ncost;prev[edge.Target]=id;q.Enqueue(edge.Target,ncost);}
         }
-        if(best<0)return null;
+        if(best<0)return AcrossSeam();
         var abstractPath=new List<int>{best};while(prev.TryGetValue(abstractPath[^1],out var p))abstractPath.Add(p);abstractPath.Reverse();
-        var waypoints=new List<long>{start};foreach(var id in abstractPath){var t=Load(map,id/4096)!;waypoints.Add(t.Entrances[id%4096].Node);}waypoints.Add(end);
+        var waypoints=new List<long>{start};foreach(var id in abstractPath)waypoints.Add(Crossings(map,id/4096)![id%4096].Node);waypoints.Add(end);
         var result=new List<long>{start};
         for(var i=1;i<waypoints.Count;i++)
         {

@@ -6,6 +6,7 @@ internal sealed partial class MapForm : Form
 {
     private readonly Func<List<CharacterState>> readStates;
     private readonly Func<string>? gameDirectory;
+    private readonly Func<string?>? foreverArtworkDirectory;
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal Action<string>? SelectInstallation { get; set; }
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -15,6 +16,7 @@ internal sealed partial class MapForm : Form
     private bool adviceMuted;
     private string? preferenceError;
     private string? artworkError;
+    private string? retailArtworkBuild;
     private readonly Func<string, VisualLocationPacket?>? readVisual;
     private readonly Func<string>? visualStatus;
     private readonly Func<string,bool>? readGameDataReception;
@@ -32,11 +34,13 @@ internal sealed partial class MapForm : Form
     private readonly HashSet<string> setupOffered = [];
     private bool setupQueued;
     private bool setupOpen;
+    private readonly ToolStripMenuItem characterMenu = new("Character");
     private readonly ComboBox characters = new() { Width = 190, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly ComboBox maps = new() { Width = 210, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly ToolStripMenuItem follow = new("Follow player map") { Checked = true, CheckOnClick = true };
     private readonly MapCanvas canvas = new() { Dock = DockStyle.Fill };
     private readonly MapBreadcrumb breadcrumb = new();
+    private readonly Dictionary<bool, string> lastMapCharacter = [];
     private readonly WowLocationButton playerLocation = new() { Visible = false, Name = "PlayerLocation", Dock = DockStyle.Right };
     private readonly Label mapTitle = new() { Dock = DockStyle.Left };
     private readonly Label mapReferenceNotice=new(){Name="PublicMapDataNotice",Dock=DockStyle.Bottom,Height=38,Padding=new(8,3,8,3),Visible=false};
@@ -117,9 +121,10 @@ internal sealed partial class MapForm : Form
         Func<string?>? takeLogin=null, Func<string>? gameDirectory=null,
         Func<BridgeWorker.Registration>? beginRegistration=null,
         Func<PublicResourceComponent,CancellationToken,Task>? fetchStartupUpdate=null,
-        Action<string>? openBrowser = null)
+        Action<string>? openBrowser = null, Func<string?>? foreverArtworkDirectory = null)
     {
         this.gameDirectory = gameDirectory;
+        this.foreverArtworkDirectory = foreverArtworkDirectory ?? gameDirectory;
         this.readStates = readStates; this.readVisual = readVisual; this.visualStatus = visualStatus; this.companion = companion;
         this.startupPublicResources=startupPublicResources;this.checkPublicResources=checkPublicResources;
         this.checkPublicRevisions=checkPublicRevisions;
@@ -151,7 +156,6 @@ internal sealed partial class MapForm : Form
         defaultMinimumSize = MinimumSize;
         Font = new("Segoe UI", 9); StartPosition = FormStartPosition.CenterScreen; KeyPreview = true;
         var menu = new MenuStrip { Dock = DockStyle.Top, Name = "MainMenu" }; MainMenuStrip = menu;
-        var characterMenu = new ToolStripMenuItem("Character");
         var advancedActions = new ToolStripMenuItem();
         Disposed += (_, _) => advancedActions.Dispose();
         characterMenu.DropDownItems.Add(new ToolStripControlHost(characters));
@@ -327,8 +331,12 @@ internal sealed partial class MapForm : Form
             mapPanel = split.Panel2;
         }
         mapPanel.Controls.Add(canvas);
+        AttachMapVersions();
         mapBar.Controls.Add(breadcrumb);
-        breadcrumb.Navigate += ShowMap;
+        breadcrumb.Navigate += ShowGeographicMap;
+        breadcrumb.CanSelectClient = retail => readStates().Any(state =>
+            state.CharacterId != ObservationEngine.GeneralChat && GameProduct.Retail(state) == retail);
+        breadcrumb.SelectClient += SelectMapClient;
         var searchGap = new Panel { Dock = DockStyle.Right };
         mapBar.Controls.Add(mapTitle); mapBar.Controls.Add(searchBar); mapBar.Controls.Add(searchGap);
         mapBar.Controls.Add(playerLocation); mapBar.Controls.Add(refreshRoute); mapPanel.Controls.Add(mapBar);
@@ -369,6 +377,7 @@ internal sealed partial class MapForm : Form
         closeTip.SetToolTip(playerLocation, "Follow player and reset zoom");
         playerLocation.Click += (_, _) => ShowPlayerLocation();
         canvas.ParentMapRequested += ShowParentMap;
+        if (companion?.AskForStop is { } ask) canvas.StopHelpRequested += async stop => await ask(stop);
         canvas.MapSelected += ShowMap;
         poiDialog.Controls.Add(detail);
         var footer = new Panel { Dock = DockStyle.Bottom, Height = 34, Padding = new(3) };
@@ -508,6 +517,18 @@ internal sealed partial class MapForm : Form
         updating = false; LoadPreferences(); RefreshMap();
         companion?.SelectCharacter((characters.SelectedItem as CharacterChoice)?.Id ?? ObservationEngine.GeneralChat);
     }
+
+    private void SelectMapClient(bool retail)
+    {
+        var matches = readStates().Where(state =>
+            state.CharacterId != ObservationEngine.GeneralChat && GameProduct.Retail(state) == retail).ToArray();
+        var target = matches.FirstOrDefault(state => state.CharacterId == lastMapCharacter.GetValueOrDefault(retail))
+            ?? matches.FirstOrDefault();
+        if (target is null || target.CharacterId == character?.CharacterId) return;
+        SelectInstallation?.Invoke(target.CharacterId);
+        SelectCharacter(target.CharacterId);
+    }
+
     private void LoadPreferences()
     {
         var id = (characters.SelectedItem as CharacterChoice)?.Id;
@@ -518,10 +539,18 @@ internal sealed partial class MapForm : Form
         viewSaveTimer.Stop();
         preferenceCharacter = id;
         character = readStates().FirstOrDefault(s => s.CharacterId == id);
+        lastMapCharacter[GameProduct.RetailId(id)] = id;
+        dungeonDiagram?.Image.Dispose();
+        dungeonDiagram = null;
+        showDungeonDiagram = false;
+        localArtwork = null;
+        triedLocalArtwork = false;
         RefreshAssetCatalogues();
         MapPreferences? saved = null;
         try { saved = preferences.Read(id); }
         catch (Microsoft.Data.Sqlite.SqliteException) { preferenceError = "Character map preferences could not be read."; }
+        localArtwork = saved?.LocalArtwork;
+        canvas.Tag = null;
         updating = true;
         try
         {
@@ -545,7 +574,7 @@ internal sealed partial class MapForm : Form
             if (viewReady && WindowState != FormWindowState.Minimized) viewSettings = CaptureView();
             preferences.Save(preferenceCharacter, new(categories.ToDictionary(p => p.Key, p => p.Value.Checked),
                 sources.ToDictionary(p => p.Key, p => p.Value.Checked), follow.Checked,
-                (maps.SelectedItem as MapDefinition)?.Id, viewSettings, adviceMuted));
+                (maps.SelectedItem as MapDefinition)?.Id, viewSettings, adviceMuted, localArtwork));
             preferenceError = null;
         }
         catch (Microsoft.Data.Sqlite.SqliteException) { preferenceError = "Character map preferences could not be saved."; }
@@ -557,17 +586,25 @@ internal sealed partial class MapForm : Form
         if (FollowActiveCharacter()) return;
         RefreshTokenUsage();
         var known = readStates().Where(s => s.CharacterId != ObservationEngine.GeneralChat).ToList();
-        foreach (var state in known)
-            if (!characters.Items.Cast<CharacterChoice>().Any(c => c.Id == state.CharacterId)) characters.Items.Add(CharacterChoice.From(state));
-        if (characters.SelectedItem is not CharacterChoice choice && characters.Items.Count > 0) characters.SelectedIndex = 0;
-        character = known.FirstOrDefault(s => s.CharacterId == (characters.SelectedItem as CharacterChoice)?.Id);
+        // WinForms can temporarily report no selection while its hosted list is open.
+        // Refresh the advice without changing that control until the menu closes.
+        var selectingCharacter = characterMenu.DropDown.Visible;
+        if (!selectingCharacter)
+        {
+            foreach (var state in known)
+                if (!characters.Items.Cast<CharacterChoice>().Any(c => c.Id == state.CharacterId)) characters.Items.Add(CharacterChoice.From(state));
+            if (characters.SelectedItem is not CharacterChoice && characters.Items.Count > 0) characters.SelectedIndex = 0;
+        }
+        var selected = characters.SelectedItem as CharacterChoice;
+        var selectedId = selected?.Id ?? (selectingCharacter ? preferenceCharacter : null);
+        character = known.FirstOrDefault(s => s.CharacterId == selectedId);
+        var characterLabel = selected?.Label ?? (character is null ? "No character" : CharacterChoice.From(character).Label);
         RefreshAssetCatalogues();
         var session = character is null ? null : character.CharacterId + "/" + character.SessionId + "/" + SqliteKnowledgeStore.ClientKey(character);
         if (session != searchSession) { ResetSearch(); searchSession = session; }
         detail.RefreshContext(character);
         OfferCharacterSetup();
         hierarchy = MapCatalog.Hierarchy(character);
-        canvas.StepNumbers = MainAdvice.StepNumbers(character);
         snapshot = PlayerMapSnapshot.From(character);
         var visual = character is null ? null : readVisual?.Invoke(character.CharacterId);
         if (visual is not null && snapshot.CanUseVisual(visual))
@@ -576,7 +613,7 @@ internal sealed partial class MapForm : Form
             // Temporary presentation only, so current-map POIs can be filtered against the visual map ID.
             snapshot = PlayerMapSnapshot.From(character! with { Telemetry = new("available", visual.ObservedAt,
                 new() { ["mapId"] = (double)visual.MapId, ["x"] = visual.X, ["y"] = visual.Y, ["facing"] = visual.Facing }) });
-            snapshot = snapshot with { Zone = MapCatalog.For(character).FirstOrDefault(m => m.Id == visual.MapId)?.Name ?? "Map " + visual.MapId,
+            snapshot = snapshot with { Zone = MapCatalog.For(character).FirstOrDefault(m => m.Id == visual.MapId)?.Name ?? "Unknown area",
                 MinimapMapId = mapMetadata.MinimapMapId, MinimapObservedAt = mapMetadata.MinimapObservedAt };
         }
         else visual = null;
@@ -588,7 +625,7 @@ internal sealed partial class MapForm : Form
         // Context pages can continue through a crossing without any position packet.
         // Keep the saved evidence for offline use, but do not follow it during the gap.
         var waitingForPosition = receiving && visual is null;
-        if (waitingForPosition) snapshot = snapshot with { Position = null, Facing = null };
+        if (waitingForPosition) snapshot = snapshot with { Position = null, Facing = null, WorldHeight = null, HeightWorld = null };
         var instanceMap = InstanceMapCatalog.PlayerMap(character, maps.SelectedItem as MapDefinition, snapshot, out var estimatedFrom);
         var followAt = visual is not null ? Math.Max(snapshot.MapObservedAt ?? 0, snapshot.ObservedAt) : snapshot.MapObservedAt ?? snapshot.ObservedAt;
         var minimapFloor = instanceMap?.Instance?.UiMapId is { } floorId && floorId == snapshot.MinimapMapId;
@@ -618,11 +655,13 @@ internal sealed partial class MapForm : Form
         if (follow.Checked && mayFollow || maps.SelectedItem is null)
         {
             var wanted = instanceMap
+                ?? (GameFiles.RetailRevealedMaps && GameProduct.Retail(character)
+                    ? RetailAtlas.For(character).MinimapDisplayMap(character, snapshot) : null)
                 ?? (snapshot.MapId is { } id ? maps.Items.Cast<MapDefinition>().FirstOrDefault(m => m.Id == id)
                 : maps.Items.Cast<MapDefinition>().FirstOrDefault(m => m.Name.Equals(snapshot.Zone, StringComparison.OrdinalIgnoreCase)));
             if (wanted is null && snapshot.MapId is { } unsupported)
             {
-                wanted = new(unsupported, snapshot.Zone ?? "Map " + unsupported, "", "", "", []); maps.Items.Add(wanted);
+                wanted = new(unsupported, snapshot.Zone ?? "Unknown area", "", "", "", []); maps.Items.Add(wanted);
             }
             wanted ??= maps.SelectedItem as MapDefinition ?? (GameProduct.Retail(character) ? null : MapCatalog.For(character).FirstOrDefault(m => m.Id == 1432)) ?? MapCatalog.For(character).FirstOrDefault();
             if (wanted is not null && (maps.SelectedItem as MapDefinition)?.Id != wanted.Id) { updating = true; maps.SelectedItem = wanted; updating = false; }
@@ -642,7 +681,7 @@ internal sealed partial class MapForm : Form
             : null);
         var saved = snapshot.ObservedAt > 0 ? DateTimeOffset.FromUnixTimeSeconds(snapshot.ObservedAt).ToLocalTime().ToString("g") : "none";
         var position = snapshot.Position is null ? "Player position unavailable" : $"{(visual is null ? "Saved" : "Visual prototype")} player {snapshot.Position.X * 100:F1}, {snapshot.Position.Y * 100:F1}";
-        freshness.Text = $"{(characters.SelectedItem as CharacterChoice)?.Label ?? "No character"} · {position} · Facing {(snapshot.Facing is null ? "unavailable" : visual is null ? "exported" : "visual")}\n"
+        freshness.Text = $"{characterLabel} · {position} · Facing {(snapshot.Facing is null ? "unavailable" : visual is null ? "exported" : "visual")}\n"
             + $"Location observed {saved}" + (age is null ? "" : $" · {DurationFormat.FromSeconds(age.Value)} old")
             + (visual is null ? " · Saved snapshot. " : " · Visual location capture. ")
             + (visualStatus?.Invoke() ?? "Visual prototype disabled.")
@@ -654,9 +693,9 @@ internal sealed partial class MapForm : Form
             canvas.SetRoads(null,null);
         var locationLabel = zoneOnly ? $"{snapshot.Zone} · Viewing {map?.Name}"
             : waitingForPosition && instanceMap is null ? $"Viewing {map?.Name}" : map?.Name;
-        var statusText = $"{(characters.SelectedItem as CharacterChoice)?.Label ?? "No character"} · {locationLabel}"
+        var statusText = $"{characterLabel} · {locationLabel}"
             + (visual?.Dead switch { true => " · Dead", false => " · Alive", _ => "" })
-            + (visual?.Corpse is { } body ? $" · Corpse ({MapCatalog.For(character).FirstOrDefault(m => m.Id == body.MapId)?.Name ?? "Map " + body.MapId}) {body.Position.X*100:F1}, {body.Position.Y*100:F1}" : "")
+            + (visual?.Corpse is { } body ? $" · Corpse ({MapCatalog.For(character).FirstOrDefault(m => m.Id == body.MapId)?.Name ?? "Unknown area"}) {body.Position.X*100:F1}, {body.Position.Y*100:F1}" : "")
             + (navigation.Retained && navigation.Paths.Count > 0 ? " · Previous route" : "")
             + (showingChatRoute ? " · Chat journey" : "")
             + (estimatedFrom is not null && instanceMap?.Id == map?.Id ? " · Likely floor" : "")
@@ -703,7 +742,7 @@ internal sealed partial class MapForm : Form
         {
             general.Text = AdviceFormat.DisplayText(latest?.Text ?? "General advice appears after a successful assessment.");
             advice.Display(character?.Advice, latest?.Sources ?? [], state:character,
-                navigationPlan: character?.NavigationNetwork is null ? null : navigation);
+                navigationPlan: displayedRoutes.Progression);
         }
         RefreshPoints();
     }
@@ -765,7 +804,8 @@ internal sealed partial class MapForm : Form
         CheckSearchArrival(visual);
         if (snapshot.MapId!=visual.MapId) { RefreshMap(); return; }
         // High-rate updates move the marker and viewport locally. The one-second refresh owns panels, POIs and navigation.
-        snapshot=snapshot with {Position=new(visual.X,visual.Y),Facing=visual.Facing,ObservedAt=visual.ObservedAt};
+        snapshot=snapshot with {Position=new(visual.X,visual.Y),Facing=visual.Facing,ObservedAt=visual.ObservedAt,
+            WorldHeight=null,HeightWorld=null};
         var map=maps.SelectedItem as MapDefinition;
         canvas.Stale=DateTimeOffset.UtcNow.ToUnixTimeSeconds()-visual.ObservedAt>3;
         UpdateCorpse(map);
@@ -774,6 +814,7 @@ internal sealed partial class MapForm : Form
     }
     private bool FollowActiveCharacter()
     {
+        if (characterMenu.DropDown.Visible) return false;
         var login = takeLogin?.Invoke();
         var id = readActiveCharacter?.Invoke() ?? login;
         if (id is null || id == ObservationEngine.GeneralChat || (id == lastDetectedCharacter && login != id)) return false;
@@ -868,27 +909,107 @@ internal sealed partial class MapForm : Form
     private void ChangeMap()
     {
         var map = maps.SelectedItem as MapDefinition;
-        breadcrumb.Display(map, maps.Items.Cast<MapDefinition>(), GameProduct.Retail(character) ? hierarchy : null);
+        var retail = GameProduct.Retail(character) ? RetailAtlas.For(character) : null;
+        breadcrumb.Display(map, maps.Items.Cast<MapDefinition>(), retail?.Hierarchy,
+            retail is null ? null : retail.GeographicMapId);
+        UpdateMapVersions(map, retail);
         canvas.SetRoads(null, null);
         canvas.Tag = map?.Id;
         canvas.Neighbors = map is { Instance: null } ? new MapNeighbors(map.Id,character) : null;
-        canvas.RetailTargets = GameProduct.Retail(character);
-        canvas.RetailBaseLevels = canvas.RetailTargets && character!=null && RetailAtlas.For(character) is {} atlas
-            && atlas.SourceClient==SqliteKnowledgeStore.ClientKey(character) ? atlas.BaseLevels : null;
+        canvas.RetailTargets = retail is not null;
+        canvas.RetailBaseLevels = retail is not null && character != null
+            && retail.SourceClient == SqliteKnowledgeStore.ClientKey(character) ? retail.BaseLevels : null;
         artworkError = null;
+        retailArtworkBuild = null;
         Bitmap? art = null;
+        MapBounds? artworkMapFrame = null;
+        var modelDetailsOnly = false;
+        string? artworkName = null;
+        (Bitmap Image, string Label)? regionalPreview = null;
         try
         {
-            art = canvas.RetailTargets ? RetailMapImage.Create(map, publicPoiDirectory) : MapCatalog.Image(map);
-            if (canvas.RetailTargets && map != null)
-                artworkError = RetailMapImage.MapNotice(RetailAtlas.For(character), map);
+            var usesMinimap = false;
+            if (localDungeonArtwork && showDungeonDiagram && dungeonDiagram is { } diagram)
+            {
+                art = new Bitmap(diagram.Image);
+                modelDetailsOnly = true;
+                artworkName = diagram.Label;
+                artworkError = diagram.Label;
+            }
+            else if (retail is not null && map is not null && retail.IsGnomereganHeritageArtwork(map.Id) &&
+                RetailMapImage.TerrainArtworkBackground(character, map) is { } heritageArtwork)
+            {
+                art = heritageArtwork;
+                retailArtworkBuild = retail.Build;
+            }
+            else if (retail is not null && map is not null &&
+                RetailMapImage.ContinentArtworkBackground(character, map) is { } continentArtwork)
+            {
+                art = continentArtwork.Image;
+                artworkName = continentArtwork.Label;
+                retailArtworkBuild = retail.Build;
+                artworkError = $"{artworkName} · {retail.Build}";
+            }
+            else
+                art = canvas.RetailTargets
+                    ? RetailMapImage.Create(map, publicPoiDirectory, out retailArtworkBuild, out usesMinimap, state: character)
+                    : MapCatalog.Image(map, character);
+            if (retail is not null && map is not null)
+            {
+                if (usesMinimap && RetailMapImage.ExpandedMinimap(character, map) is { } expanded)
+                {
+                    art?.Dispose();
+                    art = expanded.Image;
+                    artworkMapFrame = expanded.MapBounds;
+                }
+                if (retailArtworkBuild is null)
+                {
+                    var terrain = RetailMapImage.UnpositionedTerrainOverview(character, map);
+                    var archived = terrain is null ? RetailMapImage.ArchivedWorldArtwork(character, map) : null;
+                    var fragment = terrain is null && archived is null ? RetailMapImage.TerrainFallbackFragment(character, map) : null;
+                    var positioned = terrain is null && archived is null && fragment is null &&
+                        positionedMinimapChoices is [{ ModelPlacementId: not 0 } choice]
+                        ? RetailMapImage.ModelDetail(character, map, choice, positioned: true) : null;
+                    var model = terrain is null && archived is null && fragment is null && positioned is null
+                        ? RetailMapImage.ModelLocalOverview(character, map) : null;
+                    if ((terrain ?? archived?.Image ?? fragment ?? positioned ?? model ??
+                        RetailMapImage.ModelDetailOverview(character, map)) is { } detailImage)
+                    {
+                        art?.Dispose();
+                        art = detailImage;
+                        modelDetailsOnly = true;
+                        var label = terrain is not null ? "Client terrain overview" : archived is not null ? "Archived map artwork"
+                            : fragment is not null ? "Terrain fragment" : positioned is not null ? "Floor artwork"
+                            : model is not null ? "Model minimap" : "Minimap details";
+                        artworkName = label;
+                        artworkError = archived is { } historical ? $"{label} · {historical.SourceBuild}"
+                            : terrain is not null ? $"{label} · {retail.Build}" : $"{label} · Partial imagery · {retail.Build}";
+                    }
+                    else if (RetailMapImage.RegionalPreview(character, map) is {} reference)
+                    {
+                        regionalPreview = reference;
+                        artworkError = reference.Label;
+                    }
+                }
+                artworkError ??= RetailMapImage.MapNotice(retail, map, usesMinimap ? retailArtworkBuild : null,
+                    hasVerifiedArtwork: retailArtworkBuild is not null);
+            }
+            else if (art is not null)
+                artworkError ??= InstanceMapCatalog.NativeFloorNotice(map);
+            if (usesMinimap) retailArtworkBuild = null;
         }
         catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
         {
             // Never reuse the previous character's artwork or display unverified bytes.
             artworkError = $"Map artwork unavailable for {map?.Name}. See About → External updates.";
         }
-        canvas.SetArt(art);
+        canvas.SetArt(art, modelDetailsOnly, artworkName, artworkMapFrame);
+        canvas.RegionPreview = regionalPreview;
+        if (regionalPreview is {} overview)
+        {
+            canvas.View.ContainArtwork = true;
+            canvas.View.Aspect = (double)overview.Image.Width / overview.Image.Height;
+        }
         UpdateCorpse(map);
         canvas.UpdatePlayer(VisiblePlayerPosition(map), snapshot.Facing, map?.Id, smooth: false);
         if (map?.Instance is null) poiDialog.Hide();
@@ -908,8 +1029,11 @@ internal sealed partial class MapForm : Form
         : hierarchy.VisiblePosition(snapshot.Position, snapshot.MapId, map.Id);
     private void RefreshAssetCatalogues()
     {
-        var revision = GameProduct.Retail(character) ? "Retail/" + RetailAtlas.For(character).Revision + GameFiles.RetailArtwork + GameFiles.RetailOverviews
-            : "Forever/" + GameFiles.Forever + PublicReferenceAssets.Revision;
+        var revision = GameProduct.Retail(character) ? "Retail/" + RetailAtlas.For(character).Revision + GameFiles.RetailArtwork
+            + GameFiles.RetailOverviews + GameFiles.RetailRevealedMaps + GameFiles.RetailPhaseArt + GameFiles.RetailMinimapArt
+            + GameFiles.RetailTaleboundArt
+            : "Forever/" + (character is null ? null : SqliteKnowledgeStore.ClientKey(character)) + "/"
+                + GameFiles.Forever + PublicReferenceAssets.Revision;
         if (assetRevision == revision) return;
         var sameProduct = assetRevision?.StartsWith("Retail/", StringComparison.Ordinal) == GameProduct.Retail(character);
         assetRevision = revision;
@@ -944,7 +1068,8 @@ internal sealed partial class MapForm : Form
             {
                 ShowMap(id);
                 if (pin is null) { canvas.ResetZoom(); return; }
-                var displayed = canvas.Points.FirstOrDefault(p => p.Id == pin.Id && p.MapId == id);
+                var displayed = canvas.Points.FirstOrDefault(p => pin.AdviceAvailability.HasValue
+                    ? MapNameLinks.SameAdvicePoint(p, pin) : p.Id == pin.Id && p.MapId == id);
                 if (displayed is null) return;
                 canvas.FocusPoi(displayed);
                 detail.Display(displayed, character);
@@ -955,6 +1080,12 @@ internal sealed partial class MapForm : Form
     }
 
     private void ShowMap(int mapId) => NavigateToMap(mapId, showInstanceDetails: true);
+
+    private void ShowGeographicMap(int mapId)
+    {
+        if (maps.Items.Cast<MapDefinition>().FirstOrDefault(map => map.Id == mapId) is { } map)
+            ShowMap(RetailMapImage.PreferredGeographicMap(character, map));
+    }
 
     private void NavigateToMap(int mapId, bool showInstanceDetails)
     {
@@ -1004,7 +1135,9 @@ internal sealed partial class MapForm : Form
             : map.Name + (MapCatalog.ParentMap(map.Id, character) is { } parent ? "  ·  Right-click: " + parent.Name : "");
         var referenceNotice = artworkError ?? (GameProduct.Retail(character) ? "" : PublicReferenceVersions.MapNotice(character, PublicNavigationData.SourceClient));
         mapReferenceNotice.Text=referenceNotice;mapReferenceNotice.Visible=referenceNotice.Length>0;mapReferenceNotice.ForeColor=Color.Orange;
-        canvas.MapTargets = map.Instance is not null ? [] : canvas.RetailTargets ? RetailMapImage.Targets(hierarchy, map.Id) : hierarchy.Targets(map.Id)
+        var retail = canvas.RetailTargets ? RetailAtlas.For(character) : null;
+        canvas.MapTargets = map.Instance is not null ? [] : retail is not null
+            ? RetailMapImage.Targets(retail, map.Id, retailArtworkBuild == retail.Build) : hierarchy.Targets(map.Id)
             .Where(t => t.Kind is not ("Dungeon" or "Raid") && MapCatalog.Maps.Any(m => m.Id == t.MapId)).ToList();
         canvas.RouteJoin=map.Instance is null && navigation.Join is { } join ? hierarchy.VisiblePosition(join.Position, join.MapId, map.Id) : null;
         canvas.Hearthstone=map.Instance is null && navigation.Hearthstone is { } hearth
@@ -1029,9 +1162,51 @@ internal sealed partial class MapForm : Form
                 (character is null ? [] : ResearchMapPins.Resolve(character))
                     .Where(p => p.Valid && p.MapId == map.Id && p.Geometry != "Path"),
                 snapshot.Points.Where(p => p.MapId == map.Id)),
+            .. (character is { NavigationOptions.Enabled: true } && !showingChatRoute
+                ? hierarchy.Routes(LocalNavigationPlanner.LaterGroundPaths(navigation, character.CharacterId), map.Id)
+                : []),
             .. hierarchy.Routes(navigation.Paths, map.Id)];
+        canvas.StepNumbers = MainAdvice.StepNumbers(character);
+        canvas.StopTargets.Clear();
+        canvas.Approach = null;
+        if (character is not null && map.Instance is null)
+            AddAdviceLocations(character, map.Id);
         allPoints=FlightDiscoveryDisplay.Project(allPoints,character);
         Filter();
+    }
+
+    private void AddAdviceLocations(CharacterState state, int selectedMap)
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var help = showingChatRoute ? null : TravelStepChecks.MapTarget(state, navigation, now);
+        var points = MainAdvice.StepLocations(state, now)
+            .SelectMany(step => step.Value.Select(location => (Step: step.Key, location.Point, location.Availability, location.Approximate)))
+            .OrderBy(location => location.Point.MapId != selectedMap);
+        var atlas = GameProduct.Retail(state) ? RetailAtlas.For(state) : null;
+        var presented = new Dictionary<string, MapPoi>(StringComparer.Ordinal);
+        foreach (var (step, pin, availability, approximate) in points)
+        {
+            MapPoi point;
+            if (pin.MapId == selectedMap)
+                point = pin;
+            else if (atlas?.ProjectAdviceLocation(state, pin, selectedMap) is { } position)
+                point = pin with { MapId = selectedMap, X = position.X, Y = position.Y, AdviceSourceMapId = pin.MapId };
+            else continue;
+            if (presented.TryAdd(point.Id, point with { AdviceAvailability = availability }))
+            {
+                canvas.StepNumbers[point.Id] = step;
+                if (help != (step, pin.Id)) continue;
+                if (companion?.AskForStop is not null
+                    && MapStopHelp.Capture(state, step, pin, availability, approximate) is { } stop)
+                    canvas.StopTargets[point.Id] = stop;
+                if (pin.MapId == selectedMap && TravelStepChecks.ApproachLeg(navigation, pin.Id) is {} leg)
+                    canvas.Approach = MapApproach.Project(pin, leg, hierarchy,
+                        navigation.TravelProgress?.AtAction == true || leg.AdviceStep != navigation.Route.Legs[0].AdviceStep,
+                        navigation.FloorChangeAtStep == step);
+            }
+        }
+        allPoints.RemoveAll(pin => presented.ContainsKey(pin.Id));
+        allPoints.AddRange(presented.Values);
     }
     private async Task CheckStartupPublicResources()
     {
@@ -1209,7 +1384,8 @@ internal sealed partial class MapForm : Form
         finally{if(!IsDisposed){updatePublicPois.Enabled=!startup;updatePublicPois.Text="Update maps and POIs from public sources…";}}
     }
     private bool IsVisiblePin(MapPoi p) =>
-        p.Valid && !p.Personal && MapRelevance.Includes(p, character) && (!categories.TryGetValue(p.Category, out var category) || category.Checked)
+        p.Valid && !p.Personal && (p.AdviceAvailability.HasValue || MapRelevance.Includes(p, character))
+            && (!categories.TryGetValue(p.Category, out var category) || category.Checked)
             && (p.Category == "Route" || (p.Source.StartsWith("AI research", StringComparison.Ordinal)
                 ? sources["Research pins"].Checked : p.Source.StartsWith("Exported game", StringComparison.Ordinal)
                     ? sources["Game POIs"].Checked : sources["Reference POIs"].Checked));
@@ -1219,6 +1395,12 @@ internal sealed partial class MapForm : Form
             .Select(p => p.Category is "Mining" or "Herbalism" ? p with { Notes = p.Notes + "\nRequires skill " + p.GatheringRequiredSkill
                 + " · No skill-ups from node at " + p.GatheringNoSkillUpAt + "\n" + (MapRelevance.Gathering(p, character) == MapRelevance.GatheringState.NoSkillUps
                     ? "Yellow: no further skill-ups at your current skill or training cap." : "Orange: skill-ups are still possible, not guaranteed.") } : p).ToList();
+        if (canvas.RegionPreview is {} preview)
+        {
+            mapReferenceNotice.Text = canvas.ShowingRegionPreview ? preview.Label
+                : "Schematic view · No verified position overlay for the regional illustration.";
+            canvas.AccessibleName = mapReferenceNotice.Text;
+        }
         canvas.RefreshPoiTooltip();
         canvas.Invalidate();
     }
@@ -1312,6 +1494,9 @@ internal sealed partial class MapForm : Form
                 companion.PanelLayoutChanged -= ScheduleViewSave;
             }
             poiDialog.Dispose();
+            mapVersionMenu.Dispose();
+            dungeonDiagram?.Image.Dispose();
+            dungeonDiagram = null;
             navigationDisplay.Dispose();viewSaveTimer.Dispose(); timer.Dispose(); visualPositionTimer.Dispose(); closeTip.Dispose();
         }
         base.Dispose(disposing);

@@ -35,63 +35,69 @@ public sealed class CollectorMvpTests
             """);
     }
 
-    [Fact]
-    public void AccUpdateAliasesOnlyReloadTheInterface()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AiCommandOpensOptionsExplainsCommandsAndReloadsTheInterface(bool retail)
     {
         var lua=AddonTests.Runtime();
+        lua.Globals["retail"]=retail;
         lua.DoString("""
             SlashCmdList={}
             function CreateFrame() return {RegisterEvent=function()end,SetScript=function()end,Hide=function()end} end
-            Settings={RegisterCanvasLayoutCategory=function() return {GetID=function() return 41 end} end,
-                RegisterAddOnCategory=function() end,OpenToCategory=function(id) opened=id end}
+            if retail then
+                Settings={RegisterCanvasLayoutCategory=function() return {GetID=function() return 41 end} end,
+                    RegisterAddOnCategory=function() end,OpenToCategory=function(id) opened=id end}
+            else
+                InterfaceOptions_AddCategory=function(panel) registered=panel end
+                InterfaceOptionsFrame_OpenToCategory=function(panel)
+                    assert(panel==registered)
+                    opened=41
+                end
+            end
             """);
         lua.Call(lua.Globals.Get("module"),File.ReadAllText(Path.Combine(Root,"addon/AzerothAICompanion_Collector/CollectorCore.lua")));
         lua.DoString("""
-            assert(SLASH_AZEROTHAICOMPANIONACC1=="/acc" and SLASH_AZEROTHAICOMPANIONUPDATE1=="/accupdate")
-            A.state={collectContext=false}
-            local printed=0
-            A.Print=function() printed=printed+1 end
-            SlashCmdList.AZEROTHAICOMPANIONACC(" ")
-            assert(opened==41 and printed==0)
+            assert(SLASH_AZEROTHAICOMPANION1=="/ai")
+            local ai=SlashCmdList.AZEROTHAICOMPANION
+            local messages={}
+            A.Print=function(message) messages[#messages+1]=message end
+            ai(" ")
+            assert(opened==41 and #messages==0)
             opened=nil
-            SlashCmdList.AZEROTHAICOMPANIONACC("help")
-            assert(not opened and printed>0)
+            ai("help")
+            local help=table.concat(messages," ")
+            assert(not opened and help:find("/ai update reloads",1,true) and help:find("/ai refresh collects",1,true))
+            A.state={collectContext=false}
             A.ExportObservation=function() error("Unexpected export") end
-            local modern,legacy=0,0
-            ReloadUI=function() legacy=legacy+1 end
-            C_UI={Reload=function() modern=modern+1 end}
-            for i=1,2 do
-                SlashCmdList.AZEROTHAICOMPANIONACC(" Update ")
-                SlashCmdList.AZEROTHAICOMPANIONUPDATE("")
-                SlashCmdList.AZEROTHAICOMPANIONACC("update extra")
-                SlashCmdList.AZEROTHAICOMPANIONUPDATE("extra")
-                assert(A.state.collectContext==false)
-                C_UI=nil
-            end
-            assert(modern==2 and legacy==2)
-            local acc=SlashCmdList.AZEROTHAICOMPANIONACC
+            local reloads=0
+            local function reload() reloads=reloads+1 end
+            if retail then C_UI={Reload=reload} else ReloadUI=reload end
+            ai(" Update ")
+            ai("update extra")
+            assert(messages[#messages]=="Usage: /ai update")
+            assert(reloads==1 and not A.state.collectContext)
             A.StripeCommand=function(action) last=action end
-            for _,command in ipairs({"stripe","legacy","top","bottom","left","right","unlock","lock","reset"}) do
-                acc(" "..command.." ")
+            for _,command in ipairs({"stripe","compact","legacy","top","bottom","left","right","unlock","lock","reset"}) do
+                ai(" "..command.." ")
                 assert(last==command)
             end
-            acc("fps:4")
-            acc("visual on")
+            ai("fps:4")
+            ai("visual on")
             assert(A.state.visualUpdatesPerSecond==4 and A.state.visualLocationEnabled)
             A.state.collectorEvents={}
             A.diagnostics={}
             A.VisualUpdatesPerSecond=function() return 4 end
-            A.Print=function(s) message=s end
-            acc("status")
-            assert(message:find("Local export disabled",1,true))
+            ai("status")
+            assert(messages[#messages]:find("Local export disabled",1,true))
             local exports=0
             A.ExportObservation=function() exports=exports+1 end
-            acc("refresh")
-            acc("stop")
+            ai("refresh")
+            ai("stop")
             assert(not A.state.collectContext)
-            acc("export")
-            SlashCmdList.AZEROTHAICOMPANION("update")
-            assert(exports==3 and A.state.collectContext and legacy==2)
+            ai("export")
+            SlashCmdList.AZEROTHAICOMPANIONLEGACY("update")
+            assert(exports==3 and A.state.collectContext and reloads==1)
             """);
     }
 

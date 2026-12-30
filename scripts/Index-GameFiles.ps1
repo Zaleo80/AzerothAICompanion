@@ -22,13 +22,14 @@ function Get-GameFileIndex($directory, $prefix, $patterns) {
 }
 $entries = @(
     Get-GameFileIndex public-references PublicReferences @('bundle.zip','manifest.json')
-    Get-GameFileIndex local-navigation LocalNavigation @('world-navigation.zip','manifest.json','frames.json','travel.json')
+    Get-GameFileIndex local-navigation LocalNavigation @('world-navigation.zip','manifest.json','frames.json','travel.json','approaches.json')
     Get-GameFileIndex travel Travel @('flight-points.json','transport-identities.json','navigation-reference.json','map-points.json','reviewed-map-points.json','fixed-transport-review.json')
-    Get-GameFileIndex maps Maps @('*.jpg','catalog.json','hierarchy.json','instance-catalog.json','instance-sources.json','instance-guides.json','instance-rooms.json','zone-levels.json')
-    Get-GameFileIndex retail Retail @('references.zip','terrain.zip','skill-limits.json')
+    Get-GameFileIndex maps Maps @('*.jpg','catalog.json','hierarchy.json','battlegrounds.json','instance-catalog.json','instance-sources.json','instance-guides.json','instance-rooms.json','zone-levels.json','raid-entrances.json','raid-diagrams.json','native-instance-floors.json','native-raid-floors.json','native-spire-floors.json','flight-artwork.json','exploration-art.zip','cave-art.zip','dungeon-sections.zip','approach-art.zip','regional-terrain.zip')
+    Get-GameFileIndex retail Retail @('references.zip','terrain.zip','cities.zip','skill-limits.json','phase-art.zip','minimap-frames.zip','talebound-art.zip')
     Get-GameFileIndex retail/instance-maps Retail.InstanceMaps @('*.jpg','*.json')
     Get-GameFileIndex retail/flight-maps Retail.FlightMaps @('*.jpg','*.json')
     Get-GameFileIndex retail/map-art Retail.MapArt @('*.zip')
+    Get-GameFileIndex retail/revealed-maps Retail.RevealedMaps @('*.zip')
 )
 $content = $entries | ConvertTo-Json -Compress
 if (!(Test-Path -LiteralPath $OutputFile) -or (Get-Content -LiteralPath $OutputFile -Raw) -cne $content) {

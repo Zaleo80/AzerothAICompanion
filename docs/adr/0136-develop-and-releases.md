@@ -5,6 +5,11 @@ checking out contributor code. It retargets other contributions to Develop. GitH
 still permits selecting a different base in the creation form. Only the repository
 owner promotes the repository's own Develop branch to main.
 
+Routine development and verification stay local. Run the contributor checks, then
+push the selected work together when explicitly approved for sharing. Review the
+GitHub Actions results for that revision. Promotion to main is a separate release
+decision by the repository owner.
+
 ## Promotion
 
 Use a merge commit from Develop to main so the release commit can fast-forward both

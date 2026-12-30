@@ -33,6 +33,17 @@ public static class CompactAdviceContext
         .Select(check => new { check.Number, check.CreatedAt, check.CompletedAt, check.CompletionSource,
             check.ManualOnly, check.Requirements });
 
+    internal static IEnumerable<GameplayEvent> Events(IReadOnlyList<GameplayEvent> events)
+    {
+        // Historical lifecycle echoes carry no new gameplay evidence for the provider.
+        // Keep the latest marker for each kind and key. The captured batch remains intact.
+        var latest = events.Where(e => PriorityScheduling.IsCharacterLifecycle(e.Kind))
+            .GroupBy(e => (e.Kind, e.Key))
+            .ToDictionary(group => group.Key, group => group.MaxBy(e => (e.ObservedAt, e.Sequence)));
+        return events.Where(e => e.Kind != "bag_gear_changed" &&
+            (!PriorityScheduling.IsCharacterLifecycle(e.Kind) || ReferenceEquals(e, latest[(e.Kind, e.Key)])));
+    }
+
     public static Dictionary<string, ObservedSection> Sections(CharacterState state,
         IReadOnlyDictionary<string, ObservedSection>? changed = null, int sectionLimit = 768, int scalarLimit = 300) => TravelNavigation.ProviderSections(state, changed)
         .ToDictionary(pair => pair.Key, pair => pair.Key == "recipes"
@@ -238,7 +249,7 @@ public static class CompactAdviceContext
         return required - current;
     }
 
-    private static JsonArray PointCurrencies(ObservedSection? section,bool nested)
+    internal static JsonArray PointCurrencies(ObservedSection? section,bool nested)
     {
         if(section is not {Status:"available" or "partial",Data:{} data})return [];
         var configurations=nested?(data["trees"] as JsonArray??[]).Take(32)
@@ -388,7 +399,8 @@ public static class CompactAdviceContext
                 candidates = FlightCandidates(state,snapshot,coverage),
                 policy = "Other nodes remain unknown, not unlearned. For original proof use observations by exact id flightAccess/<node id> only for relevant nodes. Avoid listing the full network. Review each candidate in flightPoints with a pickup step or concrete deferral. Candidates cover current/accepted journey areas, not every possible transit area; query public flights for further relevant areas and original locations/eligibility."
             },
-            policy = "Query relevant learned access and current fares; Windows solves routes locally. Unknown fares are not free." };
+            unquotedLearnedFlightEstimateCopper = FlightFareEstimate.Unquoted,
+            policy = "Confirm both flight points are learned. Use observed fares first. The range is only a planning estimate per learned flight with no known fare. Keep actual fares unknown and do not claim confirmed affordability." };
     }
 
     private static object[] FlightCandidates(CharacterState state,GameDataSnapshot? snapshot,FlightCoverage? coverage)

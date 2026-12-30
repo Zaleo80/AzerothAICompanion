@@ -79,7 +79,14 @@ dotnet test AzerothAICompanion.sln -c Release --no-build --filter FullyQualified
 For packaging changes, `./scripts/Publish-Portable.ps1 -LocalOnly -VerifyOnly`
 builds, tests and smoke-checks a staged package without replacing an installation.
 
-## Open a pull request
+## Share a batch of changes
+
+Keep iteration, verification and intermediate commits on your local branch.
+Push the selected changes together when you are ready to share them. If you are
+working with an agent, explicitly ask it to push and open or update the pull
+request. The agent runs the local checks before the push and waits for GitHub
+Actions for the submitted revision. If those checks fail, reproduce and fix the
+problem locally before sending the next update.
 
 Target **Develop**. The owner promotes stable work to main. See [the release process](docs/adr/0136-develop-and-releases.md).
 
@@ -102,7 +109,7 @@ git push -u origin HEAD
 Open a [pull request](https://github.com/Zaleo80/AzerothAICompanion/compare)
 from your fork's branch to `Zaleo80/AzerothAICompanion` on `Develop`. Describe the
 behavior, reproduction steps and checks. Report in-game checks and authenticated
-research separately. Review the Windows CI results and push fixes to the same branch.
+research separately. Review the Windows CI results for the submitted revision.
 
 ## Local field testing with unpublished references
 

@@ -43,7 +43,9 @@ public static class CharacterPreparation
     }
 
     internal static JsonNode Schema()=>JsonNode.Parse("""
-        {"type":"object","additionalProperties":false,"properties":{
+        {"type":"object","additionalProperties":false,
+         "description":"Record relevant preparation findings. Use an empty summary for a topic with no applicable finding.",
+         "properties":{
           "conditionalTraining":{"type":"array","maxItems":8,"items":{"type":"object","additionalProperties":false,
             "properties":{"spellId":{"type":"integer","minimum":1,"maximum":2147483647},
               "name":{"type":"string","minLength":1,"maxLength":120},"rank":{"type":"integer","minimum":0,"maximum":100},
@@ -53,25 +55,27 @@ public static class CharacterPreparation
             "properties":{"target":{"type":"string","minLength":1,"maxLength":300},"timing":{"type":"string","minLength":1,"maxLength":300},
               "preparation":{"type":"string","minLength":1,"maxLength":300},"checkpoint":{"type":"string","minLength":1,"maxLength":300}},
             "required":["target","timing","preparation","checkpoint"]}},
-          "classTraining":{"type":"string"},"talentAllocation":{"type":"string"},
-          "dungeonQuests":{"type":"string"},"flightPoints":{"type":"string"},"professionOpportunities":{"type":"string"},"activityReadiness":{"type":"string"}},
+          "classTraining":{"type":"string","maxLength":6000},"talentAllocation":{"type":"string","maxLength":6000},
+          "dungeonQuests":{"type":"string","maxLength":6000},"flightPoints":{"type":"string","maxLength":6000},
+          "professionOpportunities":{"type":"string","maxLength":6000},"activityReadiness":{"type":"string","maxLength":6000}},
          "required":["conditionalTraining","opportunityWindows","classTraining","talentAllocation","dungeonQuests","flightPoints","professionOpportunities","activityReadiness"]}
         """)!;
 
     internal static PreparationReview? Read(JsonNode? value)
     {
         if(value is null)return null; // Existing saved advice and older provider responses remain readable.
-        bool Finding(JsonNode? node)=>node is JsonValue text&&text.TryGetValue<string>(out var content)
-            &&!string.IsNullOrWhiteSpace(content)&&content.Length<=6000;
+        static bool Summary(JsonNode? node) => node is JsonValue text
+            && text.TryGetValue<string>(out var content) && content is { Length: <= 6000 };
+        static bool WindowDetail(JsonNode? node) => node is JsonValue text
+            && text.TryGetValue<string>(out var content) && !string.IsNullOrWhiteSpace(content) && content.Length <= 300;
         if(value is not JsonObject fields
             ||fields.Any(field=>field.Key is not ("conditionalTraining" or "opportunityWindows" or "classTraining" or "talentAllocation" or "dungeonQuests" or "flightPoints" or "professionOpportunities" or "activityReadiness"))
             ||fields.ContainsKey("conditionalTraining") && !ClassTraining.Valid(fields["conditionalTraining"])
             ||fields.ContainsKey("opportunityWindows") && (fields["opportunityWindows"] is not JsonArray { Count: <= 8 } windows
                 || windows.Any(row => row is not JsonObject { Count: 4 } item
-                    || new[]{"target","timing","preparation","checkpoint"}.Any(key =>
-                        !Finding(item[key]) || item[key]!.GetValue<string>().Length > 300)))
-            ||new[]{"classTraining","activityReadiness"}.Any(field=>!Finding(fields[field]))
-            ||new[]{"talentAllocation","dungeonQuests","flightPoints","professionOpportunities"}.Any(field=>fields.ContainsKey(field)&&!Finding(fields[field])))
+                    || new[]{"target","timing","preparation","checkpoint"}.Any(key => !WindowDetail(item[key]))))
+            ||new[]{"classTraining","activityReadiness"}.Any(field=>!Summary(fields[field]))
+            ||new[]{"talentAllocation","dungeonQuests","flightPoints","professionOpportunities"}.Any(field=>fields.ContainsKey(field)&&!Summary(fields[field])))
             throw new ProtocolException("The provider returned an incomplete preparation review; the pending assessment is retained.");
         return value.Deserialize<PreparationReview>(Protocol.Json);
     }

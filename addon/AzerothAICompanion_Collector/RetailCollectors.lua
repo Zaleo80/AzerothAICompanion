@@ -49,6 +49,47 @@ local function partial(data, diagnostic)
     return data, "partial", diagnostic
 end
 
+-- These are independent observations even when no mount is active.
+function A.FlightArea()
+    local map = read(C_Map.GetBestMapForUnit, "player")
+    if not id(map) then return end
+    local area = {mapId=map}
+    local function flag(key, fn)
+        local value = read(fn)
+        if type(value) == "boolean" then area[key] = value end
+    end
+    flag("steady", IsFlyableArea)
+    flag("advanced", IsAdvancedFlyableArea)
+    flag("unlocked", (C_MountJournal or {}).IsDragonridingUnlocked)
+    if area.steady ~= nil or area.advanced ~= nil or area.unlocked ~= nil then return area end
+end
+
+-- A journal entry alone cannot establish permission at the current position.
+-- Use the current player's collected flight list without changing journal filters.
+function A.PersonalFlight(flying, air, area)
+    local api = C_MountJournal or {}
+    -- Switching styles, owning a mount and being in a flyable area are
+    -- independent of this character's ability on the currently active mount.
+    local gliding,canGlide = C_PlayerInfo.GetGlidingInfo()
+    local advanced = area.advanced == true and area.unlocked == true
+        and scalar(canGlide) == true
+    local steady = area.steady == true and flying == true and scalar(gliding) == false
+        and type(air) == "number" and air > 7 and air <= 100
+    if steady then return {steady=true, airborne=true, gliding=false, flightSpeed=air} end
+    if not advanced then return nil end
+    local mounts = read(api.GetCollectedDragonridingMounts)
+    if type(mounts) ~= "table" then return nil end
+    for i = 1, math.min(#mounts, 512) do
+        local mount = read(get, mounts, i)
+        if id(mount) and read(api.GetMountUsabilityByID, mount, true) == true then
+            local _,_,_,active=api.GetMountInfoByID(mount)
+            if scalar(active) == true then
+                return {mountId=mount, active=true, usable=true, advanced=true, unlocked=true, canGlide=true}
+            end
+        end
+    end
+end
+
 function A.RetailSpecialization()
     local api = C_SpecializationInfo or {}
     local index = read(api.GetSpecialization)
@@ -349,6 +390,7 @@ end
 
 -- These notifications invalidate only their observations. They never enter the gameplay journal.
 A.retailEvents = {
+    PLAYER_CAN_GLIDE_CHANGED={"travel"},
     PERKS_ACTIVITIES_UPDATED={"activities"}, PERKS_ACTIVITIES_TRACKED_UPDATED={"activities"},
     PERKS_ACTIVITIES_TRACKED_LIST_CHANGED={"activities"}, PERKS_ACTIVITY_COMPLETED={"activities"},
     CURRENCY_DISPLAY_UPDATE={"currencies"}, MAJOR_FACTION_RENOWN_LEVEL_CHANGED={"renown"},

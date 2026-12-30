@@ -396,15 +396,23 @@ static class Program
             await engine.SaveNavigationNetworkAsync(characterId, network, CancellationToken.None);
         }
         var state = await store.LoadAsync(characterId, CancellationToken.None) ?? throw new InvalidOperationException("Character is unavailable.");
-        var navigation = RouteSources.Available(state) ? LocalNavigationPlanner.Build(state,PlayerMapSnapshot.From(state),DateTimeOffset.UtcNow.ToUnixTimeSeconds()) : NavigationPlanner.Build(state, null, null, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        NavigationPresentation navigation;
+        TravelComparison? travelComparison = null;
+        if (!RouteSources.Available(state)) navigation = NavigationPlanner.Build(state, null, null, now);
+        else if (importPath is null)
+            travelComparison = TravelComparison.Evaluate(state, PlayerMapSnapshot.From(state), now, CancellationToken.None, out navigation);
+        else navigation = LocalNavigationPlanner.Build(state, PlayerMapSnapshot.From(state), now);
         if (report is not null)
         {
             var directory = Path.GetDirectoryName(Path.GetFullPath(report))!;
             foreach (var mapId in navigation.Paths.Select(p => p.MapId).Concat(navigation.Hearthstone is { } ability ? [ability.MapId] : []).Distinct())
             {
-                var definition = MapCatalog.Maps.FirstOrDefault(m => m.Id == mapId);
-                using var canvas = new MapCanvas { Size = new(1002,668), Tag = mapId, Points = navigation.Paths.Where(p => p.MapId == mapId).ToList() };
-                canvas.SetArt(MapCatalog.Image(definition));
+                var definition = MapCatalog.For(state).FirstOrDefault(m => m.Id == mapId);
+                var retail = GameProduct.Retail(state);
+                using var canvas = new MapCanvas { Size = new(1002,668), Tag = mapId, RetailTargets = retail,
+                    Points = navigation.Paths.Where(p => p.MapId == mapId).ToList() };
+                canvas.SetArt(retail ? RetailMapImage.Create(definition, settings.StateDirectory) : MapCatalog.Image(definition));
                 canvas.RouteJoin = navigation.Join is { } join && join.MapId == mapId ? join.Position : null;
                 canvas.Hearthstone = navigation.Hearthstone is { } hearth && hearth.MapId == mapId ? hearth : null;
                 var position = PlayerMapSnapshot.From(state);
@@ -415,9 +423,10 @@ static class Program
         }
         var success = navigation.Complete && navigation.Route.Legs.Count > 0 && navigation.Paths.Count > 0;
         WriteResult(report, new { success, navigation.Route.CompletedStops, navigation.Route.RequestedStops, navigation.Route.Seconds, navigation.Route.CostCopper,
+            estimatedFareCopper = navigation.Route.EstimatedFare,
             navigation.Complete, navigation.NeedsResearch, status = navigation.Route.Status,
             route = navigation.Text, pathMaps = navigation.Paths.Select(p => p.MapId).Distinct(),
-            sources = navigation.Sources, providerRequestSent = false, importedReference = importPath is not null });
+            sources = navigation.Sources, travelComparison, providerRequestSent = false, importedReference = importPath is not null });
         return success;
     }
     private sealed class ReferenceOnlyAdvisor : IAdvisor
@@ -447,7 +456,8 @@ static class Program
             navigation.Complete, navigation.NeedsResearch, status = navigation.Route.Status,
             nodes = state.NavigationNetwork?.Nodes.Count, edges = state.NavigationNetwork?.Edges.Count, adviceStops = state.NavigationNetwork?.Stops.Count,
             connectedStops = navigation.Route.CompletedStops, requestedStops = navigation.Route.RequestedStops,
-            navigation.Route.CostCopper, navigation.Route.Seconds, pathMaps = navigation.Paths.Select(p => p.MapId).Distinct(),
+            navigation.Route.CostCopper, estimatedFareCopper = navigation.Route.EstimatedFare,
+            navigation.Route.Seconds, pathMaps = navigation.Paths.Select(p => p.MapId).Distinct(),
             route = navigation.Text, providerRequestSent = true, characterContextSent = true, playerCoordinatesSent = false });
         return success;
     }

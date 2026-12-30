@@ -40,7 +40,13 @@ public sealed record StrategicOpportunity(string Id, string Domain, string Descr
     public int AdviceStep { get; init; }
     public List<ExpectedOutcomeCriterion> OutcomeCriteria { get; init; } = [];
 }
-public sealed record ExpectedOutcomeCriterion(string Id, string Kind, string Target, long Amount, string Description);
+public sealed record ExpectedOutcomeCriterion(string Id, string Kind, string Target, long Amount, string Description)
+{
+    internal static readonly string[] NumericTargetKinds = ["Equipment", "Talent", "Recipe"];
+    internal static readonly string[] IdentityTargetKinds = ["Flight", "Navigation"];
+    internal const string FreeBagSlots = "free";
+    internal const string CarriedGold = "carried";
+}
 public sealed record OutcomeCriterionProof(string CriterionId, string SourceId, string ContentHash, long ObservedAt);
 public sealed record OpportunityDecision(string OpportunityId, bool Eligible, long Score, string Reason);
 public sealed record StrategicPlanStep(string Id, int Number, List<string> ObjectiveIds, List<string> OpportunityIds,

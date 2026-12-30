@@ -40,6 +40,317 @@ public sealed class GameDataToolTests
         Assert.Equal(new[] { "alpha2", "beta4" }, Page(2));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void GearLookupPairsCapturedSectionsWithoutLosingItemInstanceDetails(bool retail)
+    {
+        var state = RetailTests.State(retail);
+        var client = SqliteKnowledgeStore.ClientKey(state)!;
+        state.Sections["equipment"] = new("available", 100, JsonNode.Parse("""
+            {"slots":[{"itemId":42,"name":"Band","equipLocation":"INVTYPE_FINGER","slot":11,"slotName":"Ring 1","instanceItemLevel":81,"stats":{"stamina":7}},
+                       {"itemId":45,"name":"Other Band","equipLocation":"INVTYPE_FINGER","slot":12,"slotName":"Ring 2","instanceItemLevel":120,"stats":{"stamina":15}}]}
+            """)!.AsObject());
+        state.Sections["inventory"] = new("partial", 101, JsonNode.Parse("""
+            {"items":[{"itemId":42,"name":"Band","equipLocation":"INVTYPE_FINGER","bag":1,"slot":3,
+                       "link":"variant-link","subType":"Miscellaneous","instanceItemLevel":80,"stats":{"stamina":8},
+                       "statsStatus":"available","tooltip":[{"left":"Unique-Equipped"}]},
+                      {"itemId":43,"equipLocation":"INVTYPE_NON_EQUIP_IGNORE","bag":1,"slot":4},
+                      {"itemId":44,"bag":1,"slot":5}]}
+            """)!.AsObject());
+        var records = GameDataSnapshot.CharacterRecords(state, 102).ToList();
+        var otherClient = SqliteKnowledgeStore.ClientKey(RetailTests.State(!retail))!;
+        records.Add(new("observations", "other/slot", "Other edition", new { itemId = 42 },
+            new("Fixture", otherClient, ObservedAt: 100), Category: "Gear"));
+        var snapshot = new GameDataSnapshot(records, client, 102);
+        var payload = new JsonObject();
+        AdviceCoverage.Project(payload, state, ContextTests.Update(), 102, snapshot);
+        var brief = payload["sessionBrief"]!;
+        var query = brief["gearObservationQuery"]!.AsObject();
+        var pair = Assert.Single(brief["gearComparisonSlots"]!.AsArray())!;
+        Assert.Equal("INVTYPE_FINGER", pair["equipLocation"]!.ToString());
+        Assert.Equal(1, pair["carried"]!.GetValue<int>());
+        Assert.Collection(pair["worn"]!.AsArray(),
+            worn =>
+            {
+                Assert.Equal("equipment/slots/0", worn!["id"]!.ToString());
+                Assert.Equal("Ring 1", worn["slotName"]!.ToString());
+            },
+            worn =>
+            {
+                Assert.Equal("equipment/slots/1", worn!["id"]!.ToString());
+                Assert.Equal("Ring 2", worn["slotName"]!.ToString());
+            });
+        var evidence = Assert.Single(brief["gearComparisonEvidence"]!.AsArray())!;
+        Assert.Equal("INVTYPE_FINGER", evidence["equipLocation"]!.ToString());
+        var wornEvidence = evidence["worn"]!.AsArray();
+        Assert.Equal(7, wornEvidence[0]!["stats"]!["stamina"]!.GetValue<int>());
+        Assert.Equal(15, wornEvidence[1]!["stats"]!["stamina"]!.GetValue<int>());
+        var carriedEvidence = Assert.Single(evidence["carried"]!.AsArray())!;
+        Assert.Equal(101, carriedEvidence["observedAt"]!.GetValue<long>());
+        Assert.Equal(8, carriedEvidence["stats"]!["stamina"]!.GetValue<int>());
+        Assert.Null(carriedEvidence["tooltip"]);
+        var tools = new GameDataToolSession(snapshot, compactItems: true);
+        var page = Read(tools.Invoke("game_data_query", query));
+        var otherPayload = new JsonObject();
+        AdviceCoverage.Project(otherPayload, RetailTests.State(!retail), ContextTests.Update(), 102, snapshot);
+        Assert.Null(otherPayload["sessionBrief"]!["gearObservationQuery"]);
+        var rows = page["records"]!.AsArray();
+        Assert.Equal(3, page["total"]!.GetValue<int>());
+        var comparison = Read(tools.Invoke("game_data_query", new()
+        {
+            ["dataset"] = "observations", ["category"] = "Gear", ["text"] = pair["equipLocation"]!.ToString()
+        }))["records"]!.AsArray();
+        Assert.Collection(comparison,
+            worn => Assert.Equal(7, worn!["data"]!["value"]!["stats"]!["stamina"]!.GetValue<int>()),
+            worn => Assert.Equal(15, worn!["data"]!["value"]!["stats"]!["stamina"]!.GetValue<int>()),
+            item => Assert.Equal(8, item!["data"]!["value"]!["stats"]!["stamina"]!.GetValue<int>()));
+        var carried = Assert.Single(rows, row => row!["id"]!.ToString() == "inventory/items/0")!;
+        Assert.Equal("inventory/items/0", carried["id"]!.ToString());
+        Assert.Equal("partial", carried["data"]!["status"]!.ToString());
+        Assert.Equal(101, carried["provenance"]!["observedAt"]!.GetValue<long>());
+        var variant = carried["data"]!["value"]!;
+        Assert.Equal(8, variant["stats"]!["stamina"]!.GetValue<int>());
+        Assert.Equal("Miscellaneous", variant["subType"]!.ToString());
+        Assert.Equal(1, variant["bag"]!.GetValue<int>());
+        Assert.Equal(3, variant["slot"]!.GetValue<int>());
+        Assert.Null(variant["tooltip"]);
+        var details = Assert.Single(Read(tools.Invoke("game_data_query", new()
+            { ["dataset"] = "observations", ["id"] = "inventory/items/0" }))["records"]!.AsArray())!;
+        Assert.Equal("variant-link", details["data"]!["value"]!["link"]!.ToString());
+        Assert.Equal("Unique-Equipped", details["data"]!["value"]!["tooltip"]![0]!["left"]!.ToString());
+        Assert.NotEmpty(Query(tools, "observations", "inventory/items/1")["records"]!.AsArray());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void GearPreviewShowsSignedInstanceDifferencesPerWornSlot(bool retail)
+    {
+        var state = RetailTests.State(retail);
+        var client = SqliteKnowledgeStore.ClientKey(state)!;
+        GameDataRecord Ring(string id, int slot, object stats, string status) =>
+            new("observations", id, id,
+                new { value = new { equipLocation = "INVTYPE_FINGER", name = $"Observed ring {slot}", slot, stats, statsStatus = status } },
+                new("Fixture", client, ObservedAt: 100), Category: "Gear");
+
+        var snapshot = new GameDataSnapshot([
+            Ring("equipment/slots/0", 11, new { stamina = 14, haste = 22 }, "available"),
+            Ring("equipment/slots/1", 12, new { stamina = 14 }, "available"),
+            Ring("equipment/slots/2", 13, new { stamina = 15 }, "unavailable"),
+            Ring("inventory/items/0", 3, new { stamina = 14, crit = 25, mastery = 20 }, "available"),
+            Ring("inventory/items/1", 4, new { stamina = 14 }, "unavailable"),
+            Weapon("equipment/slots/3", "INVTYPE_2HWEAPON", 16),
+            Weapon("inventory/items/2", "INVTYPE_WEAPONMAINHAND", 5),
+            Weapon("inventory/items/3", "INVTYPE_SHIELD", 6)
+        ], client, 102);
+        var payload = new JsonObject();
+        AdviceCoverage.Project(payload, state, ContextTests.Update(), 102, snapshot);
+
+        var groups = payload["sessionBrief"]!["gearComparisonEvidence"]!.AsArray();
+        Assert.Equal(new[] { "INVTYPE_FINGER", "WeaponLoadout" },
+            groups.Select(group => group!["equipLocation"]!.ToString()));
+        var group = groups[0]!;
+        var carried = group["carried"]!.AsArray();
+        var candidate = Assert.Single(carried, item => item!["id"]!.ToString() == "inventory/items/0")!;
+        var differences = candidate["vsWorn"]!.AsArray();
+        Assert.Collection(differences, first =>
+        {
+            Assert.Equal("equipment/slots/1", first!["wornId"]!.ToString());
+            Assert.Equal("Observed ring 12", first["wornName"]!.ToString());
+            Assert.Equal(12, first["wornSlot"]!.GetValue<int>());
+            Assert.Equal(25, first["delta"]!["crit"]!.GetValue<int>());
+            Assert.Equal(20, first["delta"]!["mastery"]!.GetValue<int>());
+            Assert.Equal(0, first["delta"]!["stamina"]!.GetValue<int>());
+        }, second =>
+        {
+            Assert.Equal("equipment/slots/0", second!["wornId"]!.ToString());
+            Assert.Equal("Observed ring 11", second["wornName"]!.ToString());
+            Assert.Equal(11, second["wornSlot"]!.GetValue<int>());
+            Assert.Equal(-22, second["delta"]!["haste"]!.GetValue<int>());
+            Assert.Equal(25, second["delta"]!["crit"]!.GetValue<int>());
+        });
+        Assert.Null(Assert.Single(carried, item => item!["id"]!.ToString() == "inventory/items/1")!["vsWorn"]);
+
+        var check = Assert.IsType<JsonObject>(payload["sessionBrief"]!["carriedGearCheck"]);
+        Assert.Equal("inventory/items/0", check["carriedId"]!.ToString());
+        Assert.Equal("equipment/slots/1", check["wornId"]!.ToString());
+        Assert.Equal(12, check["wornSlot"]!.GetValue<int>());
+
+        var schema = AdviceFormat.Schema(false);
+        AdviceFormat.ConstrainAssessment(schema, state, StrategicPlanning.Capture(state, 102));
+        AdviceCoverage.BindOptions(schema, payload);
+        var review = schema["properties"]!["sessionReview"]!;
+        Assert.Equal("Gear", review["properties"]!.AsObject().First().Key);
+        Assert.Equal("Gear", review["required"]![0]!.ToString());
+        Assert.Contains("carriedGearCheck",
+            schema["$defs"]!["gearReview"]!["properties"]!["candidate"]!["description"]!.ToString());
+
+        GameDataRecord Weapon(string id, string equipLocation, int slot) =>
+            new("observations", id, id,
+                new { value = new { equipLocation, name = "Observed weapon", slot, stats = new { stamina = 7 },
+                    statsStatus = "available" } },
+                new("Fixture", client, ObservedAt: 100), Category: "Gear");
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void GearPreviewComparesBothHandsOfAlternateWeaponLoadouts(bool retail, bool twoHandedEquipped)
+    {
+        var state = RetailTests.State(retail);
+        var client = SqliteKnowledgeStore.ClientKey(state)!;
+        const string twoHanded = "INVTYPE_2HWEAPON";
+        const string mainHand = "INVTYPE_WEAPONMAINHAND";
+        const string offHand = "INVTYPE_HOLDABLE";
+        GameDataRecord Item(string id, string type, int slot, object stats, long observedAt = 100) =>
+            new("observations", id, id,
+                new { value = new { equipLocation = type, slot, stats, statsStatus = "available" } },
+                new("Fixture", client, ObservedAt: observedAt), Category: "Gear");
+
+        var twoHandedPosition = twoHandedEquipped ? "equipment/slots/0" : "inventory/items/0";
+        var otherPositions = twoHandedEquipped ? "inventory/items" : "equipment/slots";
+        GameDataRecord[] items =
+            [Item(twoHandedPosition, twoHanded, 16, new JsonObject
+                { ["ITEM_MOD_INTELLECT_SHORT"] = 6, ["ITEM_MOD_STAMINA_SHORT"] = 5, ["ITEM_MOD_DAMAGE_PER_SECOND_SHORT"] = 29.7 }),
+                Item(otherPositions + "/1", mainHand, 16, new JsonObject
+                { ["ITEM_MOD_INTELLECT_SHORT"] = 4, ["ITEM_MOD_STAMINA_SHORT"] = 3, ["ITEM_MOD_DAMAGE_PER_SECOND_SHORT"] = 10.5 }),
+                Item(otherPositions + "/2", offHand, 17, new JsonObject
+                { ["ITEM_MOD_INTELLECT_SHORT"] = 2, ["ITEM_MOD_STAMINA_SHORT"] = 1, ["ITEM_MOD_SPELL_POWER_SHORT"] = 12 }),
+                Item("inventory/items/future", offHand, 17, new JsonObject { ["ITEM_MOD_INTELLECT_SHORT"] = 50 }, 103),
+                Item("inventory/items/ranged", "INVTYPE_RANGED", 18, new JsonObject { ["ITEM_MOD_INTELLECT_SHORT"] = 30 })];
+        const string offHandObservation = "equipment/slots/empty";
+        if (twoHandedEquipped)
+            items = [.. items, new("observations", offHandObservation, offHandObservation,
+                new { status = "available", value = new { slot = 17, empty = true } },
+                new("Fixture", client, ObservedAt: 100))];
+        var snapshot = new GameDataSnapshot(items, client, 102);
+        var payload = new JsonObject();
+        AdviceCoverage.Project(payload, state, ContextTests.Update(), 102, snapshot);
+
+        var brief = payload["sessionBrief"]!;
+        var index = Assert.Single(brief["gearComparisonSlots"]!.AsArray())!;
+        Assert.Equal("WeaponLoadout", index["equipLocation"]!.ToString());
+        Assert.Equal(new[] { twoHanded, mainHand, offHand }.Order(StringComparer.Ordinal),
+            index["equipLocations"]!.AsArray().Select(value => value!.ToString()).Order(StringComparer.Ordinal));
+        var evidence = Assert.Single(brief["gearComparisonEvidence"]!.AsArray())!;
+        var split = twoHandedEquipped ? "carried" : "worn";
+        Assert.Equal(new[] { mainHand, offHand }, evidence[split]!.AsArray()
+            .Select(item => item!["equipLocation"]!.ToString()));
+        Assert.Equal(twoHanded,
+            Assert.Single(evidence[twoHandedEquipped ? "worn" : "carried"]!.AsArray())!["equipLocation"]!.ToString());
+        Assert.DoesNotContain("items/future", evidence.ToJsonString());
+        Assert.DoesNotContain("items/ranged", evidence.ToJsonString());
+
+        var loadout = Assert.Single(Assert.IsType<JsonArray>(evidence["vsWornLoadouts"]))!;
+        Assert.Equal(evidence["worn"]!.AsArray().Select(item => item!["id"]!.ToString()),
+            loadout["wornIds"]!.AsArray().Select(id => id!.ToString()));
+        Assert.Equal(evidence["carried"]!.AsArray().Select(item => item!["id"]!.ToString()),
+            loadout["carriedIds"]!.AsArray().Select(id => id!.ToString()));
+        var delta = loadout["delta"]!;
+        Assert.Equal(0, delta["ITEM_MOD_INTELLECT_SHORT"]!.GetValue<double>());
+        Assert.Equal(twoHandedEquipped ? -1 : 1, delta["ITEM_MOD_STAMINA_SHORT"]!.GetValue<double>());
+        Assert.Equal(twoHandedEquipped ? 12 : -12, delta["ITEM_MOD_SPELL_POWER_SHORT"]!.GetValue<double>());
+        Assert.Null(delta["ITEM_MOD_DAMAGE_PER_SECOND_SHORT"]);
+
+        var incomplete = new JsonObject();
+        AdviceCoverage.Project(incomplete, state, ContextTests.Update(), 102,
+            new GameDataSnapshot(items.Where(item => item.Id != otherPositions + "/2"), client, 102));
+        Assert.Null(Assert.Single(incomplete["sessionBrief"]!["gearComparisonEvidence"]!.AsArray())!["vsWornLoadouts"]);
+        if (twoHandedEquipped)
+        {
+            var unconfirmedOffHand = new JsonObject();
+            AdviceCoverage.Project(unconfirmedOffHand, state, ContextTests.Update(), 102,
+                new GameDataSnapshot(items.Where(item => item.Id != offHandObservation), client, 102));
+            var unconfirmedEvidence = Assert.Single(unconfirmedOffHand["sessionBrief"]!["gearComparisonEvidence"]!.AsArray());
+            Assert.Null(unconfirmedEvidence!["vsWornLoadouts"]);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void GearPreviewSeedsDifferentGroupsBeforeAddingMoreAlternatives(bool retail)
+    {
+        var state = RetailTests.State(retail);
+        var client = SqliteKnowledgeStore.ClientKey(state)!;
+        GameDataRecord Item(string id, string type, string name, int slot) =>
+            new("observations", id, id,
+                new { value = new { equipLocation = type, name, slot,
+                    stats = new { ITEM_MOD_STAMINA_SHORT = 7, ITEM_MOD_MASTERY_RATING_SHORT = 20,
+                        ITEM_MOD_CRIT_RATING_SHORT = 25, ITEM_MOD_VERSATILITY = 5 } } },
+                new("Fixture", client, ObservedAt: 100), Category: "Gear");
+
+        var descriptiveName = new string('é', 60);
+        var candidates = Enumerable.Range(1, 12).Select(index =>
+            Item($"inventory/items/{index}", index < 7 ? "INVTYPE_WEAPONMAINHAND" : "INVTYPE_FINGER", descriptiveName, index));
+        var entries = candidates.Concat([
+            Item("equipment/slots/0", "INVTYPE_2HWEAPON", "Worn weapon", 16),
+            Item("equipment/slots/1", "INVTYPE_FINGER", "First ring", 11),
+            Item("equipment/slots/2", "INVTYPE_FINGER", "Second ring", 12),
+            Item("equipment/slots/3", "INVTYPE_TRINKET", "First trinket", 13),
+            Item("equipment/slots/4", "INVTYPE_TRINKET", "Second trinket", 14),
+            Item("inventory/items/0", "INVTYPE_HOLDABLE", "Carried off-hand", 0),
+            Item("inventory/items/13", "INVTYPE_SHIELD", descriptiveName, 13),
+            Item("inventory/items/14", "INVTYPE_WEAPON", descriptiveName, 14),
+            Item("inventory/items/15", "INVTYPE_WEAPONOFFHAND", descriptiveName, 15),
+            Item("inventory/items/16", "INVTYPE_2HWEAPON", descriptiveName, 16),
+            Item("inventory/items/17", "INVTYPE_TRINKET", descriptiveName, 17)
+        ]);
+        var payload = new JsonObject();
+        AdviceCoverage.Project(payload, state, ContextTests.Update(), 102, new GameDataSnapshot(entries, client, 102));
+        var groups = payload["sessionBrief"]!["gearComparisonEvidence"]!.AsArray();
+        Assert.InRange(Encoding.UTF8.GetByteCount(groups.ToJsonString(Protocol.Json)), 1, AdviceCoverage.GearComparisonEvidenceBytes);
+        var rings = Assert.Single(groups, group => group!["equipLocation"]!.ToString() == "INVTYPE_FINGER")!;
+        Assert.Equal(2, rings["worn"]!.AsArray().Count);
+        Assert.Equal(6, rings["totalCarried"]!.GetValue<int>());
+        Assert.InRange(rings["carried"]!.AsArray().Count, 1, 5);
+        var loadout = Assert.Single(groups, group => group!["equipLocation"]!.ToString() == "WeaponLoadout")!;
+        Assert.Contains(loadout["carried"]!.AsArray(), item => item!["equipLocation"]!.ToString() == "INVTYPE_HOLDABLE");
+        Assert.Contains(loadout["carried"]!.AsArray(), item => item!["equipLocation"]!.ToString() == "INVTYPE_WEAPONMAINHAND");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void GearEvidenceIsBoundedAndKeepsSourceScope(bool retail)
+    {
+        var state = RetailTests.State(retail);
+        var client = SqliteKnowledgeStore.ClientKey(state)!;
+        var entries = Enumerable.Range(0, 20).SelectMany(index => new[]
+        {
+            Item($"equipment/slots/{index}", index, 100, client),
+            Item($"inventory/items/{index}", index, 100, client)
+        }).Concat([
+            Item("inventory/items/future", 0, 103, client),
+            Item("inventory/items/old-build", 0, 100, client + "-previous")
+        ]);
+        GameDataRecord Item(string id, int slot, long time, string key) =>
+            new("observations", id, id,
+                new { value = new { equipLocation = "slot" + slot, name = new string('é', 200),
+                    slot, stats = new { stamina = 7 } } },
+                new("Fixture", key, ObservedAt: time), Category: "Gear");
+
+        var snapshot = new GameDataSnapshot(entries, client, 102);
+        var payload = new JsonObject();
+        AdviceCoverage.Project(payload, state, ContextTests.Update(), 102, snapshot);
+        var brief = payload["sessionBrief"]!;
+        Assert.Equal(20, brief["gearComparisonSlots"]!.AsArray().Count);
+        var sample = brief["gearComparisonEvidence"]!.AsArray();
+        Assert.InRange(sample.Count, 1, 19);
+        var text = sample.ToJsonString(Protocol.Json);
+        Assert.InRange(Encoding.UTF8.GetByteCount(text), 1, AdviceCoverage.GearComparisonEvidenceBytes);
+        Assert.DoesNotContain("items/future", text);
+        Assert.DoesNotContain("items/old-build", text);
+        var profile = state.Preferences.GoalPreferences with { HardConstraints = ["Avoid Gear."] };
+        AdviceCoverage.Project(payload, state with { Preferences = state.Preferences with { GoalPreferences = profile } },
+            ContextTests.Update(), 102, snapshot);
+        Assert.Null(payload["sessionBrief"]!["gearComparisonEvidence"]);
+        Assert.Null(payload["sessionBrief"]!["carriedGearCheck"]);
+    }
+
     [Fact]
     public void DestinationUsesExactCatalogueFrameAndRejectsMismatchedCachedZone()
     {
@@ -467,7 +778,7 @@ public sealed class GameDataToolTests
             Assert.True(Encoding.UTF8.GetByteCount(input.ToJsonString()) < JsonSerializer.SerializeToUtf8Bytes(state.ItemReferences, Protocol.Json).Length);
         }
         var start = rpc.Inner.Calls.Single(call => call.Method == "thread/start").Parameters;
-        Assert.Equal(new[] { "game_data_catalog", "game_data_query", "strategy_read", "strategy_propose_objective", "strategy_propose_preferences", "strategy_propose_development", "check_search_sources" }, start["dynamicTools"]!.AsArray().Select(tool => tool!["name"]!.GetValue<string>()));
+        Assert.Equal(new[] { "game_data_catalog", "game_data_query", "strategy_read", "strategy_propose_objective", "strategy_propose_preferences", "strategy_propose_development", "check_search_sources", "compare_travel" }, start["dynamicTools"]!.AsArray().Select(tool => tool!["name"]!.GetValue<string>()));
         Assert.All(start["dynamicTools"]!.AsArray(), tool => Assert.Equal("function", tool!["type"]!.GetValue<string>()));
         Assert.DoesNotContain("Map name should be queried", start["baseInstructions"]!.GetValue<string>());
         Assert.Contains(trace, entry => entry.Stage == "Local data lookup");

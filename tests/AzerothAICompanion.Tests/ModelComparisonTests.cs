@@ -50,6 +50,74 @@ public sealed class ModelComparisonTests
     }
 
     [Theory]
+    [InlineData(true, 84)]
+    [InlineData(false, 1453)]
+    public void PublishedAdviceCountsSharedProofOnceAndRejectsAnUnverifiedDestination(bool retail, int mapId)
+    {
+        var state = RetailTests.State(retail) with
+        {
+            AssessedAt = 1000,
+            Preferences = new() { GoalPreferences = new()
+            {
+                Goals = [new("goal", "Current journey", 6000), new("reserve", "Save for training", 4000)]
+            } }
+        };
+        var pin = new MapPoi("marker", mapId, "Observed fixture area", "Quest", .4, .3,
+            "AI research", "https://example.com/objective", QuestId: 7, NextStep: true);
+        var first = new ItineraryAction("first", 1, "Do the first activity.", [new(7, "Objective")],
+            true, [pin.Id], [], "", []);
+        var trip = new ProgressionItinerary([first, first with { Id = "second", Number = 2, Text = "Do the next activity." }]);
+        var client = SqliteKnowledgeStore.ClientKey(state)!;
+        var members = trip.Actions.Select(action => new StrategicOpportunity(action.Id, "Quests", action.Text,
+            [], [], [], [new("goal", 100)], [], "Advance the quest", null, 0, .8, 1, [pin.Id], action.Requirements,
+            [], new("Model", action.Id, client, 1000, 0, new('A', 64))) { AdviceStep = action.Number }).ToList();
+        var steps = trip.Actions.Select(action => new StrategicPlanStep(action.Id, action.Number, [], [action.Id],
+            [], [pin.Id], "Advance the quest", action.Requirements, 0, [], "")).ToList();
+        state = ResearchFixture.Ground(state with
+        {
+            Advice = new(NextSteps: trip.Text, Itinerary: trip, Quests: "Check the ready hand-in.",
+                Gear: "Keep the worn ring for this trip.", Inventory: "Retained bag advice."),
+            AdviceMapPins = [pin],
+            Strategy = state.Strategy with
+            {
+                Plan = new("plan", 1, "revision", client, state.SessionId, 1000, steps, [], ""),
+                Opportunities = members
+            }
+        });
+        var answer = new Recommendation("Ready", [], "fixture", Advice: state.Advice with
+        {
+            Quests = "  Check the ready hand-in.  ", Professions = "Dropped profession advice.", Inventory = ""
+        });
+        var metrics = new TurnLinks { Steps = 2, Accounted = 2 };
+        var confirmed = Assert.IsType<TurnLinks>(metrics.ConfirmPublishedAdvice(state, answer, 1002));
+        Assert.False(confirmed.Unresolved);
+        Assert.Equal(2, confirmed.Accounted);
+        Assert.Equal(1, confirmed.PublishedLocations);
+        Assert.Equal(1, confirmed.PublishedGoals);
+        Assert.Equal(6000, confirmed.PublishedGoalWeight);
+        Assert.Equal(1, confirmed.PublishedPriorityGoals);
+        Assert.Equal(1, confirmed.PublishedQuestPhases);
+        Assert.True(confirmed.PublishedQuestAdvice);
+        Assert.True(confirmed.PublishedGearAdvice);
+        Assert.False(confirmed.PublishedProfessionAdvice);
+        Assert.False(confirmed.PublishedInventoryAdvice);
+        var cleared = answer with { Advice = answer.Advice! with { Gear = "[clear]" } };
+        Assert.False(metrics.ConfirmPublishedAdvice(state, cleared, 1002)!.PublishedGearAdvice);
+
+        var captured = state with { Preferences = state.Preferences with
+        {
+            GoalPreferences = state.Preferences.GoalPreferences with
+            { Goals = [new("goal", "Current journey", 4000), new("reserve", "Save for training", 6000)] }
+        } };
+        var otherWeights = metrics.ConfirmPublishedAdvice(state, answer, 1002, captured)!;
+        Assert.Equal(1, otherWeights.PublishedGoals);
+        Assert.Equal(4000, otherWeights.PublishedGoalWeight);
+        Assert.Equal(0, otherWeights.PublishedPriorityGoals);
+        Assert.True(metrics.ConfirmPublishedAdvice(state with { Research = [] }, answer, 1002)!.Unresolved);
+        Assert.Null(metrics.ConfirmPublishedAdvice(state with { Advice = new() }, answer, 1002));
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void DomainsFollowExplicitPlanLinksAndChatHasSeparateStepNumbers(bool retail)

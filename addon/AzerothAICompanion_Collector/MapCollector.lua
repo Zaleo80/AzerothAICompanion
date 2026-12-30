@@ -189,6 +189,47 @@ end
 -- The Retail catalogue alone has more than 512 public flight points.
 -- Keep unlock evidence ahead of map hints if the bounded cache fills.
 local flightLimit = 1024
+-- The active mount and its current run speed are character observations.
+-- Ownership, riding rank and the speed of another character are not substitutes.
+local function riding(observed,area)
+    local function public(value)
+        if not issecretvalue or not issecretvalue(value) then return value end
+    end
+    if public(IsMounted())~=true or public(IsOutdoors())~=true
+        or public(UnitOnTaxi("player"))~=false or public(UnitInVehicle("player"))~=false
+        or public(UnitIsDeadOrGhost("player"))~=false or public(UnitAffectingCombat("player"))~=false then return end
+    local map=public(C_Map.GetBestMapForUnit("player"))
+    if type(map)~="number" or map<=0 then return end
+    local row={mapId=map,observedAt=observed,mounted=true,outdoors=true}
+    local _,run,air,swim=GetUnitSpeed("player")
+    local flying=public(IsFlying("player"))
+    local swimming=public(IsSwimming("player"))
+    local submerged=public(IsSubmerged("player"))
+    if flying==false and swimming==true and public(swim) and swim>0 and swim<=100 then
+        row.swimming=true
+        row.swimSpeed=swim
+    end
+    if swimming==false and submerged==false then
+        row.onDryLand=flying==false
+        if row.onDryLand and public(run) and run>7 and run<=21 then row.runSpeed=run end
+    end
+    if A.PersonalFlight and area and area.mapId==map and swimming==false and submerged==false then
+        local ok,flight=pcall(A.PersonalFlight,flying,public(air),area)
+        if ok then row.flight=flight end
+    end
+    -- Equipment identity is a lookup lead. Suppression, terrain and effect
+    -- applicability are independent. Never infer water walking from ownership.
+    local ok,equipment=pcall(function()
+        if public(C_PlayerInfo.CanPlayerUseMountEquipment())==true
+            and public(C_MountJournal.AreMountEquipmentEffectsSuppressed())==false then
+            local item=public(C_MountJournal.GetAppliedMountEquipmentID())
+            if type(item)=="number" and item>0 then return item end
+        end
+    end)
+    if ok then row.equipmentItemId=equipment end
+    if row.runSpeed or row.flight or row.swimSpeed or row.equipmentItemId then return row end
+end
+
 A.collectors.travel=function()
     local client=A.collectors.client()
     local key=client.flavor.."/"..client.version.."/"..tostring(client.build)
@@ -334,9 +375,18 @@ A.collectors.travel=function()
     local transport={}
     if type(UnitOnTaxi)=="function" then transport.onTaxi=UnitOnTaxi("player")==true end
     if type(UnitInVehicle)=="function" then transport.inVehicle=UnitInVehicle("player")==true end
-    if type(GetUnitSpeed)=="function" then transport.moving=GetUnitSpeed("player")>0 end
+    if type(GetUnitSpeed)=="function" then pcall(function()
+        local speed=GetUnitSpeed("player")
+        if not issecretvalue or not issecretvalue(speed) then transport.moving=speed>0 end
+    end) end
     local data={clientKey=key,flights=flights,fares=fares,readyAccess=ready,transport=transport,priceRevision=A.state.travelPriceRevision or 0,
         coverage="Learned flights require Current/Reachable character states from a manually opened flight window. Passive map markers are not learned access. Confirmed observations persist across maps; missing nodes remain unknown. Fares are directional game quotes."}
+    if A.FlightArea then
+        local ok,area=pcall(A.FlightArea)
+        if ok then data.flightArea=area end
+    end
+    local ridingOk,mount=pcall(riding,observed,data.flightArea)
+    if ridingOk then data.riding=mount end
     local hearthOk,hearth=pcall(A.ObserveHearthstone,key)
     data.hearthstone=hearthOk and hearth or {observedAt=observed,currentTime=observed,cooldownKnown=false,diagnostic="Hearthstone information unavailable or restricted."}
     A.Json.encode(data)

@@ -7,6 +7,37 @@ public sealed class PartialLocationTests
     private static string Root=>TestRepository.Root;
 
     [Fact]
+    public void OptionalHeightNeedsAnUnrestrictedSampleOnTheSameWorldAndPosition()
+    {
+        var lua=AddonTests.Runtime();
+        lua.Call(lua.Globals.Get("module"),File.ReadAllText(Path.Combine(Root,"addon/AzerothAICompanion_Collector/Collectors.lua")));
+        lua.DoString("""
+            secret=function()end;issecretvalue=function(value)return value==secret end
+            C_Map={GetBestMapForUnit=function()return 37 end,
+                GetPlayerMapPosition=function()return{GetXY=function()return .4,.6 end}end}
+            local z,id=-15.5,0
+            UnitPosition=function()return 123,456,z,id end
+            local data=A.collectors.location()
+            assert(data.x==.4 and data.y==.6 and data.worldHeight==-15.5 and data.heightWorld==0)
+            for _,pair in ipairs({{secret,0},{15,secret},{100001,0},{15,-1},{15,.5}}) do
+                z,id=pair[1],pair[2]
+                local result=A.collectors.location()
+                assert(result.x==.4 and result.worldHeight==nil and result.heightWorld==nil)
+            end
+            """);
+        var state=RetailTests.State() with{Telemetry=new("available",2000000000,new(){
+            ["mapId"]=37,["x"]=.4,["y"]=.6,["worldHeight"]=-15.5,["heightWorld"]=0})};
+        var snapshot=PlayerMapSnapshot.From(state);
+        Assert.Equal(-15.5,snapshot.HeightOn(new(0,1,2)));
+        Assert.Null(snapshot.HeightOn(new(1,1,2)));
+        state.Telemetry.Data!.Remove("heightWorld");
+        Assert.Null(PlayerMapSnapshot.From(state).WorldHeight);
+        state.Telemetry.Data["heightWorld"]=0;
+        state.Telemetry.Data.Remove("x");
+        Assert.Null(PlayerMapSnapshot.From(state).WorldHeight);
+    }
+
+    [Fact]
     public void MinimapIdentityIsOptionalValidatedAndNeverChangesTheCoordinateMap()
     {
         var lua=AddonTests.Runtime();

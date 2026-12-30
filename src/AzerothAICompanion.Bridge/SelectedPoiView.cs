@@ -71,7 +71,14 @@ internal sealed class SelectedPoiView : UserControl
             "# " + presentation.Title + (primary is null ? "" : "\u00a0" + NextStepInformation.Icon),
             $"**{kind}** · {pin.X * 100:F1}, {pin.Y * 100:F1}"
         };
-        if (MapAction(pin, character) is { } prompt) body.Add(prompt);
+        if (pin.AdviceAvailability is { } availability && availability != AdviceLocationAvailability.Current)
+            body.Add(MainAdvice.LocationLabel(availability, pin.Geometry == "Area"));
+        if (pin.AdviceSourceMapId is { } sourceMap)
+        {
+            var source = MapCatalog.For(character).FirstOrDefault(map => map.Id == sourceMap)?.Name ?? "another map";
+            body.Add($"Position projected from {source}. Availability can vary by map version.");
+        }
+        if (pin.AdviceSourceMapId is null && MapAction(pin, character) is { } prompt) body.Add(prompt);
         var guides = instances.Select(InstanceGuideLinks.For).OfType<Citation>().DistinctBy(g => g.Url).ToList();
         if (guides.Count > 0)
         {
@@ -106,7 +113,8 @@ internal sealed class SelectedPoiView : UserControl
             body.Add("## Guide\n\n" + guide.Title + "\u00a0" + NextStepInformation.Icon);
             references.Add(guide);
         }
-        body.Add("## On this floor\n\n" + (map.Points.Count == 0 ? "No sourced boss positions are available for this floor."
+        var detailTitle = InstanceMapCatalog.IsBundledOverview(map) ? "## On the overview" : "## On this floor";
+        body.Add(detailTitle + "\n\n" + (map.Points.Count == 0 ? "No sourced boss positions are available for this floor."
             : string.Join("\n", map.Points.Select(pin => "- " + pin.Name))));
         if (instance.UnplacedBosses is { Count: > 0 } missing)
             body.Add("## Instance encounters with unknown floor\n\n" + string.Join(", ", missing));
@@ -161,6 +169,6 @@ internal sealed class SelectedPoiView : UserControl
         }
         var markdown = string.Join("\n", body);
         links.Refresh(ItemCatalog.From(character).WithNamedLinks(markdown), QuestCatalog.From(character).WithNamedLinks(markdown),
-            DestinationCatalog.From(character), ReferenceLinks, actions);
+            MapCatalog.Destinations(character), ReferenceLinks, actions);
     }
 }

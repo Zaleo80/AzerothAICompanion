@@ -10,8 +10,12 @@ internal static class GameFiles
     internal sealed record Entry(string Name, string Source, string Revision, long Length, string Hash)
     {
         internal string Product => Name.StartsWith("Retail.", StringComparison.Ordinal) ? "Retail" : "Forever";
-        internal bool Supplement => Product == "Retail" ? Name != "Retail.references.zip" : Name == "Maps.zone-levels.json";
+        internal bool Supplement => Product == "Retail" ? Name != "Retail.references.zip" : Name == "Maps.zone-levels.json" || CaveArt;
         internal bool Overview => Name.StartsWith("Retail.FlightMaps.", StringComparison.Ordinal);
+        internal bool Revealed => Name.StartsWith("Retail.RevealedMaps.", StringComparison.Ordinal);
+        internal bool PhaseArt => Name == "Retail.phase-art.zip";
+        internal bool MinimapArt => Name == "Retail.minimap-frames.zip";
+        internal bool CaveArt => Name is ForeverCaveArchive or ForeverDungeonSectionsArchive or ForeverApproachArchive or ForeverTerrainArchive;
         internal string Url => (Source == "public-references/bundle.zip"
             ? "https://media.githubusercontent.com/media/" : "https://raw.githubusercontent.com/")
             + $"Zaleo80/AzerothAICompanion/{Revision}/vendor/{Source}";
@@ -30,8 +34,19 @@ internal static class GameFiles
     internal static bool Forever => active.ContainsKey("Maps.catalog.json");
     internal static bool Retail => active.ContainsKey("Retail.references.zip");
     internal static bool ZoneLevels => active.ContainsKey("Maps.zone-levels.json");
+    internal const string ForeverCaveArchive = "Maps.cave-art.zip";
+    internal const string ForeverDungeonSectionsArchive = "Maps.dungeon-sections.zip";
+    internal const string ForeverApproachArchive = "Maps.approach-art.zip";
+    internal const string ForeverTerrainArchive = "Maps.regional-terrain.zip";
+    internal const string RetailTaleboundArchive = "Retail.talebound-art.zip";
+    internal static bool ForeverCaveArt => Files.Where(item => item.CaveArt).All(item => active.ContainsKey(item.Name));
+    internal static bool CitySurfaces => active.ContainsKey("Retail.cities.zip");
     internal static bool RetailArtwork => active.ContainsKey("Retail.terrain.zip");
     internal static bool RetailOverviews => Files.Any(item => item.Overview && active.ContainsKey(item.Name));
+    internal static bool RetailRevealedMaps => Files.Any(item => item.Revealed && active.ContainsKey(item.Name));
+    internal static bool RetailPhaseArt => active.ContainsKey("Retail.phase-art.zip");
+    internal static bool RetailMinimapArt => active.ContainsKey("Retail.minimap-frames.zip");
+    internal static bool RetailTaleboundArt => active.ContainsKey(RetailTaleboundArchive);
     internal static bool Ready(CharacterState? state) => GameProduct.Retail(state) ? Retail : Forever;
 
     internal static Stream? Open(string name)

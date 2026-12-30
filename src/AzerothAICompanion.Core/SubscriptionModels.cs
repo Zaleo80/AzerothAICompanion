@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -54,21 +55,47 @@ internal sealed record SubscriptionModels(IReadOnlyList<string> Names)
         return Has(@"\b(fast|quick|simple|simpler|easier)\b") ? 1 : 0;
     }
 
-    internal sealed record Choice(string Name, string Reason, Action Rejected, Action<TurnMetrics> Applied);
+    internal sealed record Choice(string Name, string? Effort, string Reason, Action Rejected, Action<TurnMetrics> Applied);
 
-    internal Choice Choose(ICodexRpc rpc, string preference, string activity, string client, ContextUpdate request)
+    internal Choice Choose(ICodexRpc rpc, string preference, string activity, string client, ContextUpdate request,
+        string effort = Automatic, CharacterState? captured = null)
     {
-        var manual = Names.Contains(preference) ? preference : null;
         var images = request.ChatImages is { Count: > 0 } || request.NavigationMapImages is { Count: > 0 };
-        var top = images ? Names.FirstOrDefault(name => !TextOnly.Contains(name))
-            ?? throw new ProviderRejectedException("No compatible ChatGPT model accepts these images.") : Names[0];
+        var compatible = Names.Where(name => !images || !TextOnly.Contains(name)).ToArray();
+        if (compatible.Length == 0)
+            throw new ProviderRejectedException("No compatible ChatGPT model accepts these images.");
+        var manual = compatible.Contains(preference) ? preference : null;
+        if (manual is null && effort != Automatic &&
+            compatible.Where(name => EffortOverride(name, effort) is not null).ToArray() is { Length: > 0 } supported)
+            compatible = supported;
+        var top = compatible[0];
         var simple = activity is ("Chat" or "Map search" or "Bank chat") &&
             !images && request.ChatObjective is null &&
             request.CharacterSetup is null;
-        var task = new SelectionHistory.TaskKind(activity, images, request.ChatObjective is not null, request.CharacterSetup is not null);
-        return SelectionHistory.For(rpc).Select(client, task, manual, top, simple ? Routine : top,
-            simple ? Efficient ?? Routine : top, Names.Where(n => !images || !TextOnly.Contains(n)).ToArray(),
+        var advice = activity == "Advice" ? captured : null;
+        var task = new SelectionHistory.TaskKind(activity, images, request.ChatObjective is not null,
+            request.CharacterSetup is not null, advice is null ? null : AdviceProfile(advice),
+            advice is not null && ChatGptAdvisor.RoutineAdvice(advice, request));
+        var routine = simple && compatible.Contains(Routine) ? Routine : top;
+        var efficient = simple && Efficient is { } alternative && compatible.Contains(alternative) ? alternative : routine;
+        return SelectionHistory.For(rpc).Select(client, task, manual, top, routine, efficient, compatible, effort, Efforts,
             DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+    }
+
+    // Keep comparisons within the effective weighting and advice capacity that produced them.
+    // The fingerprint is session-local and carries no character identifier or observation.
+    private static string AdviceProfile(CharacterState state)
+    {
+        var profile = GameplayProgression.Planning(state);
+        return NavigationNetworks.Fingerprint(JsonSerializer.Serialize(new
+        {
+            GameplayProgression.Context(state).Mode,
+            Capacity = MainAdvice.Limit(state),
+            state.Preferences.GroupMode, state.Preferences.GroupRole, state.Preferences.SoloRole,
+            Goals = profile.Goals.Where(goal => !goal.Rejected && goal.Weight > 0)
+                .OrderBy(goal => goal.Id, StringComparer.Ordinal).Select(goal => new { goal.Id, goal.Title, goal.Weight }),
+            HardConstraints = profile.HardConstraints.Order(StringComparer.Ordinal)
+        }, Protocol.Json));
     }
 
     internal static async Task<SubscriptionModels> ReadAsync(ICodexRpc rpc, CancellationToken token, bool signedIn = false)

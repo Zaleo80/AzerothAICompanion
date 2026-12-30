@@ -16,7 +16,7 @@ internal sealed class RetailRoads
     }
     private sealed record Index(string Client, World[] Worlds, Frame[] Frames, bool WaterMask);
     internal sealed record World([property: System.Text.Json.Serialization.JsonPropertyName("world")] int WorldId,
-        int Tiles, string Sha256, int Cells, string HeightSha256, Dictionary<int,int[]>? Areas);
+        int Tiles, string Sha256, int Cells, string HeightSha256, Dictionary<int,int[]>? Areas, string? CorridorSha256=null);
     private const double Step = 100d / 24;
     private static readonly Lazy<Dictionary<int,RetailRoads>> maps = new(Load);
     internal static IReadOnlyDictionary<int,RetailRoads> Catalogue => maps.Value;
@@ -60,6 +60,8 @@ internal sealed class RetailRoads
         private readonly byte[] data;
         private readonly int[] offsets = new int[4096];
         private readonly Lazy<(byte[] Bands,int[] Rows)> elevations;
+        private readonly Lazy<byte[]?> corridors;
+        internal bool HasCorridors => corridors.Value!=null;
         private const int TileSize=2+8192+2048;
         // Centimetre rounding followed by quarter-yard bands.
         internal const double HeightUncertainty=.005+.125;
@@ -80,6 +82,20 @@ internal sealed class RetailRoads
                 offsets[y*64+x] = p+2;
             }
             elevations=new(()=>LoadElevations(world));
+            corridors=new(()=>LoadCorridors(world));
+        }
+
+        private static byte[]? LoadCorridors(World world)
+        {
+            if(world.CorridorSha256 is not {Length:64} hash)return null;
+            using var zip=Open();
+            var entry=zip.GetEntry($"{world.WorldId}.corridors");
+            if(entry==null || entry.Length!=world.Tiles*8192)return null;
+            using var stream=entry.Open();
+            var delta=new byte[entry.Length];
+            stream.ReadExactly(delta);
+            return Convert.ToHexString(SHA256.HashData(delta)).Equals(hash,StringComparison.OrdinalIgnoreCase)
+                ? delta : null;
         }
 
         private (byte[],int[]) LoadElevations(World world)
@@ -121,13 +137,17 @@ internal sealed class RetailRoads
             return BinaryPrimitives.ReadInt16LittleEndian(bands.AsSpan(2*index,2))/4d;
         }
 
-        internal int Flags(int x, int y)
+        internal int Flags(int x, int y,bool useCorridors=false)
         {
             if ((uint)x >= 8192 || (uint)y >= 8192) return 0;
             int offset = offsets[(y >> 7)*64 + (x >> 7)];
             if (offset==0) return 0;
             var cell=(y&127)*128+(x&127);
             int flags=(data[offset+cell/2] >> ((x&1)*4)) & 15;
+            // Transit can add dry cells and east/south links. Selection,
+            // heights, water, road paint and endpoint snapping stay original.
+            if(useCorridors && corridors.Value is {} delta)
+                flags|=(delta[offset/TileSize*8192+cell/2] >> ((x&1)*4)) & 13;
             return (data[offset+8192+cell/8] & (1<<(cell&7)))!=0 ? flags|16 : flags;
         }
 
@@ -198,14 +218,15 @@ internal sealed class RetailRoads
             return (grid.Flags(x,y)&12)!=0 || (grid.Flags(x-1,y)&4)!=0 || (grid.Flags(x,y-1)&8)!=0;
         }
 
-        internal int Neighbours(int x,int y,Span<int> keys,int mask)
+        internal int Neighbours(int x,int y,Span<int> keys,int mask,bool corridors=false)
         {
             var grid=Data.Value;
-            int flags=grid.Flags(x,y),key=y*8192+x,count=0;
-            if (x<Right && (flags&4)!=0 && (grid.Flags(x+1,y)&mask)!=0) keys[count++]=key+1;
-            if (y<Bottom && (flags&8)!=0 && (grid.Flags(x,y+1)&mask)!=0) keys[count++]=key+8192;
-            if (x>Left && (grid.Flags(x-1,y)&(4|mask))==(4|mask)) keys[count++]=key-1;
-            if (y>Top && (grid.Flags(x,y-1)&(8|mask))==(8|mask)) keys[count++]=key-8192;
+            corridors &= mask==1;
+            int flags=grid.Flags(x,y,corridors),key=y*8192+x,count=0;
+            if (x<Right && (flags&4)!=0 && (grid.Flags(x+1,y,corridors)&mask)!=0) keys[count++]=key+1;
+            if (y<Bottom && (flags&8)!=0 && (grid.Flags(x,y+1,corridors)&mask)!=0) keys[count++]=key+8192;
+            if (x>Left && (grid.Flags(x-1,y,corridors)&(4|mask))==(4|mask)) keys[count++]=key-1;
+            if (y>Top && (grid.Flags(x,y-1,corridors)&(8|mask))==(8|mask)) keys[count++]=key-8192;
             return count;
         }
 
@@ -468,13 +489,14 @@ internal sealed class RetailRoads
     }
 
     internal List<Cell> RouteBetween(IReadOnlyList<Cell> starts,IReadOnlyList<Cell> goals,bool terrain,
-        CancellationToken token,ref int remaining,MapPoint? openOrigin=null)
+        CancellationToken token,ref int remaining,MapPoint? openOrigin=null,bool useCorridors=false)
     {
         token.ThrowIfCancellationRequested();
         if (goals.Count is 0 or > IRouteTerrain.ApproachCandidates) return [];
         var frame = goals[0].Region;
         if (starts.Count is 0 or > IRouteTerrain.ApproachCandidates || remaining<starts.Count || !frames.Contains(frame)) return [];
         var grid = frame.Data.Value;
+        if(useCorridors && (!terrain || starts.Count!=1 || goals.Count!=1 || openOrigin!=null || !grid.HasCorridors))return [];
         int mask = terrain ? 1 : 2;
         bool Valid(Cell cell) => frame.Contains(cell.X,cell.Y) && (grid.Flags(cell.X,cell.Y)&mask) != 0 &&
             frame.At(cell.X,cell.Y) == cell;
@@ -530,7 +552,7 @@ internal sealed class RetailRoads
                         nextCheck=int.MaxValue;
                         break;
                     }
-                    var degree=frame.Neighbours(cell%8192,cell/8192,neighbours,mask);
+                    var degree=frame.Neighbours(cell%8192,cell/8192,neighbours,mask,useCorridors);
                     for (int i=0;i<degree;i++)
                         if (local.Add(neighbours[i])) fringe.Enqueue(neighbours[i]);
                     if (fringe.Count==0) return [];
@@ -546,7 +568,7 @@ internal sealed class RetailRoads
                 return path;
             }
             if (remaining<=0) return [];
-            int count=frame.Neighbours(x,y,neighbours,mask);
+            int count=frame.Neighbours(x,y,neighbours,mask,useCorridors);
             for (int i=0;i<count;i++)
             {
                 int next=neighbours[i],nx=next%8192,ny=next/8192,bits=grid.Flags(nx,ny);

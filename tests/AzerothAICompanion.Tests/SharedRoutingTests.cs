@@ -15,6 +15,92 @@ public sealed class SharedRoutingTests
     }
 
     [Fact]
+    public void EquivalentCurrentQuestContactsAreAlternativesAndRetainTheChosenPosition()
+    {
+        var state=RetailTests.State();
+        var region=Assert.Single(RetailRoads.For(state,37)!.Regions);
+        var start=region.At(4132,6211).Position;
+        var blocked=region.At(4100,6209).Position;
+        var reachable=region.At(4131,6194).Position;
+        MapPoi Pin(string id,MapPoint point)=>new(id,37,"Example","Quest",point.X,point.Y,
+            "AI research","https://www.wowhead.com/quest=7",QuestId:7,NextStep:true);
+        var a=Pin("first",blocked);
+        var b=Pin("second",reachable);
+        state=ResearchFixture.Ground(state with{AssessedAt=Now,AdviceMapPins=[a,b],
+            Advice=new(NextSteps:"1. Complete [Example](https://www.wowhead.com/quest=7)."),
+            Plan=new([new(7,"Example","Objective",1,null,"Example","Current",[])],Now)},Now);
+        var stop=Assert.Single(LocalNavigationPlanner.Destinations(state,Now));
+        Assert.Equal(blocked,stop.Position);
+        Assert.Equal(b,Assert.Single(stop.Alternatives!));
+        var plan=LocalNavigationPlanner.Build(state,new(37,"Forest",start,null,Now,[],""),Now);
+        Assert.True(plan.Complete,plan.Route.Status);
+        Assert.Equal(1,plan.Route.CompletedStops);
+        var marker=Assert.Single(plan.Paths,p=>p.RouteDestination);
+        Assert.Equal(reachable,new(marker.X,marker.Y));
+        Assert.Equal(new[]{a,b},state.AdviceMapPins);
+        Assert.Empty(state.AutomaticAttempts);
+    }
+
+    [Fact]
+    public void UnverifiedIsolatedHillStillHasNoDirectConnection()
+    {
+        var terrain=RouteSources.Terrain(RetailTests.State());
+        var from=terrain.World(10,new(.567,.632))!;
+        var to=terrain.World(10,new(.590,.617))!;
+        Assert.Null(terrain.Find(from,to,default));
+        Assert.Null(terrain.Find(to,from,default));
+    }
+
+    [Theory]
+    [InlineData(10,.429,.408,.490,.258)]
+    [InlineData(10,.810,.451,.200,.587)]
+    [InlineData(52,.451,.195,.299,.274)]
+    [InlineData(21,.458,.758,.448,.758)]
+    public void CardinalCorridorsConnectFixedCellsWithoutMovingEitherEndpoint(int map,double x,double y,double u,double v)
+    {
+        var state=RetailTests.State();
+        var terrain=RouteSources.Terrain(state);
+        var from=terrain.World(map,new(x,y))!;
+        var to=terrain.World(map,new(u,v))!;
+        var path=Assert.IsType<TerrainWalk>(terrain.Find(from,to,default));
+        Assert.False(path.NearbyStart || path.NearbyEnd);
+        var roads=RetailRoads.For(state,path.PathMapId)!;
+        var frame=Assert.Single(roads.Regions,f=>f.World==from.Map && RetailTerrain.Project(f,from)!=null
+            && RetailTerrain.Project(f,to)!=null);
+        var start=frame.Nearest(RetailTerrain.Project(frame,from)!,true)!;
+        var end=frame.Nearest(RetailTerrain.Project(frame,to)!,true)!;
+        Assert.Empty(roads.Route(start,end,true));
+        Assert.Equal(start.Position.X,RetailTerrain.Project(frame,path.Points[0])!.X,9);
+        Assert.Equal(start.Position.Y,RetailTerrain.Project(frame,path.Points[0])!.Y,9);
+        Assert.Equal(end.Position.X,RetailTerrain.Project(frame,path.Points[^1])!.X,9);
+        Assert.Equal(end.Position.Y,RetailTerrain.Project(frame,path.Points[^1])!.Y,9);
+        var grid=frame.Data.Value;
+        Assert.True(grid.HasCorridors);
+        int extra=0;
+        var neighbours=new int[4];
+        foreach(var (a,b) in path.Points.Zip(path.Points.Skip(1)))
+        {
+            const double step=100d/24;
+            int Index(double value)=>(int)Math.Round(4095.5-value/step);
+            int col=Index(a.Y),row=Index(a.X),next=Index(b.X)*8192+Index(b.Y);
+            int count=frame.Neighbours(col,row,neighbours,1,corridors:true);
+            Assert.Contains(next,neighbours.Take(count));
+            int normal=frame.Neighbours(col,row,neighbours,1);
+            if(!neighbours.Take(normal).Contains(next))
+            {
+                extra++;
+                Assert.Equal(0,grid.Flags(col,row)&16);
+                Assert.Equal(0,grid.Flags(next%8192,next/8192)&16);
+            }
+        }
+        Assert.True(extra>0);
+        int remaining=1;
+        Assert.Empty(roads.RouteBetween([start],[end],true,default,ref remaining,useCorridors:true));
+        Assert.Equal(0,remaining);
+        Assert.Empty(state.AutomaticAttempts);
+    }
+
+    [Fact]
     public void FiniteEdgesConnectTheCityWalkAfterAnUnresolvedStart()
     {
         var terrain=RouteSources.Terrain(RetailTests.State());
@@ -714,6 +800,73 @@ public sealed class SharedRoutingTests
     }
 
     [Theory]
+    [InlineData(2565,.327926,.447190,.359300,.542000,26)]
+    [InlineData(2451,.694171,.378535,.686183,.349038,6)]
+    public void CloserReachableSurfaceShortensTheUnverifiedRemainderWithoutMovingTheMarker(
+        int map,double x,double y,double u,double v,double upper)
+    {
+        var goal=new MapPoint(u,v);
+        var state=Plan(RetailTests.State(),map,goal,901);
+        var terrain=RouteSources.Terrain(state);
+        var start=new MapPoint(x,y);
+        var origin=terrain.World(map,start)!;
+        var target=terrain.World(map,goal)!;
+        Assert.Null(terrain.Find(origin,target,default));
+        var initial=Assert.IsType<TerrainWalk>(terrain.FindQuestAreaApproach(origin,target,default));
+        double Gap(TerrainPoint p)=>Math.Sqrt(Math.Pow(p.X-target.X,2)+Math.Pow(p.Y-target.Y,2));
+        Assert.True(Gap(initial.Points[^1])>upper);
+        var plan=LocalNavigationPlanner.Build(state,new(map,"Area",start,null,Now,[],""),Now);
+        var leg=Assert.Single(plan.Route.Legs,l=>l.Edge.HasGroundGeometry);
+        var end=terrain.World(leg.To.MapId,leg.To.Position)!;
+        Assert.InRange(Gap(end),1,upper);
+        Assert.Equal(terrain.Find(origin,end,default)!.Yards,leg.Edge.Seconds*7,6);
+        Assert.True(plan.UnresolvedApproach);
+        Assert.False(plan.UnresolvedOriginApproach);
+        Assert.True(plan.Route.Conditional);
+        Assert.False(plan.Complete);
+        Assert.Equal(0,plan.Route.CompletedStops);
+        Assert.Contains(plan.Paths,p=>p.RouteDestination && p.X==u && p.Y==v);
+        Assert.Empty(state.AutomaticAttempts);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReachableObjectiveContactUsesTheSourcedShapeWithoutChangingQuestEvidence(bool polygon)
+    {
+        var state=RetailTests.State();
+        var terrain=RouteSources.Terrain(state);
+        var region=Assert.Single(RetailRoads.For(state,37)!.Regions);
+        var start=region.At(4132,6211).Position;
+        var end=region.At(4100,6209).Position;
+        const double r=.012;
+        var area=new MapPoi("objective",37,"Example","Quest",end.X,end.Y,"AI research","https://www.wowhead.com/quest=7",
+            QuestId:7,Geometry:"Area",NextStep:true,Radius:polygon?null:r,
+            ShapePoints:polygon?[new(end.X-r,end.Y-r),new(end.X+r,end.Y-r),new(end.X+r,end.Y+r),new(end.X-r,end.Y+r)]:null);
+        Assert.False(ObjectiveEntrances.Bounded(area with{QuestPhase="TurnIn"}));
+        Assert.False(ObjectiveEntrances.Bounded(area with{QuestPhase="Pickup"}));
+        Assert.False(ObjectiveEntrances.Bounded(area with{Radius=null,ShapePoints=null}));
+        Assert.False(ObjectiveEntrances.Bounded(area with{Geometry="Point"}));
+        var origin=terrain.World(37,start)!;
+        Assert.Null(terrain.Find(origin,terrain.World(37,end)!,default));
+        Assert.Throws<OperationCanceledException>(()=>ObjectiveEntrances.Candidates(terrain,area,origin,null,new(true)).ToList());
+        state=ResearchFixture.Ground(state with{AssessedAt=Now,AdviceMapPins=[area],
+            Advice=new(NextSteps:"1. Complete [Example](https://www.wowhead.com/quest=7)."),
+            Plan=new([new(7,"Example","Objective",1,null,"Example","Current",[])],Now)},Now);
+        Assert.Equal(area,Assert.Single(LocalNavigationPlanner.Destinations(state,Now)).Area);
+        var plan=LocalNavigationPlanner.Build(state,new(37,"Forest",start,null,Now,[],""),Now);
+        Assert.True(plan.Complete,plan.Route.Status);
+        Assert.False(plan.UnresolvedApproach);
+        var chosen=Assert.Single(plan.Paths,p=>p.RouteDestination);
+        var point=new MapPoint(chosen.X,chosen.Y);
+        Assert.NotEqual(end,point);
+        Assert.True(ObjectiveEntrances.Contains(area,point));
+        Assert.NotNull(terrain.Find(origin,terrain.World(37,point)!,default));
+        Assert.Equal(area,Assert.Single(state.AdviceMapPins));
+        Assert.Empty(state.AutomaticAttempts);
+    }
+
+    [Theory]
     [InlineData(4100,6209,4132,6211)]
     [InlineData(4090,6207,4123,6211)]
     public void RetailObjectiveApproachStopsShortAndPreservesTheOriginalPin(int x,int y,int u,int v)
@@ -744,7 +897,14 @@ public sealed class SharedRoutingTests
         Assert.Contains(plan.Paths,p=>p.RouteDestination && p.X==end.X && p.Y==end.Y);
         Assert.Contains(plan.Paths,p=>p.Geometry=="Path" && p.MapId==37);
         foreach(var exact in new[]{Plan(state,37,end),Plan(state,37,end,901,"TurnIn")})
-            Assert.False(LocalNavigationPlanner.Build(exact,new(37,"Forest",start,null,Now,[],""),Now).UnresolvedApproach);
+        {
+            var partial=LocalNavigationPlanner.Build(exact,new(37,"Forest",start,null,Now,[],""),Now);
+            Assert.True(partial.UnresolvedApproach);
+            Assert.False(partial.Complete);
+            Assert.Equal(0,partial.Route.CompletedStops);
+            Assert.Contains(partial.Paths,p=>p.RouteDestination && p.X==end.X && p.Y==end.Y);
+            Assert.Contains(partial.Paths,p=>p.Geometry=="Path");
+        }
     }
 
     [Theory]
@@ -1161,7 +1321,10 @@ public sealed class SharedRoutingTests
         var edge=data.Edges.First(e=>e.Mode=="Flight" && !e.RequiresQuote &&
             nodes[e.From].Position is {} a && nodes[e.To].Position is {} b &&
             a.Map==b.Map && Math.Abs(a.X-b.X)>1000 &&
-            terrain.MissingFlightApproach(a with {Z=null},a) &&
+            // Test the fallback outside city coverage. A city at either end can
+            // now provide a walk to a different service, including a tram.
+            terrain.Surfaces(a,a)==null && terrain.Surfaces(b,b)==null &&
+            terrain.MissingFlightApproach(a with {X=a.X+1,Z=null},a) &&
             terrain.OnMap(a) is {} projected &&
             (RetailRoads.For(state,projected.Map)?.Nearest(projected.Point,true) is {} nearest &&
                 nearest.Region.Nearest(projected.Point,true,a.Z) is {} cell && !cell.Region.Linked(cell.X,cell.Y))==isolated &&
@@ -1186,7 +1349,7 @@ public sealed class SharedRoutingTests
             new(edge.From,"Departure",from.Map,false,Now,"TaxiWindow"),
             new(edge.To,"Arrival",to.Map,false,Now,"TaxiWindow")],[])};
         var plan=LocalNavigationPlanner.Build(state,snapshot,Now);
-        Assert.True(plan.UnresolvedOriginApproach,plan.Route.Status);
+        Assert.True(plan.UnresolvedOriginApproach,$"{edge.From} to {edge.To}: {plan.Text}");
         Assert.False(plan.Complete);
         Assert.True(plan.Route.Conditional);
         Assert.Equal("Flight",plan.Route.Legs[0].Edge.Mode);

@@ -35,9 +35,9 @@ replaced. Retained journeys keep their previous label and existing restoration r
 Selection, map browsing, annotation layout and link activation remain local. They cannot
 request inference, grant access, alter the progression plan or confirm checklist/quest
 completion. Unknown fares remain unknown, with no free-fare or total-affordability claim.
-Only show a fare when known; omit the fare label and value entirely when unknown, as
-explicitly requested by the Product Owner on 2026-12-03. This supersedes ADR 0056's
-visible unknown-fare label, while preserving all of its routing and budget semantics.
+Keep exact fares and estimated ranges distinct. The 2026-12-26 amendment to
+[ADR 0056](0056-flights-with-unknown-fares.md) allows a labelled estimate in the underlying
+directions when both endpoints of an unquoted flight are confirmed learned.
 Transport access, faction/class/build, provenance, source expiry and cooldown checks remain.
 
 Verify departure/arrival/parent projection, overlapping artwork, unknown fares, separate

@@ -417,6 +417,24 @@
     {
       "url": "https://foreverwowmap.com/instances/naxxramas.webp",
       "sha256": "9cbce37559a557864a072f532f98ce1f3ccabe3f7a6743d0e3e017e090b27916"
+    },
+    {
+      "url": "https://github.com/Checkov23/ForeverDungeonRoutes/tree/9e8f3b382160c4a702b3152ed41575167cf05c3f",
+      "sha256": "d63c510742335da4079432325e7da2e834c63bb6533e022d6549c79b9b460df1",
+      "clientKey": "Forever/1.60.1/71619",
+      "observedOn": "2026-12-26"
+    },
+    {
+      "url": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/9e8f3b382160c4a702b3152ed41575167cf05c3f/ForeverDungeonRoutes/Data/Floors.lua",
+      "sha256": "e2cbaa7f9e8c72811dadee7d3ecf0387b036a1fa3573c7de3631987a14b80ab3",
+      "clientKey": "Forever/1.60.1/71619",
+      "observedOn": "2026-12-26"
+    },
+    {
+      "url": "https://wago.tools/db2/Map/csv?build=1.60.1.71619",
+      "sha256": "ad019a2827a030f5c9774a8557d2c2a69f37ad6d3182e18df417cf18b6725887",
+      "clientKey": "Forever/1.60.1/71619",
+      "observedOn": "2026-12-26"
     }
   ],
   "gaps": [
@@ -429,12 +447,228 @@
     {
       "instance": "Lower Blackrock Spire",
       "reason": "Source publishes no floor diagram."
-    },
-    {
-      "instance": "Shadowfang Keep",
-      "floor": 4,
-      "reason": "Published artwork URL is unavailable.",
-      "url": "https://foreverjournal.pro/journal/maps/shadowfang-keep-4.webp"
     }
-  ]
+  ],
+  "nativeFloorSnapshot": {
+    "clientKey": "Forever/1.60.1/71619",
+    "gameMapId": 33,
+    "floors": [
+      {
+        "displayMapId": 1766984407,
+        "addonFloorId": 313,
+        "tiles": [
+          {
+            "fileDataId": 448262,
+            "sha256": "aae52c7b49f981bd8325551abfd3062371197fed4e3f4545fb02e57318d0e278"
+          },
+          {
+            "fileDataId": 448266,
+            "sha256": "8227b154a44e4b9476193415d412b0d385473a69e2e77d6b7c5555d9bfeb5ee4"
+          },
+          {
+            "fileDataId": 448267,
+            "sha256": "d527eaaa4c2c913836ffe64284c4f9a0f71ec02ba9f0752d5b4edf6f792696ef"
+          },
+          {
+            "fileDataId": 448268,
+            "sha256": "1f6131036f7b365587370fd825d317093aa872eac4a34848c1afc662f884aa45"
+          },
+          {
+            "fileDataId": 448269,
+            "sha256": "b7d7d69f2be6e46f8af0de6c6a9ec7cf8a5b4a8a13df7cb0e74ad364836eb0fe"
+          },
+          {
+            "fileDataId": 448270,
+            "sha256": "c1205d37c88f4a93b4bb51a9cad60d9130fb26369f5412c549c289c7f15aa81a"
+          },
+          {
+            "fileDataId": 448271,
+            "sha256": "b9a229f62c87402d4d35a20ca75bbfa01d7313162905807c436ce129c3492b2e"
+          },
+          {
+            "fileDataId": 448272,
+            "sha256": "c7a6436258cb88cddcdf6095ba37ade7a8f3f682ced3b0b787cbe8939719874e"
+          },
+          {
+            "fileDataId": 448273,
+            "sha256": "dc2294326adf22cfe8e523a9b078ebded9510a87e14696c0e3dd257897e15199"
+          },
+          {
+            "fileDataId": 448263,
+            "sha256": "b7112f7f6cb5305130a265b01f09fe364bd17c64bcc259ae9501c70cb722ff57"
+          },
+          {
+            "fileDataId": 448264,
+            "sha256": "a4e186f43f654ae6210bd55fa7bdb739046f09eb809009a3dc42f25255f83874"
+          },
+          {
+            "fileDataId": 448265,
+            "sha256": "93d5c5c18a6770ed2536cf7f76c9ea2e8b23c42b4ff7e5cc34587087c707881e"
+          }
+        ]
+      },
+      {
+        "displayMapId": 1325511924,
+        "addonFloorId": 314,
+        "tiles": [
+          {
+            "fileDataId": 448274,
+            "sha256": "344e2576aea37e1d8e5636a1c4b73f67df6ee9ce29fd68b696a3662bf710e252"
+          },
+          {
+            "fileDataId": 448278,
+            "sha256": "a588ce5b34c5362e3851f2cb95e21d0be952621ea63d94b2b74400e3f1e03ebd"
+          },
+          {
+            "fileDataId": 448279,
+            "sha256": "10fe3db2eee7791eb8368a1876b90b9ae158403dc009c9647c0e8f6702c39ada"
+          },
+          {
+            "fileDataId": 448280,
+            "sha256": "0a434a5875e89d2289abf2a835c112f33c56a828e7eee9b277e9d5ad8feb9636"
+          },
+          {
+            "fileDataId": 448281,
+            "sha256": "4fef7a6aa866788ee20aedd6cd0e4f09e19bf23224269474933da52a5e5f25bf"
+          },
+          {
+            "fileDataId": 448282,
+            "sha256": "c10639ed57295661e6d5ad300b99219ea6795307f2c83c9111aa4b4aa62b28ae"
+          },
+          {
+            "fileDataId": 448283,
+            "sha256": "fc32064a6ed9f683977680218ecb36b6e7f0946627f66d796b30cc0ac00f40f0"
+          },
+          {
+            "fileDataId": 448284,
+            "sha256": "48e15816caadbbe1e53fe2a49874d1024ae3fa2d22c34824a2a28ec12b5f04b8"
+          },
+          {
+            "fileDataId": 448285,
+            "sha256": "8acb47ea6a53f14fc9fd8e6fe292ae4d0ed3572c7c916efa3f2e4843add0b31a"
+          },
+          {
+            "fileDataId": 448275,
+            "sha256": "424e5ffbb0d16230a72b0353463aa5bc6536741d910a26081f4cd1e923f0cea2"
+          },
+          {
+            "fileDataId": 448276,
+            "sha256": "5ccbedc2826208d3523a05f38783fe6aa92ea5e63f77e9c8c66c79c0d21bd38d"
+          },
+          {
+            "fileDataId": 448277,
+            "sha256": "93d5c5c18a6770ed2536cf7f76c9ea2e8b23c42b4ff7e5cc34587087c707881e"
+          }
+        ]
+      },
+      {
+        "displayMapId": 1893691039,
+        "addonFloorId": 315,
+        "tiles": [
+          {
+            "fileDataId": 448286,
+            "sha256": "0636b5b14f1b4aa2b55bb2fee720f75ba4443c8124d555d3412ccc0018f2080e"
+          },
+          {
+            "fileDataId": 448290,
+            "sha256": "e68254c5c04de2556458288100e6e263a781079ce15255b0426dfa2d4359fa67"
+          },
+          {
+            "fileDataId": 448291,
+            "sha256": "b9d8f9c58f2940d764b73a8075c9b97958956541d2bb4d583cace6563536e3c0"
+          },
+          {
+            "fileDataId": 448292,
+            "sha256": "69a7bdc76e3524512ba9a1a12fe53833c2a66523aa9012586c6ef4947ea49e3c"
+          },
+          {
+            "fileDataId": 448293,
+            "sha256": "90bbd555e4a8b8eebdd1245744313ecf81f5d7906fa3d1f08be67910dff39c6b"
+          },
+          {
+            "fileDataId": 448294,
+            "sha256": "8b6a04b5b1a98991437a8d32848ee302511e10eaeab453daaa80789455a6a984"
+          },
+          {
+            "fileDataId": 448295,
+            "sha256": "6cd02772b5a369204d7fe9f8573056a5f24fce2aa7412f7e9bb10649d836bf13"
+          },
+          {
+            "fileDataId": 448296,
+            "sha256": "f9b38feee79bc2fdec117836d58709006b7e037c1a4d4c88ef025f287519d405"
+          },
+          {
+            "fileDataId": 448297,
+            "sha256": "6eb5e8bc03a1a97e133a95fe75cb670bc1150ac8e50eb396f347933a25dc3b78"
+          },
+          {
+            "fileDataId": 448287,
+            "sha256": "b81ec558c455ecdf8069c11b2adca2e08f1d19bcfab5cc4fc1f9f21c3c091df2"
+          },
+          {
+            "fileDataId": 448288,
+            "sha256": "e78a5b806b1e889b3af279a192fa0d03ebee07a70ece8d56092550367922b271"
+          },
+          {
+            "fileDataId": 448289,
+            "sha256": "93d5c5c18a6770ed2536cf7f76c9ea2e8b23c42b4ff7e5cc34587087c707881e"
+          }
+        ]
+      },
+      {
+        "displayMapId": 1685613589,
+        "addonFloorId": 316,
+        "tiles": [
+          {
+            "fileDataId": 448298,
+            "sha256": "a18a01af26209285f64e3179d2e79c63af101e078a9a654425c8c0aaafa2b40e"
+          },
+          {
+            "fileDataId": 448302,
+            "sha256": "0bf5c8737391b4174c00c9a281fd5dd90d7ab82dee582c3923fb9442dcaa338d"
+          },
+          {
+            "fileDataId": 448303,
+            "sha256": "76fca6f72003fe5ed0cc75a1d4ea4592d37a769f513852377646ee3c26907f3d"
+          },
+          {
+            "fileDataId": 448304,
+            "sha256": "02846e8b3d264082004dc9f30cce1d475f2006f2df66e6546d64be2a20986a38"
+          },
+          {
+            "fileDataId": 448305,
+            "sha256": "2348891c5e55ff5926a05c2d24517669df3ba4f8bdb51a501fd88a75fa1993af"
+          },
+          {
+            "fileDataId": 448306,
+            "sha256": "16ac16cd73a25b239042ef648b31381464ae49165deec8439fefbabc99015c9f"
+          },
+          {
+            "fileDataId": 448307,
+            "sha256": "bb4d64ba3386afac9eabf38468637ede0611340deee7d2224cd1e9b663012488"
+          },
+          {
+            "fileDataId": 448308,
+            "sha256": "e745203f2ee9379543147b4f044c954ff4d71299c24589455d9939a8738d6026"
+          },
+          {
+            "fileDataId": 448309,
+            "sha256": "4dabc314cc1e14248077d6f6a7d201adff9e805794c64b7d6e1b6714799636ea"
+          },
+          {
+            "fileDataId": 448299,
+            "sha256": "90df6d35a22375836a64a392f3f22dafdcf37cf438ce194a969f6e3aa0939f85"
+          },
+          {
+            "fileDataId": 448300,
+            "sha256": "71fc2611c14b5540d6f4b9a31551d53b54da825aaa99c2909e0111966aafac58"
+          },
+          {
+            "fileDataId": 448301,
+            "sha256": "93d5c5c18a6770ed2536cf7f76c9ea2e8b23c42b4ff7e5cc34587087c707881e"
+          }
+        ]
+      }
+    ]
+  }
 }

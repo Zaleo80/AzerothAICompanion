@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Runtime.ExceptionServices;
 using AzerothAICompanion.Bridge;
+using AzerothAICompanion.Core;
 
 namespace AzerothAICompanion.Tests;
 
@@ -42,6 +43,18 @@ public sealed class MapPlaceholderTests
                     canvas.DrawToBitmap(frame, canvas.ClientRectangle);
                     Assert.Equal("World map", canvas.AccessibleName);
                     Assert.Equal(Color.DarkCyan.ToArgb(), frame.GetPixel(130, 100).ToArgb());
+
+                    var pin = new MapPoi("fixture", 42, "Fixture", "Boss", .5, .5, "Fixture", "", "");
+                    canvas.Points = [pin];
+                    Assert.Equal(pin, canvas.HitTest(new(130, 100)));
+                    canvas.SetArt(new Bitmap(art), modelDetailsOnly: true);
+                    canvas.DrawToBitmap(frame, canvas.ClientRectangle);
+                    Assert.Equal("Minimap details", canvas.AccessibleName);
+                    var fitted = canvas.View.Rectangle(canvas.Width, canvas.Height);
+                    Assert.Equal((0d, (200d - 260d / 1.5) / 2, 260d, 260d / 1.5), fitted);
+                    Assert.Equal(Color.DarkCyan.ToArgb(), frame.GetPixel(130, 100).ToArgb());
+                    Assert.Null(canvas.HitTest(new(130, 100)));
+                    canvas.Points = [];
 
                     canvas.SetArt(null);
                     canvas.DrawToBitmap(frame, canvas.ClientRectangle);

@@ -37,7 +37,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
         cancellationToken.ThrowIfCancellationRequested();
         var gameContext = GameProduct.ResearchContext(context);
         var edition = GameProduct.Retail(context) ? "Retail" : "Forever";
-        using var routeScope = GameProduct.Retail(context) ? RetailAtlas.PinRoutes(context,retailAtlas) : null;
+        using var routeScope = GameProduct.Retail(context) ? RetailAtlas.PinRoutes(context,retailAtlas) : PublicNavigationData.Pin();
         var editionMaps = context.CharacterId == ObservationEngine.GeneralChat ? null :
             maps?.Where(m => m.Edition == edition &&
                 (!Uri.TryCreate(m.SourceUrl, UriKind.Absolute, out var url) ||
@@ -104,11 +104,15 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
             : navigation || localRoute ? "navigation" : chat ? "chat" : "advice";
         var checkEvidence = task is "chat" or "advice" or "bank" or "bankChat";
         var receipts = knowledge?.Receipts ?? new ResearchCheck();
+        bool SupportsCachedFact(string url, IReadOnlySet<string> retrieved) =>
+            knowledge?.Supports(url, retrieved, Now) == true;
         var spec = new TaskSpec(1, Guid.NewGuid(), task, context.NavigationOptions.Enabled,
             localRoute || navigation && RouteSources.Available(context), (navigation ? navigationScope!.FilterMaps(editionMaps) : editionMaps)?.Count > 0,
             context.Preferences.BankAlt?.HasBankAlt == true, GameProduct.Retail(context), navigationRepair,
             RoutineAdvice(context, update), MainAdvice.Limit(context), !full);
         var plan = await IntelligenceClient.PrepareAsync(spec, cancellationToken);
+        var travelEnabled = task == "advice" && context.NavigationOptions.Enabled && plan.Tools.Contains("lookup");
+        AdviceTravelLookup? travel = null;
         string threadId;
         int toolBytes = 0, instructionBytes = 0;
         if (full)
@@ -146,7 +150,9 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
             if (checkEvidence && plan.Tools.Contains("lookup"))
             {
                 dynamicTools.Add(ResearchCheck.VerificationTool());
+                if (travelEnabled) dynamicTools.Add(AdviceTravelLookup.Definition());
                 if (!chat || mapSearch) instructions += "\n" + ResearchCheck.Guidance;
+                if (task == "advice") instructions += "\nWindows determines the overall evidence mode from the final citations and observed searches.";
             }
             if (chat && !mapSearch && checkEvidence) instructions += "\n" + ResearchCheck.ChatGuidance;
             if (!navigation && !bank && !mapSearch && !localRoute && update.CharacterSetup is null)
@@ -210,7 +216,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
             acceptedPlanLinks = PlanLinks.Context(context, capturedAt),
             chatMapAnnotations = chat ? ChatMapAnnotations.Read(context, Now) : null,
             cachedChatNavigation = chat && ChatJourneys.Current(context, context.ChatJourney, Now) ? context.ChatJourney!.Network : null,
-            observedEvents = update.Events.Where(e=>e.Kind!="bag_gear_changed").ToList(),
+            observedEvents = CompactAdviceContext.Events(update.Events),
             routineBagChanges = update.Events.Count(e=>e.Kind=="bag_gear_changed"),
             playerSuppliedNotes = playerContext.PlayerNotes,
             currentAdvice = ItemRetention.Current(context.Advice, context) with { StrategicReview = null, JourneyReview = null, PreparationReview = null },
@@ -251,18 +257,39 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
         }
         var schema = bank ? BankAdvice.Schema(chat) : setupDraft is not null ? SetupRole.Schema()
             : navigation || localRoute ? NavigationRequests.Schema() : chat ? ChatFormat.Schema(context.NavigationOptions.Enabled, mapSearch) : AdviceFormat.Schema(false);
+        IReadOnlySet<int>? unmarkedHandIns = null;
+        JsonArray? questLocalityLeads = null;
+        var openingDestinationResearch = false;
+        var openingGroupResearch = false;
+        var groupLeads = Array.Empty<AdviceCoverage.GroupInstanceLead>();
         if (intent is not null)
         {
             AdviceFormat.ConstrainAssessment(schema, context, intent);
             AdviceMaps.Bind(schema, editionMaps);
+            StrategicResponseFormat.ShareAdviceEvidenceSchemas(schema, context);
             var payload = JsonNode.Parse(input)!.AsObject();
-            AdviceCoverage.Project(payload, context, update, capturedAt);
+            if (payload["questAreas"]?["handInsWithoutMarker"] is JsonArray handIns)
+                unmarkedHandIns = handIns.Select(id => id!.GetValue<int>()).ToHashSet();
+            groupLeads = AdviceCoverage.Project(payload, context, update, capturedAt, gameData);
+            if (travelEnabled)
+            {
+                travel = strategicTools!.BindTravel(payload);
+                if (travel != null) instructionBytes += System.Text.Encoding.UTF8.GetByteCount(AdviceTravelLookup.Guidance);
+            }
+            questLocalityLeads = payload["sessionBrief"]?["questResearchLeads"] as JsonArray;
+            openingDestinationResearch = payload["sessionBrief"]?["openingDestinationResearch"] is JsonArray { Count: > 0 };
+            if (openingDestinationResearch)
+                instructionBytes += System.Text.Encoding.UTF8.GetByteCount(AdviceCoverage.OpeningDestinationGuidance);
+            openingGroupResearch = payload["sessionBrief"]?["openingGroupResearch"] is JsonArray { Count: > 0 };
+            if (openingGroupResearch)
+                instructionBytes += System.Text.Encoding.UTF8.GetByteCount(AdviceCoverage.OpeningGroupGuidance);
             AdviceCoverage.BindOptions(schema, payload);
             input = payload.ToJsonString(Protocol.Json);
         }
         if (knowledge is not null) WorldFinding.AddSchema(schema);
 
-        if (checkEvidence) ResearchCheck.AddSchema(schema);
+        if (checkEvidence) ResearchCheck.AddSchema(schema, deriveAdviceMode: intent is not null);
+        if (intent is not null) AdviceCoverage.BindDestinationCorrection(schema, update.RevisionRequest);
         if (update.ConcurrentActivities is { Length: > 0 } activities)
         {
             var payload = JsonNode.Parse(input)!.AsObject();
@@ -276,8 +303,14 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
             Trace("Context budget", budget.Measure(input, plan, schema, toolBytes, instructionBytes));
         RuntimeMeasurements.Record("Provider input",System.Diagnostics.Stopwatch.GetElapsedTime(inputStarted).TotalMilliseconds,System.Text.Encoding.UTF8.GetByteCount(input));
         var content = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = input });
+        if (openingDestinationResearch)
+            content.Add(new JsonObject { ["type"] = "text", ["text"] = AdviceCoverage.OpeningDestinationGuidance });
+        if (openingGroupResearch)
+            content.Add(new JsonObject { ["type"] = "text", ["text"] = AdviceCoverage.OpeningGroupGuidance });
         if (intent is not null)
             content.Add(new JsonObject { ["type"] = "text", ["text"] = AdviceCoverage.Assignment });
+        if (travel != null)
+            content.Add(new JsonObject { ["type"] = "text", ["text"] = AdviceTravelLookup.Guidance });
         if (navigation && referenceImages.Length == 0 && measuredScope?["missingSteps"] is JsonArray { Count: > 0 })
             content.Add(new JsonObject { ["type"] = "text", ["text"] = """
                 Resolve the missing travel steps now. Start with a live web search for the specific
@@ -299,7 +332,9 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
         }, strategicTools,compactItems:!navigation)
         {
             Advice = task == "advice",
-            SearchReceipts = checkEvidence && plan.Tools.Contains("lookup") ? receipts : null
+            Travel = travel,
+            SearchReceipts = checkEvidence && plan.Tools.Contains("lookup") ? receipts : null,
+            SupportsCachedAdviceSource = task == "advice" && knowledge is not null ? SupportsCachedFact : null
         };
         using var toolScope = rpc.RegisterTools(threadId, tools, cancellationToken);
         var turnRequest = new
@@ -431,18 +466,40 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 completed = true;
                 var answer = response is null ? null : JsonNode.Parse(response,
                     documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }) as JsonObject;
+                var deferredOmittedFollowUp = false;
                 if (intent is not null && answer is not null)
                 {
+                    if (task == "advice") receipts.ResolveAdviceSourceReferences(answer);
                     AdviceMaps.Resolve(answer, editionMaps);
                     answer.Remove("optionsByGoal");
-                    if (schema["properties"]?["itinerary"]?["items"]?["properties"]?["planQuestIds"] is not null)
-                        SessionQuestLinks.Expand(answer);
+                    SessionQuestLinks.Expand(answer);
+                    deferredOmittedFollowUp = task == "advice" && SessionQuestLinks.DeferOmittedFollowUp(answer, restored);
+                    SessionQuestLinks.ProjectSelections(answer, restored, update.RevisionRequest?.GroupCheckpoint,
+                        task == "advice" ? QuestDifficulty.ObservedGroupQuestIds(context) : null, groupLeads);
+                    if (checkEvidence && !answer.ContainsKey("researchCheck"))
+                        answer["researchCheck"] = receipts.AdviceMode(answer["sources"] as JsonArray);
                 }
                 if (checkEvidence && answer is not null) receipts.CheckActivities(answer, mapSearch, Trace);
+                QuestAreas.DestinationLead? destinationCheckpoint = null, destinationAlternative = null;
+                string[] reviewExclusions = [];
                 var reviewGaps = task == "advice" && answer is not null
-                    ? AdviceCoverage.Inspect(answer, context, research) : Array.Empty<string>();
+                    ? AdviceCoverage.Inspect(answer, context, research, unmarkedHandIns,
+                        update.RevisionRequest is null ? capturedAt : null, out destinationCheckpoint,
+                        out destinationAlternative, questLocalityLeads, out reviewExclusions) : Array.Empty<string>();
+                string[]? completedSessionGaps = null;
+                QuestAreas.DestinationLead? completedCheckpoint = null, completedAlternative = null;
+                if (task == "advice" && update.RevisionRequest is null && reviewGaps.Length > 0 &&
+                    answer?["independentReview"]?["continuation"]?.ToString() == "Complete" && reviewExclusions.Length == 0)
+                    completedSessionGaps = AdviceCoverage.Inspect(answer, context, research, unmarkedHandIns, capturedAt,
+                        out completedCheckpoint, out completedAlternative, questLocalityLeads, out _, compareCompletedSession: true);
+                if (deferredOmittedFollowUp)
+                    reviewGaps = [..reviewGaps, "An optional follow-up was reviewed but missing from the itinerary. Keep it deferred " +
+                        "unless its action, requirements and any destination can be supported."];
 
+                var groupCheckpoint = reviewGaps.Length > 0 && update.RevisionRequest is null
+                    ? AdviceCoverage.GroupCheckpoint(context, answer, groupLeads) : null;
                 var unresolved = task == "advice" && ResearchCheck.RetainDestinations(context, answer, Now);
+                var orderedPairs = task == "advice" ? answer?["independentReview"]?["pairs"] as JsonArray : null;
                 if (intent is not null && answer is not null)
                 {
                     domains = answer["sessionReview"] as JsonObject;
@@ -491,7 +548,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                         ? context.ChatJourney!.Network : null;
                     if (chat && !mapSearch && !research && evidence == "Inconclusive")
                         throw new ProtocolException(ResearchCheck.ChatFailure(context, text));
-                    receipts.Validate(evidence, sources, url => knowledge?.Supports(url, retrieved, now) == true
+                    receipts.Validate(evidence, sources, url => SupportsCachedFact(url, retrieved)
                         || (!chat && ResearchMapPins.ForPlan(context, now).Any(pin => pin.SourceUrl == url))
                         || planned?.Sources.Any(c => c.Url == url) == true
                         || previous?.Sources.Any(c => c.Url == url) == true, mapSearch);
@@ -554,14 +611,16 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                     OpportunisticQuestIds: AdviceFormat.ReadPlan(answer,"opportunisticQuestIds"),
                     AbandonQuestIds: AdviceFormat.ReadPlan(answer,"abandonQuestIds"));
                 if (navigation) recommendation = ReplyEvidence.ValidateNavigation(recommendation,answer?["navigationNetwork"]);
-                if (!navigation) recommendation = recommendation with { Findings = findings, StrategyResponse = StrategicResponseFormat.Read(answer?["strategy"]),
+                if (!navigation) recommendation = recommendation with { Findings = findings, StrategyResponse = StrategicResponseFormat.Read(answer?["strategy"], context),
                     StrategicToolProposals = strategicTools?.ObjectiveProposals ?? [], ToolPreferenceProposal = strategicTools?.PreferenceProposal,
                     ToolDevelopment = strategicTools?.Development, ExplicitSessionCommand = strategicTools?.ExplicitSessionCommand };
+                var journeyGaps = Array.Empty<string>();
                 if (!navigation)
                 {
-                    recommendation = ReplyEvidence.Reconcile(context,recommendation,answer,Now,Trace);
+                    recommendation = ReplyEvidence.Reconcile(context, recommendation, answer, Now, Trace,
+                        compactActivities: projectedMembers, orderedPairs: orderedPairs);
                     ProgressionItineraries.ValidateBindings(context,recommendation,Now);
-                    JourneyPlanning.Validate(context, recommendation);
+                    journeyGaps = JourneyPlanning.ValidateDraft(context, recommendation);
                     recommendation = StrategicPlanning.Bind(context, recommendation, update.ObservedAt);
                     recommendation = StrategicPlanning.LinkSelected(context, recommendation, projectedMembers);
                     recommendation = recommendation with
@@ -570,29 +629,111 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                     };
                 }
                 var result = NavigationRequests.Normalize(recommendation,update.Question,context);
-                if (task == "advice" && result.StrategyResponse is { Opportunities.Count: > 0 } proposal)
+                if (reviewExclusions.Length > 0)
+                    result = result with { SelectionConflict = true, ConflictingReviewDomains = reviewExclusions };
+                if (journeyGaps.Length > 0)
+                {
+                    result = result with { SelectionConflict = true };
+                    reviewGaps = [..journeyGaps, ..reviewGaps];
+                }
+                if (task == "advice" && QuestActions.EvidenceConflict(context, result) is { } questConflict)
+                {
+                    result = result with { SelectionConflict = true };
+                    reviewGaps = [questConflict, ..reviewGaps];
+                }
+                if (task == "advice" && !result.SelectionConflict)
+                {
+                    result = TravelAdvice.QuarantineIdentityConflicts(context, result, projectedMembers);
+                    if (result.ConflictingActivitySteps.Length > 0)
+                    {
+                        reviewGaps = [$"The original draft had conflicting activity IDs in steps {string.Join(", ", result.ConflictingActivitySteps)}. " +
+                            "Return each activity once with unique IDs. Keep independently supported work and rebuild disputed steps from captured evidence.", ..reviewGaps];
+                        Trace("Quarantined advice activity IDs", new { steps = result.ConflictingActivitySteps });
+                    }
+                }
+                if (task == "advice" && !result.SelectionConflict && result.Advice?.Itinerary is { Structured: true }
+                    && result.StrategyResponse is { } talentDraft)
+                {
+                    var unsupported = TalentAdvice.Unverified(context, talentDraft.Opportunities);
+                    if (unsupported.Count > 0)
+                    {
+                        var steps = talentDraft.Opportunities.Where(member => unsupported.Contains(member.Id))
+                            .Select(member => member.AdviceStep).Distinct().Order().ToArray();
+                        var priorConflicts = result.ConflictingActivitySteps;
+                        result = TravelAdvice.QuarantineActivities(context, result, unsupported);
+                        // Preserve the fact that the first reduction also omitted work. If the
+                        // remaining draft is invalid, its current numbers own the correction.
+                        if (!result.SelectionConflict && priorConflicts.Length > 0)
+                            result = result with { ConflictingActivitySteps = [..priorConflicts, ..result.ConflictingActivitySteps] };
+                        reviewGaps = [$"Talent work in draft steps {string.Join(", ", steps)} lacks a verified next rank or sufficient points. " +
+                            "Use the captured node rank, cost and matching currency. Keep independent actions and defer unverified purchases.", ..reviewGaps];
+                        Trace("Quarantined advice talent allocation", new { steps });
+                    }
+                }
+                if (task == "advice" && update.RevisionRequest is not null)
+                    result = AdviceCoverage.RestoreRetainedResearch(context, update, result, Now);
+                if (task == "advice" && result.StrategyResponse is { Opportunities.Count: > 0 } proposal &&
+                    !(result.SelectionConflict && result.ConflictingActivitySteps.Length > 0))
                 {
                     // Evaluate the same sourced candidates before spending the single repair slot.
                     // Commit still binds the original evidence against the latest accepted state.
-                    var checkedAt = Now;
-                    var preview = StrategicValidation.BindSources(context, proposal, result.Sources, research,
-                        update.BatchId, checkedAt, out var ranking);
-                    var chosen = preview.Opportunities.Where(o => o.AdviceStep > 0).ToArray();
-                    if (StrategicOrchestrator.SelectionConflict(context, chosen, ranking, checkedAt) is { } conflict)
+                    try
                     {
-                        result = result with { SelectionConflict = true };
-                        reviewGaps = [conflict + " Defer conflicting work. Respect constraints, keep conditional rewards separate from costs and preserve independent actions.", ..reviewGaps];
+                        var checkedAt = Now;
+                        var preview = StrategicValidation.BindSources(context, proposal, result.Sources, research,
+                            update.BatchId, checkedAt, out var ranking,
+                            omitUnverifiedAlternatives: result.Advice?.Itinerary is { Structured: true, Actions.Count: > 0 },
+                            retainedResearch: result.RevisionResearch);
+                        var chosen = preview.Opportunities.Where(o => o.AdviceStep > 0).ToArray();
+                        if (StrategicOrchestrator.SelectionConflict(context, chosen, ranking, checkedAt) is { } conflict)
+                        {
+                            result = result with { SelectionConflict = true };
+                            reviewGaps = [conflict + " Defer conflicting work. Respect constraints, keep conditional rewards separate from costs and preserve independent actions.", ..reviewGaps];
+                        }
+                        else if (update.RevisionRequest is null)
+                            result = result with { RevisionResearch = chosen.Where(member =>
+                                member.Source.Origin == "Research" && member.Source.SourceId == update.BatchId).ToArray() };
+                    }
+                    catch (ProtocolException error) when (error.UnverifiedResearchStep is { } unsupportedStep &&
+                        result.Advice?.Itinerary?.Actions.Count > 0)
+                    {
+                        // A correction can rebuild from the captured context even if no draft action survives.
+                        // Commit still requires the original source checks.
+                        result = result with { SelectionConflict = true, UnverifiedResearchStep = unsupportedStep };
+                        var evidenceTarget = unsupportedStep == 0 ? "An unselected opportunity" : $"Draft step {unsupportedStep}";
+                        reviewGaps = [$"{evidenceTarget} lacks verified research citations. Verify the fact or rebuild from captured evidence. Remove unsupported details throughout the advice.", ..reviewGaps];
                     }
                 }
                 // A partially researched route alone does not authorize a new request. If another
                 // gap already qualifies, use the same repair to cover unresolved stops as well.
-                if (task == "advice" && (!research || reviewGaps.Length > 0) && result.Advice?.Itinerary?.Actions
-                    .Any(action => AdviceCoverage.MissingDestination(context, action)) == true)
-                    reviewGaps = [..reviewGaps, "Verify missing destinations for travel actions or retain independent steps."];
+                if (task == "advice" && reviewGaps.Length > 0)
+                {
+                    var missing = MainAdvice.MissingDestinations(context, result, Now);
+                    if (missing.Count > 0)
+                        reviewGaps = [..reviewGaps, "Verify missing destinations for travel actions or retain independent steps."];
+                    else if (!unresolved && !result.SelectionConflict && !result.UnresolvedBindings && !deferredOmittedFollowUp &&
+                        result.ConflictingActivitySteps.Length == 0 &&
+                        result.Advice?.Itinerary is { Structured: true, Actions.Count: > 0 } &&
+                        completedSessionGaps is { } material && material.Length < reviewGaps.Length)
+                    {
+                        Trace("Deferred optional advice review", new { all = reviewGaps, material });
+                        reviewGaps = material;
+                        destinationCheckpoint = completedCheckpoint;
+                        destinationAlternative = completedAlternative;
+                    }
+                    if (result.Advice?.Itinerary?.Actions.Any(action => action.RequiresDestination && !missing.Contains(action.Number)) == true)
+                        destinationCheckpoint = destinationAlternative = null;
+                }
                 if (reviewGaps.Length > 0)
                 {
                     Trace("Advice coverage gaps", new { reviewGaps, repair = update.RevisionRequest is not null });
-                    result = result with { ReviewGaps = reviewGaps };
+                    result = result with
+                    {
+                        ReviewGaps = reviewGaps,
+                        GroupCheckpoint = groupCheckpoint,
+                        DestinationCheckpoint = destinationCheckpoint,
+                        DestinationAlternative = destinationAlternative
+                    };
                 }
                 if (unresolved) result = result with { DestinationUnresolved = true };
                 if (navigation) routeResult=result.NavigationNetwork is null ? "No route" : "Validated network";
@@ -670,7 +811,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                     outcome, usage, contextWindow, lastInput,
                     budget.TargetTokens, (long)System.Diagnostics.Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds,
                     searches, lookups, restored, TurnLinks.Capture(context, update, parsed, domains, activity, capturedAt))
-                    { LocationResult = locationResult, ReusedPages = tools.ReusedPages,
+                    { Effort = turnRequest.effort, LocationResult = locationResult, ReusedPages = tools.ReusedPages,
                         IdentifiedSearches = identifiedSearches, RepeatedSearches = identifiedSearches - actions.Count };
                 if (SelectionFeedback.Current is { } feedback) feedback.Metrics = metrics;
                 Trace("Model metrics", metrics);
@@ -707,7 +848,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
         var input = JsonSerializer.SerializeToNode(update, Protocol.Json)!.AsObject();
         input["gameContext"] = JsonSerializer.SerializeToNode(gameContext, Protocol.Json);
         input["acceptedPlanLinks"] = JsonSerializer.SerializeToNode(PlanLinks.Context(context, gameData.CapturedAt), Protocol.Json);
-        input["events"] = JsonSerializer.SerializeToNode(update.Events.Where(e=>e.Kind!="bag_gear_changed"),Protocol.Json);
+        input["events"] = JsonSerializer.SerializeToNode(CompactAdviceContext.Events(update.Events), Protocol.Json);
         input["sessionActivity"] = SessionActivity.Context(context);
         input["routineBagChanges"] = update.Events.Count(e=>e.Kind=="bag_gear_changed");
         input["sections"] = JsonSerializer.SerializeToNode(CompactAdviceContext.Sections(context, update.Sections, plan.SectionLimit, plan.ScalarLimit),Protocol.Json);

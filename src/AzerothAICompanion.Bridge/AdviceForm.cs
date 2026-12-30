@@ -74,6 +74,7 @@ internal sealed class AdviceView : UserControl
         int ImageCount = 0, ChatObjectiveContext? Objective = null, bool NoteRequested = false, bool Local = false);
     private CharacterState? chatCharacterContext;
     internal event Action<ChatJourney>? ChatRouteRequested;
+    internal Func<MapStopHelp, Task>? AskForStop { get; }
     private sealed record PendingChatNote(string CharacterId, ChatMessage Message, HashSet<string> ExistingNoteIds);
     private sealed class ChatSession
     {
@@ -371,23 +372,34 @@ internal sealed class AdviceView : UserControl
             attachments.AddImage(image); CurrentChat().Error = null; RefreshAdvice();
         };
         composer.PasteFailed += message => { CurrentChat().Error = message; RefreshAdvice(); };
-        async Task SubmitAsync(string? question = null)
+        if (sendChatRequest is not null)
+            AskForStop = stop => SubmitAsync(stop: stop);
+        async Task SubmitAsync(string? question = null, MapStopHelp? stop = null)
         {
-            if (states?.Invoke().FirstOrDefault(state => state.CharacterId == selected)?.Preferences.LlmRequestsEnabled == false)
-            { RefreshAdvice(); return; }
+            var active = states?.Invoke().FirstOrDefault(state => state.CharacterId == selected);
+            if (active?.Preferences.LlmRequestsEnabled == false) { RefreshAdvice(); return; }
+            ChatObjectiveContext? find = null;
+            if (stop is not null)
+            {
+                if (changingWindow || CurrentChat().Busy || active is null || active.ActiveChatWindow != activeWindow) return;
+                find = stop.Resolve(active, clock.GetUtcNow().ToUnixTimeSeconds());
+                if (find is null) return;
+            }
             var chat = question is null;
+            // A find request owns just the selected objective. Leave the entire composer draft in place.
+            var fromComposer = chat && find is null;
+            var text = stop?.Question(active!) ?? question ?? composer.Text;
             var sendingKind = NavigationRequests.IsNavigationOnly(question) ? AdviceWorkKind.Navigation : AdviceWorkKind.Advice;
             var handler = chat ? sendChat ?? send : send;
             if ((handler is null && (!chat || sendChatImages is null && sendChatRequest is null)) || (chat ? CurrentChat().Busy
                 : reviewingRecovery || Busy(sendingKind))
-                || string.IsNullOrWhiteSpace(question ?? composer.Text) && (!chat || attachments.Snapshot().Length == 0)) return;
+                || string.IsNullOrWhiteSpace(text) && (!chat || attachments.Snapshot().Length == 0)) return;
             var requestCharacter = selected;
             var requestWindow = activeWindow;
-            var text = question ?? composer.Text;
-            var images = chat ? attachments.Snapshot() : [];
-            var requestObjective = chat ? objective : null;
+            var images = fromComposer ? attachments.Snapshot() : [];
+            var requestObjective = chat ? find ?? objective : null;
             var originalChannel = composer.Channel;
-            var saveNote = chat && composer.KeepNote && !string.IsNullOrWhiteSpace(text);
+            var saveNote = fromComposer && composer.KeepNote && !string.IsNullOrWhiteSpace(text);
             var session = CurrentChat();
             if (chat) { session.Sending = true; session.Wait.Start(clock.GetUtcNow().ToUnixTimeMilliseconds()); }
             else { sendingCharacter = requestCharacter; reviewingRecovery = true; }
@@ -419,10 +431,13 @@ internal sealed class AdviceView : UserControl
                     session.Note = saveNote ? new(requestCharacter, message,
                         states?.Invoke().FirstOrDefault(state => state.CharacterId == requestCharacter)?.PlayerNotes.Select(note => note.Id).ToHashSet()
                             ?? []) : null;
-                    InputHistory().Remember(new(text, originalChannel));
+                    if (fromComposer) InputHistory().Remember(new(text, originalChannel));
                     messages.Add(message); RenderMessages();
-                    composer.Channel = null; composer.Clear(); UpdateChannel();
-                    SetObjective(null);
+                    if (fromComposer)
+                    {
+                        composer.Channel = null; composer.Clear(); UpdateChannel();
+                        SetObjective(null);
+                    }
                 }
                 var replyId = chat && sendChatRequest is not null
                     ? await sendChatRequest(requestCharacter, text, saveNote, images, requestObjective)
@@ -431,12 +446,12 @@ internal sealed class AdviceView : UserControl
                     : await handler!(requestCharacter, text, saveNote);
                 if (chat)
                 {
-                    if (selected == requestCharacter && activeWindow == requestWindow)
+                    if (fromComposer && selected == requestCharacter && activeWindow == requestWindow)
                     {
                         attachments.ClearImages();
                         SizeComposer();
                     }
-                    else if (drafts.TryGetValue((requestCharacter, requestWindow), out var draft))
+                    else if (fromComposer && drafts.TryGetValue((requestCharacter, requestWindow), out var draft))
                         drafts[(requestCharacter, requestWindow)] = draft with { Images = [] };
                     if ((selected != requestCharacter || activeWindow != requestWindow) &&
                         readReply?.Invoke(replyId) is { } completed)
@@ -454,6 +469,7 @@ internal sealed class AdviceView : UserControl
                 if (chat)
                 {
                     session.Error = error.Message;
+                    if (!fromComposer) return;
                     if (activeWindow != requestWindow)
                     {
                         var key = (requestCharacter, requestWindow);
@@ -719,7 +735,7 @@ internal sealed class AdviceView : UserControl
                 {
                     var updatedItems = ItemCatalog.From(active);
                     var updatedQuests = QuestCatalog.From(active);
-                    var updatedDestinations = DestinationCatalog.From(active);
+                    var updatedDestinations = MapCatalog.Destinations(active);
                     var itemsChanged = itemCatalog.Fingerprint != updatedItems.Fingerprint || questCatalog.Fingerprint != updatedQuests.Fingerprint
                         || destinationCatalog.Fingerprint != updatedDestinations.Fingerprint;
                     itemCatalog = updatedItems;

@@ -631,15 +631,17 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
                 !permitted.CanRepairNavigation(automatic) ||
                 !await ReserveRepairAsync(captured, update, automatic, permitted, token)) return first;
 
-            // One fresh structured answer for the original immutable job. Never recursively
-            // schedule a follow-up or accept a partial mixture of two evidence sets.
+            // One fresh structured answer for the original immutable job.
+            // No recursive follow-up. Retained research can only bind its exact original activity.
             var revision = update with { Type = "snapshot", Sections = captured.Sections,
-                RevisionRequest = AdviceCoverage.Revision(captured, first) };
+                RevisionRequest = AdviceCoverage.Revision(captured, first, Now) };
             try
             {
                 var replacement = await advisor.RecommendAsync(captured, revision, token);
                 token.ThrowIfCancellationRequested();
-                return AdviceCoverage.Prefer(first, replacement);
+                var preferred = AdviceCoverage.Prefer(captured, first, replacement, Now);
+                SelectionFeedback.Current?.ResolveAdviceRepair(ReferenceEquals(preferred, first));
+                return ReferenceEquals(preferred, first) ? first : TravelAdvice.RetainDeferred(captured, first, preferred, Now);
             }
             catch (Exception error) when (!token.IsCancellationRequested &&
                 error is ProviderRejectedException or ProtocolException or JsonException or InterruptedCorrectionTimeoutException)
@@ -847,6 +849,8 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
             if (selection is not null) requestState = requestState with { Activity = selection };
             answer = await RecommendWithRepairAsync(requestState, update, automatic, token);
             responseReceived = true;
+            if (answer.ConflictingReviewDomains.Length > 0)
+                throw new ProtocolException("The selected advice still conflicts with its exclusion review.");
             if (answer.MapPins is { Count: > 0 } pinsFromProvider)
                 answer = answer with { MapPins = pinsFromProvider.Where(pin => ResearchCoordinates.Accepts(captured, pin)).ToList() };
             if (answer.ToolDevelopment is { } development)
@@ -855,11 +859,23 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
             if (chat) answer = answer with { Text = PlayerMemory.ReplyText(answer) };
             if (!chat) answer = NavigationRequests.Normalize(answer, update.Question, captured);
             if (!chat) MainAdvice.Validate(answer.Advice?.NextSteps ?? "", MainAdvice.Limit(captured));
-            if (!chat && !captured.Preferences.IsBankAlt && !NavigationRequests.IsNavigationOnly(question, captured)) JourneyPlanning.Validate(captured, answer);
-            if (!chat && !captured.Preferences.IsBankAlt && !NavigationRequests.IsNavigationOnly(question, captured)) answer = StrategicPlanning.Bind(captured, answer, update.ObservedAt);
+            if (!chat && !captured.Preferences.IsBankAlt && !NavigationRequests.IsNavigationOnly(question, captured))
+            {
+                if (QuestActions.EvidenceConflict(captured, answer) is { } questConflict)
+                    throw new ProtocolException(questConflict);
+                JourneyPlanning.Validate(captured, answer);
+                answer = StrategicPlanning.Bind(captured, answer, update.ObservedAt);
+                answer = TravelAdvice.Select(captured, answer, Now);
+                if (answer.Advice?.Itinerary is { Structured: true } && answer.StrategyResponse is { } talentDraft &&
+                    TalentAdvice.Unverified(captured, talentDraft.Opportunities).Count > 0)
+                    throw new ProtocolException("The selected talent rank or available points could not be verified.");
+            }
             if (!chat && !NavigationRequests.IsNavigationOnly(question, captured) && answer.StrategyResponse is { } strategicResponse)
                 answer = answer with { StrategyResponse = StrategicValidation.BindSources(captured, strategicResponse,
-                    answer.Sources, answer.WebResearchPerformed, update.BatchId, Now) };
+                    answer.Sources, answer.WebResearchPerformed, update.BatchId, Now, out _,
+                    omitUnverifiedAlternatives: !captured.Preferences.IsBankAlt &&
+                        answer.Advice?.Itinerary is { Structured: true, Actions.Count: > 0 },
+                    retainedResearch: answer.RevisionResearch) };
             if(!chat&&answer.Advice?.Itinerary is {} itinerary)
                 ProgressionItineraries.Read(System.Text.Json.JsonSerializer.SerializeToNode(itinerary.Actions,Protocol.Json),answer.Advice.NextSteps);
             if (!mapSearch && string.IsNullOrWhiteSpace(answer.Text)) throw new ProtocolException("The provider returned an empty answer.");
@@ -996,10 +1012,12 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
             var panels = navigationOnly ? current.Advice.Merge(new(Navigation: answer.Advice?.Navigation ?? "")) : current.Advice.Merge(answer.Advice);
             if (captured.Preferences.IsBankAlt && !navigationOnly) panels = new(Inventory: answer.Advice?.Inventory ?? answer.Text);
             else if (!navigationOnly) panels = ClassTraining.Screen(panels, captured, answer);
-            var mapPins = navigationOnly ? current.AdviceMapPins : answer.AppendPins
-                ? (answer.MapPins ?? []).Concat(captured.AdviceMapPins).DistinctBy(p=>p.Id).Take(128).ToList()
-                : answer.MapPins ?? captured.AdviceMapPins;
-            var receipt = new Receipt(1, id, captured.SessionId, update.BatchId, captured.Version, Now, answer.Text, answer.Sources, answer.WebResearchPerformed, panels, mapPins,
+            var mapPins = navigationOnly ? current.AdviceMapPins : ResearchMapPins.AppliedPins(captured, answer);
+            var sourceUrls = answer.Sources.Select(source => source.Url).ToHashSet(StringComparer.Ordinal);
+            var appliedSources = answer.RevisionResearch.Length == 0 ? answer.Sources : answer.Sources.Concat(
+                answer.RevisionResearch.SelectMany(member => member.Source.Citations ?? [])
+                    .Where(source => sourceUrls.Add(source.Url))).ToList();
+            var receipt = new Receipt(1, id, captured.SessionId, update.BatchId, captured.Version, Now, answer.Text, appliedSources, answer.WebResearchPerformed, panels, mapPins,
                 Purpose: RequestPurpose.Assessment);
             var receipts = new Dictionary<string, CachedReceipt>(current.Receipts) { [update.BatchId] = new("", receipt) };
             while (receipts.Count > 64) receipts.Remove(receipts.Keys.First());
@@ -1027,9 +1045,7 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
                 RequestedSteps = navigationOnly ? current.RequestedSteps : RequestedSteps.BindMissing(captured, current, answer, Now),
                 Activity = selection ?? current.Activity,
                 Advice = panels, AdviceMapPins = mapPins,
-                Research = navigationOnly ? current.Research : ResearchMapPins.Latest(CharacterResearch.Read(current)
-                    .Concat(ResearchMapPins.SelectedStops(captured,answer,receipt.GeneratedAt))
-                    .Concat(ResearchMapPins.FromAnswer(captured,answer,receipt.GeneratedAt))),
+                Research = navigationOnly ? current.Research : ResearchMapPins.AppliedResearch(current, captured, answer, receipt.GeneratedAt),
                 NavigationNetwork = NavigationNetworkUpdates.Apply(current.NavigationNetwork, answer.NavigationNetwork, Now),
                 Receipts = receipts, ProviderResponseId = newerAdvice ? current.ProviderResponseId : answer.ProviderResponseId,
                 RequestsSinceRefresh = newerAdvice ? current.RequestsSinceRefresh : answer.ContextRebuilt ? 1 : captured.RequestsSinceRefresh + 1
@@ -1093,7 +1109,11 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
                 receipts[update.BatchId] = new("", receipt);
             }
             await SaveRequestAsync(updated, CancellationToken.None);
-            if (!navigationOnly) knowledge?.SaveFacts(captured,answer,Now);
+            if (!navigationOnly)
+            {
+                knowledge?.SaveFacts(captured,answer,Now);
+                SelectionFeedback.Current?.ConfirmPublishedAdvice(updated, answer, receipt.GeneratedAt, captured);
+            }
             return receipt;
         }
         catch (Exception failure)

@@ -61,6 +61,36 @@ internal sealed class MapNameLinks
         }
     }
 
+    internal static bool SameAdvicePoint(MapPoi first, MapPoi second) =>
+        first.Id == second.Id && first.MapId == second.MapId && first.X == second.X && first.Y == second.Y &&
+        first.QuestId == second.QuestId && first.QuestPhase == second.QuestPhase && first.SourceUrl == second.SourceUrl &&
+        first.Geometry == second.Geometry;
+
+    internal bool OpenAdviceLocation(CharacterState owner, int step, MapPoi source, MapPoi target)
+    {
+        if (ReadCharacter() is not { } current || current.CharacterId != owner.CharacterId ||
+            current.SessionId != owner.SessionId || current.AssessedAt != owner.AssessedAt ||
+            current.LastAdviceBatchId != owner.LastAdviceBatchId ||
+            SqliteKnowledgeStore.ClientKey(current) != SqliteKnowledgeStore.ClientKey(owner)) return false;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var locations = MainAdvice.StepLocations(current, now);
+        if (!locations.TryGetValue(step, out var candidates) ||
+            candidates.Where(location => SameAdvicePoint(location.Point, source)).Take(2).ToArray() is not [var matched])
+            return false;
+
+        var point = matched.Point with { AdviceAvailability = matched.Availability };
+        if (point.MapId != target.MapId)
+        {
+            if (!GameProduct.Retail(current) ||
+                RetailAtlas.For(current).ProjectAdviceLocation(current, point, target.MapId) is not { } projected)
+                return false;
+            point = point with { MapId = target.MapId, X = projected.X, Y = projected.Y, AdviceSourceMapId = source.MapId };
+        }
+        if (!SameAdvicePoint(point, target) || !visible(point)) return false;
+        show(point.MapId, point);
+        return true;
+    }
+
     internal bool Open(DisplayDestination destination)
     {
         var state = ReadCharacter();

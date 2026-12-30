@@ -27,7 +27,7 @@ public static class PriorityScheduling
     public const string PendingContextStatus = "Waiting for complete context";
     public const string PendingContextExplanation = "Previously received changes still need matching complete character context. "
         + "This is a pending status, not a new game event. Keep WoW visible so context can finish arriving. "
-        + "If it remains stuck, use /acc update to save a fresh character snapshot.";
+        + "If it remains stuck, use /ai update to save a fresh character snapshot.";
     public const int SettleSeconds = 3, MaximumSettleSeconds = 15, QuestQuietSeconds = 15, MinimumRequestInterval = 30, RequestsPerHour = 20;
     // Only a genuinely new major event (or an independently authorized navigation ticket) changes this
     // identity. Imports, changed timestamps, movement and routine bag events cannot restart failed work.
@@ -114,7 +114,7 @@ public static class PriorityScheduling
         var profile=GoalPreferences.Effective(state);
         if(profile.Companion==CompanionMode.OnDemand)return "Advice awaiting manual update · ChatGPT → Update advice";
         if(GoalPreferences.Muted(profile,state,now))return "Companion muted";
-        if(!HasRecentContext(state,now))return "Advice needs fresh character data · Check /acc status in WoW";
+        if(!HasRecentContext(state,now))return "Advice needs fresh character data · Check /ai status in WoW";
         return "";
     }
 

@@ -115,7 +115,7 @@ public sealed class PortableRegressionTests
                             Assert.Contains("Flight Map", tips.Text);
                             Assert.Contains("skip", tips.Text);
                             Assert.True(reload.Visible && reload.Top >= tips.Bottom);
-                            Assert.Equal("/acc update", reload.Text);
+                            Assert.Equal("/ai update", reload.Text);
                             Assert.True(reload.Bottom <= reload.Parent!.ClientSize.Height);
                         }
                         var actions = next.Parent!.Controls.OfType<Button>().Where(button => button.Visible).ToList();

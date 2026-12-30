@@ -1,4 +1,5 @@
 """Prepare and audit the pinned Retail base layers. Development only, no game writes."""
+import argparse
 from collections import defaultdict
 import csv
 import hashlib
@@ -25,7 +26,7 @@ def digest(data):
     return hashlib.sha256(data).hexdigest().upper()
 
 
-def inventory():
+def inventory(alternate=False):
     with zipfile.ZipFile(VENDOR / "references.zip") as archive:
         def rows(name):
             return csv.DictReader(io.StringIO(archive.read(name + ".csv").decode("utf-8-sig")))
@@ -39,12 +40,18 @@ def inventory():
                 continue
             matches = [link for link in links[key] if link["PhaseID"] == "0"]
             if len(matches) != 1:
-                print("Unresolved", key, row["Name_lang"], "phase variants" if matches else "no art link")
+                if not alternate:
+                    print("Unresolved", key, row["Name_lang"], "phase variants" if matches else "no art link")
                 continue
-            yield key, int(matches[0]["UiMapArtID"])
+            base = int(matches[0]["UiMapArtID"])
+            if alternate:
+                for art in sorted({int(link["UiMapArtID"]) for link in links[key]} - {base}):
+                    yield key, art
+            else:
+                yield key, base
 
 
-def prepare(library, game, source):
+def prepare(library, game, source, alternate=False):
     for name, expected in TABLES.items():
         if digest((source / (name + ".csv")).read_bytes()) != expected:
             raise ValueError(f"Unexpected {name} for {BUILD}")
@@ -53,20 +60,24 @@ def prepare(library, game, source):
         for row in csv.DictReader(file):
             if row["LayerIndex"] == "0":
                 tiles[int(row["UiMapArtID"])].append(int(row["FileDataID"]))
-    maps = dict(inventory())
-    for directory in ("instance-maps", "flight-maps"):
-        for path in (VENDOR / directory).glob("*.json"):
-            entry = json.loads(path.read_bytes())
-            key = int(path.stem)
-            if (entry["build"] != BUILD or entry["mapId"] != key or entry["artId"] != maps.pop(key)
-                    or digest(path.with_suffix(".jpg").read_bytes()) != entry["sha256"]):
-                raise ValueError(path)
+    if alternate:
+        frames = sorted(inventory(alternate=True))
+    else:
+        maps = dict(inventory())
+        for directory in ("instance-maps", "flight-maps"):
+            for path in (VENDOR / directory).glob("*.json"):
+                entry = json.loads(path.read_bytes())
+                key = int(path.stem)
+                if (entry["build"] != BUILD or entry["mapId"] != key or entry["artId"] != maps.pop(key)
+                        or digest(path.with_suffix(".jpg").read_bytes()) != entry["sha256"]):
+                    raise ValueError(path)
+        frames = sorted(maps.items())
 
     local = source / "mainline"
     local.mkdir(exist_ok=True)
     reader = Mainline(library, game)
     try:
-        for file_id in sorted({i for art in maps.values() for i in tiles[art]}):
+        for file_id in sorted({i for _, art in frames for i in tiles[art]}):
             path = local / f"{file_id}.blp"
             data = reader.read(file_id)
             if not path.exists():
@@ -75,10 +86,44 @@ def prepare(library, game, source):
                 raise ValueError(f"Mismatched Mainline tile {file_id}")
     finally:
         reader.close()
-    command = "& ./scripts/Prepare-RetailFlightMaps.ps1 -Native -Source $env:RETAIL_SOURCE -MapId " + ",".join(map(str, sorted(maps)))
+    alternate_option = " -AlternateArt" if alternate else ""
+    command = ("& ./scripts/Prepare-RetailFlightMaps.ps1 -Native" + alternate_option +
+               " -Source $env:RETAIL_SOURCE -MapId " + ",".join(map(str, sorted({key for key, _ in frames}))))
     subprocess.run(["pwsh", "-NoProfile", "-Command", command], cwd=ROOT, check=True,
                    env={**os.environ, "RETAIL_SOURCE": str(source)})
-    pack(source, maps)
+    if alternate:
+        pack_alternates(source, frames)
+    else:
+        pack(source, maps)
+
+
+def rendered(folder, stem, key, art):
+    receipt = (folder / f"{stem}.json").read_bytes()
+    entry = json.loads(receipt)
+    image = (folder / f"{stem}.jpg").read_bytes()
+    if (entry["build"] != BUILD or entry["mapId"] != key or entry["artId"] != art
+            or digest(image) != entry["sha256"] or len(image) > 8388608
+            or [r["sha256"] for r in entry["tables"]] != list(TABLES.values())):
+        raise ValueError(f"Invalid frame {stem}")
+    filler = len(entry["sources"]) > 1 and len({t["sha256"] for t in entry["sources"]}) == 1
+    return receipt, image, filler
+
+
+def pack_alternates(source, frames):
+    path = source / "phase-art.zip"
+    written = 0
+    with zipfile.ZipFile(path, "w") as archive:
+        for key, art in frames:
+            stem = f"{key}-{art}"
+            receipt, image, filler = rendered(source / "alternate-art", stem, key, art)
+            archive.writestr(zipfile.ZipInfo(f"{stem}.json"), receipt, zipfile.ZIP_DEFLATED)
+            if not filler:
+                archive.writestr(zipfile.ZipInfo(f"{stem}.jpg"), image)
+                written += 1
+    if path.stat().st_size > 16 * 1024 * 1024:
+        raise ValueError("Oversized phased artwork archive")
+    (VENDOR / path.name).write_bytes(path.read_bytes())
+    print(f"Packed {written} alternate frames for {BUILD}. Repeated tile grids: {len(frames)-written}")
 
 
 def pack(source, maps):
@@ -92,17 +137,10 @@ def pack(source, maps):
             for key, art in sorted(maps.items()):
                 if key % 16 != bucket:
                     continue
-                folder = source / "rendered"
-                receipt = (folder / f"{key}.json").read_bytes()
-                entry = json.loads(receipt)
-                image = (folder / f"{key}.jpg").read_bytes()
-                if (entry["build"] != BUILD or entry["mapId"] != key or entry["artId"] != art
-                        or digest(image) != entry["sha256"] or len(image) > 8388608
-                        or [r["sha256"] for r in entry["tables"]] != list(TABLES.values())):
-                    raise ValueError(f"Invalid frame {key}")
+                receipt, image, filler = rendered(source / "rendered", key, key, art)
                 archive.writestr(zipfile.ZipInfo(f"{key}.json"), receipt, zipfile.ZIP_DEFLATED)
                 # Retain evidence for grids consisting entirely of the same filler tile.
-                if len(entry["sources"]) > 1 and len({t["sha256"] for t in entry["sources"]}) == 1:
+                if filler:
                     empty += 1
                     continue
                 archive.writestr(zipfile.ZipInfo(f"{key}.jpg"), image)
@@ -113,4 +151,10 @@ def pack(source, maps):
 
 
 if __name__ == "__main__":
-    prepare(sys.argv[1], sys.argv[2], Path(sys.argv[3]).resolve())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("library")
+    parser.add_argument("game")
+    parser.add_argument("source", type=Path)
+    parser.add_argument("--alternate", action="store_true")
+    args = parser.parse_args()
+    prepare(args.library, args.game, args.source.resolve(), args.alternate)

@@ -34,20 +34,24 @@ public static class TravelNavigation
         return result;
     }
 
-    public static TravelPlanningContext PlanningContext(CharacterState state)
+    public static TravelPlanningContext PlanningContext(CharacterState state) =>
+        PlanningContextAt(state,DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+
+    internal static TravelPlanningContext PlanningContextAt(CharacterState state,long now)
     {
         var character = state.Sections.GetValueOrDefault("character");
         var money = ObservedMoney(character);
         return new(money, money is null ? character?.Status == "stale" ? "stale" : "unknown" : "observed",
             character?.ObservedAt, "Learned access requires retained character-specific flight-window Current/Reachable evidence or an actual flight quote. Passive map markers and legacy false flags do not prove learning. Missing nodes remain unknown; current game fare quotes override reference fares.",
-            TravelEvidence.Merge(state).Flights,TravelEvidence.CurrentFares(state,DateTimeOffset.UtcNow.ToUnixTimeSeconds()),
-            HearthstoneContext(state,DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+            TravelEvidence.Merge(state).Flights,TravelEvidence.CurrentFares(state,now),HearthstoneContext(state,now));
     }
 
     public static HearthstonePlanningContext HearthstoneContext(CharacterState state,long now)
     {
         var section=state.Sections.GetValueOrDefault("travel");
-        var data=section?.Status is "available" or "partial" ? section.Data?["hearthstone"] : null;
+        var data=section is {Status:"available" or "partial", Data: JsonObject travel}
+            && (travel["clientKey"] is null || travel["clientKey"]?.ToString()==SqliteKnowledgeStore.ClientKey(state))
+            ? travel["hearthstone"] as JsonObject : null;
         var name=data is null ? state.Sections.GetValueOrDefault("zone")?.Data?["hearthstone"]?.ToString() : data["bindName"]?.ToString();
         if(string.IsNullOrWhiteSpace(name) || name.Length>300) name=null;
         int? Positive(string field)=>int.TryParse(data?[field]?.ToString(),out var value) && value>0 ? value : null;

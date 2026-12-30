@@ -638,6 +638,55 @@ public sealed class AdviceUpdateTests
         });
     }
 
+    [Fact]
+    public void OnlyTheCurrentProgressionActionShowsItsMissingApproach()
+    {
+        RunSta(() =>
+        {
+            var now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var state=AdviceTravelContinuityTests.Trip(true,(84,"Training court",.812,.66),(84,"Tower entrance",.495,.8674),
+                (2339,"Enchanting tutor",.518,.485));
+            var itinerary=new ProgressionItinerary([
+                new("prepare",1,"Prepare equipment.",[],true,[],[],"",[],RequiresDestination:false),
+                ..state.AdviceMapPins.Select((p,i)=>new ItineraryAction($"visit-{i}",i+2,$"Visit {p.Name}.",[],true,[p.Id],[],"",[]))
+            ]);
+            state=ResearchFixture.Ground(state with {AssessedAt=now, Research=[],
+                Advice=new(NextSteps:itinerary.Text,Itinerary:itinerary)},now);
+            var original=state.Advice.NextSteps;
+            var plan=LocalNavigationPlanner.Build(state,new(84,"City",new(.70943,.72592),null,now,[],""),now);
+            var check=Assert.Single(TravelStepChecks.Checks(state,plan,now));
+            Assert.Equal(4,plan.FloorChangeBeforeStep);
+            Assert.Equal((3, state.AdviceMapPins[1].Id), TravelStepChecks.MapTarget(state, plan, now));
+            Assert.Null(TravelStepChecks.MapTarget(state, plan with { Retained = true }, now));
+            Assert.Null(TravelStepChecks.MapTarget(state, plan with { RouteDestinationKey = "other" }, now));
+            var door = TravelStepChecks.ApproachLeg(plan, state.AdviceMapPins[1].Id);
+            Assert.NotNull(door);
+            Assert.Equal(2, door.AdviceStep);
+            var preview = MapApproach.Project(state.AdviceMapPins[1], door, new MapHierarchy([]), true, true);
+            Assert.NotNull(preview);
+            Assert.Equal(door.Edge.ShapePoints[^1], preview.Tail[0]);
+            Assert.Null(TravelStepChecks.ApproachLeg(plan, state.AdviceMapPins[2].Id));
+            Assert.Null(TravelStepChecks.ApproachLeg(plan with { Retained = true }, state.AdviceMapPins[1].Id));
+            Assert.Equal(3,check.Key);
+            Assert.Contains("floor",check.Value);
+            using var panels=new AdvicePanels();
+            var paper=Children(panels).OfType<RichTextBox>().Single(box=>box.Name=="QuestBriefing");
+            panels.Display(state.Advice,[],state:state,navigationPlan:plan);
+            Assert.Contains("Tower entrance",Assert.Single(paper.Lines,line=>line.Contains(check.Value)));
+            Assert.Equal(4,panels.StepQuestionActions.Count);
+            panels.Display(state.Advice,[],state:state,navigationPlan:plan with {Retained=true});
+            Assert.DoesNotContain(check.Value,paper.Text);
+            Assert.Empty(TravelStepChecks.Checks(state,plan with {DirectionsCurrent=false},now));
+            Assert.Empty(TravelStepChecks.Checks(state,plan with {RouteDestinationKey="other"},now));
+            Assert.Empty(TravelStepChecks.Checks(state with {CharacterId="other"},plan,now));
+            Assert.Empty(TravelStepChecks.Checks(state with {NavigationOptions=new(Enabled:false)},plan,now));
+            Assert.Empty(TravelStepChecks.Checks(state with {Research=[]},plan,now));
+            Assert.Empty(TravelStepChecks.Checks(state with {Sections=RetailTests.State(false).Sections},plan,now));
+            Assert.Equal(original,state.Advice.NextSteps);
+            Assert.Empty(state.NextStepChecks);
+        });
+    }
+
     private static Store CreateStore(bool uncertain) => new(new CharacterState
     {
         CharacterId = "fixture", SessionId = "session", Version = 2, AssessedVersion = 1,

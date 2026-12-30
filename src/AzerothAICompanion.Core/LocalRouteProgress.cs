@@ -40,7 +40,7 @@ internal sealed class LocalRouteProgress
             {
                 var leg=plan.Route.Legs[cursor];var end=TransportDirections.RideEnd(plan.Route.Legs,cursor);
                 var to=Distance(plan.Route.Legs[end].To);var reached=false;
-                if(IsTransport(leg))
+                if(IsTransport(leg) && leg.Edge.Mode!="PersonalFlight")
                 {
                     var from=Distance(leg.From);
                     if(!armed&&(leg.Edge.FromAnywhere||from is <=24))
@@ -86,8 +86,10 @@ internal sealed class LocalRouteProgress
             &&!remaining.TakeWhile(leg=>leg.AdviceStep==remaining[0].AdviceStep).Any(IsTransport);
         var paths=atAction||nearDestination?[]:LocalNavigationPlanner.GroundPaths(route,state.CharacterId);
         paths.AddRange(plan.Paths.Where(path=>path.Geometry!="Path"));
-        var shown=plan with{Route=route,Paths=paths,
-            Hearthstone=!atAction && remaining.Any(leg=>leg.Edge.Mode=="Hearthstone") ? plan.Hearthstone : null,
+        var home=plan.ReturnHome is {} option && option.Ready(state,now) && !plan.Retained
+            && snapshot.MapId!=option.MapId && !carrierSeen && !departed ? option : null;
+        var shown=plan with{Route=route,Paths=paths,ReturnHome=home,
+            Hearthstone=home?.Marker ?? (!atAction && remaining.Any(leg=>leg.Edge.Mode=="Hearthstone") ? plan.Hearthstone : null),
             TravelProgress=new(carried==true&&armed,atAction,actionLocation,actionNode),NextStop=null,CompletionKey=null};
         return shown with{Text=TransportDirections.For(shown,state,now).Text};
     }

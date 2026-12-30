@@ -24,7 +24,8 @@ local eventCollectors={
     ENCOUNTER_END={"activities","progression"},UPDATE_INSTANCE_INFO={"activities"},
     PVP_MATCH_COMPLETE={"activities"},PLAYER_PVP_RANK_CHANGED={"activities"},HONOR_XP_UPDATE={"activities"},HONOR_LEVEL_UPDATE={"activities"},
     PLAYER_DEAD={"statistics","equipment"},PLAYER_ALIVE={"statistics"},PLAYER_UNGHOST={"statistics"},
-    ZONE_CHANGED={"discovery"},ZONE_CHANGED_NEW_AREA={"discovery","travel","progression"},
+    PLAYER_MOUNT_DISPLAY_CHANGED={"travel"},ZONE_CHANGED_INDOORS={"travel"},
+    ZONE_CHANGED={"discovery","travel"},ZONE_CHANGED_NEW_AREA={"discovery","travel","progression"},
     MAP_EXPLORATION_UPDATED={"discovery"}, NEW_MOUNT_ADDED={"mounts"},
     NEW_PET_ADDED={"companions"},PET_JOURNAL_PET_DELETED={"companions"},
     PET_STABLE_SHOW={"stablePets"},PET_STABLE_UPDATE={"stablePets"},PET_STABLE_CLOSED={"stablePets"},
@@ -359,7 +360,7 @@ function A.ExportObservation()
         return json
     end)
     if ok then AzerothAICompanionExport = encoded; AzerothAICompanionDB.exportOwner = s.characterId; A.diagnostics.export = nil
-    else A.diagnostics.export = "Context could not be exported. Check /acc status; previous disk data may be stale." end
+    else A.diagnostics.export = "Context could not be exported. Check /ai status; previous disk data may be stale." end
 end
 
 local opens = { GOSSIP_SHOW="gossip", QUEST_DETAIL="quest", QUEST_PROGRESS="quest", QUEST_COMPLETE="quest",
@@ -453,7 +454,7 @@ local function event(_, name, ...)
         end
         A.ExportObservation()
         if s.collectContext and not AzerothAICompanionExport and not s.visualBaseline then
-            A.Print("Collector ready. After entering the world, use /acc update once to save your character for Windows.")
+            A.Print("Collector ready. After entering the world, use /ai update once to save your character for Windows.")
         end
         return
     end
@@ -506,7 +507,8 @@ local function event(_, name, ...)
     if name=="NEW_PET_ADDED" or name=="PET_JOURNAL_PET_DELETED"
         or name=="MAP_EXPLORATION_UPDATED" or name=="NEW_MOUNT_ADDED" or name=="PET_STABLE_SHOW"
         or name=="PET_STABLE_UPDATE" or name=="PET_STABLE_CLOSED" then contextRefreshDue=true end
-    if name=="ZONE_CHANGED" or name=="ZONE_CHANGED_NEW_AREA" then
+    if name=="ZONE_CHANGED" or name=="ZONE_CHANGED_NEW_AREA" or name=="ZONE_CHANGED_INDOORS"
+        or name=="PLAYER_MOUNT_DISPLAY_CHANGED" then
         contextRefreshDue=true
     end
     if fullCollectionEvents[name] then fullCollectionDue=true end
@@ -661,6 +663,7 @@ for name in pairs(A.retailEvents or {}) do
 end
 for _, name in ipairs({"PLAYER_LOGIN","PLAYER_LOGOUT","PLAYER_LEAVING_WORLD","PLAYER_ENTERING_WORLD","QUEST_ACCEPTED","QUEST_TURNED_IN",
     "QUEST_REMOVED","QUEST_LOG_UPDATE","PLAYER_LEVEL_UP","PLAYER_EQUIPMENT_CHANGED","EQUIPMENT_SETS_CHANGED","EQUIPMENT_SWAP_FINISHED","ZONE_CHANGED","ZONE_CHANGED_NEW_AREA",
+    "PLAYER_MOUNT_DISPLAY_CHANGED","ZONE_CHANGED_INDOORS",
     "PLAYER_XP_UPDATE","PLAYER_MAX_LEVEL_UPDATE","PLAYER_MONEY","BAG_UPDATE_DELAYED","ITEM_DATA_LOAD_RESULT","UPDATE_INVENTORY_DURABILITY","AREA_POIS_UPDATED","TAXI_NODE_STATUS_CHANGED","TAXIMAP_OPENED","TAXIMAP_CLOSED","PLAYER_CONTROL_LOST","PLAYER_CONTROL_GAINED","HEARTHSTONE_BOUND","UNIT_SPELLCAST_SUCCEEDED",
     "SKILL_LINES_CHANGED","FACTION_STANDING_CHANGED","PLAYER_TALENT_UPDATE","TRAIT_CONFIG_UPDATED","PLAYER_SPECIALIZATION_CHANGED",
     "TRAIT_TREE_CURRENCY_INFO_UPDATED","ACHIEVEMENT_EARNED",
@@ -708,18 +711,22 @@ local function reloadInterface()
     if C_UI and C_UI.Reload then C_UI.Reload() else ReloadUI() end
 end
 
-SLASH_AZEROTHAICOMPANIONACC1 = "/acc"
-SLASH_AZEROTHAICOMPANIONUPDATE1 = "/accupdate"
-SlashCmdList.AZEROTHAICOMPANIONUPDATE = function(input)
-    if (input or ""):match("^%s*$") then reloadInterface() end
+SLASH_AZEROTHAICOMPANION1 = "/ai"
+SLASH_AZEROTHAICOMPANIONLEGACY1 = "/azerothaicompanion"
+SLASH_AZEROTHAICOMPANIONLEGACY2 = "/aac"
+local function printCollectorHelp()
+    A.Print("/ai opens Collector settings. /ai help lists commands.")
+    A.Print("/ai update reloads the UI and saves collected data. /ai refresh collects a fresh snapshot.")
+    A.Print("/ai export resumes collection. /ai stop pauses collection. /ai status prints diagnostics.")
+    A.Print("/ai visual on or off toggles the display. /ai fps:1 through /ai fps:5 sets its update rate.")
+    A.Print("/ai stripe, compact or legacy changes display mode. /ai top, bottom, left or right changes the edge.")
+    A.Print("/ai unlock or lock controls dragging in legacy mode. /ai reset restores the default display position.")
 end
 
-SLASH_AZEROTHAICOMPANION1 = "/ai"
-SLASH_AZEROTHAICOMPANION2 = "/azerothaicompanion"
-SLASH_AZEROTHAICOMPANION3 = "/aac"
 local function collectorCommand(input)
-    if not A.state then A.Print("Character context is not ready."); return end
     local command = (input or ""):lower():match("^%s*(%S*)")
+    if command == "help" then return printCollectorHelp() end
+    if not A.state then A.Print("Character context is not ready."); return end
     if command=="compact" or command=="stripe" or command=="legacy" or command=="top" or command=="bottom" or command=="left" or command=="right"
         or command=="reset" or command=="lock" or command=="unlock" then
         A.StripeCommand(command)
@@ -727,15 +734,15 @@ local function collectorCommand(input)
         local text=(input or ""):lower():match("^%s*fps%s*:%s*(.-)%s*$")
             or (input or ""):lower():match("^%s*fps%s+(.-)%s*$")
         local rate=tonumber(text)
-        if not rate or rate<1 or rate>5 or rate%1~=0 then A.Print("Usage: /acc fps:1 through /acc fps:5."); return end
+        if not rate or rate<1 or rate>5 or rate%1~=0 then A.Print("Usage: /ai fps:1 through /ai fps:5."); return end
         A.state.visualUpdatesPerSecond=rate; elapsed=0
         A.Print("Visual display rate: "..rate.." updates per second. Windows synchronizes automatically. Collection and display settings are unchanged.")
     elseif command == "export" or command == "update" or command == "refresh" then
         A.state.collectContext = true; dirty = true; contextRefreshDue = true; fullCollectionDue=true; A.ExportObservation()
-        A.Print("Local export enabled. Use /acc update, or log out, to save it for Windows. This does not send data to an AI provider.")
+        A.Print("Local export enabled. Use /ai update, or log out, to save it for Windows. This does not send data to an AI provider.")
     elseif command == "visual" then
         local mode = (input or ""):lower():match("^%s*visual%s+(%S+)")
-        if mode ~= "on" and mode ~= "off" then A.Print("/acc visual on | off. Show or hide the read-only visual display. Windows capture is always enabled."); return end
+        if mode ~= "on" and mode ~= "off" then A.Print("/ai visual on | off. Show or hide the read-only visual display. Windows capture is always enabled."); return end
         A.state.visualLocationEnabled = mode == "on"
         if mode == "off" and A.HideVisualLocation then A.HideVisualLocation() end
         A.Print(mode == "on" and "Experimental visual location display enabled. No game input or AI request is generated. Policy approval is unverified."
@@ -743,27 +750,24 @@ local function collectorCommand(input)
     elseif command == "stop" then
         A.state.collectContext = false; AzerothAICompanionExport = nil
         if A.HideVisualLocation then A.HideVisualLocation() end
-        A.Print("Local export disabled. Use /acc export to resume.")
+        A.Print("Local export disabled. Use /ai export to resume.")
     elseif command == "status" then
         A.Print((A.state.collectContext and "Local export enabled." or "Local export disabled.")
-            .. " Save with /acc update or logout; no live connection. Events retained: " .. #A.state.collectorEvents
+            .. " Save with /ai update or logout; no live connection. Events retained: " .. #A.state.collectorEvents
             .. "; expired journal entries: " .. (A.state.expiredEvents or 0).."; visual updates/sec: "..A.VisualUpdatesPerSecond())
         for key, message in pairs(A.diagnostics) do A.Print(key .. ": " .. message) end
     else
-        A.Print("/acc export | update | refresh | stop | status | visual on/off | fps:1-5. Chat, goals and AI advice are in AzerothAICompanion (AzerothAICompanion.exe).")
-        A.Print("/acc stripe | compact | legacy | unlock | lock | top | bottom | left | right | reset")
-        A.Print("Settings > AddOns > AzerothAICompanion")
-        A.Print("Use /acc update to reload the UI and save character data.")
+        printCollectorHelp()
     end
 end
 local openOptions
-SlashCmdList.AZEROTHAICOMPANION = collectorCommand
-SlashCmdList.AZEROTHAICOMPANIONACC = function(input)
-    -- Preserve the legacy aliases' export-only update behavior.
+-- The legacy aliases keep their export-only update behavior.
+SlashCmdList.AZEROTHAICOMPANIONLEGACY = collectorCommand
+SlashCmdList.AZEROTHAICOMPANION = function(input)
     local text = (input or ""):lower()
     if text:match("^%s*$") and openOptions then return openOptions() end
     if text:match("^%s*update%s*$") then return reloadInterface() end
-    if text:match("^%s*update%s") then return A.Print("Usage: /acc update") end
+    if text:match("^%s*update%s") then return A.Print("Usage: /ai update") end
     return collectorCommand(input)
 end
 
@@ -846,7 +850,7 @@ local function buildCollectorPanel(panel)
     local update=button("Refresh data",20,406,130,function() action("refresh") end)
     local status=button("Print diagnostics",156,406,150,function() action("status") end)
     local reload=button("Reload UI",312,406,134,reloadInterface)
-    label(panel,"Save with /acc update or logout.",20,446,"GameFontHighlightSmall")
+    label(panel,"Save with /ai update or logout.",20,446,"GameFontHighlightSmall")
 
     refresh=function()
         local state=A.state

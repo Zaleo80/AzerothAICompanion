@@ -114,6 +114,68 @@ public sealed class StrategicPlanningTests
             answer with { Advice = answer.Advice with { StrategicReview = review } }, Now));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AdviceSchemaSharesEvidenceWithoutChangingItsConstraints(bool retail)
+    {
+        var state = RetailTests.State(retail);
+        var schema = AdviceFormat.Schema(false);
+        AdviceFormat.ConstrainAssessment(schema, state, StrategicPlanning.Capture(state, Now));
+        var definitions = schema["$defs"]!;
+        var selected = definitions["selected"]!["properties"]!;
+        var strategy = schema["properties"]!["strategy"]!["properties"]!;
+        var alternatives = strategy["opportunities"]!["items"]!["properties"]!;
+        var originalSource = selected["source"]!.DeepClone();
+        var originalCriteria = selected["outcomeCriteria"]!["items"]!.DeepClone();
+        var originalLength = schema.ToJsonString().Length;
+
+        StrategicResponseFormat.ShareAdviceEvidenceSchemas(schema, state);
+
+        var fullSource = definitions["strategicSource"]!["anyOf"]![1];
+        originalSource["properties"]!["origin"]!["enum"] = new JsonArray("Research", "Model");
+        Assert.True(JsonNode.DeepEquals(originalSource, fullSource));
+        Assert.Equal(state.Sections.Where(pair => pair.Value.Status is "available" or "partial").Select(pair => pair.Key),
+            definitions["observationSource"]!["properties"]!["sourceId"]!["enum"]!.AsArray().Select(value => value!.ToString()));
+        foreach (var list in new[] { "opportunities", "milestones", "reservations", "gear", "horizons" })
+            Assert.Equal("#/$defs/strategicSource", strategy[list]!["items"]!["properties"]!["source"]!["$ref"]!.ToString());
+        Assert.Equal("#/$defs/strategicSource", selected["source"]!["$ref"]!.ToString());
+        Assert.True(JsonNode.DeepEquals(originalCriteria, definitions["strategicOutcomeCriterion"]));
+        Assert.Equal("#/$defs/strategicOutcomeCriterion", alternatives["outcomeCriteria"]!["items"]!["$ref"]!.ToString());
+        Assert.Equal("#/$defs/strategicOutcomeCriterion", selected["outcomeCriteria"]!["items"]!["$ref"]!.ToString());
+        Assert.True(schema.ToJsonString().Length < originalLength);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AdviceSchemaUsesTheObservedTalentNodeAsTheOutcomeTarget(bool retail)
+    {
+        var state = RetailTests.State(retail);
+        state.Sections["talents"] = new("available", Now, JsonNode.Parse("""
+            {"purchasableEntries":[{"nodeId":4512,"entryId":6142,"spellId":2741,"currentRank":0}]}
+            """)!.AsObject());
+        var schema = AdviceFormat.Schema(false);
+        AdviceFormat.ConstrainAssessment(schema, state, StrategicPlanning.Capture(state, Now));
+        var variants = schema["$defs"]!["selected"]!["properties"]!["outcomeCriteria"]!["items"]!["anyOf"]!.AsArray();
+        JsonNode For(string kind) => variants.Single(variant =>
+            variant!["properties"]!["kind"]!["enum"]!.AsArray().Any(value => value!.ToString() == kind))!["properties"]!;
+        var target = For("Talent")["target"]!;
+        Assert.Contains("development.choices.node", target["description"]!.ToString());
+        var pattern = target["pattern"]!.ToString();
+        Assert.Matches(pattern, "4512");
+        Assert.DoesNotMatch(pattern, "4512:6142");
+        Assert.DoesNotMatch(pattern, "0");
+        Assert.Equal("free", Assert.Single(For("Bags")["target"]!["enum"]!.AsArray())!.ToString());
+        Assert.Equal("carried", Assert.Single(For("Gold")["target"]!["enum"]!.AsArray())!.ToString());
+        Assert.Null(For("Flight")["target"]!["pattern"]);
+        Assert.Null(For("Navigation")["target"]!["pattern"]);
+        var facts = OutcomeFacts.Capture(state);
+        Assert.Equal(0L, Assert.Single(facts, pair => pair.Key.StartsWith("Talent:", StringComparison.Ordinal)).Value);
+        Assert.True(facts.ContainsKey("Talent:4512"));
+        Assert.False(facts.ContainsKey("Talent:4512:6142"));
+    }
+
     [Fact]
     public void GoalOnlyAssessmentCannotReturnSessionOnlyDecisionsOrEmptyStepText()
     {
@@ -164,11 +226,17 @@ public sealed class StrategicPlanningTests
             var ids = intent["intentions"]!.AsArray().Select(i => i!["id"]!.ToString());
             Assert.Equal(ids, review["goals"]!["required"]!.AsArray().Select(i => i!.ToString()));
             Assert.Equal(ids, review["goals"]!["properties"]!.AsObject().Select(pair => pair.Key));
-            var goal = schema["$defs"]!["goals"]!["properties"]!;
+            var decisions = schema["$defs"]!["goals"]!["anyOf"]!.AsArray()
+                .Select(variant => variant!["properties"]!).ToDictionary(fields => fields["disposition"]!["enum"]![0]!.ToString());
+            var goal = decisions["Advancing"];
             Assert.Null(goal["intentionId"]);
             Assert.Equal(7, goal["adviceSteps"]!["items"]!["maximum"]!.GetValue<int>());
             Assert.Equal(intent["revision"]!.ToString(), review["intentRevision"]!["enum"]![0]!.ToString());
-            Assert.Contains("Respected", goal["disposition"]!["enum"]!.ToJsonString());
+            Assert.Contains("Respected", decisions.Keys);
+            Assert.Equal(1, goal["adviceSteps"]!["minItems"]!.GetValue<int>());
+            Assert.Equal(0, decisions["Deferred"]["adviceSteps"]!["maxItems"]!.GetValue<int>());
+            Assert.Equal(1, decisions["Deferred"]["reconsiderWhen"]!["minLength"]!.GetValue<int>());
+            Assert.Equal(1, decisions["Blocked"]["reconsiderWhen"]!["minLength"]!.GetValue<int>());
             Assert.Contains("conditional later actions", goal["adviceSteps"]!["description"]!.GetValue<string>());
             Assert.Contains("strategicReview",schema["properties"]!["strategy"]!["properties"]!["opportunities"]!["items"]!["properties"]!["objectiveIds"]!["description"]!.GetValue<string>());
             Assert.Contains("identical wording",schema["properties"]!["itinerary"]!["items"]!["properties"]!["text"]!["description"]!.GetValue<string>());

@@ -1,0 +1,428 @@
+{
+  "clientKey": "Forever/1.60.1/71619",
+  "sources": [
+    {
+      "url": "https://github.com/openmap-world/openmap/blob/cb40f458f81d3bf12d868185f23fa854596e1b80/OpenMap/Data/Forever/Battlegrounds.lua",
+      "sourceBuild": "1.60.1.70959",
+      "sha256": "875ad9673a280a2e01f969d030005d975af4c2d52ebfe34e2f593c5a157b6c96"
+    },
+    {
+      "url": "https://wago.tools/db2/UiMap/csv?build=1.60.1.71619",
+      "sha256": "1f4aac70eaac015b1d2d0ea0faf6e3d7fb2cf7afdf45e5bb6772d9b80a72346b"
+    },
+    {
+      "url": "https://wago.tools/db2/UiMapAssignment/csv?build=1.60.1.71619",
+      "sha256": "79267e8be8034e47daab14350411b3acc0b1f64e86efc9d821a217497254ca0a"
+    },
+    {
+      "url": "https://wago.tools/db2/UiMapXMapArt/csv?build=1.60.1.71619",
+      "sha256": "81092d619701f0b31a3537129ec5667b38630b5291e211034971a1dde05678dc",
+      "retrievedAt": 1798305933
+    },
+    {
+      "url": "https://wago.tools/db2/UiMapArt/csv?build=1.60.1.71619",
+      "sha256": "4e41d771db74b6d6135ad695243ca054760cd8c163f6d7496582152908175fb8",
+      "retrievedAt": 1798306123
+    },
+    {
+      "url": "https://wago.tools/db2/UiMapArtStyleLayer/csv?build=1.60.1.71619",
+      "sha256": "a8322f8c5c119f6c018ba47f750b42a8ad7f00f0881f4cec8ad36a35285af499",
+      "retrievedAt": 1798306124
+    },
+    {
+      "url": "https://wago.tools/db2/UiMapArtTile/csv?build=1.60.1.71619",
+      "sha256": "5e72ffb01f2a54e44d80c40c5cb7ef6724e7c5d0e4cadc84a341227f4e683c74",
+      "retrievedAt": 1798305933
+    },
+    {
+      "url": "https://wago.tools/db2/WorldMapOverlay/csv?build=1.60.1.71619",
+      "sha256": "d8c884864504ab54d7dc1e048fd4e49e41177bee5cce3d43d8ee3c339e284d85",
+      "retrievedAt": 1798322239
+    },
+    {
+      "url": "https://wago.tools/db2/WorldMapOverlayTile/csv?build=1.60.1.71619",
+      "sha256": "31d8b8c4cae7a1afd312f13a74ba75a461042e00b6e69e2b63809ce9809df02f",
+      "retrievedAt": 1798322239
+    }
+  ],
+  "maps": [
+    {
+      "id": 1459,
+      "name": "Alterac Valley",
+      "imageSource": "casc://wowf/1.60.1.71619/ui-map-art/2186",
+      "sourceUrl": "https://wago.tools/db2/UiMapXMapArt?build=1.60.1.71619",
+      "artSha256": "47680f149e615ee8d2cff7b7dafd4c0a2c76e003b4a473588c833fbb5389e5e7",
+      "points": []
+    },
+    {
+      "id": 1460,
+      "name": "Warsong Gulch",
+      "imageSource": "casc://wowf/1.60.1.71619/minimap/489",
+      "sourceUrl": "https://github.com/openmap-world/openmap/blob/cb40f458f81d3bf12d868185f23fa854596e1b80/OpenMap/Data/Forever/Battlegrounds.lua",
+      "artSha256": "4afcc30de63d824c401468741003f0f48471167476b84d8b13019efa49dcc7cb",
+      "points": []
+    },
+    {
+      "id": 1461,
+      "name": "Arathi Basin",
+      "imageSource": "casc://wowf/1.60.1.71619/minimap/529",
+      "sourceUrl": "https://github.com/openmap-world/openmap/blob/cb40f458f81d3bf12d868185f23fa854596e1b80/OpenMap/Data/Forever/Battlegrounds.lua",
+      "artSha256": "d166bd83a729683c2b4e317e83b7b32740b8093766751d9d8fd9570b60d8880c",
+      "points": []
+    },
+    {
+      "id": 2524,
+      "name": "Darkspear Islands",
+      "imageSource": "casc://wowf/1.60.1.71619/minimap/2997",
+      "sourceUrl": "https://github.com/openmap-world/openmap/blob/cb40f458f81d3bf12d868185f23fa854596e1b80/OpenMap/Data/Forever/Battlegrounds.lua",
+      "artSha256": "78ddeb018639881926bfdbc9de1fad4a74c41da58995c55f383a2d2ddd3c552c",
+      "points": []
+    }
+  ],
+  "links": [
+    {
+      "mapId": 1459,
+      "parentMapId": 1424,
+      "name": "Alterac Valley",
+      "bounds": null,
+      "kind": "Battleground"
+    },
+    {
+      "mapId": 1460,
+      "parentMapId": 1413,
+      "name": "Warsong Gulch",
+      "bounds": null,
+      "kind": "Battleground"
+    },
+    {
+      "mapId": 1461,
+      "parentMapId": 1417,
+      "name": "Arathi Basin",
+      "bounds": null,
+      "kind": "Battleground"
+    },
+    {
+      "mapId": 2524,
+      "parentMapId": 1414,
+      "name": "Darkspear Islands",
+      "bounds": null,
+      "kind": "Battleground"
+    }
+  ],
+  "tiles": {
+    "1460": [
+      {
+        "fileDataId": 209496,
+        "x": 28,
+        "y": 28,
+        "sha256": "052c3080044ffaccc7eccc2e03b5b6be48f4a9fbe1a9351b34ce2b1aa30e985b"
+      },
+      {
+        "fileDataId": 209497,
+        "x": 28,
+        "y": 29,
+        "sha256": "b519f680c70fa8a603a57284343e693528cdb2479480aa28193ed355ecd42ea3"
+      },
+      {
+        "fileDataId": 209498,
+        "x": 28,
+        "y": 30,
+        "sha256": "680a8591cb9205eff96f5e6cd98decea426383513bb360d214a7e3d15772856f"
+      },
+      {
+        "fileDataId": 209500,
+        "x": 29,
+        "y": 28,
+        "sha256": "1c6235fbec76f09f0a584fb11bff55aece90526492edb0bfee1a4dfaad03da4a"
+      },
+      {
+        "fileDataId": 209501,
+        "x": 29,
+        "y": 29,
+        "sha256": "94a545fa6d36806ff204f060b4aa5ee5477ccedd56297038c257da2ff53e82f0"
+      },
+      {
+        "fileDataId": 209502,
+        "x": 29,
+        "y": 30,
+        "sha256": "5b96b43532036326bd8556249fd18bfd6d0863ecd5590e0bca3c78a4e604e61f"
+      },
+      {
+        "fileDataId": 209504,
+        "x": 30,
+        "y": 28,
+        "sha256": "9c0ad6274b21a3c4ba932367bb78abce5feb165fd9a77c04128333914c108e2e"
+      },
+      {
+        "fileDataId": 209505,
+        "x": 30,
+        "y": 29,
+        "sha256": "d6d97678dc1920938ac140dfc9b5132e7322e137aa273b7aea05dc690d05f010"
+      },
+      {
+        "fileDataId": 209506,
+        "x": 30,
+        "y": 30,
+        "sha256": "efe6deab7d80408fad23160f8cab681728d3fafdd5b4b587abc5786d9bdec589"
+      }
+    ],
+    "1461": [
+      {
+        "fileDataId": 209508,
+        "x": 28,
+        "y": 29,
+        "sha256": "4c7c1cf43774df1e7764270e1fe37f49c43c29382d18e900be46ab6a16268ff0"
+      },
+      {
+        "fileDataId": 209509,
+        "x": 28,
+        "y": 30,
+        "sha256": "7bd3dfddb201a6f62877d62d38986ff216b630c9e1245459d51c8f45619d8c76"
+      },
+      {
+        "fileDataId": 209510,
+        "x": 28,
+        "y": 31,
+        "sha256": "e5b124c2f25e6c336b1bcc6f18d9f5208435eddd4ea5955fe695087a524d5128"
+      },
+      {
+        "fileDataId": 209512,
+        "x": 29,
+        "y": 29,
+        "sha256": "76e1653783aa52c5d0260caa8c25bd299fa9efc6c7410812c874997195ff2709"
+      },
+      {
+        "fileDataId": 209513,
+        "x": 29,
+        "y": 30,
+        "sha256": "bd890ae40ac2f83bb04738bc48bcd1d03687fc703061a2b9e10be71b3425fe28"
+      },
+      {
+        "fileDataId": 209514,
+        "x": 29,
+        "y": 31,
+        "sha256": "58da67fca83c9723bb9764e9ca127f8a031d7e44c375d5a646b8748315f05aad"
+      },
+      {
+        "fileDataId": 209516,
+        "x": 30,
+        "y": 29,
+        "sha256": "a22e19e84ec9970a7bfce09071fc0d7db5fe68e9771404a2c26ee773a52a70aa"
+      },
+      {
+        "fileDataId": 209517,
+        "x": 30,
+        "y": 30,
+        "sha256": "5a3c9cdb34288c8704336279a012d0e4924210ddac85a9ed06359444ddf6c075"
+      },
+      {
+        "fileDataId": 209518,
+        "x": 30,
+        "y": 31,
+        "sha256": "656c1099f8ae4c44635e4d8e169a0b62839824ff2cb0ff82e287ad3b6edb33a7"
+      },
+      {
+        "fileDataId": 209520,
+        "x": 31,
+        "y": 29,
+        "sha256": "bf9685101401e25d405ce5fbe07bb69a4df46ec685a3fd895536549a4ed4a09c"
+      },
+      {
+        "fileDataId": 209521,
+        "x": 31,
+        "y": 30,
+        "sha256": "e6bfeeb9eaabedaf12f5345201b12a1e4b5cae044064618483cd96f5aff22a62"
+      },
+      {
+        "fileDataId": 209522,
+        "x": 31,
+        "y": 31,
+        "sha256": "475d6050ae25d648984bd6a6e30beb8a3018691be6c83397dacf703b1ba50419"
+      }
+    ],
+    "2524": [
+      {
+        "fileDataId": 7253387,
+        "x": 26,
+        "y": 31,
+        "sha256": "ef86ba0b98fa7740f391c0ae343b1ec63a062445724015de470ba791d2a90d8c"
+      },
+      {
+        "fileDataId": 7253417,
+        "x": 26,
+        "y": 32,
+        "sha256": "b063f2ed412eddb820d94645f7267802fb5320625d3f2f33d2464d435253d623"
+      },
+      {
+        "fileDataId": 7253447,
+        "x": 26,
+        "y": 33,
+        "sha256": "d19245f6bbd0ea481abee048751e60f942b986f4df1351f446fcc77fa2d996ae"
+      },
+      {
+        "fileDataId": 7253393,
+        "x": 27,
+        "y": 31,
+        "sha256": "f4bab2b407308a72a69183e24e24ce809c61ae6482deb1fcc0ab1c6310462e51"
+      },
+      {
+        "fileDataId": 7253423,
+        "x": 27,
+        "y": 32,
+        "sha256": "02f97a51fb5ae304444c029cf576b870e535ced392569ef20d05fb2318643ef2"
+      },
+      {
+        "fileDataId": 7253453,
+        "x": 27,
+        "y": 33,
+        "sha256": "6daf3616266ca8ad389494291d86f752d268218ca50b00124c64e76c72ab1d14"
+      },
+      {
+        "fileDataId": 7253399,
+        "x": 28,
+        "y": 31,
+        "sha256": "1ed16093487e7cb17b5d5c1e75de2cccee11c199a3eea5eb6449624ec9bf78ee"
+      },
+      {
+        "fileDataId": 7253429,
+        "x": 28,
+        "y": 32,
+        "sha256": "e9dfb645eadf1b443941d4943a3d798f879bfd8e1c2f5ef87a6d842f76b6b2f4"
+      },
+      {
+        "fileDataId": 7253459,
+        "x": 28,
+        "y": 33,
+        "sha256": "e1095a951bb474b771387ff94b0ccafa360f2a5a278d2fc2a692e1a99d697f95"
+      },
+      {
+        "fileDataId": 7253405,
+        "x": 29,
+        "y": 31,
+        "sha256": "3945a3569ca3d18cb2b896cb4805e749082fcb1aabf0023e706406ef06e5d05c"
+      },
+      {
+        "fileDataId": 7253435,
+        "x": 29,
+        "y": 32,
+        "sha256": "6b718dccbc7b24ff8c9a3dd2e73b199c62a96258f307b4bc01c835202c6d2d2f"
+      },
+      {
+        "fileDataId": 7253465,
+        "x": 29,
+        "y": 33,
+        "sha256": "ce43779b48fcce3f20581aa9768d2f2e8edf815eb1c9280634fd90bdaecfd999"
+      },
+      {
+        "fileDataId": 7253411,
+        "x": 30,
+        "y": 31,
+        "sha256": "7f52fc392b08113d8421496cb242b34de0a752f64cb5ff722424df75f3d224eb"
+      },
+      {
+        "fileDataId": 7253441,
+        "x": 30,
+        "y": 32,
+        "sha256": "4046513cf92fa616b9767dc8d1117fc3d7e4bf6e8784feb071fb532b24932871"
+      },
+      {
+        "fileDataId": 7253471,
+        "x": 30,
+        "y": 33,
+        "sha256": "a5529a4e0fad04445633f7b53e467e794ef8cfde8fa70d533690c0fa9ee74422"
+      }
+    ]
+  },
+  "authored": {
+    "1459": {
+      "artId": 2186,
+      "overlayIds": [
+        5517,
+        5518,
+        5519
+      ],
+      "tileSources": [
+        [
+          8097518,
+          "19d30b2dc437eaa5a28feee48aa0eabc233886d5f1625d168f5ec29e9ef652ba"
+        ],
+        [
+          8097519,
+          "880ff5439751c72f18cdb297efe285a83f23547c7ecdfc491ad2c009e761a15a"
+        ],
+        [
+          8097520,
+          "41cfbd9a07857555a315fdd8f5762751b80e2b361d1d9193f4e4ad4582495702"
+        ],
+        [
+          8097521,
+          "9827acaca72114339d80b9e99a3b2cbeb53a1415a8553b27f24f65ca2f99bbb5"
+        ],
+        [
+          8097522,
+          "c37bfe426fc19e4677e100a22491e9b30d6c1df2bc063180de6b63ecb24e4694"
+        ],
+        [
+          8097523,
+          "40180104cb11e0abd1214d66fc5f759f3f0dbac727f5aafff98f3fd04785fba8"
+        ],
+        [
+          8097524,
+          "a476fa994c6e205e7fbb802c894aeae3af6974ab07e1852b98741c1188035d60"
+        ],
+        [
+          8097525,
+          "b15031988742fba8cc9e366cb08250a8b57fa05e79e8c560fff720c6c22bea27"
+        ],
+        [
+          8097526,
+          "6e5718754825f659d4d5c745617e245bdaa744e2859bc54541fcd2ed48e540ba"
+        ],
+        [
+          8097527,
+          "4f502de4a2e6763c486bca79736ee2b9e61e752b1500044d924175dc67936f5f"
+        ],
+        [
+          8097528,
+          "55c24dd860c6eaeac258b7bb1f8ebd07bc50c94537b9199c9de53e680d3a1278"
+        ],
+        [
+          8097529,
+          "f6b5116c37c7e84825a41bedf85b0302bd1453ffa725ac649ac965e6f91f429d"
+        ],
+        [
+          8097530,
+          "c56415804e200e7ba987d381d0d1f7ddfc6d9637720cddfa41fd2b1161de1ca1"
+        ],
+        [
+          8097531,
+          "140c14902e20f1fa1fa06b202e831592c3e5cab269fe0bfe0d857a33a19222c0"
+        ],
+        [
+          8097532,
+          "78a58abe5d38d9b8f0127eede084c8e4656eb8ac8a5a82116042f4c0ccfbf595"
+        ],
+        [
+          8097533,
+          "7441e2a0b26094ce90536aa5d64096a915cf9fdcb058c216a1601c6bcdc861bb"
+        ],
+        [
+          8097534,
+          "bbd19dfee63ecb20cb4afc9533b5fce6be15042a133dc4453eff4004b1725306"
+        ],
+        [
+          8097535,
+          "6d2be10c6bc3fd92512f1e19c2f862d677538102cf2858202c9249f34fbcf558"
+        ],
+        [
+          8097536,
+          "e7013e0e57cc85e7d77a28ae0ef26ad0a6fbdd1dc7a26fa4ee2d6b33ee18885f"
+        ],
+        [
+          8097537,
+          "9ce0e96172d88a018da2b36438109a808edbc6878c54c706acbdcb8108831a82"
+        ]
+      ]
+    }
+  }
+}

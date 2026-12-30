@@ -13,6 +13,17 @@ internal sealed record Place(string Name, int MapId, string Detail, MapPoint? Ce
     internal RetailAtlas.JournalEntry? Journal { get; init; }
     internal bool InstanceOnly { get; init; }
 
+    internal static IEnumerable<Place> Maps(IEnumerable<MapDefinition> catalog, RetailAtlas? retail)
+    {
+        foreach (var map in catalog.Where(map => map.Instance is not null || retail is null || retail.GeographicMapId(map.Id) == map.Id))
+        {
+            var detail = retail?.SearchMapDetail(map.Id) ?? map.Instance?.Kind ?? "Map";
+            yield return new(map.Name, map.Id, detail);
+            if (map.Instance is { Floor: 1 } instance && instance.Name != map.Name)
+                yield return new(instance.Name, map.Id, instance.Kind);
+        }
+    }
+
     internal static IEnumerable<Place> Unplaced(IEnumerable<MapDefinition> maps)
     {
         foreach (var group in maps.Where(m=>m.Instance?.UnplacedBosses?.Count>0).GroupBy(m=>m.Instance!.Slug))
@@ -34,7 +45,7 @@ internal sealed record Place(string Name, int MapId, string Detail, MapPoint? Ce
     internal static IEnumerable<Place> FlightMaps(RetailAtlas atlas,CharacterState state,IEnumerable<MapPoi> visible)
     {
         foreach (var (flight,proof) in atlas.ObservedFlights(state,visible))
-            if (atlas.FlightMapOnly.TryGetValue(flight.Id,out var id) && atlas.Maps.FirstOrDefault(m=>m.Id==id) is {} map)
+            if (atlas.FlightMapOnly.TryGetValue(flight.Id,out var id) && atlas.BrowseMaps.FirstOrDefault(m=>m.Id==id) is {} map)
                 yield return new(flight.Name,id,$"Flight · {map.Name} (map only)"+(proof.Undiscovered==true?" · Unlearned":""));
     }
 
@@ -55,9 +66,10 @@ internal sealed record Place(string Name, int MapId, string Detail, MapPoint? Ce
     {
         foreach (var area in atlas.SearchAreas)
         {
+            if (!atlas.CanBrowseMap(area.MapId)) continue;
             var terrain = atlas.TerrainFocus(area);
             var bounds = area.SearchBounds ?? terrain?.View;
-            var label = area.Conditional ? $" (conditional map {area.MapId}, zone only)"
+            var label = area.Conditional ? " (conditional map, zone only)"
                 : area.InteriorMap!=null ? " (interior map extent)" : terrain!=null ? " (terrain region)" : bounds==null ? " (zone only)" : " (map region)";
             yield return new(area.Name,area.MapId,area.Zone + label,
                 bounds?.Apply(new(.5,.5)),bounds?.Width ?? 0,bounds?.Height ?? 0)
@@ -76,6 +88,7 @@ internal sealed record Place(string Name, int MapId, string Detail, MapPoint? Ce
             p.Geometry != "Path" && p.Category != "Route" && MapRelevance.Includes(p, state, explicitSearch: true));
         static string Phase(MapPoi p)=>p.QuestPhase=="TurnIn" ? "Turn in" :
             p.QuestStart || p.QuestPhase=="Pickup" ? "Pick up" : "Objective";
+        QuestCatalog? quests = null;
         foreach (var group in eligible.GroupBy(p => (p.MapId, p.Category, Key: Key(p.Name),p.QuestId,
             Phase:p.Category=="Quest" || p.QuestId>0 ? Phase(p) : null)))
         {
@@ -83,8 +96,18 @@ internal sealed record Place(string Name, int MapId, string Detail, MapPoint? Ce
             var sources=observed==null ? group.ToArray() : group.OrderByDescending(Date).ToArray();
             var first = sources[0];
             var detail=first.Category+" · "+maps[first.MapId].Name;
-            if (group.Key.Phase!=null)
-                detail+=" · "+group.Key.Phase+(first.QuestId>0 ? $" #{first.QuestId}" : "");
+            if (group.Key.Phase is { } phase)
+            {
+                detail += " · " + phase;
+                if (first.QuestId is > 0)
+                {
+                    var title = (quests ??= QuestCatalog.From(state)).Quests.FirstOrDefault(q => q.QuestId == first.QuestId)?.Name;
+                    if (title is not null && !title.Equals(first.Name, StringComparison.OrdinalIgnoreCase))
+                        detail += " · " + title;
+                    else if (sources.Length > 1) detail += " · Multiple locations";
+                    else if (first.Geometry == "Point") detail += FormattableString.Invariant($" · {first.X * 100:F1}, {first.Y * 100:F1}");
+                }
+            }
             yield return FromSites(first.Name,detail,sources) with { SourceObservedAt=Date(first) };
         }
     }

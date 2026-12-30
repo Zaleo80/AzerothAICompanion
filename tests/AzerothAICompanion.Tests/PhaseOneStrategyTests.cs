@@ -180,6 +180,18 @@ public sealed class PhaseOneStrategyTests
     }
 
     [Fact]
+    public void UnknownQuotesAreEligibleAndKnownCostsStillRespectTheSharedBudget()
+    {
+        var state = State();
+        var resources = StrategicResources.Capture(state, 1000) with { SpendableCopper = 100 };
+        var unknown = Opportunity(state, "unknown-fare") with { AdviceStep = 1, CostCopper = null, RequiredItems = [] };
+        var known = Opportunity(state, "known-fare") with { AdviceStep = 2, CostCopper = 100, RequiredItems = [] };
+        Assert.Null(StrategicResources.PlanConflict(resources with { SpendableCopper = null }, [unknown]));
+        Assert.Null(StrategicResources.PlanConflict(resources, [unknown, known]));
+        Assert.Contains("Step 2", StrategicResources.PlanConflict(resources, [unknown, known with { CostCopper = 101 }]));
+    }
+
+    [Fact]
     public void CorrectionCanDeferAnUnownedRewardButCannotSpendItOrDoubleCountMaterials()
     {
         var state = State();
@@ -198,9 +210,9 @@ public sealed class PhaseOneStrategyTests
         var blocked = new Recommendation("Blocked", [], "first", Advice: new(Itinerary: new([step, step with { Number = 2 }])))
             { SelectionConflict = true, ReviewGaps = [conflict!] };
         var usable = new Recommendation("Report.", [], "second", Advice: new(Itinerary: new([step])));
-        Assert.Same(usable, AdviceCoverage.Prefer(blocked, usable));
-        Assert.Same(usable, AdviceCoverage.Prefer(usable, blocked));
-        Assert.Same(blocked, AdviceCoverage.Prefer(blocked, usable with { UnresolvedBindings = true }));
+        Assert.Same(usable, AdviceCoverage.Prefer(state, blocked, usable));
+        Assert.Same(usable, AdviceCoverage.Prefer(state, usable, blocked));
+        Assert.Same(blocked, AdviceCoverage.Prefer(state, blocked, usable with { UnresolvedBindings = true }));
     }
 
     [Fact]
@@ -309,6 +321,84 @@ public sealed class PhaseOneStrategyTests
         Assert.Equal("Unsuccessful", Assert.Single(failed.Strategy.Outcomes).Result); Assert.Equal("PlayerConfirmed", failed.Strategy.Outcomes[0].Attribution);
         Assert.Empty(failed.History); Assert.Equal(state.Objectives, failed.Objectives); Assert.Equal(state.NextStepChecks, failed.NextStepChecks);
     }
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NewSourcePlaceholdersGetHostLifetimesWithRequiredSearchEvidence(bool retail)
+    {
+        var state = RetailTests.State(retail) with { Preferences = State().Preferences };
+        var source = Source(state, "Model") with { ContentHash = new string('0', 64), ExpiresAt = 1000 };
+        var alternative = Opportunity(state, "later-option") with { AdviceStep = 0, Source = source };
+        var response = new StrategicResponse([alternative], [], [], [], [], []);
+
+        var bound = StrategicValidation.BindSources(state, response, [], false, "request", 1001);
+        var proof = Assert.Single(bound.Opportunities).Source;
+        Assert.Equal("Model", proof.Origin);
+        Assert.Equal("request", proof.SourceId);
+        Assert.Equal(1001, proof.ObservedAt);
+        Assert.Equal(1001 + 86400, proof.ExpiresAt);
+        Assert.False(proof.SearchObserved);
+        Assert.Empty(proof.Citations!);
+
+        var citation = new Citation("Reference", "https://example.com/current");
+        var research = alternative with { Source = source with { Origin = "Research", Citations = [citation] } };
+        var researched = response with { Opportunities = [research] };
+        var proofFromSearch = Assert.Single(StrategicValidation.BindSources(state, researched, [citation], true,
+            "request", 1001).Opportunities).Source;
+        Assert.Equal("Research", proofFromSearch.Origin);
+        Assert.Equal("request", proofFromSearch.SourceId);
+        Assert.Equal(1001, proofFromSearch.ObservedAt);
+        Assert.Equal(1001 + 7 * 86400, proofFromSearch.ExpiresAt);
+        Assert.True(proofFromSearch.SearchObserved);
+        Assert.Equal(citation, Assert.Single(proofFromSearch.Citations!));
+
+        Assert.Throws<ProtocolException>(() => StrategicValidation.BindSources(state,
+            researched, [citation], false, "request", 1001));
+        Assert.Throws<ProtocolException>(() => StrategicValidation.BindSources(state,
+            researched, [], true, "request", 1001));
+        var storedProof = research with { Source = research.Source with { ContentHash = proofFromSearch.ContentHash } };
+        Assert.Throws<ProtocolException>(() => StrategicValidation.BindSources(state,
+            researched with { Opportunities = [storedProof] }, [citation], true, "request", 1001));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UnverifiedAlternativesDoNotRemoveSelectedOrSourcedWork(bool retail)
+    {
+        var state = RetailTests.State(retail) with { Preferences = State().Preferences };
+        var used = new Citation("Consulted", "https://example.com/consulted");
+        var unknown = new Citation("Unverified", "https://example.com/unverified");
+        var source = Source(state, "Research");
+        var selected = Opportunity(state, "practice") with { AdviceStep = 1 };
+        var unsupported = Opportunity(state, "hand-in") with
+            { AdviceStep = 0, Source = source with { Citations = [unknown] } };
+        var intermediate = Opportunity(state, "subsequent-work") with
+            { AdviceStep = 0, Dependencies = [unsupported.Id] };
+        var dependent = Opportunity(state, "later-outing") with
+            { AdviceStep = 0, Dependencies = [intermediate.Id] };
+        var researched = Opportunity(state, "independent-alternative") with
+            { AdviceStep = 0, Source = source with { Citations = [used] } };
+        var response = new StrategicResponse([dependent, selected, intermediate, unsupported, researched], [], [], [], [], []);
+
+        var bound = StrategicValidation.BindSources(state, response, [used], true, "request", 1001,
+            out _, omitUnverifiedAlternatives: true);
+        Assert.Equal([selected.Id, researched.Id], bound.Opportunities.Select(candidate => candidate.Id));
+        Assert.Equal(selected.Dependencies, bound.Opportunities[0].Dependencies);
+        Assert.True(bound.Opportunities[1].Source.SearchObserved);
+
+        var required = response with { Opportunities = [selected with { Dependencies = [dependent.Id] },
+            dependent, intermediate, unsupported, researched] };
+        var dependency = Assert.Throws<ProtocolException>(() => StrategicValidation.BindSources(state, required,
+            [used], true, "request", 1001, out _, omitUnverifiedAlternatives: true));
+        Assert.Equal(0, dependency.UnverifiedResearchStep);
+
+        var duplicate = response with { Opportunities = [selected, unsupported with { Id = selected.Id }] };
+        Assert.Contains("Duplicate strategic identifiers", Assert.Throws<ProtocolException>(() =>
+            StrategicValidation.BindSources(state, duplicate, [used], true, "request", 1001,
+                out _, omitUnverifiedAlternatives: true)).Message);
+    }
+
     [Fact]
     public void ResearchFactsCannotLaunderChangedContentThroughCachedSources()
     {
@@ -346,6 +436,37 @@ public sealed class PhaseOneStrategyTests
         Assert.Throws<ProtocolException>(() => StrategicValidation.BindSources(state, new([], [], [], [keep with { Classification = "SellDisenchant" }], [], []), [], false, "request", 1001));
         var consume = Opportunity(state, "consume", domain: "Inventory") with { RequiredItems = new() { [77] = 20 } };
         Assert.False(StrategicOpportunities.Rank(state, [consume], 1001).Single().Eligible);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FirstGearActionMustDeclareAnEquipmentOutcomeNotAlreadyMet(bool retail)
+    {
+        var state = State();
+        state.Sections["client"] = RetailTests.State(retail).Sections["client"];
+        state.Sections["equipment"] = new("available", 1000, new()
+        {
+            ["slots"] = new JsonArray(new JsonObject { ["slot"] = 11, ["itemId"] = 77 })
+        });
+        var equip = Opportunity(state, "upgrade", domain: "Gear") with
+        {
+            AdviceStep = 1,
+            OutcomeCriteria = [new("wear-upgrade", "Equipment", "77", 1, "Equip the upgrade.")]
+        };
+        OpportunityDecision[] ranking = [new(equip.Id, true, 1, "Fixture.")];
+        string? Check(StrategicOpportunity member) =>
+            StrategicOrchestrator.SelectionConflict(state, [member], ranking, 1001);
+
+        Assert.Contains("already satisfies", Check(equip));
+        Assert.Null(Check(equip with { AdviceStep = 2 }));
+        Assert.Null(Check(equip with { OutcomeCriteria = [] }));
+        Assert.Null(Check(equip with
+        {
+            OutcomeCriteria = [.. equip.OutcomeCriteria, new("wear-new-item", "Equipment", "78", 1, "Equip another item.")]
+        }));
+        state.Sections.Remove("equipment");
+        Assert.Null(Check(equip));
     }
 
     [Fact]

@@ -13,6 +13,7 @@ internal sealed class KnowledgeRequest
     private readonly string client;
     private readonly long captured;
     private readonly List<WorldFact> facts;
+    private readonly List<WorldFact> eligible;
     private int searches;
     public object Summary { get; }
     public IReadOnlyList<GameDataRecord> Records {get;}
@@ -55,7 +56,7 @@ internal sealed class KnowledgeRequest
             if(chat.Contains(item.Name,StringComparison.OrdinalIgnoreCase)
                 || focus.Contains(item.Name,StringComparison.OrdinalIgnoreCase)) priority.Add("item:"+item.ItemId);
 
-        var eligible = facts.Where(f=>f.Finding.Requirements?.Matches(state)!=false).ToList();
+        eligible = facts.Where(f=>f.Finding.Requirements?.Matches(state)!=false).ToList();
         var related = eligible.Select(f=>f.Finding).Where(f=>priority.Contains(f.Subject) || selectedQuests.Contains(f.Subject))
             .Select(f=>f.Target).Where(id=>!string.IsNullOrEmpty(id)).ToHashSet(StringComparer.Ordinal);
         int Score(WorldFinding f)
@@ -119,7 +120,7 @@ internal sealed class KnowledgeRequest
         .Select(m=>m.Value.ToUpperInvariant()).ToHashSet(StringComparer.Ordinal);
 
     internal bool Supports(string url, IReadOnlySet<string> retrieved, long now) =>
-        facts.Any(f => f.Finding.SourceUrl == url && f.Current(client, now)
+        eligible.Any(f => f.Finding.SourceUrl == url && f.Current(client, now)
             && (offered.Contains(f.Id) || retrieved.Contains(f.Id)));
 
     public void ObserveSearch(JsonNode item)

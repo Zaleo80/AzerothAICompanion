@@ -78,14 +78,11 @@ internal sealed class SubscriptionAdvisor(RuntimeSettings settings, ICodexRpc rp
             update.CharacterSetup is not null, update.MapSearch, update.Question);
         var models = await SubscriptionModels.ReadAsync(rpc, token);
         var choice = models.Choose(rpc, navigation ? current.NavigationModel : current.Model, activity,
-            SqliteKnowledgeStore.ClientKey(context) ?? context.CharacterId, update);
-        if (SelectionFeedback.Current is { } feedback)
-        {
-            feedback.Choice = choice;
-            feedback.Metrics = null;
-        }
+            SqliteKnowledgeStore.ClientKey(context) ?? context.CharacterId, update,
+            navigation ? current.NavigationEffort : current.AdviceEffort, captured: context);
+        SelectionFeedback.Current?.Begin(choice);
         var selectedModel = choice.Name;
-        var effort = models.EffortOverride(selectedModel, navigation ? current.NavigationEffort : current.AdviceEffort);
+        var effort = choice.Effort;
         var atlas = GameProduct.Retail(context) ? RetailAtlas.For(context) : null;
         var key = (atlas is not null ? "Retail:" + SqliteKnowledgeStore.ClientKey(context) + ":" + atlas.Revision : context.CharacterId == ObservationEngine.GeneralChat ? "General" : "Forever:" + GameFiles.Forever) + ":" + current.StateDirectory + ":" + current.CodexWorkspace + ":" + selectedModel + ":" + effort + ":" + (activity == "Navigation" ? "navigation" : "advice");
         IAdvisor selected;
@@ -102,6 +99,7 @@ internal sealed class SubscriptionAdvisor(RuntimeSettings settings, ICodexRpc rp
         debug.Record(new("chatgpt", selectedModel, update.CharacterId, update.BatchId, activity,
             context.UncertainBatchId is not null && update.Purpose != RequestPurpose.Chat ? "Retry" : "Started",
             System.Text.Json.JsonSerializer.Serialize(new { update.Question, update.SnapshotVersion, modelSelection = choice.Reason,
+                effortOverride = effort,
                 retryOf = update.Purpose == RequestPurpose.Chat ? null : context.UncertainBatchId }, Protocol.Json)));
         try
         {
@@ -376,7 +374,7 @@ internal sealed partial class BridgeWorker : BackgroundService
             var state = await engine.ImportAsync(export, token);
             RecordImport(state);
             previousHash = hash; previousPath = path;
-            Status = "Imported saved WoW observations. Use /acc update in WoW chat to save a new snapshot.";
+            Status = "Imported saved WoW observations. Use /ai update in WoW chat to save a new snapshot.";
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ProtocolException)

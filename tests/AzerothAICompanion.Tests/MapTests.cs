@@ -210,6 +210,25 @@ public sealed class MapTests
         view.Fit(); Assert.Equal(1, view.Zoom);
     }
 
+    [Fact]
+    public void ExpandedArtworkKeepsMapCoordinatesStableWhileZoomingAndCentering()
+    {
+        var view = new MapViewport { ContainArtwork = true, ArtworkMapFrame = new(.15, .12, .7, .8) };
+        var position = new MapPoint(.3, .64);
+        var artworkPixel = view.Project(position, 900, 600);
+        Assert.Equal(324, artworkPixel.X, 8);
+        Assert.Equal(379.2, artworkPixel.Y, 8);
+        Assert.Null(view.Unproject(30, 30, 900, 600));
+        view.ZoomAt(3, artworkPixel.X, artworkPixel.Y, 900, 600);
+        var zoomed = view.Project(position, 900, 600);
+        Assert.Equal(artworkPixel.X, zoomed.X, 8);
+        Assert.Equal(artworkPixel.Y, zoomed.Y, 8);
+        view.Center(position);
+        var centered = view.Project(position, 900, 600);
+        Assert.Equal(450, centered.X, 8);
+        Assert.Equal(300, centered.Y, 8);
+    }
+
     [Theory]
     [InlineData(1200, 300)]
     [InlineData(300, 1200)]

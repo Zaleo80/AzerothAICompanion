@@ -202,9 +202,12 @@ public sealed class DestinationReferenceTests
             NavigationNetwork = new(key, 900, 2000, [new("npc", "Fixture Guide", 1455, .563, .475, directNpc)],
                 [], [new(1, "npc")], [new("NPC source", directNpc)], UpdatedAt: 1100)
         };
-        var reference = Assert.Single(DestinationCatalog.From(state, 1101).Destinations);
+        var reference = Assert.Single(DestinationCatalog.From(state, 1101,
+            mapName: id => id == 1455 ? "Ironforge" : null).Destinations);
         Assert.Equal(directNpc, reference.Url.AbsoluteUri); Assert.Equal(1100, reference.ResearchedAt);
         Assert.Equal("1455/0.563/0.475", reference.LocationKey);
+        Assert.Contains(reference.Details, line => line.Text.StartsWith("Ironforge · "));
+        Assert.DoesNotContain(reference.Details, line => line.Text.Contains("1455"));
         var retained = state with { NavigationNetwork = state.NavigationNetwork with { Stops = [] } };
         Assert.Equal(oldGuide, Assert.Single(DestinationCatalog.From(retained, 1101).Destinations).Url.AbsoluteUri);
         state.Research.Add(new(key, 1100, 2000, new("conflict", 1455, "Fixture Guide", "Quest", .6, .5, "Current conflict", oldGuide)));
@@ -265,6 +268,135 @@ public sealed class DestinationReferenceTests
                 || m.Points.Any(p => p.Name == "The Stockade" && p.Category == "Dungeon")));
         });
     }
+
+    [Theory]
+    [InlineData(true, 84)]
+    [InlineData(false, 1453)]
+    public void SameNameAdviceContactsOpenTheirOwnQuestPhaseFromRenderedCoordinates(bool retail, int mapId)
+    {
+        OnUiThread(() =>
+        {
+            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var state = RetailTests.State(retail);
+            state.Sections["quests"] = new("available", now, new()
+            {
+                ["active"] = new JsonArray(new JsonObject { ["id"] = 7001, ["readyToTurnIn"] = false })
+            });
+            var turnIn = new MapPoi("quest-contact-return", mapId, "Shared contact", "Quest", .356, .107,
+                "AI research", "https://example.test/quests/7001", QuestId: 7001, QuestPhase: "TurnIn", NextStep: true);
+            var pickup = turnIn with
+            {
+                Id = "quest-contact-pickup", QuestId = 7002, QuestPhase = "Pickup", QuestStart = true,
+                SourceUrl = "https://example.test/quests/7002"
+            };
+            var itinerary = new ProgressionItinerary([
+                new("return", 1, "Report when the quest is ready.", [new(7001, "TurnIn")],
+                    false, [turnIn.Id], [], "When ready", []),
+                new("pickup", 2, "Accept the follow-up if it is offered.", [new(7002, "Pickup")],
+                    false, [pickup.Id], ["return"], "If offered after handing in the previous quest", [])
+            ]);
+            state = ResearchFixture.Ground(state with
+            {
+                AssessedAt = now, Advice = new(NextSteps: itinerary.Text, Itinerary: itinerary),
+                AdviceMapPins = [turnIn, pickup], LastAdviceBatchId = "fixture"
+            }, now);
+
+            Assert.DoesNotContain(DestinationCatalog.From(state, now).Destinations, entry => entry.Name == turnIn.Name);
+            var visits = new List<(int Map, MapPoi? Pin)>();
+            var current = state;
+            var visible = true;
+            using var form = new Form { ClientSize = new(850, 700), Opacity = 0, ShowInTaskbar = false };
+            using var panel = new AdvicePanels(openReference: _ => throw new InvalidOperationException("Unexpected browser link."))
+                { Dock = DockStyle.Fill };
+            panel.ConnectMap(new MapNameLinks(MapCatalog.For(state), null, pin => visible && pin.AdviceAvailability.HasValue,
+                (map, pin) => visits.Add((map, pin))) { ReadCharacter = () => current });
+            form.Controls.Add(panel);
+            form.Show();
+            panel.Display(state.Advice, [], state: state);
+            var box = panel.Controls.Find("QuestBriefing", true).OfType<RichTextBox>().Single();
+            const string coordinates = "(35.6, 10.7)";
+            var first = box.Text.IndexOf(coordinates, StringComparison.Ordinal);
+            var second = box.Text.LastIndexOf(coordinates, StringComparison.Ordinal);
+            Assert.True(first >= 0 && second > first);
+
+            void Click(int index)
+            {
+                var point = box.GetPositionFromCharIndex(index + 1);
+                Assert.True(panel.ActivateStepInformation(new(point.X + 2, point.Y + 6)));
+            }
+
+            Click(first);
+            Click(second);
+            Assert.Collection(visits,
+                visit =>
+                {
+                    Assert.Equal(mapId, visit.Map);
+                    Assert.Equal(turnIn.Id, visit.Pin?.Id);
+                    Assert.Equal("TurnIn", visit.Pin?.QuestPhase);
+                    Assert.Equal(AdviceLocationAvailability.TurnInWhenReady, visit.Pin?.AdviceAvailability);
+                },
+                visit =>
+                {
+                    Assert.Equal(mapId, visit.Map);
+                    Assert.Equal(pickup.Id, visit.Pin?.Id);
+                    Assert.Equal("Pickup", visit.Pin?.QuestPhase);
+                    Assert.Equal(AdviceLocationAvailability.PickupAfterPrerequisites, visit.Pin?.AdviceAvailability);
+                });
+
+            visible = false;
+            Click(first);
+            visible = true;
+            current = state with { LastAdviceBatchId = "replacement" };
+            Click(second);
+            current = state with { Research = [] };
+            Click(first);
+            Assert.Equal(2, visits.Count);
+        });
+    }
+
+
+    [Fact]
+    public void RenderedRetailAlternateCoordinatesOpenTheProjectedPoint()
+    {
+        OnUiThread(() =>
+        {
+            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var state = RetailTests.State();
+            var point = new MapPoi("fixture-overview-point", 1978, "Sourced fixture stop", "Landmark",
+                .2, .3, "AI research", "https://example.test/stop", NextStep: true);
+            var itinerary = new ProgressionItinerary([
+                new("visit", 1, "Visit the sourced stop.", [], true, [point.Id], [], "", [])
+            ]);
+            state = ResearchFixture.Ground(state with
+            {
+                AssessedAt = now, Advice = new(NextSteps: itinerary.Text, Itinerary: itinerary), AdviceMapPins = [point]
+            }, now);
+            var projected = Assert.IsType<MapPoint>(RetailAtlas.For(state).ProjectAdviceLocation(state, point, 2063));
+            var visits = new List<(int Map, MapPoi? Point)>();
+            using var form = new Form { ClientSize = new(850, 700), Opacity = 0, ShowInTaskbar = false };
+            using var panel = new AdvicePanels { Dock = DockStyle.Fill };
+            panel.ConnectMap(new MapNameLinks(MapCatalog.For(state), null, _ => true,
+                (map, pin) => visits.Add((map, pin))) { ReadCharacter = () => state });
+            form.Controls.Add(panel);
+            form.Show();
+            panel.Display(state.Advice, [], state: state);
+            var box = panel.Controls.Find("QuestBriefing", true).OfType<RichTextBox>().Single();
+            var alternate = box.Text.IndexOf("Also on", StringComparison.Ordinal);
+            Assert.True(alternate >= 0);
+            var coordinates = FormattableString.Invariant($"({projected.X * 100:0.0}, {projected.Y * 100:0.0})");
+            var index = box.Text.IndexOf(coordinates, alternate, StringComparison.Ordinal);
+            Assert.True(index > alternate);
+            var screen = box.GetPositionFromCharIndex(index + 1);
+            Assert.True(panel.ActivateStepInformation(new(screen.X + 2, screen.Y + 6)));
+            var opened = Assert.Single(visits);
+            Assert.Equal(2063, opened.Map);
+            var pin = Assert.IsType<MapPoi>(opened.Point);
+            Assert.Equal(point.Id, pin.Id);
+            Assert.Equal(new MapPoint(pin.X, pin.Y), projected);
+            Assert.Equal(1978, pin.AdviceSourceMapId);
+        });
+    }
+
 
     [Fact]
     public void MapNamesAndSourcedNpcsOpenLocallyAndRecheckEvidenceOnClick()

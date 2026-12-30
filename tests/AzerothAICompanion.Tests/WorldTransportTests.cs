@@ -23,6 +23,36 @@ public sealed class WorldTransportTests
         ["travel"]=new("available",at,new(){["transport"]=new JsonObject{["onTaxi"]=taxi,["inVehicle"]=false}})}};
 
     [Theory]
+    [InlineData(1453,1431)]
+    [InlineData(84,2339)]
+    public void LaterVisitPreviewKeepsTransfersSeparateAndWaitsForInteraction(int city, int region)
+    {
+        var a = Node("a",city,.22,.35);
+        var b = Node("b",city,.39,.45);
+        var c = Node("c",region,.12,.16);
+        var d = Node("d",region,.67,.68);
+        var ride = Leg("road",c,d,"Walk",3);
+        ride = ride with { Edge = ride.Edge with { Mode = "Mount" } };
+        var plan = Plan(Leg("first",a,b,"Walk"),Leg("back",b,a,"Walk",2),Leg("portal",a,c,"Portal",3),ride)
+            with { DirectionsCurrent = true };
+        var active = Assert.Single(plan.Paths, p => p.Geometry == "Path");
+        Assert.False(active.LaterVisit);
+        Assert.Equal("first",active.RouteEdgeId);
+        var later = LocalNavigationPlanner.LaterGroundPaths(plan,"character-1");
+        Assert.Equal(["back","road"],later.Select(p => p.RouteEdgeId));
+        Assert.All(later, path => Assert.True(path.LaterVisit && !path.RouteDestination));
+        Assert.Equal([b.Position,a.Position],later[0].ShapePoints);
+        Assert.Equal([c.Position,d.Position],later[1].ShapePoints);
+        var waiting = plan with { Route = plan.Route with { Legs = plan.Route.Legs.Skip(1).ToList() },
+            TravelProgress = new(AtAction:true), Paths = plan.Paths.Where(p => p.RouteDestination).ToList() };
+        Assert.Equal(later.Select(p => p.RouteEdgeId), LocalNavigationPlanner.LaterGroundPaths(waiting,"character-1").Select(p => p.RouteEdgeId));
+        Assert.Equal("road",Assert.Single(LocalNavigationPlanner.LaterGroundPaths(waiting with {TravelProgress=null},"character-1")).RouteEdgeId);
+        Assert.Empty(LocalNavigationPlanner.LaterGroundPaths(plan with {Paths=[]},"character-1"));
+        Assert.Empty(LocalNavigationPlanner.LaterGroundPaths(plan with {LocalDirections=false},"character-1"));
+        Assert.Equal(2,plan.Paths.Count);
+    }
+
+    [Theory]
     [InlineData("Flight","Fly to")]
     [InlineData("Boat","Sail to")]
     [InlineData("Zeppelin","Take the zeppelin to")]

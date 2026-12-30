@@ -25,10 +25,21 @@ Debug records the actual model and selection reason. No background inference.
 
 Use the catalog choices above on a cold start. Keep at most eight applied
 samples per connection, client build, task, image/objective/setup mode and
-model in memory. Include manual selections. Discard history on sign-in.
+model in memory. For advice, compare within the effective weighted profile
+and distinguish routine quest updates from full reassessments using the
+worker's existing task classification. Keep the two measurements separate
+even if the available model and effort are the same. Include manual
+selections. Discard history on sign-in.
 Only the final applied host result can contribute a successful sample.
 Superseded work, cancellations and transport failures provide no positive
 feedback. Structured rejection disqualifies an alternative for the session.
+
+An advice request with one completed repair can contribute one sample when
+both turns used the same observed model and reasoning effort. Take quality
+from the draft the host applied and count the time and usage of both turns.
+Treat aggregate usage as unknown when either turn has no reported usage.
+Exclude repaired requests without an attributable draft and merged navigation
+results from this comparison.
 
 Require three samples for each side of a comparison. Do not select an
 alternative with unresolved or empty task results, an incomplete domain
@@ -38,6 +49,17 @@ reviewed and selected domains, goal links, shared and secondary benefits,
 combined actions, route matches, linked Chat steps and pins. None of the
 means may decline. These are structural checks, not a factuality guarantee.
 Do not change prompts, evidence validation, plan ownership or pacing.
+
+For advice, count different covered active goals, quest phases and verified
+locations instead of rewarding extra step divisions. Every published action
+still needs validated accounting and every travel action needs its expected
+locations in the advice view. The host checks these on the committed plan,
+excluding player-added steps. Count a location once per map, position and
+quest phase regardless of repeated actions or alternate map artwork. A draft
+still pending presentation supplies no successful comparison sample.
+Measure newly published Quest, Profession, Gear and Inventory advice separately.
+A panel counts when the applied response explicitly supplied its displayed text.
+An empty update that leaves earlier panel content visible supplies no panel evidence.
 
 Use the existing usage monitor only. Ignore missing, expired, unrelated
 and older-than-two-minute windows. At 80% reported usage prefer explicit

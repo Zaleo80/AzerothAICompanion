@@ -42,6 +42,29 @@ public sealed class ObservationEngineTests
             events ?? [], new("available", 1000, new JsonObject { ["zone"] = "Test zone", ["mapId"] = 1, ["x"] = x, ["y"] = .5, ["facing"] = 1.2 }), false);
 
     [Fact]
+    public async Task UnverifiedOptionalTravelCannotDisplaceIndependentAdviceOrScheduleARequest()
+    {
+        var store = new Store();
+        var plan = new ProgressionItinerary([
+            new("later", 1, "Visit the tower.", [], true, ["missing"], [], "If accessible.", []),
+            new("here", 2, "Inspect your spare gear.", [], true, [], [], "", [], false)
+        ]);
+        var advisor = new Advisor { Panels = new(NextSteps: plan.Text, Itinerary: plan) };
+        var engine = new ObservationEngine(store, advisor, new Clock());
+        await engine.ImportAsync(Export(), default);
+        var receipt = await engine.AskAsync("character-1", ConversationHistory.UpdateAdviceQuestion, null, false, default);
+        Assert.True(receipt.Applied);
+        var saved = store.States["character-1"];
+        Assert.Equal("1. Inspect your spare gear.", saved.Advice.NextSteps);
+        Assert.Equal("Visit the tower. If accessible.", Assert.Single(saved.Advice.Itinerary!.DeferredTravel!));
+        Assert.Equal("here", Assert.Single(saved.Strategy.Plan!.Steps).Id);
+        Assert.Single(NextStepChecklist.Current(saved, 1000));
+        Assert.Empty(LocalNavigationPlanner.Destinations(saved, 1000));
+        Assert.Null(saved.NavigationRefresh);
+        Assert.Single(advisor.Requests);
+    }
+
+    [Fact]
     public async Task InconclusiveSearchPreservesDirectionsAndPendingWork()
     {
         var store = new Store(); var clock = new Clock();

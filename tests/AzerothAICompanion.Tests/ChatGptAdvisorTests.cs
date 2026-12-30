@@ -109,6 +109,8 @@ public sealed class ChatGptAdvisorTests
             .RecommendAsync(state, update, default);
         var started = Assert.Single(rpc.Calls, call => call.Method == "thread/start").Parameters;
         Assert.Equal("live", started["config"]!["web_search"]!.GetValue<string>());
+        Assert.Equal(mode == "assessment", started["dynamicTools"]!.AsArray()
+            .Any(tool => tool!["name"]!.ToString() == AdviceTravelLookup.Name));
         if (EngineFixture.Official)
         {
             Assert.Contains("Within this request's authorized scope", started["baseInstructions"]!.GetValue<string>());
@@ -222,8 +224,11 @@ public sealed class ChatGptAdvisorTests
             var input=JsonNode.Parse(turn.Parameters["input"]![0]!["text"]!.GetValue<string>())!;
             Assert.Equal(2,input["opportunisticQuestIds"]![0]!.GetValue<int>());
             Assert.Equal(3,input["abandonQuestIds"]![0]!.GetValue<int>());
-            Assert.NotNull(turn.Parameters["outputSchema"]!["properties"]!["opportunisticQuestIds"]);
-            Assert.NotNull(turn.Parameters["outputSchema"]!["properties"]!["abandonQuestIds"]);
+            var schema = turn.Parameters["outputSchema"]!;
+            Assert.Null(schema["properties"]!["opportunisticQuestIds"]);
+            Assert.Null(schema["properties"]!["abandonQuestIds"]);
+            Assert.Equal(new[] { "Primary", "Opportunity", "Deferred", "Abandon" },
+                schema["$defs"]!["quests"]!["properties"]!["role"]!["enum"]!.AsArray().Select(role => role!.ToString()));
         }
     }
 
@@ -758,6 +763,73 @@ public sealed class ChatGptAdvisorTests
             }).ToArray())
         };
         return answer.ToJsonString();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BankPricesUseObservedResaleValuesWithoutSubstitutingOtherValues(bool retail)
+    {
+        var state = RetailTests.State(retail);
+        state.Sections["inventory"] = new("available", 1000, JsonNode.Parse("""
+            {"contents":[{"itemId":71,"vendorPriceCopper":1},{"itemId":72,"vendorPriceCopper":2},
+                         {"itemId":72,"vendorPriceCopper":3},{"itemId":73,"buyPriceCopper":90}]}
+            """)!.AsObject());
+        var reply = JsonNode.Parse("""
+            {"profit":"First {{vendorPrice:71}}, second {{vendorPrice:72}}, third {{vendorPrice:73}}.",
+             "auction":"","scrap":"","vendor":"","disenchant":"","disenchantSpellId":0,"sources":[]}
+            """)!.AsObject();
+        Assert.Contains("First 1 copper each, second an unknown vendor price, third an unknown vendor price.",
+            BankAdvice.Read(reply, state, false));
+    }
+
+    [Theory]
+    [InlineData(true, RequestPurpose.Assessment)]
+    [InlineData(false, RequestPurpose.Assessment)]
+    [InlineData(true, RequestPurpose.Chat)]
+    [InlineData(false, RequestPurpose.Chat)]
+    public async Task BankAdviceUsesCapturedMoneyAndDirectObservedSkillEvidence(bool retail, RequestPurpose purpose)
+    {
+        var state = RetailTests.State(retail) with { Preferences = new() { IsBankAlt = true } };
+        state.Sections["character"].Data!["moneyCopper"] = 84416;
+        state.Sections["professions"] = new("partial", 900, JsonNode.Parse("""
+            {"observedSkillLines":[
+                {"skillId":333,"name":"Enchanting","rank":50,"maximumRank":75},
+                {"skillId":2940,"parentSkillLineId":333,"name":"Enchanting","rank":50,"maximumRank":75},
+                {"skillId":171,"name":"Alchemy","rank":0,"maximumRank":75}]}
+            """)!.AsObject());
+        var update = ContextTests.Update() with { CharacterId = state.CharacterId, SessionId = state.SessionId,
+            Purpose = purpose, Question = "Review stock" };
+        var reply = JsonNode.Parse("""
+            {"researchCheck":"Local","profit":"Keep your carried {{carriedMoney}}.",
+             "auction":"","scrap":"","vendor":"","disenchant":"","disenchantSpellId":0,"sources":[]}
+            """)!.AsObject();
+        if (purpose == RequestPurpose.Chat) reply["text"] = "You are carrying {{carriedMoney}}.";
+        var rpc = new FakeRpc { IncludeStrategicReview = false, Response = reply.ToJsonString() };
+
+        var advice = await new ChatGptAdvisor(rpc, "fixture", "fixture").RecommendAsync(state, update, default);
+        Assert.Contains("Keep your carried 8g 44s 16c.", advice.Text);
+        Assert.DoesNotContain("{{carriedMoney}}", advice.Text);
+        if (purpose == RequestPurpose.Chat) Assert.StartsWith("You are carrying 8g 44s 16c.", advice.Text);
+
+        var request = Assert.Single(rpc.Calls, call => call.Method == "turn/start").Parameters;
+        var payload = JsonNode.Parse(request["input"]![0]!["text"]!.GetValue<string>())!;
+        Assert.Equal("8g 44s 16c", payload["carriedMoney"]!.GetValue<string>());
+        var skills = payload["observedSkills"]!.AsArray();
+        Assert.Equal(2, skills.Count);
+        Assert.Equal(333, skills[1]!["parent"]!.GetValue<int>());
+        Assert.All(skills, skill =>
+        {
+            Assert.Equal("Enchanting", skill!["name"]!.GetValue<string>());
+            Assert.Equal(50, skill["rank"]!.GetValue<int>());
+            Assert.Equal(75, skill["cap"]!.GetValue<int>());
+        });
+
+        reply.Remove("researchCheck");
+        state.Sections["character"].Data!["moneyCopper"] = 0;
+        Assert.Contains("carried 0c.", BankAdvice.Read(reply, state, purpose == RequestPurpose.Chat));
+        state.Sections["character"].Data!.Remove("moneyCopper");
+        Assert.Contains("an unknown carried balance", BankAdvice.Read(reply, state, purpose == RequestPurpose.Chat));
     }
 
     [Fact]

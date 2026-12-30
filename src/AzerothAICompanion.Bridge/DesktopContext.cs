@@ -142,7 +142,13 @@ internal sealed class DesktopContext : ApplicationContext
                     CancellationToken.None, chat: true, setup: setup)),
                 startupPublicResources:startupPublicResources,saveMemoryReview:worker.SaveMemoryReviewAsync, saveObjective:worker.SaveObjectiveAsync, saveStrategy:worker.SaveStrategyAsync,
                 readWorkProgress: worker.ProgressFor, readActiveWork: id => worker.WorkBusy && worker.WorkCharacterId == id ? worker.WorkKind : AdviceWorkKind.None,
-                readAutomaticAdvice: () => settings.Current.AutomaticAdvice);
+                readAutomaticAdvice: () => settings.Current.AutomaticAdvice,
+                foreverArtworkDirectory: () =>
+                {
+                    var current = settings.Current;
+                    return BundledAssets.IsForever(current.GameDirectory) ? current.GameDirectory
+                        : current.GameFolders.GetValueOrDefault("Forever");
+                });
             window.OpenWowSettings = ConfigureWow;
             window.SelectInstallation = id =>
             {

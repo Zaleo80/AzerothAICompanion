@@ -78,17 +78,23 @@ public sealed class LocalNavigationSession : IDisposable
             cancellation?.Cancel();work=null;
         }
         var stone=TravelNavigation.HearthstoneContext(state,now);
-        var height=snapshot.WorldHeight is {} z&&double.IsFinite(z)&&Math.Abs(z)<=100000?z:(double?)null;
-        var revision=JsonSerializer.Serialize(new{state.CharacterId,PublicMaps=RouteSources.Revision(state),Client=SqliteKnowledgeStore.ClientKey(state),
+        var position=RouteSources.Available(state)&&snapshot.MapId is { } map&&snapshot.Position is { } point?RouteSources.Terrain(state).World(map,point):null;
+        var height=position==null?null:snapshot.HeightOn(position);
+        var riding=RidingAccess.Current(state,now);
+        var atDeparture=riding!=null && snapshot.MapId==riding.MapId && snapshot.ObservedAt>0
+            && now-snapshot.ObservedAt is >=0 and <=120;
+        var revision=JsonSerializer.Serialize(new{state.CharacterId,atDeparture,PublicMaps=RouteSources.Revision(state),Client=SqliteKnowledgeStore.ClientKey(state),
             RouteScope=currentItinerary,
             state.Advice.NextSteps,state.AssessedAt,state.Preferences,state.NavigationOptions,state.NextStepChecks,
             Reference=state.NavigationNetwork?.UpdatedAt??state.NavigationNetwork?.ResearchedAt,Expired=state.NavigationNetwork?.ExpiresAt<=now,
             AwaitingAssessment=LocalNavigationPlanner.WaitingForItinerary(state),Destinations=destinations,
+            Entrances=destinations.Where(d=>d.Area!=null||d.Alternatives!=null).Select(d=>new{d.Area,d.Alternatives}),
             Access=NavigationPlanner.Access(state,now).Order().ToList(),
             Fares=TravelEvidence.CurrentFares(state,now).Select(fare=>new{fare.From,fare.To,fare.CostCopper}),
             Budget=TravelNavigation.PlanningContext(state).MoneyCopper,
             Faction=state.Sections.GetValueOrDefault("character")?.Data?["faction"]?.ToString(),
-            Hearthstone=new{stone.BindName,stone.BindMapId,stone.Owned,stone.ReadyAt,Ready=stone.ReadyAt<=now},
+            Hearthstone=new{stone.BindName,stone.BindMapId,stone.Owned,stone.ReadyAt,stone.CooldownStatus,
+                Ready=stone.ReadyAt<=now,AtBind=result?.ReturnHome is {} home && snapshot.MapId==home.MapId},
             HasPosition=snapshot.Position is not null,WorldHeight=height},Protocol.Json);
         if(olderSnapshot)
         {
@@ -97,9 +103,9 @@ public sealed class LocalNavigationSession : IDisposable
             if(sameItinerary&&key==revision&&result is not null
                 &&work?.IsCompletedSuccessfully==true&&ReferenceEquals(published,work.Result)
                 &&(state.NavigationNetwork is null||state.NavigationNetwork.ExpiresAt>now))return Show();
-            snapshot=snapshot with{MapId=null,Position=null};
+            snapshot=snapshot with{MapId=null,Position=null,WorldHeight=null,HeightWorld=null};
+            position=null;
         }
-        var position=RouteSources.Available(state)&&snapshot.MapId is { } map&&snapshot.Position is { } point?RouteSources.Terrain(state).World(map,point):null;
         if(position is not null)position=position with{Z=height};
         if(sameItinerary&&result is not null&&NavigationLocations.Carried(state,now)==true&&state.NavigationOptions.Enabled
             &&(state.NavigationNetwork is null||state.NavigationNetwork.ExpiresAt>now))
@@ -131,7 +137,10 @@ public sealed class LocalNavigationSession : IDisposable
                 var money=TravelNavigation.PlanningContext(state).MoneyCopper;
                 var reserve=StrategicResources.TravelReserve(state,now,state.NavigationNetwork?.ReservedCopper??0);
                 var access=NavigationPlanner.Access(state,now);
-                var unsafeRoute=result is not null&&(result.Route.KnownCostCopper>0
+                var unsafeRoute=result is not null&&(!atDeparture && (result.FlightOption ||
+                    result.Route.Legs.Any(l=>l.Edge.Mode=="PersonalFlight" || l.Edge.Id.StartsWith("local:ride:",StringComparison.Ordinal)
+                        || l.Edge.Requirements.Any(r=>r.StartsWith("mounted-swim:",StringComparison.Ordinal))))
+                    ||result.Route.KnownCostCopper>0
                     &&(money is null||result.Route.KnownCostCopper>Math.Max(0,money.Value-reserve))
                     ||result.Route.Legs.Any(leg=>!leg.Edge.Requirements.All(access.Contains)));
                 // A game map correction leaves the advice identity unchanged. Never retain a
@@ -139,7 +148,8 @@ public sealed class LocalNavigationSession : IDisposable
                 var previous=result?.Paths.FirstOrDefault(pin=>pin.RouteDestination);
                 var corrected=previous is not null&&destinations.FirstOrDefault() is {} next
                     &&(previous.MapId!=next.MapId||previous.X!=next.Position.X||previous.Y!=next.Position.Y);
-                if(!sameItinerary||unsafeRoute||corrected)result=null;
+                if(!sameItinerary||unsafeRoute||corrected||result?.ReturnHome is {} transfer &&
+                    (snapshot.MapId==transfer.MapId || !transfer.Ready(state,now)))result=null;
                 replacingPublished=result is not null;
                 published=null;
             }
@@ -153,7 +163,8 @@ public sealed class LocalNavigationSession : IDisposable
             published=work.Result;
             // An empty pending/failed local result is not replacement geometry. A first
             // plot and a genuinely completed empty itinerary may still publish normally.
-            if(result is null||result.Paths.Count==0||published.Paths.Count>0||published.Complete)
+            var markerOnly=published.Route.Legs.Count==0 && published.Paths.Any(p=>p.RouteDestination);
+            if(result is null||result.Paths.Count==0||published.Paths.Count>0&&(!markerOnly||result.Route.Legs.Count==0)||published.Complete)
             {
                 result=published;progress.Reset(result);
                 replacingPublished=false;

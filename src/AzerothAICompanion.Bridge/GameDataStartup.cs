@@ -4,21 +4,24 @@ namespace AzerothAICompanion.Bridge;
 
 internal static class GameDataStartup
 {
-    internal sealed record Group(string Product, bool Supplement, string Name, bool Overview = false)
+    internal sealed record Group(string Product, bool Supplement, string Name, bool Overview = false, bool Revealed = false, bool Caves = false)
     {
-        internal PublicResourceComponent Component => !Supplement ? PublicResourceComponent.MapTables :
-            Product == "Retail" && !Overview ? PublicResourceComponent.TerrainTransport : PublicResourceComponent.WorldArtwork;
         internal GameFiles.Entry[] Files { get; } = GameFiles.Files
-            .Where(item => item.Product == Product && item.Supplement == Supplement && item.Overview == Overview).ToArray();
-        internal bool Ready => Product == "Forever" ? (Supplement ? GameFiles.ZoneLevels : GameFiles.Forever) :
-            Overview ? GameFiles.RetailOverviews : Supplement ? GameFiles.RetailArtwork : GameFiles.Retail;
+            .Where(item => item.Product == Product && item.Supplement == Supplement && item.Overview == Overview
+                && item.Revealed == Revealed && item.CaveArt == Caves).ToArray();
+        internal bool Ready => Caves ? GameFiles.ForeverCaveArt :
+            Product == "Forever" ? (Supplement ? GameFiles.ZoneLevels : GameFiles.Forever) :
+            Overview ? GameFiles.RetailOverviews : Revealed ? GameFiles.RetailRevealedMaps :
+            Supplement ? GameFiles.RetailArtwork && GameFiles.RetailPhaseArt && GameFiles.RetailMinimapArt : GameFiles.Retail;
     }
 
     internal static readonly Group[] Groups =
     [
         new("Forever", false, "Forever maps and references"),
         new("Forever", true, "Forever zone levels"),
+        new("Forever", true, "Forever cave minimaps", Caves: true),
         new("Retail", false, "Retail references"),
+        new("Retail", true, "Revealed Retail maps", Revealed: true),
         new("Retail", true, "Retail overview maps", Overview: true),
         new("Retail", true, "Retail maps and roads")
     ];
@@ -33,13 +36,28 @@ internal static class GameDataStartup
         }
     }
 
-    private static bool Activate(string root, Group group) =>
-        GameFiles.Activate(root, group.Files, () =>
+    private static bool Activate(string root, Group group)
+    {
+        if (group.Caves)
+        {
+            var ready = true;
+            foreach (var item in group.Files)
+                ready &= GameFiles.Activate(root, [item], () => { });
+            return ready;
+        }
+        var phases = group.Files.Where(item => item.PhaseArt).ToArray();
+        var phasesReady = phases.Length == 0 || GameFiles.Activate(root, phases, () => { });
+        var minimap = group.Files.Where(item => item.MinimapArt).ToArray();
+        var minimapReady = minimap.Length == 0 || GameFiles.Activate(root, minimap, () => { });
+        var baseReady = GameFiles.Activate(root,
+            group.Files.Where(item => !item.PhaseArt && !item.MinimapArt).ToArray(), () =>
         {
             if (group.Supplement) return;
             if (group.Product == "Forever") BundledPublicReferences.Load(root);
             else RetailAtlas.Restore(root);
         });
+        return baseReady && phasesReady && minimapReady;
+    }
 
     internal static async Task Download(HttpClient http, string root, Group group, CancellationToken token, Action<long>? report = null)
     {
@@ -97,9 +115,6 @@ internal sealed partial class MapForm
             using var http = PublicRevisionChecks.CreateClient();
             http.Timeout = Timeout.InfiniteTimeSpan;
             http.DefaultRequestHeaders.UserAgent.ParseAdd("AzerothAICompanion-References/1.0");
-            var items = pending.Select(group => new PublicComponentInfo(
-                group.Component,
-                group.Name, "", "", [], "")).ToList();
             long transferred = 0;
             long total = pending.Sum(group => group.Files.Sum(file => file.Length));
             async Task Fetch(GameDataStartup.Group group, CancellationToken token)
@@ -125,11 +140,9 @@ internal sealed partial class MapForm
                     throw;
                 }
             }
-            using var dialog = new StartupUpdatesForm(items, (component, token) =>
-            {
-                var group = pending.Single(g => g.Component == component);
-                return Fetch(group, token);
-            }, () => !IsDisposed && ActiveProduct == product);
+            var items = pending.Select(group => (group.Name, (Func<CancellationToken, Task>)(token => Fetch(group, token))))
+                .ToArray();
+            using var dialog = new StartupUpdatesForm(items, () => !IsDisposed && ActiveProduct == product);
             using var progress = new System.Windows.Forms.Timer { Interval = 200 };
             progress.Tick += (_, _) =>
             {

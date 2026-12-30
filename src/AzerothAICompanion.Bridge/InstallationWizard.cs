@@ -13,7 +13,7 @@ internal sealed class InstallationWizard : Form
     private readonly Label heading = new() { Name = "SetupHeading", AutoSize = true, Font = QuestTypography.Heading(19) };
     private readonly Label body = new() { Name = "SetupInstructions", AutoSize = true, MaximumSize = new(580, 0), Margin = new(4, 15, 4, 12) };
     private readonly Label status = new() { Name = "SetupStatus", AutoSize = true, MaximumSize = new(580, 0), Margin = new(4, 12, 4, 8), UseMnemonic = false };
-    private readonly Label command = new() { Name = "SetupReload", Text = "/acc update", AutoSize = true, Font = new("Consolas", 21, FontStyle.Bold) };
+    private readonly Label command = new() { Name = "SetupReload", Text = "/ai update", AutoSize = true, Font = new("Consolas", 21, FontStyle.Bold) };
     private readonly QuestSetupButton next = new() { Name = "SetupNext", AutoSize = true, Padding = new(12, 5, 12, 5) };
     private readonly QuestSetupButton alternate = new() { Name = "SetupAlternate", AutoSize = true, Padding = new(6, 5, 6, 5) };
     private readonly QuestSetupButton back = new() { Name = "SetupBack", Text = "Back", AutoSize = true, Padding = new(6, 5, 6, 5) };
@@ -169,7 +169,7 @@ internal sealed class InstallationWizard : Form
             case Stage.Launch:
                 heading.Text = "Start World of Warcraft";
                 body.Text = $"Addon installed for {string.Join(" and ", selected.Keys)}. Open Battle.net, select {(selected.Count > 1 ? "either game" : selected.Keys.Single())} and click Play. Restart WoW if it was already open.";
-                status.Text = "Keep the companion open for updates while you play. If it’s closed, the addon still collects data. Use /acc update to save, or log out.";
+                status.Text = "Keep the companion open for updates while you play. If it’s closed, the addon still collects data. Use /ai update to save, or log out.";
                 next.Text = "Start World of Warcraft";
                 break;
             case Stage.Waiting:

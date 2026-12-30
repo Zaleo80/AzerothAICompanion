@@ -501,7 +501,7 @@ internal sealed class VisualLocationReceiver : BackgroundService
             var row = VisualRow.Decode(pixels);
             if (pixels.Height == 1 && row is null)
             {
-                Status = "Stripe could not be decoded. Use /acc legacy for the original display.";
+                Status = "Stripe could not be decoded. Use /ai legacy for the original display.";
                 capture.ObserveDecodedFrame(false);
                 return;
             }
@@ -519,7 +519,7 @@ internal sealed class VisualLocationReceiver : BackgroundService
             }
             Status = accepted
                 ? "Visual prototype: fresh validated location packet."
-                : "No new valid strip packet. Check /acc visual on; saved location is used after 3 seconds.";
+                : "No new valid strip packet. Check /ai visual on; saved location is used after 3 seconds.";
             if (current.EnableVisualContextImport)
             {
                 var noticePage = row is null ? VisualContextStripCodec.Find(pixels, VisualContextChannel.Event,ref eventGrid) : row.Event;

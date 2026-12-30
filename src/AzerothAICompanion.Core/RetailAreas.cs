@@ -72,7 +72,7 @@ public sealed partial class RetailAtlas
     // The marker supplies its own position. Terrain can only identify its zone.
     private bool OwnsTerrainPoint(int map,Frame expected,MapPoint point)
     {
-        if (SourceClient!=Client || !GameFiles.RetailArtwork || !WorldZones.Contains(map)
+        if (SourceClient!=Client || !hasTerrain || !WorldZones.Contains(map)
             || !zoneAreas.TryGetValue(map,out var ids)
             || !RetailRoads.Catalogue.TryGetValue(map,out var roads)
             || roads.Regions.Take(2).ToArray() is not [var frame] || frame.World!=expected.GameMap

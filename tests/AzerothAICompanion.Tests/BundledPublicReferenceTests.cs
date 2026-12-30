@@ -89,6 +89,20 @@ public sealed class BundledPublicReferenceTests
             Assert.Equal(hall.Id, InstanceMapCatalog.PlayerMap(player, likely, null, out room)?.Id);
             Assert.Null(room);
             AssertReviewedRooms();
+            var terrace = InstanceMapCatalog.Maps.Single(map => map.Instance is { GameMapId: 3001, Floor: 1 });
+            var cave = Assert.Single(InstanceMapCatalog.Floors(terrace), map => map.Instance?.FloorName == "Prismatic Talus");
+            Assert.NotNull(InstanceMapCatalog.NativeFloorSources(cave));
+            var instanceAssets = PublicReferenceAssets.Current(PublicResourceComponent.InstanceAtlas)!;
+            Assert.Equal(terrace.ArtSha256, Assert.Single(instanceAssets.Manifest.Maps, map => map.Id == terrace.Id).ArtSha256);
+            Assert.DoesNotContain(instanceAssets.Manifest.Maps, map => map.Id == cave.Id);
+            using (var caveImage = MapCatalog.Image(cave)) Assert.NotNull(caveImage);
+            var barrow = InstanceMapCatalog.Maps.Single(map => map.Instance is { GameMapId: 3052, Floor: 1 });
+            Assert.Equal(new[] { "The Barrow Deeps", "Vor'danaar Prison", "The Shadow Expanse" },
+                InstanceMapCatalog.Floors(barrow).Select(map => map.Instance!.FloorName));
+            var upperSpire = InstanceMapCatalog.Maps.Single(map =>
+                map.Instance is { Slug: "upper-blackrock-spire", FloorName: "Dragonspire Hall" });
+            Assert.Equal(new[] { "Dragonspire Hall", "Hall of Binding", "Blackrock Stadium" },
+                InstanceMapCatalog.Floors(upperSpire).Select(map => map.Instance!.FloorName));
             Assert.NotEmpty(installed.Pois.Points);Assert.NotEmpty(installed.Travel.Edges);
             foreach(var component in Enum.GetValues<PublicResourceComponent>().Where(PublicReferenceAssets.Supports))
             {
@@ -99,6 +113,15 @@ public sealed class BundledPublicReferenceTests
             Assert.NotEmpty(FishingReferences.Current!.Spots);Assert.NotEmpty(FlightReferences.Catalogue.Flights);
             Assert.Null(PublicReferenceAssets.Current(PublicResourceComponent.FishingCatalogue)!.Manifest.SourceClientKey);
             using(var image=MapCatalog.Image(MapCatalog.WorldMaps.First(map=>map.Id==1432)))Assert.NotNull(image);
+            var vale = Assert.Single(MapCatalog.WorldMaps, map => map.Id == 1434);
+            var world = PublicReferenceAssets.Current(PublicResourceComponent.WorldArtwork)!;
+            Assert.Equal(Assert.Single(world.Manifest.Maps, map => map.Id == vale.Id).ArtSha256, vale.ArtSha256);
+            using var rawVale = new System.Drawing.Bitmap(Path.Combine(world.Directory, "1434.jpg"));
+            using var displayedVale = MapCatalog.Image(vale);
+            Assert.NotNull(displayedVale);
+            Assert.Equal(rawVale.Size, displayedVale.Size);
+            Assert.Equal(rawVale.GetPixel(300, 180), displayedVale.GetPixel(300, 180));
+            Assert.NotEqual(rawVale.GetPixel(599, 121), displayedVale.GetPixel(599, 121));
             Assert.Contains(InstanceMapCatalog.Maps,map=>map.Instance!.Kind=="Raid");
             Assert.All(InstanceMapCatalog.Maps,map=>Assert.NotNull(InstanceGuideLinks.For(map)));
             var floor=InstanceMapCatalog.Maps.First();var renamed=floor with{Instance=floor.Instance! with{Slug="different-publisher-slug"}};

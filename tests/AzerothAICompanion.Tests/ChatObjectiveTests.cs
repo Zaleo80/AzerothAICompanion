@@ -84,6 +84,115 @@ public sealed class ChatObjectiveTests
         finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); if (Directory.Exists(directory)) Directory.Delete(directory, true); }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void MapStarSendsOnlyTheSelectedStopAndPreservesTheAdviceQuestionAndDraft(bool retail)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            var directory = Path.Combine(Path.GetTempPath(), "map-help-" + Guid.NewGuid());
+            try
+            {
+                var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                var map = retail ? 84 : 1431;
+                var state = AdviceTravelContinuityTests.Trip(retail, (map, "Merchant", .51, .49), (map, "Fixture Item", .51, .49));
+                state = ResearchFixture.Ground(state with { AssessedAt = now, Research = [],
+                    Telemetry = new("available", now, new() { ["mapId"] = map, ["x"] = .34, ["y"] = .5 }) }, now);
+                var other = RetailTests.State(!retail);
+                var sent = new List<(string Id, string Question, bool Note, int Images, ChatObjectiveContext? Objective)>();
+                using var view = new AdviceView(() => (null, "Fixture"), states: () => [state, other], compact: true,
+                    sendChatRequest: (id, text, keep, images, step) =>
+                    {
+                        sent.Add((id, text, keep, images.Count, step));
+                        return sent.Count == 1 ? Task.FromException<string>(new ProtocolException("Fixture failure")) : Task.FromResult("reply");
+                    });
+                using var form = new MapForm(() => [state, other], directory, state.CharacterId, companion: view)
+                    { ShowInTaskbar = false, Opacity = 0, ClientSize = new(1360, 900) };
+                form.Show(); Application.DoEvents();
+                var canvas = form.Canvas;
+                using var frame = new Bitmap(canvas.Width, canvas.Height);
+                const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+                ((System.Windows.Forms.Timer)typeof(MapForm).GetField("timer", fields)!.GetValue(form)!).Stop();
+                void Display(NavigationPresentation plan)
+                {
+                    typeof(MapForm).GetField("navigation", fields)!.SetValue(form, plan);
+                    typeof(MapForm).GetMethod("RefreshPoints", fields)!.Invoke(form, null);
+                    canvas.DrawToBitmap(frame, canvas.ClientRectangle);
+                }
+                var visits = LocalNavigationPlanner.Destinations(state, now);
+                var solved = new NavigationPresentation(new([], 80, 0, 2, 2, "Fixture", Conditional: true), [], "", [],
+                    Complete: true, DirectionsCurrent: true, LocalDirections: true, RouteDestinationKey: MainAdvice.DestinationKey(state));
+                Display(solved);
+                Assert.Empty(canvas.StopButtons);
+                Assert.Equal(2, canvas.Points.Count(p => p.AdviceAvailability.HasValue));
+                var partial = TravelStepChecks.Attach(state, solved with
+                {
+                    Complete = false, UnresolvedApproach = true, Route = solved.Route with { CompletedStops = 1 }
+                }, visits, PlayerMapSnapshot.From(state, now), visits[1]);
+                Display(partial with { Retained = true });
+                Assert.Empty(canvas.StopButtons);
+                Display(partial);
+                if (Environment.GetEnvironmentVariable("AZEROTHAICOMPANION_UI_PREVIEW") is { } output)
+                {
+                    Directory.CreateDirectory(output);
+                    frame.Save(Path.Combine(output, $"map-stop-{map}.png"), System.Drawing.Imaging.ImageFormat.Png);
+                }
+                var panels = Children(view).OfType<AdvicePanels>().Single();
+                var composer = Children(view).OfType<ChatComposerTextBox>().Single();
+                var label = Children(view).OfType<Label>().Single(item => item.Name == "ChatObjectiveLabel");
+                var attachments = Children(view).OfType<ChatImageAttachments>().Single();
+                using var image = new Bitmap(8, 8);
+                attachments.AddImage(image);
+                composer.Text = "/keep Unsent draft";
+                Assert.Equal(2, panels.StepQuestionActions.Count);
+                panels.StepQuestionActions[0].Invoke();
+                Assert.Contains("Merchant", label.Text);
+                var (target, box) = Assert.Single(canvas.StopButtons);
+                Assert.Equal(2, target.Step);
+                var point = new Point(box.Left + box.Width / 2, box.Top + box.Height / 2);
+                void Mouse(string method, int dx = 0) => typeof(MapCanvas).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .Invoke(canvas, [new MouseEventArgs(MouseButtons.Left, 1, point.X + dx, point.Y, 0)]);
+                Mouse("OnMouseMove"); Mouse("OnMouseDown"); Mouse("OnMouseUp", 12);
+                Mouse("OnMouseDown"); Display(solved); Mouse("OnMouseUp");
+                Assert.Empty(canvas.StopButtons);
+                Assert.Empty(sent);
+                Display(partial);
+                Mouse("OnMouseDown"); Mouse("OnMouseUp"); Application.DoEvents();
+                var first = Assert.Single(sent);
+                Assert.Equal(state.CharacterId, first.Id);
+                Assert.Contains("Fixture Item", first.Question); Assert.DoesNotContain("Merchant", first.Question);
+                Assert.DoesNotContain("Unsent draft", first.Question);
+                Assert.False(first.Note); Assert.Equal(0, first.Images);
+                Assert.Equal(2, first.Objective!.Number);
+                Assert.Contains("Fixture Item", first.Objective.Text);
+                Assert.Contains("Merchant", label.Text);
+                Assert.Equal("Unsent draft", composer.Text); Assert.True(composer.KeepNote);
+                Assert.Single(attachments.Snapshot());
+                Mouse("OnMouseDown"); Mouse("OnMouseUp"); Application.DoEvents();
+                Assert.Equal(2, sent.Count);
+                Mouse("OnMouseDown"); Mouse("OnMouseUp"); Assert.Equal(2, sent.Count);
+                Assert.Equal("Unsent draft", composer.Text); Assert.True(composer.KeepNote);
+                Assert.Single(attachments.Snapshot()); Assert.Contains("Merchant", label.Text);
+                Assert.Null(target.Resolve(other, now));
+                Assert.Null(target.Resolve(state with { AssessedAt = now + 1 }, now));
+                Assert.Null(target.Resolve(state with { Research = [] }, now));
+                Assert.Null(target.Resolve(state with { Preferences = state.Preferences with { LlmRequestsEnabled = false } }, now));
+                Assert.Null(target.Resolve(state with { Sections = [] }, now));
+                Assert.Null(target.Resolve(state with { Sections = other.Sections }, now));
+                Assert.Empty(state.NextStepChecks); Assert.Empty(state.AutomaticAttempts);
+            }
+            catch (Exception error) { failure = error; }
+            finally
+            {
+                Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+                if (Directory.Exists(directory)) Directory.Delete(directory, true);
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA); thread.Start(); Assert.True(thread.Join(TimeSpan.FromSeconds(60))); Assert.Null(failure);
+    }
+
     [Fact]
     public void AiIconOpensTheCorrectObjectiveWithoutSendingAndPreservesDraftsContextAndRetry()
     {

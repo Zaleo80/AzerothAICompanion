@@ -403,6 +403,21 @@ can display them with unknown access. Another 23 entries identify a map but
 have no reliable coordinates. These remain unplotted. In total 861/880
 (97.8%) have at least a map association and 19 remain unresolved.
 
+### Circular transport approach audit
+
+Run `./scripts/Test-TransportApproaches.ps1` to audit the pinned transport
+catalogues for both editions. The test samples 16 compass bearings at 100 yards
+from each routed or published flight, boat, portal, tram and zeppelin point.
+The origin has unknown elevation. The destination retains any sourced elevation.
+The local terrain solver evaluates each sample independently. Shared positions
+reuse the result without merging station IDs.
+
+The script writes one CSV per edition in the managed build evidence directory.
+The CSVs contain only flight points missing at least one complete approach.
+Swimming is counted separately. Missing coordinates, frames and surfaces are
+reported separately from searches that found no complete path. The historical
+west-only regression below remains useful for tracking changes at a fixed origin.
+
 ### Height checks at flight points
 
 `CompareWalksToFlightPointsWithPublishedPositions` tests one origin 100 yards

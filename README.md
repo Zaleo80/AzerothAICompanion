@@ -14,7 +14,9 @@ Your companion remembers your goals and uses your progress to suggest what to do
 
 **[Website](https://azerothaicompanion.com/)** · **[How to get started](https://github.com/Zaleo80/AzerothAICompanion/discussions/2)** · [Community](https://github.com/Zaleo80/AzerothAICompanion/discussions) · [Announcements](https://github.com/Zaleo80/AzerothAICompanion/discussions/categories/announcements)
 
-The starter guide walks you through downloading the app when available, signing in with ChatGPT, installing the add-on and setting up your first character.
+**[Download for Windows x64](https://github.com/Zaleo80/AzerothAICompanion/releases/latest/download/AzerothAICompanion.exe)** · [Release files and checksums](https://github.com/Zaleo80/AzerothAICompanion/releases/latest)
+
+Version **0.10.0** expands terrain and interior maps, marks later visits in amber and lets you ask Chat for directions at an unresolved stop. The starter guide covers ChatGPT sign-in, Collector installation and your first character.
 
 **You need an OpenAI ChatGPT account to use AzerothAICompanion. A Free or Go account works, though less capable models may give less accurate advice.** If you play regularly, you'll probably reach the Free plan's usage limit within 30 days.
 
@@ -36,7 +38,7 @@ Once downloaded, verified data works offline. On subsequent launches the compani
 
 ## Update the companion
 
-Start the portable **AzerothAICompanion.exe** normally. When a newer GitHub release is available, choose **Update and restart** or **Later**. The update also refreshes changed Collector files in the listed Retail and Forever folders. If the game is open, type `/acc update` in WoW chat. If the command is unavailable yet, restart WoW. First-time Collector installation remains a separate choice.
+Start the portable **AzerothAICompanion.exe** normally. When a newer GitHub release is available, choose **Update and restart** or **Later**. The update also refreshes changed Collector files in the listed Retail and Forever folders. If the game is open, type `/ai update` in WoW chat. If the interface does not reload, use `/reload` or restart WoW. First-time Collector installation remains a separate choice.
 
 Keep the executable in a writable folder and retain its original filename. Your settings, character data and game saves stay in place. If GitHub is unavailable, the companion opens as usual.
 
@@ -57,11 +59,11 @@ Log in with the next character and choose **Character → Add new character…**
 
 Open **Settings → AddOns → AzerothAICompanion** in the game. Choose local export, display visibility, update rate and the original or automatic display. New characters start with a 2 px stripe on the left edge at offset 0. **Reset stripe** restores this placement. Existing characters keep their settings. Changes apply immediately to the current character.
 
-**Refresh data** collects a new local snapshot. Choose **Reload UI** or type `/acc update` in WoW chat to reload the interface and save data to disk. **Print diagnostics** shows collector details in game chat.
+**Refresh data** collects a new local snapshot. Choose **Reload UI** or type `/ai update` in WoW chat to reload the interface and save data to disk. **Print diagnostics** shows collector details in game chat.
 
-Type `/acc` to open settings and `/acc help` for commands. Select Top, Bottom, Left or Right. Choose a height for horizontal stripes or a width for vertical stripes. One pixel uses the available edge, two use 960 pixels along it, and three use 640. Start offset moves the beginning up to 256 pixels along the edge. Short edges automatically use more rows or columns when needed. Keep the occupied area visible.
+Type `/ai` to open settings and `/ai help` for commands. Select Top, Bottom, Left or Right. Choose a height for horizontal stripes or a width for vertical stripes. One pixel uses the available edge, two use 960 pixels along it, and three use 640. Start offset moves the beginning up to 256 pixels along the edge. Short edges automatically use more rows or columns when needed. Keep the occupied area visible.
 
-For uneven monitors, try `/acc compact` for a 640 × 3 stripe at the top left. Use `/acc legacy` for the original display. Unlock it, drag the handle and click to lock. Keep the 16-pixel locator at the top left visible after moving the display. Reset returns the original to its initial position and clears stripe adjustments. Use `/acc stripe` to resume edge mode. Both modes respect `/acc visual off` and `/acc fps:1` through `/acc fps:5`.
+For uneven monitors, try `/ai compact` for a 640 × 3 stripe at the top left. Use `/ai legacy` for the original display. Unlock it, drag the handle and click to lock. Keep the 16-pixel locator at the top left visible after moving the display. Reset returns the original to its initial position and clears stripe adjustments. Use `/ai stripe` to resume edge mode. Both modes respect `/ai visual off` and `/ai fps:1` through `/ai fps:5`.
 
 ## Get help or share an idea
 

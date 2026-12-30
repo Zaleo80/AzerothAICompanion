@@ -24,6 +24,8 @@ public sealed class StrategicToolSession
             JsonSerializer.Deserialize<CharacterPreferences>(JsonSerializer.Serialize(setup.Draft, Protocol.Json), Protocol.Json)!) };
         this.now = now;
     }
+    internal AdviceTravelLookup? BindTravel(JsonObject payload) => AdviceTravelLookup.Bind(captured, now, payload);
+
     public static JsonArray Definitions(CharacterSetupContext? setup = null)
     {
         var definitions = JsonNode.Parse("""

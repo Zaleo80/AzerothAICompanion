@@ -41,10 +41,10 @@ not replaced by this check.
 Run separately on live Forever and Retail with matching collector and companion builds.
 Record the game build, physical client width, UI scale, HDR setting and display rate.
 
-1. At 1920 pixels or wider, check that the row touches both edges, occupies one physical pixel and passes clicks through. Compare fresh location samples **and** consecutive context page numbers against `/acc legacy` at the same rate. Compare elapsed time for complete transfers of equivalent size at two and five updates per second. A moving map marker alone does not establish context throughput.
-2. Open settings using `/acc` and check `/acc help` separately. Use `/acc legacy`, unlock, drag, lock and reset. Confirm that the moved display is reacquired and the position survives resizing.
+1. At 1920 pixels or wider, check that the row touches both edges, occupies one physical pixel and passes clicks through. Compare fresh location samples **and** consecutive context page numbers against `/ai legacy` at the same rate. Compare elapsed time for complete transfers of equivalent size at two and five updates per second. A moving map marker alone does not establish context throughput.
+2. Open settings using `/ai` and check `/ai help` separately. Use `/ai legacy`, unlock, drag, lock and reset. Confirm that the moved display is reacquired and the position survives resizing.
 3. Test all four edges with 1–3 rows or columns, inset starts and different DPI settings. Check the compact top stripe with an uneven monitor layout. Verify that a vertical stripe changes from one to two columns when restoring from 1920 to 1440 pixels of height. Cover the marker, confirm expiry, then uncover and verify recovery.
-4. Switch characters and editions. Verify independent positions, rates, visibility and manual mode after a normal logout and login. With `/acc visual off`, neither display nor drag handle should remain visible.
+4. Switch characters and editions. Verify independent positions, rates, visibility and manual mode after a normal logout and login. With `/ai visual off`, neither display nor drag handle should remain visible.
 
 # Visual display scaling check (2026-11-30, 0.6.10)
 

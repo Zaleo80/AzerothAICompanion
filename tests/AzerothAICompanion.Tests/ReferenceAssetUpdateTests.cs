@@ -114,16 +114,20 @@ public sealed class ReferenceAssetUpdateTests
             var source=new Source();using var client=new HttpClient(source);var state=State();
             Assert.True(await new ReferenceAssetUpdater(client).Fetch(directory,state,PublicResourceComponent.InstanceAtlas,null,default));
             var active=PublicReferenceAssets.Current(PublicResourceComponent.InstanceAtlas)!;Assert.Equal("Forever/1.60.1/70938",active.Manifest.SourceClientKey);
-            Assert.Equal("Forever/1.60.1/71139",active.Manifest.TargetClientKey);Assert.Equal(2,InstanceMapCatalog.Maps.Count);
-            Assert.All(InstanceMapCatalog.Maps,map=>{Assert.True(map.Id>=1_000_000_000);Assert.Equal("1.60.1.70938",map.Instance!.SourceBuild);Assert.Equal(33,map.Instance.GameMapId);});
-            Assert.All(InstanceMapCatalog.Maps,map=>Assert.Equal(new[]{"Unplaced boss"},map.Instance!.UnplacedBosses));
-            var upper=InstanceMapCatalog.Maps.Single(map=>map.Instance!.Floor==2);var boss=Assert.Single(upper.Points);Assert.Equal(.25,boss.X);Assert.Equal(.75,boss.Y);
+            Assert.Equal("Forever/1.60.1/71139",active.Manifest.TargetClientKey);
+            var downloaded = InstanceMapCatalog.Maps.Where(map => map.Instance!.GameMapId == 33).ToArray();
+            Assert.Equal(2, downloaded.Length);
+            Assert.Contains(InstanceMapCatalog.Maps, map => map.Instance!.Slug == "barrow-deeps");
+            Assert.Contains(InstanceMapCatalog.Maps, map => map.Instance!.Slug == "hyjal-summit");
+            Assert.All(downloaded,map=>{Assert.True(map.Id>=1_000_000_000);Assert.Equal("1.60.1.70938",map.Instance!.SourceBuild);});
+            Assert.All(downloaded,map=>Assert.Equal(new[]{"Unplaced boss"},map.Instance!.UnplacedBosses));
+            var upper=downloaded.Single(map=>map.Instance!.Floor==2);var boss=Assert.Single(upper.Points);Assert.Equal(.25,boss.X);Assert.Equal(.75,boss.Y);
             Assert.Equal(2,upper.Instance!.UiMapId);
             using(var bitmap=MapCatalog.Image(upper)){Assert.NotNull(bitmap);Assert.Equal(1002,bitmap.Width);}
-            var floorIds=InstanceMapCatalog.Maps.OrderBy(map=>map.Instance!.Floor).Select(map=>map.Id).ToArray();
+            var floorIds=downloaded.OrderBy(map=>map.Instance!.Floor).Select(map=>map.Id).ToArray();
             source.AtlasSlug="changed-publisher-identity";
             Assert.True(await new ReferenceAssetUpdater(client).Fetch(directory,state,PublicResourceComponent.InstanceAtlas,null,default));
-            Assert.Equal(floorIds,InstanceMapCatalog.Maps.OrderBy(map=>map.Instance!.Floor).Select(map=>map.Id));
+            Assert.Equal(floorIds,InstanceMapCatalog.Maps.Where(map=>map.Instance!.GameMapId==33).OrderBy(map=>map.Instance!.Floor).Select(map=>map.Id));
             active=PublicReferenceAssets.Current(PublicResourceComponent.InstanceAtlas)!;
             source.MalformedFloor=true;await Assert.ThrowsAsync<InvalidDataException>(()=>new ReferenceAssetUpdater(client).Fetch(directory,state,PublicResourceComponent.InstanceAtlas,null,default));
             Assert.Same(active,PublicReferenceAssets.Current(PublicResourceComponent.InstanceAtlas));
@@ -143,7 +147,7 @@ public sealed class ReferenceAssetUpdateTests
             var files=captured.Manifest.Files.Keys.ToDictionary(name=>name,name=>File.ReadAllBytes(Path.Combine(captured.Directory,name)));
             var legacy=PublicReferenceAssets.Publish(directory,original,files,PublicMapImageCodec.Valid,default);
             var before=File.ReadAllBytes(Path.Combine(legacy.Directory,"manifest.json"));var requests=source.Requests.Count;
-            Assert.All(InstanceMapCatalog.Maps,map=>Assert.Equal(map.Instance!.Floor,map.Instance.UiMapId));
+            Assert.All(InstanceMapCatalog.Maps.Where(map=>map.Instance!.GameMapId==33),map=>Assert.Equal(map.Instance!.Floor,map.Instance.UiMapId));
             Assert.All(legacy.Manifest.Maps,map=>Assert.Null(map.Instance!.UiMapId));
             Assert.Equal(before,File.ReadAllBytes(Path.Combine(legacy.Directory,"manifest.json")));
             Assert.Equal(captured.Manifest.RetrievedAt,legacy.Manifest.RetrievedAt);Assert.Equal(captured.Manifest.Sources,legacy.Manifest.Sources);

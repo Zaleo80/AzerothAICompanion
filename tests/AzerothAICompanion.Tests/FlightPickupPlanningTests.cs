@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using AzerothAICompanion.Bridge;
 using AzerothAICompanion.Core;
 
 namespace AzerothAICompanion.Tests;
@@ -109,10 +110,11 @@ public sealed class FlightPickupPlanningTests
     [Theory]
     [InlineData("null")]
     [InlineData("42")]
-    [InlineData("\"\"")]
     public void InvalidFlightFindingsAreRejectedWhileLegacyReviewsRemainReadable(string malformed)
     {
         var review=JsonNode.Parse("""{"classTraining":"Reviewed.","activityReadiness":"Reviewed."}""")!;
+        Assert.Equal("",CharacterPreparation.Read(review)!.FlightPoints);
+        review["flightPoints"]="";
         Assert.Equal("",CharacterPreparation.Read(review)!.FlightPoints);
         review["flightPoints"]=JsonNode.Parse(malformed);
         Assert.Throws<ProtocolException>(()=>CharacterPreparation.Read(review));
@@ -134,5 +136,67 @@ public sealed class FlightPickupPlanningTests
         var check=Assert.Single(NextStepChecklist.Current(state,1003));
         Assert.True(check.ManualOnly);Assert.Null(check.CompletedAt);
         Assert.Single(ProgressionItineraries.For(state).Actions);Assert.DoesNotContain("flight:2",NavigationPlanner.Access(state));
+    }
+
+    [Theory]
+    [InlineData(true, 84)]
+    [InlineData(false, 1453)]
+    public void AdviceShowsTheSourcedLearningStopUsingMatchingObservedFactionWithoutUnlockingTravel(bool retail, int mapId)
+    {
+        var state = RetailTests.State(retail);
+        state.Sections["character"].Data!["faction"] = "Alliance";
+        var client = SqliteKnowledgeStore.ClientKey(state)!;
+        const string url = "https://example.com/fixture";
+        var action = new ItineraryAction("learn", 1, "Learn the flight point when accessible.", [], true,
+            ["master"], [], "The current phase permits access.", []);
+        var itinerary = new ProgressionItinerary([action]);
+        var stop = new MapPoi("researched", mapId, "Fixture flight master", "Flight", .51, .71,
+            "AI research · Fixture", url, NextStep: true) { ItineraryKey = "master" };
+        var observation = new FlightObservation("flight:8", stop.Name, mapId, true, 999, "MapHint", client)
+            { Faction = "Neutral" };
+        var member = new StrategicOpportunity("learn-master", "Travel", action.Text, [], [], [], [], [],
+            "Learn the flight point", 90, 0, 1, 0, ["master"], [], [],
+            new("Model", "fixture", client, 1000, 2000, new('A', 64)))
+        {
+            AdviceStep = 1,
+            OutcomeCriteria = [new("learned", "Flight", "flight:8", 1, "The flight point is learned.")]
+        };
+        var step = new StrategicPlanStep(action.Id, 1, [], [member.Id], [], ["master"],
+            member.ExpectedOutcome, [], 0, [], "");
+        state = ResearchFixture.Ground(state with
+        {
+            AssessedAt = 1000,
+            Advice = new(NextSteps: itinerary.Text, Itinerary: itinerary),
+            AdviceMapPins = [stop],
+            TravelKnowledge = new(client, [observation], []),
+            Strategy = new()
+            {
+                Plan = new("plan", 1, "context", client, state.SessionId, 1000, [step], [], ""),
+                Opportunities = [member]
+            }
+        });
+
+        Assert.False(MapRelevance.Includes(stop, state));
+        var shown = Assert.Single(MainAdvice.StepLocations(state, 1002)[1]);
+        Assert.Equal(stop, shown.Point);
+        Assert.Equal(AdviceLocationAvailability.FlightMasterIfAccessible, shown.Availability);
+        Assert.Equal("**Flight master if accessible**  Fixture flight master · Fixture map (51.0, 71.0)",
+            Assert.Single(AdvicePanels.FormatStepLocations([shown], _ => "Fixture map")));
+        Assert.DoesNotContain(observation.Id, NavigationPlanner.Access(state));
+        Assert.Equal(new MapPoint(.51, .71), Assert.Single(LocalNavigationPlanner.Destinations(state, 1002)).Position);
+
+        Assert.Empty(MainAdvice.StepLocations(state with { Research = [] }, 1002));
+        Assert.Empty(MainAdvice.StepLocations(state with { Strategy = new() }, 1002));
+        Assert.Empty(MainAdvice.StepLocations(state, 2001));
+        foreach (var incompatible in new[]
+        {
+            observation with { Faction = "Horde" },
+            observation with { Id = "flight:9" },
+            observation with { Name = "Another flight master" },
+            observation with { Undiscovered = null },
+            observation with { Undiscovered = false, Evidence = "TaxiWindow" },
+            observation with { SourceClientKey = retail ? "Forever/1.60.1/71139" : RetailAtlas.Client }
+        })
+            Assert.Empty(MainAdvice.StepLocations(state with { TravelKnowledge = new(client, [incompatible], []) }, 1002));
     }
 }

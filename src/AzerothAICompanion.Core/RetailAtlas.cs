@@ -15,25 +15,42 @@ public sealed partial class RetailAtlas
     public const string Commit = "ac3786e076f24b30cb0216fbc79935124c3a2fc2";
     public const string Project = "https://github.com/tr0tsky0/Mapzeroth/tree/" + Commit + "/Data/Modern";
     internal const int FloorBase = 1_500_000_000;
-    private static readonly Lazy<RetailAtlas> bundled = new(() =>
+    // The same reference archive can be opened before or after terrain is available.
+    // Cache each projection on its own generation so a pinned view never changes.
+    private sealed class AtlasViews(RetailAtlas source)
+    {
+        internal RetailAtlas Source => source;
+        private readonly Lazy<RetailAtlas> alternate = new(() =>
+        {
+            using var input = source.archive is { } bytes
+                ? new MemoryStream(bytes, writable: false) : GameFiles.Open("Retail.references.zip")!;
+            return new RetailAtlas(input, source.archive, !source.hasTerrain);
+        });
+
+        internal RetailAtlas Current => source.SourceClient == Client && source.hasTerrain != GameFiles.RetailArtwork
+            ? alternate.Value : source;
+    }
+
+    private static readonly Lazy<AtlasViews> bundled = new(() =>
     {
         using var stream = GameFiles.Open("Retail.references.zip")!;
-        return new RetailAtlas(stream);
+        return new AtlasViews(new RetailAtlas(stream));
     });
-    private static RetailAtlas? installed;
+    private static AtlasViews? installed;
+    private readonly bool hasTerrain;
     private static readonly RetailAtlas unavailable = new();
     private RetailAtlas()
     {
         Build = SourceClient = SourceCommit = Revision = "";
         inputs = [];
         Flights = new("Retail", "", "", 0, [], []);
-        World = Floors = Maps = [];
+        World = Floors = Maps = BrowseMaps = [];
         WorldLinks = [];
         Hierarchy = new([]);
         Sources = [];
     }
     public static RetailAtlas For(CharacterState? state) =>
-        routeView.Value ?? Volatile.Read(ref installed) ?? (GameFiles.Retail ? bundled.Value : unavailable);
+        routeView.Value ?? Volatile.Read(ref installed)?.Current ?? (GameFiles.Retail ? bundled.Value.Current : unavailable);
     internal IEnumerable<(FlightReference Flight,FlightObservation Proof)> ObservedFlights(
         CharacterState? state,IEnumerable<MapPoi> visible)
     {
@@ -95,6 +112,21 @@ public sealed partial class RetailAtlas
     internal HashSet<int> UnconditionalZones { get; } = [];
     internal Dictionary<int, int> FlightArt { get; } = [];
     internal Dictionary<int, int> PhasedBaseArt { get; } = [];
+    internal sealed record MinimapSource(int? AssignmentId, int GameMapId, int WdtFileId, bool ExtendsPastTileGrid,
+        int[]? ModelAssignmentIds = null, int? ModelGroupId = null, int? ModelPlacementId = null);
+    internal MinimapSource? MinimapArtworkSource(int id) => minimapArtwork.GetValueOrDefault(id);
+    private readonly Dictionary<int, MinimapSource> minimapArtwork = [];
+    internal IReadOnlyList<MinimapSource> ModelMinimapDetails(int id) => modelMinimapDetails.GetValueOrDefault(id) ?? [];
+    private readonly Dictionary<int, MinimapSource[]> modelMinimapDetails = [];
+    private readonly Dictionary<int, MinimapSource> alternateTerrainFrames = [];
+    private readonly Dictionary<int, MinimapSource> terrainArtworkVersions = [];
+    internal MinimapSource? TerrainArtworkVersion(int id) => terrainArtworkVersions.GetValueOrDefault(id);
+
+    internal IReadOnlyList<MinimapSource> PositionedMinimapDetails(int id) =>
+        alternateTerrainFrames.TryGetValue(id, out var terrain) ? [.. ModelMinimapDetails(id), terrain] : ModelMinimapDetails(id);
+    internal sealed record PhaseArtwork(int ArtId, int[] Phases);
+    internal IReadOnlyList<PhaseArtwork> AlternateArtwork(int mapId) => alternateArtwork.GetValueOrDefault(mapId) ?? [];
+    private readonly Dictionary<int, PhaseArtwork[]> alternateArtwork = [];
     internal HashSet<int> FlightContinents { get; } = [];
     public IReadOnlyList<MapDefinition> World { get; }
     public IReadOnlyList<MapDefinition> Floors { get; }
@@ -118,6 +150,14 @@ public sealed partial class RetailAtlas
 
     internal List<JournalEntry> UnmappedJournal { get; } = [];
     public IReadOnlyList<MapDefinition> Maps { get; }
+    private readonly Dictionary<int, MapDefinition> minimapDisplayMaps = [];
+    internal MapDefinition? MinimapDisplayMap(CharacterState? state, PlayerMapSnapshot snapshot) =>
+        GameProduct.Retail(state) && SqliteKnowledgeStore.ClientKey(state!) == SourceClient &&
+        snapshot.MinimapMapId is int id && CanBrowseMap(id) && snapshot.MinimapObservedAt is > 0 and var observedAt &&
+        observedAt >= (snapshot.MapObservedAt ?? snapshot.ObservedAt) &&
+        snapshot.MapId is int parent && Hierarchy.Find(id)?.ParentMapId == parent
+            ? minimapDisplayMaps.GetValueOrDefault(id) : null;
+
     private readonly Dictionary<int,int> areas = [];
     public string? Artwork(int mapId) => areas.TryGetValue(mapId,out var area)
         ? $"https://wow.zamimg.com/images/wow/maps/enus/original/{area}-0.jpg" : null;
@@ -154,12 +194,16 @@ public sealed partial class RetailAtlas
     {
         public MapPoint Project(double x,double y) => new((West-y)/(West-East),(North-x)/(North-South));
     }
+    private readonly Dictionary<int, Frame> alternateAdviceFrames = [];
     private static int Int(Row row,string field) => int.Parse(row[field],CultureInfo.InvariantCulture);
     private static double Number(Row row,string field) => double.Parse(row[field],CultureInfo.InvariantCulture);
     private static bool Named(string text) => text.Length is > 0 and <= 240 && !text.Any(char.IsControl);
     private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
-    internal RetailAtlas(Stream input,byte[]? original=null)
+    internal RetailAtlas(Stream input,byte[]? original=null) : this(input, original, GameFiles.RetailArtwork) { }
+
+    private RetailAtlas(Stream input, byte[]? original, bool hasTerrain)
     {
+        this.hasTerrain = hasTerrain;
         using var zip = new ZipArchive(input,ZipArchiveMode.Read,true);
         if (zip.Entries.Count is < 2 or > 48 || zip.Entries.Sum(e=>e.Length)>32*1024*1024)
             throw new InvalidDataException("Invalid Retail archive size.");
@@ -215,6 +259,11 @@ public sealed partial class RetailAtlas
                 Number(r,"Region_0"),Number(r,"Region_1"),Number(r,"Region_3"),Number(r,"Region_4")))
                 .Where(f=>f.North>f.South && f.West>f.East).Distinct().Take(2).ToArray()))
             .Where(x=>x.Frames.Length==1).ToDictionary(x=>x.Key,x=>x.Frames[0]);
+        var unambiguousOutdoorMaps = assignments.GroupBy(row => Int(row, "UiMapID"))
+            .Where(group => group.Take(2).Count() == 1 && group.All(row =>
+                Int(row, "WMODoodadPlacementID") == 0 && Int(row, "WMOGroupID") == 0));
+        foreach (var group in unambiguousOutdoorMaps)
+            if (frames.TryGetValue(group.Key, out var frame)) alternateAdviceFrames.Add(group.Key, frame);
         var world=ui.Where(p=>Int(p.Value,"Type") is >= 0 and <= 3).ToDictionary(p=>p.Key,p=>
             new MapDefinition(p.Key,p.Value["Name_lang"],"",urls["UiMap.csv"],"",[]));
         WorldZones.UnionWith(world.Keys.Where(id=>Int(ui[id],"System")==0 && Int(ui[id],"Type")==3));
@@ -254,12 +303,21 @@ public sealed partial class RetailAtlas
             if (levels.Count==0) throw new InvalidDataException("Missing Retail zone level ranges.");
             BaseLevels=levels;
         }
-        foreach (var group in Table("UiMapXMapArt").GroupBy(r => Int(r,"UiMapID")))
+        var artLinks = Table("UiMapXMapArt").ToLookup(r => Int(r, "UiMapID"));
+        foreach (var group in artLinks)
         {
             var bases = group.Where(r => Int(r, "PhaseID") == 0).Take(2).ToArray();
             if (bases.Length != 1) continue;
             if (group.Count() == 1) FlightArt[group.Key] = Int(bases[0], "UiMapArtID");
-            else PhasedBaseArt[group.Key] = Int(bases[0], "UiMapArtID");
+            else
+            {
+                var art = Int(bases[0], "UiMapArtID");
+                PhasedBaseArt[group.Key] = art;
+                alternateArtwork[group.Key] = group.Where(row => Int(row, "PhaseID") > 0 && Int(row, "UiMapArtID") != art)
+                    .GroupBy(row => Int(row, "UiMapArtID"))
+                    .Select(rows => new PhaseArtwork(rows.Key, rows.Select(row => Int(row, "PhaseID")).Distinct().Order().ToArray()))
+                    .OrderBy(item => item.Phases[0]).ToArray();
+            }
         }
         var unphased=FlightArt.Keys.ToHashSet();
         UnconditionalZones.UnionWith(WorldZones.Where(id=>unphased.Contains(id) && Int(ui[id],"VisibilityPlayerConditionID")==0));
@@ -293,6 +351,79 @@ public sealed partial class RetailAtlas
         WorldLinks = links.ToArray();
         var instances=Table("JournalInstance").ToDictionary(r=>Int(r,"ID"));
         var gameMaps = Table("Map").ToDictionary(r => Int(r,"ID"));
+        // The fallback uses a single full terrain frame or a compatible set
+        // of model assignments. Authored artwork retains its own identity.
+        foreach (var group in assignments.GroupBy(row => Int(row, "UiMapID")))
+        {
+            if (!ui.ContainsKey(group.Key)) continue;
+            var frame = group.First();
+            var gameMapId = Int(frame, "MapID");
+            if (!gameMaps.TryGetValue(gameMapId, out var physical)) continue;
+            var wdt = Int(physical, "WdtFileDataID");
+            if (wdt <= 0) continue;
+            var authored = artLinks.Contains(group.Key);
+            // A standalone detail retains the complete assignment identity without a map transform.
+            MinimapSource[] details = authored ? [] : group.Where(row => Int(row, "MapID") == gameMapId &&
+                    Int(row, "WMODoodadPlacementID") >= 0 && Int(row, "WMOGroupID") > 0)
+                .Select(row => new MinimapSource(Int(row, "ID"), gameMapId, wdt, false,
+                    ModelGroupId: Int(row, "WMOGroupID"), ModelPlacementId: Int(row, "WMODoodadPlacementID")))
+                .OrderBy(source => source.AssignmentId).ToArray();
+            if (details.Length > 0) modelMinimapDetails.Add(group.Key, details);
+            if (details.Length > 0 && group.Where(row => Int(row, "MapID") == gameMapId &&
+                    Int(row, "WMODoodadPlacementID") == 0 && Int(row, "WMOGroupID") == 0 &&
+                    Number(row, "UiMin_0") == 0 && Number(row, "UiMin_1") == 0 &&
+                    Number(row, "UiMax_0") == 1 && Number(row, "UiMax_1") == 1 &&
+                    Number(row, "Region_0") < Number(row, "Region_3") && Number(row, "Region_1") < Number(row, "Region_4"))
+                    .Take(2).ToArray() is [var terrain])
+                alternateTerrainFrames.Add(group.Key, new(Int(terrain, "ID"), gameMapId, wdt, false));
+            if (authored && SourceClient == Client)
+                LoadGnomereganHeritageArtwork(group.Key, gameMapId, wdt, group);
+            string[] edges = ["Region_0", "Region_1", "Region_3", "Region_4"];
+            if (group.Any(row => Int(row, "MapID") != gameMapId ||
+                    Number(row, "UiMin_0") != 0 || Number(row, "UiMin_1") != 0 ||
+                    Number(row, "UiMax_0") != 1 || Number(row, "UiMax_1") != 1 ||
+                    Number(row, "Region_2") != -1000000 || Number(row, "Region_5") != 1000000 ||
+                    edges.Any(field => Math.Abs(Number(row, field) - Number(frame, field)) > .005))) continue;
+            if (!authored && group.All(row => Int(row, "WMODoodadPlacementID") > 0 && Int(row, "WMOGroupID") > 0))
+            {
+                minimapArtwork[group.Key] = new(null, gameMapId, wdt, false,
+                    group.Select(row => Int(row, "ID")).Order().ToArray());
+                continue;
+            }
+            if (SourceClient == Client && group.Key == 2259 && gameMapId == 2689 && wdt == 5363899 &&
+                artLinks[group.Key].Select(row => Int(row, "UiMapArtID")).SequenceEqual([1856]))
+            {
+                var dryAssignments = group.Where(row => Int(row, "WMODoodadPlacementID") == 64281045)
+                    .OrderBy(row => Int(row, "ID")).ToArray();
+                if (dryAssignments.Select(row => (Int(row, "ID"), Int(row, "WMOGroupID")))
+                    .SequenceEqual([(69186, 71655), (69187, 71657), (69188, 71658)]))
+                    terrainArtworkVersions.Add(group.Key, new(null, gameMapId, wdt, false,
+                        dryAssignments.Select(row => Int(row, "ID")).ToArray()));
+            }
+            // The Black Empire terrain image uses the exact authored room's assigned frame.
+            if (SourceClient == Client && group.Key == 2228 && gameMapId == 2668 && wdt == 5347738 &&
+                artLinks[group.Key].Select(row => Int(row, "UiMapArtID")).SequenceEqual([1829]) &&
+                group.All(row => Int(row, "WMODoodadPlacementID") == 44733890) &&
+                group.Select(row => (Int(row, "ID"), Int(row, "WMOGroupID"))).Order()
+                    .SequenceEqual([(67436, 68662), (67437, 68663)]))
+                terrainArtworkVersions.Add(group.Key, new(67436, gameMapId, wdt, false));
+            // Both native Void Zone assignments use the same outdoor viewport.
+            if (SourceClient == Client && group.Key == 2257 && gameMapId == 2695 && wdt == 5418653 &&
+                artLinks[group.Key].Select(row => Int(row, "UiMapArtID")).SequenceEqual([1865]) &&
+                group.OrderBy(row => Int(row, "OrderIndex"))
+                    .Select(row => (Int(row, "ID"), Int(row, "AreaID"), Int(row, "WMOGroupID"), Int(row, "WMODoodadPlacementID")))
+                    .SequenceEqual([(67564, 15058, 0, 0), (67616, 15083, 0, 0)]))
+                terrainArtworkVersions.Add(group.Key, new(67564, gameMapId, wdt, false));
+            if (group.Skip(1).Any() || Int(frame, "WMODoodadPlacementID") != 0 || Int(frame, "WMOGroupID") != 0)
+                continue;
+            const double halfTileGrid = 32 * 1600d / 3;
+            var outside = edges.Any(field => Math.Abs(Number(frame, field)) > halfTileGrid);
+            if (!authored)
+                minimapArtwork[group.Key] = new(Int(frame, "ID"), gameMapId, wdt, outside);
+            else if (!outside && Number(frame, "Region_0") < Number(frame, "Region_3") &&
+                     Number(frame, "Region_1") < Number(frame, "Region_4"))
+                terrainArtworkVersions[group.Key] = new(Int(frame, "ID"), gameMapId, wdt, false);
+        }
         foreach (var (journalId,instance) in instances)
         {
             var gameId=Int(instance,"MapID");
@@ -532,7 +663,7 @@ public sealed partial class RetailAtlas
                             ? "Projected from a single Retail zone frame. Availability may vary by phase."
                             : "Public landmark. Availability may vary by phase.");
                     if (journalId!=null) landmark=landmark with {JournalInstanceId=journalId,
-                        Notes=$"Encounter Journal #{journalId}. Public entrance marker. Access and floor unknown. "+landmark.Notes};
+                        Notes="Encounter Journal entrance. Access and floor unknown. "+landmark.Notes};
                     world[match.Map].Points.Add(landmark);
                 }
             }
@@ -567,20 +698,47 @@ public sealed partial class RetailAtlas
         // Other UI frames (caves, scenarios, battlegrounds) are display-only.
         // Do not turn their parent links into transforms or outdoor lookup records.
         var other = new List<MapDefinition>();
+        var uiByGameMap = assignments.ToLookup(row => Int(row, "MapID"), row => Int(row, "UiMapID"));
+        var assignmentsByUi = assignments.ToLookup(row => Int(row, "UiMapID"));
         foreach (var row in allMaps)
         {
             var id = Int(row, "ID");
             if (world.ContainsKey(id) || floors.ContainsKey(id)) continue;
-            var name = Named(row["Name_lang"]) ? row["Name_lang"] : $"Map {id}";
             var parent = Int(row, "ParentUiMapID");
+            var name = Named(row["Name_lang"]) ? row["Name_lang"]
+                : ui.TryGetValue(parent, out var parentMap) ? parentMap["Name_lang"] + " · Local map" : "Unnamed map";
+            if (MinimapArtworkSource(id) is { ModelAssignmentIds: not null } minimap &&
+                uiByGameMap[minimap.GameMapId].All(owner => owner == id) &&
+                gameMaps.TryGetValue(minimap.GameMapId, out var scenario) && Int(scenario, "InstanceType") == 5 &&
+                Named(scenario["MapName_lang"]))
+                name = scenario["MapName_lang"];
             if (groups.TryGetValue(id, out var group) && Named(group["Name_lang"]) && group["Name_lang"] != name)
                 name += " · " + group["Name_lang"];
-            other.Add(new(id, name, "", urls["UiMap.csv"], "", []));
+            var display = new MapDefinition(id, name, "", urls["UiMap.csv"], "", []);
+            other.Add(display);
+            if (parent > 0 && parent != id && Int(row, "System") == 0 && Int(row, "Type") == 5 &&
+                Int(row, "VisibilityPlayerConditionID") == 0 && FlightArt.TryGetValue(id, out var interiorArt))
+            {
+                if (!interiorArtwork.TryGetValue(parent, out var previewList)) interiorArtwork[parent] = previewList = [];
+                var label = InteriorArtworkName(id, name, assignmentsByUi[id], areaTable);
+                previewList.Add(new(id, interiorArt, label));
+            }
+            if (Int(row, "System") == 3 && Int(row, "Type") == 6 && FlightArt.ContainsKey(id))
+                minimapDisplayMaps.Add(id, display);
             links.Add(new(id, parent > 0 && parent != id ? floors.GetValueOrDefault(parent)?.Id ?? parent : null,
                 name, null, "Region"));
         }
-        Maps=[..World,..Floors,..other.OrderBy(m => m.Name)];
+        Maps=[..World,..Floors,..other.OrderBy(m => m.Name),..LoadTaleboundMaps(gameMaps, areaTable, uiByGameMap, links)];
+        // IllidansRock (area 7576) has no verified playable destination.
+        // Keep its UI map identity available for interpreting observations.
+        if (assignments.Any(r => Int(r, "UiMapID") == 645 && Int(r, "MapID") == 1462 && Int(r, "AreaID") == 7576))
+            hiddenBrowseMaps.Add(645);
+        BrowseMaps = Maps.Where(m => CanBrowseMap(m.Id)).ToArray();
         Hierarchy=new(links);
+        LoadMapSelections(ui, assignments, frames, files.ContainsKey("UiMapLink.csv") ? Table("UiMapLink") : []);
+        LoadMapVersions(ui, assignments, gameMaps, frames, groups);
+        LoadTerrainDetails(areaTable, floors);
+        LoadUnassignedTerrainOverviews(ui, gameMaps, areaTable, assignments, artLinks);
         if(files.TryGetValue("fishing.json",out var fishing))
         {
             Fishing=FishingReferences.Parse(fishing,World);
@@ -727,7 +885,7 @@ public sealed partial class RetailAtlas
                     point.Y>=Number(r,"UiMin_1") && point.Y<=Number(r,"UiMax_1"))) continue;
                 var projectedPin=new MapPoi("retail:"+id,frame.Parent,line[(comment+3)..].Trim(),"Landmark",
                     point.X,point.Y,"Mapzeroth Modern",TravelUrl,
-                    $"Projected from {frame.Name} (map {mapId}). Access unconfirmed."+
+                    $"Projected from {frame.Name}. Access unconfirmed."+
                     (frame.Outdoor?"":" Interior reference only. Floor and walking access unknown."));
                 if (!projectedPin.Valid || !pins.TryAdd(id,projectedPin)) continue;
                 projected.Add(projectedPin.Id);

@@ -17,7 +17,11 @@ foreach ($section in @('dungeons','raids')) {
     $paths = [regex]::Matches($index, "href=`"(/$section/[a-z0-9-]+)`"") | ForEach-Object {$_.Groups[1].Value} | Sort-Object -Unique
     foreach ($path in $paths) {
         $url = 'https://undying.app' + $path
-        $page = Read-PublicPage $url
+        try { $page = Read-PublicPage $url }
+        catch {
+            if ($_.Exception.Response.StatusCode -eq [Net.HttpStatusCode]::NotFound) { continue }
+            throw
+        }
         $name = Plain ([regex]::Match($page, '<h1[^>]*>(.*?)</h1>', 'Singleline').Groups[1].Value)
         if (!$name) { continue }
         $guides.Add(@{name=$name;key=(Key $name);url=$url;tactics=($page -match 'How to beat');kind=($section -eq 'raids' ? 'Raid' : 'Dungeon')})
@@ -35,6 +39,22 @@ foreach ($path in $raidPaths) {
     if ($name) { $guides.Add(@{name=$name;key=(Key $name);url=$url;tactics=$false;kind='Raid'}) }
 }
 $maps = Get-Content -Raw -Encoding utf8 (Join-Path $root 'vendor/maps/instance-catalog.json') | ConvertFrom-Json
+$diagramFile = Join-Path $root 'vendor/maps/raid-diagrams.json'
+$diagramSlugs = @()
+if (Test-Path -LiteralPath $diagramFile) {
+    $diagrams = Get-Content -Raw -Encoding utf8 -LiteralPath $diagramFile | ConvertFrom-Json
+    $diagramSlugs = @($diagrams.maps.instance.slug | Sort-Object -Unique)
+    $maps = @($maps) + @($diagrams.maps)
+    $journalIndex = Read-PublicPage 'https://foreverjournal.pro/raids'
+    $journalPaths = [regex]::Matches($journalIndex, 'href="(/raid/[a-z0-9-]+)"') |
+        ForEach-Object {$_.Groups[1].Value} | Sort-Object -Unique
+    foreach ($path in $journalPaths) {
+        $url = 'https://foreverjournal.pro' + $path
+        $page = Read-PublicPage $url
+        $name = Plain ([regex]::Match($page, '<h1[^>]*>(.*?)</h1>', 'Singleline').Groups[1].Value)
+        if ($name) { $guides.Add(@{name=$name;key=(Key $name);url=$url;tactics=$false;kind='Raid'}) }
+    }
+}
 $table = Invoke-WebRequest 'https://wago.tools/db2/Map/csv?build=1.60.1.71139'
 $physical = @{}
 foreach ($row in $table.Content | ConvertFrom-Csv) { $physical[[int]$row.ID] = $row.MapName_lang }
@@ -44,7 +64,9 @@ $entries = foreach ($group in $maps | Group-Object {$_.instance.slug}) {
     $aliases = @($instance.name, $physical[[int]$instance.gameMapId]) | Where-Object {$_} | Sort-Object -Unique
     $candidates = @($guides | Where-Object { $guide=$_; $guide.kind -eq $instance.kind -and
         @($aliases | Where-Object { (Key $_) -eq $guide.key -or (Key $_).Contains($guide.key) }).Count -gt 0 })
-    $guide = $candidates | Sort-Object @{Expression={$_.key.Length};Descending=$true},@{Expression={$_.url -like 'https://undying.app/*'};Descending=$true} | Select-Object -First 1
+    $guide = $candidates | Sort-Object @{Expression={$_.key.Length};Descending=$true},
+        @{Expression={$instance.slug -in $diagramSlugs -and $_.url -like 'https://foreverjournal.pro/*'};Descending=$true},
+        @{Expression={$_.url -like 'https://undying.app/*'};Descending=$true} | Select-Object -First 1
     if (!$guide) { throw ('No verified overview link for ' + $instance.name) }
     @{slug=$instance.slug;entranceNames=@($aliases);guide=@{title=($guide.tactics ? 'Dungeon guide and boss tactics' : ($instance.kind + ' guide and boss overview'));url=$guide.url}}
 }

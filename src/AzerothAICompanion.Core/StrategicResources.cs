@@ -29,12 +29,17 @@ public static class StrategicResources
         is { Status: "available" or "partial", Data: { } data } && long.TryParse(data["moneyCopper"]?.ToString(), out var money)
         && money >= 0 ? money : null;
 
-    public static Dictionary<int, long> CarriedItems(CharacterState state)
+    internal static IEnumerable<JsonObject> CarriedItemRows(CharacterState state)
     {
         var section = new[] { "inventory", "bags" }.Select(name => state.Sections.GetValueOrDefault(name))
             .FirstOrDefault(section => section is { Status: "available" or "partial", Data: { } data } && (data["contents"] is JsonArray || data["items"] is JsonArray));
+        return (section?.Data?["contents"] as JsonArray ?? section?.Data?["items"] as JsonArray ?? []).OfType<JsonObject>();
+    }
+
+    public static Dictionary<int, long> CarriedItems(CharacterState state)
+    {
         var result = new Dictionary<int, long>(); var seen = new HashSet<string>();
-        foreach (var row in (section?.Data?["contents"] as JsonArray ?? section?.Data?["items"] as JsonArray ?? []).OfType<JsonObject>())
+        foreach (var row in CarriedItemRows(state))
         {
             if (!int.TryParse(row["itemId"]?.ToString(), out var id) || id <= 0
                 || !long.TryParse((row["stackCount"] ?? row["count"] ?? row["quantity"])?.ToString(), out var count) || count is < 0 or > 1_000_000_000) continue;
@@ -81,14 +86,15 @@ public static class StrategicResources
     {
         if (opportunities is null || opportunities.Any(o => !StrategicValidation.ValidCosts(o)))
             throw new ProtocolException("Invalid strategic opportunity costs.");
-        long spent = 0;
+        // Enforce known commitments and leave the full plan cost unknown when a quote is missing.
+        long knownSubtotal = 0;
         var used = new Dictionary<int, long>();
         foreach (var member in opportunities.Where(o => o.AdviceStep > 0).OrderBy(o => o.AdviceStep))
         {
-            spent = checked(spent + (member.CostCopper ?? 0));
+            if (member.CostCopper is { } cost) knownSubtotal = checked(knownSubtotal + cost);
             foreach (var (id, count) in member.RequiredItems)
                 used[id] = checked(used.GetValueOrDefault(id) + count);
-            if (CheckCost(resources, spent, used) is not { } reason) continue;
+            if (CheckCost(resources, knownSubtotal, used) is not { } reason) continue;
             var missing = used.FirstOrDefault(item => item.Value > resources.AvailableItems.GetValueOrDefault(item.Key));
             return $"Step {member.AdviceStep}: {reason}" + (missing.Key == 0 ? "" :
                 $" Item {missing.Key} needs {missing.Value} in total, {resources.AvailableItems.GetValueOrDefault(missing.Key)} available.");

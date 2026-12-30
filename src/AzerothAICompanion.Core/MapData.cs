@@ -37,9 +37,12 @@ public sealed record MapPoi(string Id, int MapId, string Name, string Category, 
         || Name.Equals("Portal", StringComparison.OrdinalIgnoreCase)
         || Name.StartsWith("Portal to ", StringComparison.OrdinalIgnoreCase)
         || Name.EndsWith(" Portal", StringComparison.OrdinalIgnoreCase)) ? "Portal" : Category;
+    [System.Text.Json.Serialization.JsonIgnore] internal bool LaterVisit {get;init;}
     [System.Text.Json.Serialization.JsonIgnore] public string? RouteEdgeId {get;init;}
     [System.Text.Json.Serialization.JsonIgnore] public bool ReviewedPublicReference {get;init;}
     [System.Text.Json.Serialization.JsonIgnore] internal bool LearnedRetailFlight { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] internal AdviceLocationAvailability? AdviceAvailability { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] internal int? AdviceSourceMapId { get; init; }
     // Imported node families can combine variants with different upper limits.
     [System.Text.Json.Serialization.JsonIgnore] internal int? FirstTrivialRank { get; init; }
     public bool Valid => MapId > 0 && !string.IsNullOrWhiteSpace(Name) && Name.Length <= 300
@@ -71,6 +74,9 @@ public sealed record PlayerMapSnapshot(int? MapId, string? Zone, MapPoint? Posit
     // Local routing may receive a height with the same position observation. A public
     // landmark at these coordinates never establishes which floor the player occupies.
     internal double? WorldHeight {get;init;}
+    internal int? HeightWorld {get;init;}
+    internal double? HeightOn(TerrainPoint point)=> (HeightWorld==null || HeightWorld==point.Map)
+        && WorldHeight is {} z && double.IsFinite(z) && Math.Abs(z)<=100000 ? z : null;
     internal long? PointsObservedAt {get;init;}
     // Same-map metadata has its own timestamp; it is not a newer coordinate observation.
     public bool CanUseVisual(VisualLocationPacket packet) => packet.Valid && packet.ObservedAt >=
@@ -177,10 +183,15 @@ public sealed record PlayerMapSnapshot(int? MapId, string? Zone, MapPoint? Posit
             });
         }
         var savedZone = state?.Sections.GetValueOrDefault("zone");
+        var world=Number(data?["heightWorld"]);
+        int? heightWorld=position!=null && world is >=0 and <1_000_000_000 && world==Math.Truncate(world.Value)
+            ? (int)world.Value : null;
         return new(id, zone ?? (id is null || MapId(savedZone?.Data?["mapId"]) == id ? Text(savedZone?.Data?["zone"]) : null),
             position, facing, id == coordinateMap ? section?.ObservedAt ?? 0 : mapAt, points,
             map is null ? "No game POI export yet" : map.Status == "available" ? "Game POI layers exported" : "Game POI layers partial/unavailable", mapAt,
-            minimapId, minimapAt) { PointsObservedAt=points.Count>0 ? map?.ObservedAt : null };
+            minimapId, minimapAt) { PointsObservedAt=points.Count>0 ? map?.ObservedAt : null,
+                HeightWorld=heightWorld,WorldHeight=heightWorld!=null && Number(data?["worldHeight"]) is {} z
+                    && Math.Abs(z)<=100000 ? z : null };
     }
 
     private static double? Number(JsonNode? node)
@@ -200,31 +211,47 @@ public sealed record PlayerMapSnapshot(int? MapId, string? Zone, MapPoint? Posit
 public sealed class MapViewport
 {
     public double Aspect { get; internal set; } = 1.5;
+    internal bool ContainArtwork { get; set; }
+    internal MapBounds? ArtworkMapFrame { get; set; }
     public double Zoom { get; private set; } = 1;
     private double centerX = .5, centerY = .5;
     public (double X, double Y, double Width, double Height) Rectangle(double width, double height)
     {
         var aspect = Aspect;
-        var w = Math.Max(1, Math.Max(width, height * aspect)) * Zoom;
-        var h = Math.Max(1 / aspect, Math.Max(height, width / aspect)) * Zoom;
-        // Clamp the artwork, including after a resize or an explicit POI focus.
-        return (Math.Clamp(width / 2 - centerX * w, width - w, 0),
-            Math.Clamp(height / 2 - centerY * h, height - h, 0), w, h);
+        var fittedWidth = ContainArtwork ? Math.Min(width, height * aspect) : Math.Max(width, height * aspect);
+        var w = Math.Max(1, fittedWidth) * Zoom;
+        var h = w / aspect;
+        return (Offset(width, w, width / 2 - centerX * w),
+            Offset(height, h, height / 2 - centerY * h), w, h);
     }
-    public MapPoint Project(MapPoint point, double width, double height)
+
+    private static double Offset(double viewport, double artwork, double desired) =>
+        artwork < viewport ? (viewport - artwork) / 2 : Math.Clamp(desired, viewport - artwork, 0);
+
+    internal (double X, double Y, double Width, double Height) MapRectangle(double width, double height)
     {
         var r = Rectangle(width, height);
+        return ArtworkMapFrame is { } bounds
+            ? (r.X + bounds.Left * r.Width, r.Y + bounds.Top * r.Height, r.Width * bounds.Width, r.Height * bounds.Height)
+            : r;
+    }
+
+    public MapPoint Project(MapPoint point, double width, double height)
+    {
+        var r = MapRectangle(width, height);
         return new(r.X + point.X * r.Width, r.Y + point.Y * r.Height);
     }
     public MapPoint? Unproject(double x, double y, double width, double height)
+        => Unproject(x, y, MapRectangle(width, height));
+
+    private static MapPoint? Unproject(double x, double y, (double X, double Y, double Width, double Height) r)
     {
-        var r = Rectangle(width, height);
         var p = new MapPoint((x - r.X) / r.Width, (y - r.Y) / r.Height);
         return p.Valid ? p : null;
     }
     public void ZoomAt(double factor, double x, double y, double width, double height)
     {
-        var before = Unproject(x, y, width, height);
+        var before = Unproject(x, y, Rectangle(width, height));
         Zoom = Math.Clamp(Zoom * factor, 1, 8);
         if (before is null) return;
         var r = Rectangle(width, height);
@@ -235,8 +262,8 @@ public sealed class MapViewport
     {
         var r = Rectangle(width, height);
         // Start from the displayed offset so reversing a drag at an edge responds immediately.
-        centerX = (width / 2 - Math.Clamp(r.X + dx, width - r.Width, 0)) / r.Width;
-        centerY = (height / 2 - Math.Clamp(r.Y + dy, height - r.Height, 0)) / r.Height;
+        centerX = (width / 2 - Offset(width, r.Width, r.X + dx)) / r.Width;
+        centerY = (height / 2 - Offset(height, r.Height, r.Y + dy)) / r.Height;
     }
     public bool KeepPlayerVisible(MapPoint point, double width, double height)
     {
@@ -253,5 +280,11 @@ public sealed class MapViewport
         return Math.Abs(after.X - before.X) > .0001 || Math.Abs(after.Y - before.Y) > .0001;
     }
     public void Fit() { Zoom = 1; centerX = centerY = .5; }
-    public void Center(MapPoint point) { if (point.Valid) { centerX = point.X; centerY = point.Y; } }
+    public void Center(MapPoint point)
+    {
+        if (!point.Valid) return;
+        var artworkPoint = ArtworkMapFrame?.Apply(point) ?? point;
+        centerX = artworkPoint.X;
+        centerY = artworkPoint.Y;
+    }
 }

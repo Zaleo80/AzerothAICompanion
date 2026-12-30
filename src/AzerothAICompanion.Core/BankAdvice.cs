@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace AzerothAICompanion.Core;
 
@@ -17,6 +18,10 @@ public static class BankAdvice
             gameContext, state.CharacterId, gameData,
             sections = CompactAdviceContext.Sections(state, observations, Math.Min(plan.SectionLimit, 256), plan.ScalarLimit),
             carriedBags = CompactAdviceContext.ChatBags(state),
+            carriedMoney = StrategicResources.CarriedMoney(state) is long copper ? FormatMoney(copper) : null,
+            observedSkills = ObservedSkills.Read(state)
+                .Where(skill => skill.Name is { Length: > 0 and <= 128 } && (skill.Cap is null || skill.Cap >= skill.Rank))
+                .Take(64).Select(skill => new { skill.Id, skill.Parent, skill.Name, skill.Rank, skill.Cap, skill.At, skill.Section }),
             inventorySpace = CompactAdviceContext.InventorySummary(state, new HashSet<int>()),
             constraints = profile.HardConstraints,
             description = state.Preferences.Playstyle?.Describe(),
@@ -54,14 +59,40 @@ public static class BankAdvice
         ("profit","Making gold"), ("auction","Auction House"), ("scrap","Scrap"),
         ("vendor","Vendor"), ("disenchant","Disenchant")];
 
+    private const string CarriedMoneyReference = "{{carriedMoney}}";
+    private const string EvidenceGuidance = "For the observed carried balance use " + CarriedMoneyReference
+        + ". Windows renders the actual amount. Never use this reference for a budget target, reserve, or bank balance. "
+        + "For a carried item's vendor resale value write {{vendorPrice:ITEM_ID}} instead of a number. Windows replaces the reference with the observed sell price per item. Merchant purchase prices and auction asks cannot supply it.";
+
+    private static string FormatMoney(long copper) => copper switch
+    {
+        >= 10000 => FormattableString.Invariant($"{copper / 10000}g {copper / 100 % 100}s {copper % 100}c"),
+        >= 100 => FormattableString.Invariant($"{copper / 100}s {copper % 100}c"),
+        _ => FormattableString.Invariant($"{copper}c")
+    };
+
+    private static string ResolveObservedAmounts(string text, CharacterState state) =>
+        ResolveVendorPrices(text.Replace(CarriedMoneyReference,
+            StrategicResources.CarriedMoney(state) is long copper ? FormatMoney(copper) : "an unknown carried balance",
+            StringComparison.Ordinal), state);
+
+    private static string ResolveVendorPrices(string text, CharacterState state) =>
+        Regex.Replace(text, @"\{\{vendorPrice:([0-9]{1,10})\}\}", match =>
+        {
+            var prices = StrategicResources.CarriedItemRows(state).Where(row => row["itemId"]?.ToString() == match.Groups[1].Value)
+                .Select(row => row["vendorPriceCopper"] is JsonValue value && value.TryGetValue<long>(out var price)
+                    && price >= 0 ? (long?)price : null).Distinct().Take(2).ToList();
+            return prices is [long confirmed] ? FormattableString.Invariant($"{confirmed} copper each") : "an unknown vendor price";
+        });
+
     internal static JsonObject Schema(bool chat)
     {
         var fields = new JsonObject();
         if (chat)
             fields["text"] = new JsonObject { ["type"]="string", ["maxLength"]=2400,
-                ["description"]="Direct answer to the player's stock or money question, including observed quantities and unknown capabilities. Put disenchant recommendations only in the gated disenchant field." };
+                ["description"]="Direct answer to the player's stock or money question, including observed quantities and unknown capabilities. Put disenchant recommendations only in the gated disenchant field. " + EvidenceGuidance };
         foreach (var (key, _) in Topics)
-            fields[key] = new JsonObject { ["type"]="string", ["maxLength"]=1200 };
+            fields[key] = new JsonObject { ["type"]="string", ["maxLength"]=1200, ["description"]=EvidenceGuidance };
         fields["disenchantSpellId"] = new JsonObject { ["type"]="integer", ["minimum"]=0 };
         fields["sources"] = AdviceFormat.Schema(false)["properties"]!["sources"]!.DeepClone();
         return new JsonObject { ["type"]="object", ["properties"]=fields,
@@ -83,7 +114,7 @@ public static class BankAdvice
         {
             if (answer["text"] is not JsonValue reply || !reply.TryGetValue<string>(out var text) || text.Length > 2400)
                 throw new ProtocolException("Invalid bank Chat reply.");
-            if (!string.IsNullOrWhiteSpace(text)) lines.Add(text.Trim());
+            if (!string.IsNullOrWhiteSpace(text)) lines.Add(ResolveObservedAmounts(text.Trim(), state));
         }
         foreach (var (key, label) in Topics)
         {
@@ -97,7 +128,7 @@ public static class BankAdvice
                     || !known.OfType<JsonObject>().Any(row => row["spellId"]?.ToString()==id.ToString()
                         && row["passive"]?.ToString()!="true")) continue;
             }
-            if (value.Length>0) lines.Add($"**{label}**  {value}");
+            if (value.Length>0) lines.Add($"**{label}**  {ResolveObservedAmounts(value, state)}");
         }
         if (lines.Count == 0) throw new ProtocolException("No usable bank advice was returned. Previous guidance is unchanged.");
         return string.Join("\n\n",lines);

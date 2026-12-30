@@ -55,11 +55,12 @@ internal sealed record ModelComparison(string Model, string Edition, List<ModelC
         text.AppendLine($"Searches {Turns.Sum(t => t.Metrics.Searches)}    Local lookups {Turns.Sum(t => t.Metrics.Lookups)}    Weight proposals {links.Count(l => l.HasProposal)}");
         text.AppendLine($"Exact repeats among visible web actions {Turns.Sum(t => t.Metrics.RepeatedSearches)}/{Turns.Sum(t => t.Metrics.IdentifiedSearches)}    Reused local pages {Turns.Sum(t => t.Metrics.ReusedPages)}");
         text.AppendLine();
-        text.AppendLine("Activity          Turns   Applied  Rejected  Failed  Other   Fixed   Avg sec");
-        foreach (var group in Turns.GroupBy(t => t.Activity).OrderBy(g => g.Key))
+        text.AppendLine("Activity          Effort     Turns   Applied  Rejected  Failed  Other   Fixed   Avg sec");
+        foreach (var group in Turns.GroupBy(t => (t.Activity, Effort: t.Metrics.Effort ?? "Unknown"))
+            .OrderBy(g => g.Key.Activity).ThenBy(g => g.Key.Effort))
         {
             var row = new ModelComparison(Model, Edition, group.ToList());
-            text.AppendLine($"{group.Key,-17}{row.Turns.Count,6}{row.Applied,10}{row.Rejected,10}{row.Failed,8}{row.Turns.Count-row.Applied-row.Rejected-row.Failed,7}{row.Restored,8}{group.Average(t => t.Metrics.DurationMs) / 1000,10:F1}");
+            text.AppendLine($"{group.Key.Activity,-17} {group.Key.Effort,-10}{row.Turns.Count,6}{row.Applied,10}{row.Rejected,10}{row.Failed,8}{row.Turns.Count-row.Applied-row.Rejected-row.Failed,7}{row.Restored,8}{group.Average(t => t.Metrics.DurationMs) / 1000,10:F1}");
         }
         text.AppendLine("Failed includes interruptions. Other includes superseded turns and replies without a final decision.");
         text.AppendLine("Fixed counts applied turns with a field restored locally from the same reply.");

@@ -63,7 +63,8 @@ internal sealed record NavigationRequestContext(List<MapPoi> Destinations, HashS
             return null;
         }
         var actions = ProgressionItineraries.For(state).Actions.Take(MainAdvice.DisplayLimit(state)).Where(action=>action.RequiresDestination).ToList();
-        var pins = ResearchMapPins.ForPlan(state, now).Where(pin => pin.Valid && pin.NextStep && pin.Geometry == "Point").ToList();
+        var pins = ResearchMapPins.ForPlan(state, now).Where(pin => pin.Valid && pin.NextStep
+            && (pin.Geometry=="Point" || pin is {Geometry:"Area",QuestId:>0,QuestPhase:"Objective"})).ToList();
         var destinations = actions.SelectMany(action => MainAdvice.DestinationPins(state, action.Number, action.Text, pins))
             .DistinctBy(pin => pin.Id).ToList();
         bool Mentioned(int id, string title) => actions.Any(action => !string.IsNullOrWhiteSpace(title)

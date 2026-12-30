@@ -71,7 +71,13 @@ public static class JourneyPlanning
 
     public static void Validate(CharacterState captured, Recommendation answer)
     {
-        if (answer.Advice?.JourneyReview is not { } review) return;
+        if (ValidateDraft(captured, answer).Length > 0)
+            throw new ProtocolException("An opportunistic quest needs an inline opportunity at its selected journey step.");
+    }
+
+    internal static string[] ValidateDraft(CharacterState captured, Recommendation answer)
+    {
+        if (answer.Advice?.JourneyReview is not { } review) return [];
         // Validate intent against this request's captured log, never a later import or another character.
         Read(JsonSerializer.SerializeToNode(review, Protocol.Json), answer.Advice.NextSteps);
         var cited=answer.Sources.Select(source=>source.Url).ToHashSet(StringComparer.Ordinal);
@@ -85,9 +91,23 @@ public static class JourneyPlanning
             if (selection is not null && !selection.Where(active.Contains).ToHashSet()
                 .SetEquals(review.Quests.Where(quest => quest.Role == role).Select(quest => quest.QuestId)))
                 throw new ProtocolException("Journey review disagrees with the selected quest roles.");
-        foreach (var quest in review.Quests.Where(quest => quest.Role == "Opportunity"))
-            if (quest.AdviceSteps.Any(step => answer.Advice.Itinerary?.Actions
-                .FirstOrDefault(action => action.Number == step)?.Opportunities.Count is not > 0))
-                throw new ProtocolException("An opportunistic quest needs an inline opportunity at its selected journey step.");
+        return review.Quests.Where(quest => quest.Role == "Opportunity")
+            .SelectMany(quest => quest.AdviceSteps.Where(step => !SupportsOpportunity(quest.QuestId, step))
+                .Select(step => $"Quest {quest.QuestId} has no accounted quest work in draft step {step}. "
+                    + "If this step only checks readiness, retain it as preparation and review the quest as Deferred "
+                    + "with empty adviceSteps. Otherwise bind the actual supported objective or turn-in."))
+            .ToArray();
+
+        bool SupportsOpportunity(int questId, int step)
+        {
+            var action = answer.Advice.Itinerary?.Actions.FirstOrDefault(action => action.Number == step);
+            if (action is null) return false;
+            if (action.Opportunities.Count > 0) return true;
+            // A compact activity can itself bundle multiple quest objectives at a shared stop.
+            // The exact quest phase must be explicit in the action and its accounted activity.
+            return answer.StrategyResponse?.Opportunities.Where(member => member.AdviceStep == step)
+                .Any(member => member.SuccessCriteria.Any(requirement =>
+                    requirement.QuestId == questId && action.Requirements.Contains(requirement))) == true;
+        }
     }
 }

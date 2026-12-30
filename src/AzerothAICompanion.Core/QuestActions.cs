@@ -168,10 +168,47 @@ public static class QuestActions
         }
         return advice;
     }
+    internal static string? TurnInConflict(CharacterState state, ProgressionItinerary? itinerary)
+    {
+        if (itinerary is not { Structured: true }) return null;
+        var notReady = Active(state).Where(quest => quest?["readyToTurnIn"]?.ToString() == "false" &&
+            quest?["complete"]?.ToString() == "false").Select(quest => Number(quest?["id"])).OfType<int>().ToHashSet();
+        var invalid = itinerary.Actions.FirstOrDefault(action => string.IsNullOrWhiteSpace(action.Condition) &&
+            action.Requirements.Any(requirement => requirement.Phase == "TurnIn" && notReady.Contains(requirement.QuestId)));
+        return invalid is null ? null : $"Step {invalid.Number} asks for an immediate turn-in before the quest log marks it ready. Objective counters alone do not establish readiness. Make the turn-in conditional on the quest log or omit it and retain independent actions.";
+    }
+
+    internal static bool FullCountersUnconfirmed(JsonNode? quest) =>
+        !Failed(quest) && quest?["readyToTurnIn"]?.ToString() == "false" &&
+        quest["complete"]?.ToString() == "false" && quest["objectives"] is JsonArray { Count: > 0 } rows &&
+        rows.All(row => row is JsonObject objective && Number(objective["numRequired"]) is > 0 and var required &&
+            Number(objective["numFulfilled"]) == required) &&
+        rows.Any(row => row?["finished"]?.ToString() == "false");
+
+    internal static string? EvidenceConflict(CharacterState state, Recommendation answer)
+    {
+        if (TurnInConflict(state, answer.Advice?.Itinerary) is { } turnIn) return turnIn;
+        if (answer.Advice?.Itinerary is not { Structured: true } itinerary ||
+            answer.StrategyResponse?.Opportunities is not { Count: > 0 } opportunities) return null;
+        var unconfirmed = Active(state).Where(FullCountersUnconfirmed)
+            .Select(quest => Number(quest?["id"])).OfType<int>().ToHashSet();
+        if (unconfirmed.Count == 0) return null;
+        var committed = opportunities.Where(opportunity => opportunity is { AdviceStep: > 0 } &&
+            (opportunity.RequiredItems is { Count: > 0 } || opportunity.CostCopper > 0))
+            .Select(opportunity => opportunity.AdviceStep).ToHashSet();
+        foreach (var action in itinerary.Actions.Where(action => committed.Contains(action.Number) &&
+                     string.IsNullOrWhiteSpace(action.Condition)))
+            if (action.Requirements.FirstOrDefault(requirement =>
+                requirement.Phase == "Objective" && unconfirmed.Contains(requirement.QuestId)) is { } requirement)
+                return $"Step {action.Number} commits resources to quest {requirement.QuestId} without a condition. " +
+                    "Its objective counters are full, but the quest log does not confirm completion or readiness.";
+        return null;
+    }
+
     internal static IEnumerable<int> ReadyIds(CharacterState state) => Active(state)
         .Where(Ready).Select(quest => Number(quest?["id"])).OfType<int>().Where(id => id > 0);
 
-    private static IEnumerable<JsonNode?> Active(CharacterState? state) => state?.Sections.GetValueOrDefault("quests")
+    internal static IEnumerable<JsonNode?> Active(CharacterState? state) => state?.Sections.GetValueOrDefault("quests")
         is {Status:"available" or "partial",Data:{ } data} && data["active"] is JsonArray rows ? rows : [];
     private static int? Number(JsonNode? value) => value is JsonValue node && node.TryGetValue<int>(out var number)?number:null;
 }

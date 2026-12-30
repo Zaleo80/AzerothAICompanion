@@ -1,7 +1,7 @@
 local _, A = ...
 A.collectors = {}
 A.diagnostics = {}
-A.collectorVersion = "0.9.6"
+A.collectorVersion = "0.9.7"
 function A.ResetStripeGeometry(s)
     s.stripeEdge,s.stripePosition,s.stripeSize,s.stripeOffset="left",0,2,0
 end

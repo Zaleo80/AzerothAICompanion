@@ -34,12 +34,17 @@ public sealed class CodexToolScope : IDisposable
                 return GameDataToolSession.Error("Lookup does not match the active request.");
             var callId = parameters["callId"]!.GetValue<string>();
             var fingerprint = NavigationNetworks.Fingerprint(parameters.ToJsonString());
+            // A native solve can be CPU intensive. Never make the RPC reader wait
+            // for a solve or for a following call queued behind it.
+            if (tools.Travel != null) await Task.Yield();
             lock (callGate)
             {
                 if (completed.TryGetValue(callId, out var previous)) return previous.Fingerprint == fingerprint
                     ? (JsonObject)previous.Result.DeepClone() : GameDataToolSession.Error("A tool call ID cannot be reused with changed arguments.");
                 if (completed.Count >= GameDataToolSession.MaximumCalls) return GameDataToolSession.Error("The request's tool-call limit was reached.");
-                var result = tools.Invoke(parameters["tool"]?.GetValue<string>() ?? "", arguments);
+                token.ThrowIfCancellationRequested();
+                var result = tools.InvokeScoped(parameters["tool"]?.GetValue<string>() ?? "", arguments, token);
+                token.ThrowIfCancellationRequested();
                 completed.Add(callId, (fingerprint, (JsonObject)result.DeepClone())); return result;
             }
         }

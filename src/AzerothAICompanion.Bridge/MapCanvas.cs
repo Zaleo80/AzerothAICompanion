@@ -11,6 +11,7 @@ internal sealed partial class MapCanvas : Control
     internal Bitmap? Art { get; private set; }
     internal List<MapPoi> Points = [];
     private string? focusedPoiId;
+    private string? centeredPoiId;
     internal Place? SearchPlace;
     internal MapPoint? Player;
 
@@ -99,8 +100,9 @@ internal sealed partial class MapCanvas : Control
 
     private void RevealRoom()
     {
-        if (!FollowPlayer || dragging is not null || RoomOutline is not { } outline || Width <= 0 || Height <= 0) return;
-        var frame = View.Rectangle(Width, Height);
+        if (modelDetailsOnly || !FollowPlayer || dragging is not null || RoomOutline is not { } outline ||
+            Width <= 0 || Height <= 0) return;
+        var frame = View.MapRectangle(Width, Height);
         var xs = outline.Where((_, i) => i % 2 == 0).ToArray();
         var ys = outline.Where((_, i) => i % 2 == 1).ToArray();
         // Pan the viewport just enough to expose the room, without creating a player point.
@@ -235,37 +237,62 @@ internal sealed partial class MapCanvas : Control
     {
         trackedPosition = position;
         // Never fight an intentional drag or a browsed map.
-        if (FollowPlayer && dragging is null && position is not null &&
+        if (!modelDetailsOnly && FollowPlayer && dragging is null && position is not null &&
             View.KeepPlayerVisible(position, Width, Height)) Invalidate();
     }
     private Rectangle MarkerBounds(MapMarkerFrame frame)
     {
         if (frame.Position is null) return Rectangle.Empty;
-        // Include flight icons that move aside as the player crosses their anchor.
-        var radius = (int)Math.Ceiling(4 * PoiIconSize);
+        // Include displaced advice icons, their labels and leaders up to three rings away.
+        var radius = (int)Math.Ceiling((StepNumbers.Count == 0 ? 4 : 8) * PoiIconSize);
         var point = Project(frame.Position); return new((int)point.X - radius, (int)point.Y - radius, radius * 2, radius * 2);
     }
-    internal void SetArt(Bitmap? image)
+    internal (Bitmap Image, string Label)? RegionPreview;
+    // Keep the schematic available if this exact map acquires an independently sourced position.
+    internal bool ShowingRegionPreview => RegionPreview != null && Player == null && Corpse == null
+        && SearchPlace == null && RouteJoin == null && Hearthstone == null && RoomOutline == null
+        && !DisplayedPoints.Any() && MapTargets.Count == 0 && !TravelNotes.Any(note => note.Position != null);
+    private bool detailArt;
+    private bool modelDetailsOnly => detailArt || ShowingRegionPreview;
+
+    private void ClearPreview()
     {
-        View.Aspect = RetailTargets && image != null ? (double)image.Width / image.Height : 1.5;
+        RegionPreview?.Image.Dispose();
+        RegionPreview = null;
+    }
+
+    internal void SetArt(Bitmap? image, bool modelDetailsOnly = false, string? artworkName = null, MapBounds? artworkMapFrame = null)
+    {
+        ClearPreview();
+        detailArt = modelDetailsOnly;
+        View.ContainArtwork = modelDetailsOnly || artworkMapFrame is not null;
+        View.ArtworkMapFrame = artworkMapFrame;
+        View.Aspect = (RetailTargets || modelDetailsOnly) && image != null ? (double)image.Width / image.Height : 1.5;
         ClearHover();
         RoomOutline = null;
-        Art?.Dispose(); Art = image; focusedPoiId=null; trackedPosition = null; View.Fit(); Invalidate();
-        AccessibleName = image is not null ? "World map" : Tag is int ? MapArtworkUnavailable : NoMapOpen;
+        Art?.Dispose(); Art = image; centeredPoiId=focusedPoiId=null; trackedPosition = null; View.Fit(); Invalidate();
+        AccessibleName = artworkName ?? (modelDetailsOnly ? "Minimap details" : image is not null ? "World map"
+            : Tag is int ? MapArtworkUnavailable : NoMapOpen);
     }
-    internal void FocusPoi(MapPoi point) { focusedPoiId=point.Id; View.Center(new(point.X,point.Y)); Invalidate(); }
+    internal void FocusPoi(MapPoi point)
+    {
+        if (modelDetailsOnly) return;
+        centeredPoiId = focusedPoiId = point.Id; View.Center(new(point.X,point.Y)); Invalidate();
+    }
     internal void ResetZoom() { View.Fit(); RevealPlayer(Player); RevealRoom(); Invalidate(); }
     internal void ClearCharacter()
     {
+        ClearPreview();
         RoomOutline = null;
-        hoverId = null; hoverMapId = null; dragging = null; focusedPoiId=null;
+        hoverId = null; hoverMapId = null; dragging = null; centeredPoiId=focusedPoiId=null;
         tooltip.Hide(this); tooltip.SetToolTip(this, "");
+        Approach = null; StopTargets.Clear(); StopButtons.Clear(); pressedStop = null;
         Points = []; TravelNotes = []; StepNumbers = []; Player = null; Corpse = null; Facing = null; RouteJoin = null; Hearthstone = null;
         AccessibleDescription = ControlsDescription;
         UpdatePlayer(null, null, null, smooth: false);
         Invalidate();
     }
-    internal void CenterPlayer() { if (Player is not null) View.Center(Player); Invalidate(); }
+    internal void CenterPlayer() { if (!modelDetailsOnly && Player is not null) View.Center(Player); Invalidate(); }
     internal bool RetailTargets;
     internal IReadOnlyDictionary<int,ZoneLevelRange>? RetailBaseLevels;
     private MapSelectionArea? SelectionArea(MapLink target) => RetailTargets ? null : MapSelectionArea.For(target);
@@ -298,16 +325,14 @@ internal sealed partial class MapCanvas : Control
     private Dictionary<int, RectangleF> TargetLabels()
     {
         Dictionary<int, RectangleF> labels = [];
-        var unplaced = 0;
         var scale = DeviceDpi / 96f;
         var radius = PoiIconSize / 2 + 2;
         var icons = MapTargets.Count == 0 ? [] : DisplayedPoints.Where(p => p.Geometry != "Path")
             .Select(p => Project(new(p.X, p.Y)))
             .Select(p => new RectangleF(p.X - radius, p.Y - radius, radius * 2, radius * 2)).ToArray();
-        foreach (var target in MapTargets.OrderBy(t => t.Kind == "City" ? 0 : 1))
+        foreach (var target in MapTargets.Where(t => t.Bounds is { Valid: true }).OrderBy(t => t.Kind == "City" ? 0 : 1))
         {
-            var anchor = target.Bounds is not null ? TargetAnchor(target)
-                : new PointF(95 * scale, (64 + unplaced++ * 30) * scale);
+            var anchor = TargetAnchor(target);
             var text = TextRenderer.MeasureText(target.Name + " ›", Font);
             var size = new SizeF(text.Width, text.Height);
             var candidates = from dy in new[] { 0, -1, 1, -2, 2, -3, 3, -4, 4 }
@@ -326,6 +351,7 @@ internal sealed partial class MapCanvas : Control
     }
     internal MapLink? HitTestMap(Point point)
     {
+        if (modelDetailsOnly) return null;
         var labels = TargetLabels();
         var label = MapTargets.LastOrDefault(t => labels.TryGetValue(t.MapId, out var bounds) && bounds.Contains(point));
         if (label is not null) return label;
@@ -333,10 +359,11 @@ internal sealed partial class MapCanvas : Control
     }
     internal MapLink? HitTestLand(Point point)
     {
+        if (modelDetailsOnly) return null;
         if (View.Unproject(point.X, point.Y, Width, Height) is not {} location) return null;
         if (RetailTargets && Neighbors?.ContinentLand(location) is {} owner &&
             MapTargets.Any(target=>target.MapId==owner.MapId)) return owner;
-        foreach (var target in MapTargets.Where(t => t.Bounds != null)
+        foreach (var target in MapTargets.Where(t => t.Bounds is { Valid: true })
             .OrderByDescending(t => t.Kind == "City").ThenBy(t => t.Bounds!.Width * t.Bounds.Height))
         {
             using var shape = TargetShape(target);
@@ -351,12 +378,16 @@ internal sealed partial class MapCanvas : Control
     private IEnumerable<MapPoi> DisplayedPoints => Points.Where(pin => pin.Valid && (Tag is not int mapId || pin.MapId == mapId));
     internal MapPoi? HitTest(Point point)
     {
+        if (modelDetailsOnly) return null;
         var points = VisiblePoints();
+        var advice = SymbolPositions(points);
         // Nearby docks/towers can overlap at region scale. Prefer the actual nearest
         // icon center; drawing order only breaks a tie at the same sourced position.
-        var icon=points.AsEnumerable().Reverse().Where(pin=>pin.Geometry!="Path" && !pin.RouteDestination).Select(pin=>(Pin:pin,Point:IconPosition(pin,points)))
+        var icon=points.AsEnumerable().Reverse().Where(pin=>pin.Geometry!="Path" && !pin.RouteDestination)
+            .Select(pin=>(Pin:pin,Point:advice.TryGetValue(pin.Id,out var position)?position:IconPosition(pin,points)))
             .Where(item=>Math.Abs(item.Point.X-point.X)<=PoiIconSize/2+2&&Math.Abs(item.Point.Y-point.Y)<=PoiIconSize/2+2)
-            .OrderBy(item=>Math.Pow(item.Point.X-point.X,2)+Math.Pow(item.Point.Y-point.Y,2)).FirstOrDefault();
+            .OrderBy(item=>Math.Pow(item.Point.X-point.X,2)+Math.Pow(item.Point.Y-point.Y,2))
+            .ThenByDescending(item=>item.Pin.AdviceAvailability.HasValue).FirstOrDefault();
         if(icon.Pin is not null)return icon.Pin;
         return points.AsEnumerable().Reverse().FirstOrDefault(pin =>
     {
@@ -365,12 +396,15 @@ internal sealed partial class MapCanvas : Control
         {
             var destination = pin.Geometry == "Path" ? pin.ShapePoints![^1] : new(pin.X, pin.Y);
             var radius = 16 * DeviceDpi / 96f;
-            if (DestinationIconPosition(destination, points) is { } end
+            if (DestinationIconPosition(destination, points, advice) is { } end
                 && Math.Abs(end.X - point.X) <= radius && Math.Abs(end.Y - point.Y) <= radius) return true;
             if (pin.Geometry == "Point") return false;
         }
-        if (pin.Geometry != "Path" && Math.Abs(pixel.X - point.X) <= PoiIconSize / 2 + 2
-            && Math.Abs(pixel.Y - point.Y) <= PoiIconSize / 2 + 2) return true;
+        // The visible symbol always wins. The source end of a displaced service leader
+        // is also selectable, without giving the whole empty gap a hidden hit target.
+        var tolerance = advice.ContainsKey(pin.Id) ? 4 * DeviceDpi / 96f : PoiIconSize / 2 + 2;
+        if (!pin.AdviceAvailability.HasValue && pin.Geometry != "Path"
+            && Math.Abs(pixel.X - point.X) <= tolerance && Math.Abs(pixel.Y - point.Y) <= tolerance) return true;
         if (pin.Geometry == "Area")
         {
             if (pin.ShapePoints?.Count >= 3) { using var area = Shape(pin); return area.IsVisible(point); }
@@ -399,21 +433,35 @@ internal sealed partial class MapCanvas : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e); var g = e.Graphics;
+        StopButtons.Clear();
         g.SmoothingMode = SmoothingMode.AntiAlias; g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         if (Art is null) DrawPlaceholder(g);
         var r = View.Rectangle(Width, Height);
         var rect = new RectangleF((float)r.X, (float)r.Y, (float)r.Width, (float)r.Height);
+        if (ShowingRegionPreview && RegionPreview is {} preview)
+        {
+            g.DrawImage(preview.Image, rect);
+            return;
+        }
         if (Art is not null) g.DrawImage(Art, rect);
-        DrawRoads(g, rect);
+        // Model crops have independent local frames. No geographic overlay shares their coordinates.
+        if (modelDetailsOnly)
+        {
+            roomBounds = Rectangle.Empty;
+            return;
+        }
+        var mapFrame = View.MapRectangle(Width, Height);
+        var mapRect = new RectangleF((float)mapFrame.X, (float)mapFrame.Y, (float)mapFrame.Width, (float)mapFrame.Height);
+        DrawRoads(g, mapRect);
         roomBounds = Art is not null && FollowPlayer && Player is null && RoomOutline is { } room
-            ? Rectangle.Intersect(ClientRectangle, DrawRoom(g, rect, room, DeviceDpi / 96f, animationClock.Elapsed))
+            ? Rectangle.Intersect(ClientRectangle, DrawRoom(g, mapRect, room, DeviceDpi / 96f, animationClock.Elapsed))
             : Rectangle.Empty;
         if (!roomBounds.IsEmpty && Visible && IsHandleCreated && FindForm()?.WindowState != FormWindowState.Minimized)
             animationTimer.Start();
         var targetLabels = TargetLabels();
         foreach (var target in MapTargets)
         {
-            if (target.MapId == hoverMapId && target.Bounds is not null)
+            if (target.MapId == hoverMapId && target.Bounds is { Valid: true })
             {
                 using var shape = TargetShape(target);
                 var saved = g.Save(); g.SetClip(rect, CombineMode.Intersect);
@@ -423,7 +471,7 @@ internal sealed partial class MapCanvas : Control
                 g.DrawPath(edge, shape);
                 g.Restore(saved);
             }
-            if (target.Bounds is not null && targetLabels.TryGetValue(target.MapId, out var bounds))
+            if (targetLabels.TryGetValue(target.MapId, out var bounds))
                 DrawTargetArrow(g, bounds, TargetAnchor(target), DeviceDpi / 96f);
         }
         // Keep all labels above the arrows in crowded regions.
@@ -434,19 +482,32 @@ internal sealed partial class MapCanvas : Control
                 target.MapId == hoverMapId ? Color.White : Color.FromArgb(255, 226, 151), Color.FromArgb(54, 41, 25),
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         }
-        var points = VisiblePoints();
         var marker = animation.Read(animationClock.Elapsed);
         lastFrame = marker;
+        var points = VisiblePoints();
+        var advice = SymbolPositions(points);
         var trail = new RouteTrail(routePhase, ClientRectangle);
-        foreach (var pin in points.OrderBy(pin => pin.Geometry == "Path" || pin.RouteDestination ? 0 : 1))
+        var laterTrail = new RouteTrail(routePhase, ClientRectangle, later: true);
+        // Current red dots stay on top where an outward and a return walk share the same street.
+        var symbols = points.OrderBy(pin => pin.LaterVisit ? -1 : pin.Geometry == "Path" || pin.RouteDestination ? 0 : pin.AdviceAvailability.HasValue ? 2 : 1)
+            .Select(pin => (Pin: pin, Point: advice.TryGetValue(pin.Id, out var icon) ? icon : IconPosition(pin, points)))
+            .ToArray();
+        DrawApproach(g, rect, points);
+        // A leader from a later contact must not paint over another contact's icon or step number.
+        using (var leader = new Pen(Color.DeepSkyBlue, 2 * DeviceDpi / 96f))
         {
-            var anchor = Project(new(pin.X, pin.Y));
-            var point = pin.Category == "Flight" ? IconPosition(pin, points) : anchor;
-            if (anchor != point)
+            using var background = new Pen(Color.FromArgb(200, 45, 28, 12), 2 * DeviceDpi / 96f);
+            using var fine = new Pen(Color.FromArgb(225, 255, 222, 143), DeviceDpi / 96f);
+            foreach (var (pin, point) in symbols)
             {
-                using var leader = new Pen(Color.DeepSkyBlue, 2 * DeviceDpi / 96f);
-                g.DrawLine(leader, anchor, point);
+                var anchor = Project(new(pin.X, pin.Y));
+                if (anchor == point) continue;
+                if (pin.AdviceAvailability.HasValue || pin.Category == "Flight") g.DrawLine(leader, anchor, point);
+                else { g.DrawLine(background, anchor, point); g.DrawLine(fine, anchor, point); }
             }
+        }
+        foreach (var (pin, point) in symbols)
+        {
             var quest = pin.Category == "Quest" ? Quest?.Invoke(pin) : null;
             var color = pin.Category == "Quest" ? QuestColor(quest?.Difficulty ?? QuestDifficulty.Band.Unknown)
                 : pin.Category is "Mining" or "Herbalism"
@@ -455,16 +516,16 @@ internal sealed partial class MapCanvas : Control
             if(pin.Category=="Route" && pin.RouteDestination && pin.Geometry=="Point")
             {
                 var saved=g.Save();g.SetClip(rect,CombineMode.Intersect);
-                DrawDestination(g,new(pin.X,pin.Y),points);g.Restore(saved);continue;
+                DrawDestination(g,new(pin.X,pin.Y),points,advice);g.Restore(saved);continue;
             }
             if (pin.Geometry == "Path" && pin.ShapePoints?.Count >= 2)
             {
                 var saved = g.Save();
                 g.SetClip(rect, CombineMode.Intersect);
                 var scale = DeviceDpi / 96f;
-                DrawRouteDots(g, pin.ShapePoints.Select(Project).ToArray(), scale, pin.Category == "Route" ? trail : null);
+                DrawRouteDots(g, pin.ShapePoints.Select(Project).ToArray(), scale, pin.LaterVisit ? laterTrail : pin.Category == "Route" ? trail : null);
                 if (!pin.RouteDestination) { g.Restore(saved); continue; }
-                DrawDestination(g, pin.ShapePoints[^1], points);
+                DrawDestination(g, pin.ShapePoints[^1], points, advice);
                 g.Restore(saved); continue;
             }
             if (pin.Geometry == "Area")
@@ -495,11 +556,14 @@ internal sealed partial class MapCanvas : Control
             if (StepNumbers.TryGetValue(pin.Id,out var number))
             {
                 using var ring=new Pen(Color.White,number==1?3:1);
+                if (pin.AdviceAvailability is { } availability && availability != AdviceLocationAvailability.Current)
+                    ring.DashStyle = DashStyle.Dash;
                 g.DrawEllipse(ring,point.X-ringRadius,point.Y-ringRadius,ringRadius*2,ringRadius*2);
                 TextRenderer.DrawText(g,number.ToString(),Font,new Point((int)(point.X+ringRadius),(int)(point.Y-ringRadius-8)),Color.White,Color.FromArgb(40,30,15));
             }
         }
-        routeBounds = trail.Bounds;
+        routeBounds = trail.Bounds.IsEmpty ? laterTrail.Bounds : laterTrail.Bounds.IsEmpty
+            ? trail.Bounds : Rectangle.Union(trail.Bounds, laterTrail.Bounds);
         routeTimer.Enabled = !routeBounds.IsEmpty && Visible && IsHandleCreated
             && FindForm()?.WindowState != FormWindowState.Minimized;
         // Label instance objectives without covering a quest icon or repeating a co-located boss.
@@ -551,8 +615,10 @@ internal sealed partial class MapCanvas : Control
             g.Restore(saved);
         }
         // Keep the player visible even when standing directly on a transport endpoint.
-        DrawTravelNotes(g);
+        var travelLabels = LayoutTravelNotes(advice);
+        DrawTravelNotes(g, travelLabels);
         DrawSearch(g);
+        DrawStopButtons(g, symbols, travelLabels);
         if (marker.Position?.Valid == true)
         {
             var point = Project(marker.Position);
@@ -611,7 +677,12 @@ internal sealed partial class MapCanvas : Control
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e); Focus();
-        if (e.Button == MouseButtons.Left) { dragging = mouseDown = e.Location; Capture = true; }
+        if (e.Button == MouseButtons.Left)
+        {
+            pressedStop = HitStopButton(e.Location);
+            dragging = mouseDown = e.Location;
+            Capture = true;
+        }
     }
     protected override void OnMouseMove(MouseEventArgs e)
     {
@@ -619,9 +690,21 @@ internal sealed partial class MapCanvas : Control
         if (dragging is { } previous)
         {
             ClearHover();
+            if (Math.Abs(e.X - mouseDown.X) + Math.Abs(e.Y - mouseDown.Y) >= 5) pressedStop = null;
             View.Pan(e.X - previous.X, e.Y - previous.Y, Width, Height); dragging = e.Location; Invalidate(); return;
         }
+        if (modelDetailsOnly) { Cursor = Cursors.Arrow; return; }
         CoordinateHovered?.Invoke(View.Unproject(e.X, e.Y, Width, Height));
+        if (HitStopButton(e.Location) is { } stop)
+        {
+            if (hoverId != "find:" + stop.Id)
+            {
+                hoverId = "find:" + stop.Id; hoverMapId = null; Invalidate();
+                tooltip.SetToolTip(this, $"Ask AI in Chat for directions to {stop.Name} (step {stop.Step}).");
+            }
+            Cursor = Cursors.Hand;
+            return;
+        }
         if (HitTestTravel(e.Location) is { } travel)
         {
             if (hoverId != "travel:" + travel.Note.Key)
@@ -644,7 +727,7 @@ internal sealed partial class MapCanvas : Control
     }
     internal void RefreshPoiTooltip()
     {
-        if (hoverMapId != null || hoverId is null || hoverId.StartsWith("travel:", StringComparison.Ordinal)) return;
+        if (hoverMapId != null || hoverId is null || hoverId.StartsWith("travel:", StringComparison.Ordinal) || hoverId.StartsWith("find:", StringComparison.Ordinal)) return;
         var pin = Points.FirstOrDefault(point => point.Id == hoverId);
         var text = pin is null ? "" : PoiTooltip?.Invoke(pin) ?? MapPoiTooltip.Format(pin, null);
         if (tooltip.GetToolTip(this) != text) tooltip.SetToolTip(this, text);
@@ -654,7 +737,10 @@ internal sealed partial class MapCanvas : Control
         base.OnMouseUp(e);
         if (e.Button == MouseButtons.Right) { ParentMapRequested?.Invoke(); return; }
         if (e.Button != MouseButtons.Left) return;
+        var pressed = pressedStop;
+        pressedStop = null;
         dragging = null; Capture = false;
+        if (modelDetailsOnly) return;
         if (Math.Abs(e.X - mouseDown.X) + Math.Abs(e.Y - mouseDown.Y) >= 5) return;
         if (roads != null && ModifierKeys.HasFlag(Keys.Shift) && View.Unproject(e.X,e.Y,Width,Height) is { } roadPoint)
         {
@@ -664,6 +750,11 @@ internal sealed partial class MapCanvas : Control
         if (HitTestTravel(e.Location) is { } travel)
         {
             if (travel.Note.OpenMapId is { } targetMap) MapSelected?.Invoke(targetMap);
+            return;
+        }
+        if (pressed is not null)
+        {
+            if (pressed == HitStopButton(e.Location)) StopHelpRequested?.Invoke(pressed);
             return;
         }
         var pin = HitTest(e.Location);
@@ -696,7 +787,7 @@ internal sealed partial class MapCanvas : Control
         if (disposing)
         {
             ClearRoadLayer();
-            routeTimer.Dispose(); animationTimer.Dispose(); Art?.Dispose(); tooltip.Dispose();
+            ClearPreview(); routeTimer.Dispose(); animationTimer.Dispose(); Art?.Dispose(); tooltip.Dispose();
             foreach (var bitmap in iconImages.Values) bitmap.Dispose();
             iconImages.Clear();
         }

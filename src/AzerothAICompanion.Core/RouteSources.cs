@@ -20,6 +20,7 @@ internal interface IRouteTerrain
     string AccessNotice => "";
     bool PreferZoneFrame => false;
     bool SupportsEndpointHandoff => false;
+    CitySurfaces? Surfaces(TerrainPoint a,TerrainPoint b) => null;
     TerrainPoint? World(int uiMap, MapPoint point);
     (int Map,MapPoint Point)? OnMap(TerrainPoint point,int? prefer=null);
     int? AreaMap(TerrainPoint point);
@@ -90,10 +91,30 @@ internal static class RouteSources
         : GameFiles.Forever && SqliteKnowledgeStore.ClientKey(state) != null;
     internal static IRouteTerrain Terrain(CharacterState state) => GameProduct.Retail(state)
         ? RetailTerrain.Instance.Value : LocalTerrain.Current;
+    internal static TerrainWalk? StreetApproach(CharacterState state,IRouteTerrain terrain,TerrainPoint origin,
+        TerrainPoint goal,List<Citation> sources,CancellationToken token)
+    {
+        if(terrain is not LocalTerrain forever || SqliteKnowledgeStore.ClientKey(state)!="Forever/1.60.1/71619")
+            return null;
+        var walk=ForeverApproaches.Find(forever,origin,goal,token);
+        if(walk!=null)sources.Add(new("Mapzeroth Forever · approach candidates",ForeverApproaches.Source));
+        return walk;
+    }
     internal static LocalTravelData Travel(CharacterState state) => GameProduct.Retail(state)
         ? RetailAtlas.For(state).RoutingData : LocalNavigationPlanner.Travel;
     internal static string Revision(CharacterState state) => GameProduct.Retail(state)
         ? RetailAtlas.For(state).Revision : PublicNavigationData.Revision;
+    // A provider callback can run on a different execution context from the request.
+    internal static Func<IDisposable> CapturePin(CharacterState state)
+    {
+        if (GameProduct.Retail(state))
+        {
+            var atlas = RetailAtlas.For(state);
+            return () => RetailAtlas.PinRoutes(state, atlas);
+        }
+        var generation = PublicNavigationData.Current;
+        return () => PublicNavigationData.Use(generation);
+    }
     internal static IDisposable Pin(CharacterState state) => GameProduct.Retail(state)
         ? RetailAtlas.PinRoutes(state) : PublicNavigationData.Pin();
 }
@@ -107,6 +128,7 @@ internal sealed class RetailTerrain : IRouteTerrain
     public bool PreferZoneFrame => true;
     public bool RequiresQuestForAreaApproach => true;
     public bool SupportsEndpointHandoff => true;
+    public CitySurfaces? Surfaces(TerrainPoint a,TerrainPoint b) => CitySurfaces.For(a,b);
     public double SurfaceUncertainty => RetailRoads.Grid.HeightUncertainty;
     public double? SurfaceHeight(TerrainPoint point)
     {
@@ -180,6 +202,7 @@ internal sealed class RetailTerrain : IRouteTerrain
     public bool MissingFlightApproach(TerrainPoint origin,TerrainPoint station)
     {
         if (origin.Map!=station.Map || station.Z is null || origin.Z!=null) return false;
+        if (Surfaces(origin,station)?.Connected(origin,station)==true) return false;
         var mapped=false;
         foreach (var frame in frames[origin.Map])
         {
@@ -201,6 +224,13 @@ internal sealed class RetailTerrain : IRouteTerrain
 
     public TerrainWalk? FindQuestAreaApproach(TerrainPoint from,TerrainPoint area,CancellationToken token) =>
         area.Z!=null ? null : FindPath(from,area,false,token,nearbyEnd:true);
+
+    public TerrainWalk? FindDestinationApproach(TerrainPoint from,TerrainPoint to,CancellationToken token)
+    {
+        if(to.Z!=null || from.Map!=to.Map)return null;
+        var remaining=RetailRoads.SearchLimit;
+        return FindPath(from,to,false,token,true,0,IRouteTerrain.OriginApproachYards,ref remaining);
+    }
 
     public TerrainWalk? FindFlightApproach(TerrainPoint origin,TerrainPoint station,CancellationToken token)
     {
@@ -285,6 +315,27 @@ internal sealed class RetailTerrain : IRouteTerrain
             // projection of the same world without renewing the search budget.
             if (remaining<starts.Count) return null;
             var path=map.RouteBetween(starts,goals,true,token,ref remaining,nearby ? a : null);
+            if (path.Count==0 && !nearby && !nearbyEnd && remaining>0 && frame.Data.Value.HasCorridors)
+            {
+                // A long detour can exhaust the continental search. Try the
+                // smallest enclosing zone on this grid first. Reuse the two
+                // validated cells verbatim, without a second height or snap choice.
+                var start=starts[0];
+                var goal=goals[0];
+                var zone=frames[frame.World].Where(f=>f!=frame && Full(f)
+                    && frame.Contains(f.Left,f.Top) && frame.Contains(f.Right,f.Bottom)
+                    && f.Contains(start.X,start.Y) && f.Contains(goal.X,goal.Y)
+                    && Project(f,from)!=null && Project(f,to)!=null)
+                    .MinBy(f=>(f.Right-f.Left+1)*(f.Bottom-f.Top+1));
+                if (zone!=null)
+                {
+                    var local=RetailRoads.Catalogue[zone.MapId].RouteBetween(
+                        [zone.At(start.X,start.Y)],[zone.At(goal.X,goal.Y)],true,token,ref remaining,useCorridors:true);
+                    if (local.Count is >0 and <=32768) return BuildWalk(zone,local,false);
+                }
+                // A route may leave the zone. Spend only the remaining budget.
+                path=map.RouteBetween(starts,goals,true,token,ref remaining,useCorridors:true);
+            }
             if (path.Count==0) continue;
             if (path.Count>32768) return null;
             return BuildWalk(frame,path,nearby);
@@ -297,7 +348,7 @@ internal sealed class RetailTerrain : IRouteTerrain
         int waterSteps=path.Skip(1).Count(cell=>cell.Water);
         return new(path.Select(cell => new TerrainPoint(frame.World,(4095.5-cell.Y)*Step,
             (4095.5-cell.X)*Step)).ToList(),(path.Count-1+waterSteps*(IRouteTerrain.SwimCost-1))*Step,
-            waterSteps>0 || path[0].Water) { NearbyStart=nearby, PathMapId=frame.MapId };
+            waterSteps>0 || path[0].Water) { WaterYards=waterSteps*Step, NearbyStart=nearby, PathMapId=frame.MapId };
     }
 
     // Display only. The two components never create an edge in the travel graph.

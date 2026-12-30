@@ -202,14 +202,9 @@ internal sealed partial class MapForm
     private IEnumerable<Place> LocalPlaces()
     {
         var catalog = MapCatalog.For(character);
-        var publicPoiCache = GameProduct.Retail(character) ? null : this.publicPoiCache;
-        foreach (var map in catalog)
-        {
-            yield return new(map.Name, map.Id, map.Instance?.Kind ?? "Map");
-            if (map.Instance is not { } instance) continue;
-            if (instance.Floor == 1 && instance.Name != map.Name)
-                yield return new(instance.Name, map.Id, instance.Kind);
-        }
+        var retail = GameProduct.Retail(character) ? RetailAtlas.For(character) : null;
+        var publicPoiCache = retail is null ? this.publicPoiCache : null;
+        foreach (var result in Place.Maps(catalog, retail)) yield return result;
         foreach (var result in Place.Unplaced(catalog)) yield return result;
         var points = RetailAtlas.PreferObservedPoints(catalog.SelectMany(m => m.Points),snapshot.Points)
             .Where(p => publicPoiCache?.UpdatedMaps.Contains(p.MapId) != true ||
@@ -295,7 +290,7 @@ internal sealed partial class MapForm
             {
                 ClearSearchMarker();
                 await EmbeddedDialogs.NotifyAsync(this,
-                    $"{entry.Name}\n{entry.Journal} · Retail Encounter Journal #{entry.JournalEncounterId}\n\n"+
+                    $"{entry.Name}\n{entry.Journal} · Retail Encounter Journal\n\n"+
                     $"No verified map or floor for this entry.\n{entry.SourceUrl}");
                 return;
             }

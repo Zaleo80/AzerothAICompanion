@@ -66,7 +66,7 @@ internal static class PortableUpdate
 
     internal static void ShowReloadReminder() =>
         MessageBox.Show($"Collector updated to {SoftwareRelease.Current}.\n\n" +
-            "If WoW is open, type /acc update in chat. If the command is unavailable, restart WoW.",
+            "If WoW is open, type /ai update in chat. If the interface does not reload, type /reload or restart WoW.",
             "Collector updated", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
     private static async Task PrepareAsync(HttpClient client, SoftwareRelease release, string backup,

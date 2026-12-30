@@ -28,7 +28,7 @@ companion. Offer a single optional update listing the older versions and paths.
 Skip missing, ambiguous, unrecognized, current and newer versions. Declining
 leaves the installations untouched. Use the same backup and rollback path for
 both update flows. After a successful change to Collector files, show a reminder
-to type `/acc update` or `/accupdate` in WoW chat if the game is open. The player performs the reload.
+to type `/ai update` in WoW chat if the game is open. The player performs the reload.
 
 Stage beside the executable and verify size and digest before running the new bundle.
 The new process checks its version, embedded dependencies, SQLite, image codec and

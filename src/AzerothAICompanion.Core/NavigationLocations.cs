@@ -16,7 +16,7 @@ internal static class NavigationLocations
         if (GameProduct.Retail(state))
         {
             var atlas = RetailAtlas.For(state);
-            return atlas.SourceClient == SqliteKnowledgeStore.ClientKey(state) ? atlas.WorldLinks : [];
+            return atlas.SourceClient == SqliteKnowledgeStore.ClientKey(state) ? atlas.LocationReferenceLinks : [];
         }
         return GameFiles.Forever && PublicReferenceVersions.CanUse(state, maps.Value.ClientKey)
             && PublicReferenceVersions.MapNotice(state, maps.Value.ClientKey) == "" ? maps.Value.Maps : [];

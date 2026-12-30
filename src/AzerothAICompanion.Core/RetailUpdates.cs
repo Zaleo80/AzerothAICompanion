@@ -18,13 +18,15 @@ public sealed partial class RetailAtlas
     private static readonly string[] Modern=["Edges","NodeNames_enUS","Nodes_Argus","Nodes_BfA","Nodes_BrokenIsles",
         "Nodes_Draenor","Nodes_DragonIsles","Nodes_EK","Nodes_IsolatedMaps","Nodes_Kalimdor","Nodes_KhazAlgar",
         "Nodes_Northrend","Nodes_Outlands","Nodes_Pandaria","Nodes_Shadowlands","Nodes_Zandalar"];
-    private static Dictionary<string,string> Addresses(string build,string commit,bool includeAreas=true,bool includeSkills=true,bool includeLevels=true)
+    private static Dictionary<string,string> Addresses(string build,string commit,bool includeAreas=true,bool includeSkills=true,
+        bool includeLevels=true,bool includeMapLinks=true)
     {
         if(!Regex.IsMatch(build,@"\A12\.1\.7\.[1-9][0-9]{0,8}\z") || !Regex.IsMatch(commit,@"\A[a-f0-9]{40}\z"))
             throw new InvalidDataException("Invalid Retail revision.");
         var urls=Tables.Concat(includeAreas ? AreaTables : []).ToDictionary(t=>t+".csv",t=>$"https://wago.tools/db2/{t}/csv?build={build}");
         if (includeSkills) urls.Add("SkillLine.csv",$"https://wago.tools/db2/SkillLine/csv?build={build}");
         if (includeLevels) urls.Add("ContentTuning.csv",$"https://wago.tools/db2/ContentTuning/csv?build={build}");
+        if (includeMapLinks) urls.Add("UiMapLink.csv",$"https://wago.tools/db2/UiMapLink/csv?build={build}");
         var repo="https://raw.githubusercontent.com/tr0tsky0/Mapzeroth/"+commit;
         urls.Add("LICENSE",repo+"/LICENSE");
         foreach(var name in Modern)urls.Add(name+".lua",repo+"/Data/Modern/"+name+".lua");
@@ -35,7 +37,7 @@ public sealed partial class RetailAtlas
     {
         // Earlier saved generations lack the entire group. Reject partial upgrades.
         var expected=Addresses(Build,SourceCommit,AreaTables.Any(t=>inputs.ContainsKey(t+".csv")),inputs.ContainsKey("SkillLine.csv"),
-            inputs.ContainsKey("ContentTuning.csv"));
+            inputs.ContainsKey("ContentTuning.csv"),inputs.ContainsKey("UiMapLink.csv"));
         if(inputs.ContainsKey("fishing.json")) expected.Add("fishing.json",FishingUrl);
         if(inputs.Count!=expected.Count || expected.Any(pair=>!inputs.TryGetValue(pair.Key,out var r) || pair.Value!=r.Url
             || r.RetrievedAt>DateTimeOffset.UtcNow.ToUnixTimeSeconds()+300))
@@ -73,10 +75,10 @@ public sealed partial class RetailAtlas
             using var r=await Request(http,HttpMethod.Head,urls["UiMap.csv"],token);
             if(Version.Parse(build)>Version.Parse(Build))db=build;
             if (manual && build==Build && (!inputs.ContainsKey("AreaTable.csv") || !inputs.ContainsKey("SkillLine.csv")
-                || !inputs.ContainsKey("ContentTuning.csv")))
+                || !inputs.ContainsKey("ContentTuning.csv") || !inputs.ContainsKey("UiMapLink.csv")))
             {
                 db=build;
-                notes.Add("Additional area, skill or level tables available for this build.");
+                notes.Add("Additional reference tables available for this build.");
             }
             notes.Add("DB2 "+build+(db==null?" · current":" · available"));
         }
@@ -123,13 +125,13 @@ public sealed partial class RetailAtlas
                 var bytes=File.ReadAllBytes(file);
                 using var input=new MemoryStream(bytes);
                 var atlas=new RetailAtlas(input,bytes);
-                if(Version.Parse(atlas.Build)<Version.Parse(bundled.Value.Build))continue;
+                if(Version.Parse(atlas.Build)<Version.Parse(bundled.Value.Source.Build))continue;
                 try { atlas=atlas.WithBundledTables(); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
                 {
                     // A missing or unreadable local supplement must not hide a valid download.
                 }
-                Volatile.Write(ref installed,atlas);
+                Volatile.Write(ref installed,new AtlasViews(atlas));
                 return;
             }
             catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException
@@ -143,7 +145,7 @@ public sealed partial class RetailAtlas
     // entire DB2 tables. Keep the saved generation intact and compose in memory.
     private RetailAtlas WithBundledTables()
     {
-        var package=bundled.Value;
+        var package=bundled.Value.Source;
         if (archive==null || Build!=package.Build) return this;
         var missing=package.inputs.Values.Where(r=>r.File.EndsWith(".csv",StringComparison.Ordinal)
             && !inputs.ContainsKey(r.File)).ToArray();
@@ -180,7 +182,7 @@ public sealed partial class RetailAtlas
         if(!changes.Available)return;
         var urls=Addresses(changes.Build??Build,changes.Commit??SourceCommit,
             changes.Build!=null || inputs.ContainsKey("AreaTable.csv"),changes.Build!=null || inputs.ContainsKey("SkillLine.csv"),
-            changes.Build!=null || inputs.ContainsKey("ContentTuning.csv"));
+            changes.Build!=null || inputs.ContainsKey("ContentTuning.csv"),changes.Build!=null || inputs.ContainsKey("UiMapLink.csv"));
         if(changes.Fishing || Fishing!=null)urls.Add("fishing.json",FishingUrl);
         using var input=archive==null?GameFiles.Open("Retail.references.zip")!:new MemoryStream(archive);
         using var old=new ZipArchive(input,ZipArchiveMode.Read);
@@ -233,7 +235,7 @@ public sealed partial class RetailAtlas
             if(!ReferenceEquals(For(null),this))throw new InvalidOperationException("Retail references changed.");
             if(File.Exists(path))File.Replace(temp,path,path+".previous");
             else File.Move(temp,path);
-            Volatile.Write(ref installed,atlas);
+            Volatile.Write(ref installed,new AtlasViews(atlas));
         }
         finally {File.Delete(temp);}
     }

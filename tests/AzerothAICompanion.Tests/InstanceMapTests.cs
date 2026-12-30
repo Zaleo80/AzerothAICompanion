@@ -83,8 +83,8 @@ public sealed class InstanceMapTests
                 {
                     var state = Inside(33) with { Telemetry = new("available", 1000, new() { ["mapId"] = 1, ["x"] = .3, ["y"] = .4 }) };
                     VisualLocationPacket? visual = null;
-                    var first = InstanceMapCatalog.Maps.Single(map => map.Instance!.Floor == 1);
-                    var upper = InstanceMapCatalog.Maps.Single(map => map.Instance!.Floor == 2);
+                    var first = InstanceMapCatalog.Maps.Single(map => map.Instance is { GameMapId: 33, Floor: 1 });
+                    var upper = InstanceMapCatalog.Maps.Single(map => map.Instance is { GameMapId: 33, Floor: 2 });
                     using var form = new MapForm(() => [state], root, state.CharacterId, _ => visual, useLocalRouting: false)
                         { Opacity = 0, ShowInTaskbar = false };
                     void Refresh() => typeof(MapForm).GetMethod("RefreshMap", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(form, null);
@@ -161,6 +161,8 @@ public sealed class InstanceMapTests
     [InlineData(90, "party", "the dormitory", 2)]
     [InlineData(90, "party", "Tinkers’ Court", 4)]
     [InlineData(533, "raid", "Sapphiron's Lair", 6)]
+    [InlineData(3052, "raid", "Prison of Desire", 2)]
+    [InlineData(3052, "raid", "Vault of Chains", 3)]
     public void RoomUsesReviewedDiagramWithStableTies(int id, string kind, string room, int expected)
     {
         using var scope = PublicReferenceAssets.Isolate();
@@ -282,7 +284,7 @@ public sealed class InstanceMapTests
         Assert.True(maps.Sum(m => m.Points.Count) >= 300);
         Assert.Contains(maps, m => m.Instance!.Slug == "hall-of-thanes");
         Assert.Contains(maps, m => m.Instance!.Slug == "blackmaw-hold");
-        Assert.Equal(7, maps.Where(m => m.Instance!.Kind == "Raid").Select(m => m.Instance!.Slug).Distinct().Count());
+        Assert.Equal(9, maps.Where(m => m.Instance!.Kind == "Raid").Select(m => m.Instance!.Slug).Distinct().Count());
         Assert.DoesNotContain(maps, m => MapCatalog.WorldMaps.Any(world => world.Id == m.Id));
         var hierarchy = MapCatalog.Hierarchy(Inside());
         foreach (var map in maps)
@@ -307,6 +309,155 @@ public sealed class InstanceMapTests
         Assert.Contains(upper.Points, p => p.Name == "Rhahk'Zor");
         Assert.DoesNotContain(upper.Points, p => p.Name == "Edwin VanCleef");
         Assert.Contains(cove.Points, p => p.Name == "Edwin VanCleef");
+    }
+
+    [Fact]
+    public void ShadowfangKeepFallbackIncludesEveryNativeFloorWithPrivateCoordinates()
+    {
+        using var scope = PublicReferenceAssets.Isolate();
+        var state = Inside(33, mapId: null);
+        state.Sections["client"].Data!["build"] = "71619";
+        var first = InstanceMapCatalog.PlayerMap(state, null)!;
+        var floors = InstanceMapCatalog.Floors(first).ToArray();
+        Assert.Equal(Enumerable.Range(1, 7), floors.Select(map => map.Instance!.Floor));
+        Assert.Equal(new[] { "Lower Observatory", "Upper Observatory", "Lord Godfrey's Chamber", "The Wall Walk" },
+            floors.Skip(3).Select(map => map.Instance!.FloorName));
+        Assert.Equal(new[] { 1766984407, 1325511924, 1893691039, 1685613589 }, floors.Skip(3).Select(map => map.Id));
+        var retail = MapCatalog.For(RetailTests.State()).Select(map => map.Id).ToHashSet();
+        var snapshot = PlayerMapSnapshot.From(state);
+        foreach (var map in floors.Skip(3))
+        {
+            Assert.Equal("Forever/1.60.1/71619", map.Instance!.ClientKey);
+            Assert.Equal("1.60.1.71619", map.Instance.SourceBuild);
+            Assert.Null(map.Instance.UiMapId);
+            Assert.Empty(map.Points);
+            Assert.DoesNotContain(map.Id, retail);
+            Assert.Null(InstanceMapCatalog.VisiblePosition(snapshot with { MapId = map.Id, Position = new(.3, .4) }, map));
+            using var image = MapCatalog.Image(map);
+            Assert.NotNull(image);
+            Assert.Equal(new Size(1002, 668), image.Size);
+        }
+    }
+
+    [Fact]
+    public void PrismaticTalusAddsAnOfflineFloorWithoutInventingPositions()
+    {
+        using var scope = PublicReferenceAssets.Isolate();
+        var state = Inside(3001, mapId: null);
+        state.Sections["client"].Data!["build"] = "71619";
+        var terrace = InstanceMapCatalog.PlayerMap(state, null)!;
+        var levels = InstanceMapCatalog.Floors(terrace).ToArray();
+        Assert.Equal(new[] { 1371134617, 1234471518 }, levels.Select(map => map.Id));
+        var cave = levels[1];
+        Assert.Equal("Prismatic Talus", cave.Instance!.FloorName);
+        Assert.Equal("Forever/1.60.1/71619", cave.Instance.ClientKey);
+        Assert.Null(cave.Instance.UiMapId);
+        Assert.Empty(cave.Points);
+        Assert.NotEmpty(InstanceMapCatalog.NativeFloorSources(cave)!);
+        Assert.Equal("Minimap imagery · 1.60.1.71619", InstanceMapCatalog.NativeFloorNotice(cave));
+        using (var source = GameFiles.Open("Maps.native-instance-floors.json"))
+        using (var receipt = System.Text.Json.JsonDocument.Parse(source!))
+        {
+            var groups = receipt.RootElement.GetProperty("groups").EnumerateArray().ToArray();
+            Assert.Equal(7, groups.Count(group => group.GetProperty("interior").GetBoolean()));
+            var exterior = Assert.Single(groups, group => !group.GetProperty("interior").GetBoolean());
+            Assert.Equal(18879, exterior.GetProperty("groupId").GetInt32());
+            Assert.Equal("not published", exterior.GetProperty("tile").GetString());
+            var exteriorArtwork = receipt.RootElement.GetProperty("exteriorMaterialArtwork");
+            Assert.Equal(18879, exteriorArtwork.GetProperty("groupId").GetInt32());
+            Assert.Equal(4841, exteriorArtwork.GetProperty("recoveredPixels").GetInt32());
+        }
+        Assert.Null(InstanceMapCatalog.NativeFloorSources(cave with { ArtSha256 = "unverified" }));
+        Assert.Equal(terrace.Id, InstanceMapCatalog.ParentMapId(cave));
+        var hierarchy = MapCatalog.Hierarchy(state);
+        Assert.Null(hierarchy.Project(new(.3, .4), terrace.Id, cave.Id));
+        Assert.DoesNotContain(MapCatalog.For(RetailTests.State()), map => map.Id == cave.Id);
+        using var art = MapCatalog.Image(cave);
+        Assert.NotNull(art);
+        Assert.Equal(new Size(1002, 668), art.Size);
+        Assert.InRange(Assert.IsType<Bitmap>(art).GetPixel(107, 171).R, 65, 95);
+        state.Sections["zone"] = new("partial", 1001, new() { ["zone"] = "Observed instance", ["subzone"] = "Prismatic Talus" });
+        Assert.Equal(cave.Id, InstanceMapCatalog.PlayerMap(state, null)?.Id);
+        Assert.Null(InstanceMapCatalog.VisiblePosition(PlayerMapSnapshot.From(state) with { MapId = cave.Id, Position = new(.3, .4) }, cave));
+    }
+
+    [Fact]
+    public void UpperBlackrockSpireKeepsItsOwnFloorsAndTheFallbackOverview()
+    {
+        using var scope = PublicReferenceAssets.Isolate();
+        var state = Inside(229, mapId: null);
+        state.Sections["client"].Data!["build"] = "71619";
+        var lower = InstanceMapCatalog.Maps.Single(map =>
+            map.Instance is { Slug: "blackrock-spire", FloorName: "Hall of Blackhand" });
+        var firstUpper = InstanceMapCatalog.Maps.Single(map =>
+            map.Instance is { Slug: "upper-blackrock-spire", FloorName: "Dragonspire Hall" });
+        var upper = InstanceMapCatalog.Floors(firstUpper).ToArray();
+        Assert.Equal(new[] { "Overview", "Dragonspire Hall", "Hall of Binding", "Blackrock Stadium" },
+            upper.Select(map => map.Instance!.FloorName));
+        Assert.Equal(6, InstanceMapCatalog.Floors(lower).Count());
+        Assert.Equal(1682105274, upper[0].Id);
+        Assert.Equal(9, upper[0].Points.Count);
+        Assert.True(InstanceMapCatalog.IsBundledOverview(upper[0]));
+        var entrance = new MapPoi("spire", 1427, "Blackrock Spire", "Dungeon", .5, .5, "Fixture");
+        Assert.Equal(2, InstanceGuideLinks.ForPoi(entrance, state).Count);
+        Assert.All(upper.Skip(1), map =>
+        {
+            Assert.Equal(229, map.Instance!.GameMapId);
+            Assert.Null(map.Instance.UiMapId);
+            Assert.Empty(map.Points);
+            Assert.Equal("Minimap imagery · 1.60.1.71619", InstanceMapCatalog.NativeFloorNotice(map));
+            Assert.Null(MapCatalog.Hierarchy(state).Project(new(.3, .4), map.Id, lower.Id));
+            Assert.DoesNotContain(MapCatalog.For(RetailTests.State()), retail => retail.Id == map.Id);
+            using var image = MapCatalog.Image(map);
+            Assert.NotNull(image);
+            Assert.Equal(new Size(1002, 668), image.Size);
+        });
+        state.Sections["zone"] = new("partial", 1001, new() { ["zone"] = "Upper Blackrock Spire", ["subzone"] = "The Rookery" });
+        Assert.Equal("Hall of Binding", InstanceMapCatalog.PlayerMap(state, lower, null, out var area)?.Instance?.FloorName);
+        Assert.Equal("The Rookery", area?.Name);
+        state.Sections["zone"] = new("partial", 1002, new() { ["zone"] = "Blackrock Spire", ["subzone"] = "Hall of Blackhand" });
+        Assert.Equal(firstUpper.Id, InstanceMapCatalog.PlayerMap(state, firstUpper, null, out area)?.Id);
+        Assert.Null(area);
+    }
+
+    [Theory]
+    [InlineData(3052, 1452, "barrow-deeps", 3)]
+    [InlineData(2981, 2482, "hyjal-summit", 4)]
+    public void ForeverRaidDiagramsKeepTheirPrivateLayoutAndSource(int gameMap, int parent, string slug, int floorCount)
+    {
+        var floors = InstanceMapCatalog.Maps.Where(map => map.Instance!.Slug == slug).OrderBy(map => map.Instance!.Floor).ToArray();
+        Assert.Equal(floorCount, floors.Length);
+        Assert.Equal(Enumerable.Range(1, floorCount), floors.Select(map => map.Instance!.Floor));
+        Assert.All(floors, map =>
+        {
+            Assert.Equal(gameMap, map.Instance!.GameMapId);
+            Assert.Equal(parent, map.Instance.ParentMapId);
+            Assert.Equal("Forever/1.60.1/71619", map.Instance.ClientKey);
+            Assert.Null(map.Instance.UiMapId);
+            Assert.Equal(gameMap == 3052 && map.Instance.Floor > 1 ? "1.60.1.71619" : null, map.Instance.SourceBuild);
+            Assert.Empty(map.Points);
+            Assert.Contains("Checkov23/ForeverDungeonRoutes", map.SourceUrl);
+            Assert.DoesNotContain(MapCatalog.For(RetailTests.State()), retail => retail.Id == map.Id);
+        });
+        if (gameMap == 3052)
+        {
+            Assert.Equal(new[] { 1161915876, 1849928878, 1029423849 }, floors.Select(map => map.Id));
+            Assert.Equal(new[] { "The Barrow Deeps", "Vor'danaar Prison", "The Shadow Expanse" },
+                floors.Select(map => map.Instance!.FloorName));
+            Assert.Null(InstanceMapCatalog.NativeFloorNotice(floors[0]));
+            Assert.All(floors.Skip(1), map =>
+            {
+                Assert.Equal("Minimap imagery · 1.60.1.71619", InstanceMapCatalog.NativeFloorNotice(map));
+                using var image = MapCatalog.Image(map);
+                Assert.NotNull(image);
+                Assert.Equal(new Size(1002, 668), image.Size);
+                Assert.Null(MapCatalog.Hierarchy(Inside()).Project(new(.3, .4), map.Id, floors[0].Id));
+            });
+        }
+        var entrance = Assert.Single(MapCatalog.WorldMaps.Single(map => map.Id == parent).Points,
+            pin => pin.Name == floors[0].Instance!.Name + " entrance");
+        Assert.Equal(floors[0].Id, Assert.Single(InstanceGuideLinks.ForPoi(entrance, Inside())).Id);
+        Assert.Empty(InstanceGuideLinks.ForPoi(entrance, RetailTests.State()));
     }
 
     [Fact]

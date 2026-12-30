@@ -5,15 +5,21 @@ namespace AzerothAICompanion.Bridge;
 
 internal sealed class MapBreadcrumb : Control
 {
-    private sealed record Step(int? Id, string Caption, Step[] Choices);
+    private sealed record Step(int? Id, string Caption, Step[] Choices, bool? RetailClient = null);
+    private static readonly Step[] Clients = [new(null, "Forever", [], false), new(null, "Retail", [], true)];
     private readonly List<Step> path = [];
     private readonly List<(int Index, Rectangle Bounds)> visibleSteps = [];
     private readonly ContextMenuStrip menu = new() { ShowImageMargin = false, BackColor = Color.FromArgb(8, 5, 3),
         Opacity = .94, Renderer = new MapMenuRenderer(), Padding = new(3, 5, 3, 5), Font = new Font("Segoe UI", 11) };
     private readonly ToolTip tip = new();
     private int hover = -1, selected;
+    private bool retailClient;
+    private int? activeMapId;
     private static readonly Color Ink = Color.FromArgb(255, 215, 32);
     internal event Action<int>? Navigate;
+    internal event Action<bool>? SelectClient;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal Func<bool, bool>? CanSelectClient { get; set; }
 
     internal MapBreadcrumb()
     {
@@ -31,66 +37,83 @@ internal sealed class MapBreadcrumb : Control
         Font = new Font("Segoe UI", 9, FontStyle.Bold);
     }
 
-    internal void Display(MapDefinition? current, IEnumerable<MapDefinition> catalogue, MapHierarchy? retail = null)
+    internal void Display(MapDefinition? current, IEnumerable<MapDefinition> catalogue, MapHierarchy? retail = null,
+        Func<int, int>? geographicMap = null)
     {
         menu.Close();
         path.Clear();
+        retailClient = retail is not null;
+        activeMapId = current?.Id;
+        var client = new Step(null, retailClient ? "Retail" : "Forever", Clients);
         if (current != null)
         {
             var maps = catalogue.ToDictionary(m => m.Id);
+            int GeographicId(int id) => geographicMap?.Invoke(id) ?? id;
+            current = maps.GetValueOrDefault(GeographicId(current.Id)) ?? current;
             var links = retail is null ? MapCatalog.ReferenceHierarchy.Maps.ToDictionary(m => m.MapId)
                 : maps.Keys.Select(retail.Find).OfType<MapLink>().ToDictionary(m => m.MapId);
             // Presentation only. Keep the atlas parents for transforms and right-click navigation.
             bool IsRealm(MapDefinition map) => retail is null
                 ? links.GetValueOrDefault(map.Id)?.Kind == "World"
-                : map.Id is 947 or 101 or 572 or 1550 or 905 or 2200 or 2371 or 645;
+                : map.Id is 947 or 101 or 572 or 1550 or 905 or 2200 or 2371 or RetailAtlas.TaleboundHubMapId;
             int? Parent(MapDefinition map)
             {
                 if (map.Instance != null) return map.Instance.ParentMapId;
                 if (IsRealm(map)) return null;
                 if (retail != null && map.Id == 84 && maps.ContainsKey(37)) return 37;
-                return links.GetValueOrDefault(map.Id)?.ParentMapId;
+                return links.GetValueOrDefault(map.Id)?.ParentMapId is { } parent ? GeographicId(parent) : null;
             }
 
             var cosmos = retail is null ? null : maps.GetValueOrDefault(946);
             Step Item(MapDefinition map) => new(map.Id, retail is null ? map.Name : map.Id switch
             {
-                946 => "Cosmos", 1550 => "Shadowlands", 2371 => "Káresh",
-                645 => "The Twisting Nether", _ => map.Name
+                1550 => "Shadowlands", 2371 => "Káresh",
+                _ => map.Name
             }, []);
             Step[] Items(IEnumerable<MapDefinition> source) =>
-                source.Select(Item).OrderBy(item => item.Caption).ToArray();
+                source.Where(m => GeographicId(m.Id) == m.Id).Select(Item).OrderBy(item => item.Caption).ToArray();
 
             var outdoor = maps.Values.Where(m => m.Instance == null && links.ContainsKey(m.Id)).ToArray();
             var realms = Items(outdoor.Where(IsRealm));
+            if (retail is not null)
+                realms = realms.Select(item => item.Id == RetailAtlas.TaleboundHubMapId
+                    ? item with { Caption = "Talebound" } : item).OrderBy(item => item.Caption).ToArray();
             var beyond = new Step(null, "The Great Dark Beyond",
                 cosmos == null ? [] : Items(outdoor.Where(m => Parent(m) == cosmos.Id)));
             if (beyond.Choices.Length > 0) realms = [.. realms, beyond];
-            var root = new Step(cosmos?.Id, "Cosmos", realms);
             var seen = new HashSet<int>();
             for (var map = current; map != null && seen.Add(map.Id);
                  map = Parent(map) is int id ? maps.GetValueOrDefault(id) : null)
             {
                 if (map.Id == cosmos?.Id)
                 {
-                    path.Insert(0, root);
+                    if (path.Count == 0) path.Add(beyond with { Id = map.Id, Choices = realms });
                     break;
                 }
                 if (map.Instance == null && links.ContainsKey(map.Id) && IsRealm(map))
                 {
-                    path.Insert(0, Item(map) with { Choices = realms.Length > 1 ? realms : [] });
-                    path.Insert(0, root);
+                    var realm = Item(map);
+                    if (retail is not null && map.Id == RetailAtlas.TaleboundHubMapId)
+                    {
+                        if (current.Id == map.Id)
+                            path.Insert(0, realm with { Choices = Items(outdoor.Where(m => m.Id == map.Id || Parent(m) == map.Id)) });
+                        realm = realm with { Caption = "Talebound" };
+                    }
+                    path.Insert(0, realm with { Choices = realms.Length > 1 ? realms : [] });
                     break;
                 }
                 var parent = Parent(map);
                 var choices = map.Instance != null ? InstanceMapCatalog.Floors(map).Select(Item).ToArray()
                     : !parent.HasValue ? []
                     : Items(outdoor.Where(m => Parent(m) == parent ||
+                        (retail != null && parent == RetailAtlas.TaleboundHubMapId && m.Id == parent) ||
                         (map.Id == current.Id && Parent(m) == map.Id && (retail != null || links[m.Id].Kind == "City"))));
                 path.Insert(0, Item(map) with { Choices = choices });
-                if (parent.HasValue && parent == cosmos?.Id) path.Insert(0, beyond);
+                if (cosmos is not null && parent == cosmos.Id)
+                    path.Insert(0, beyond with { Id = cosmos.Id });
             }
         }
+        path.Insert(0, client);
         AccessibleName = string.Join(" > ", path.Select(p => p.Caption));
         tip.SetToolTip(this, AccessibleName);
         hover = -1;
@@ -145,7 +168,7 @@ internal sealed class MapBreadcrumb : Control
         if (e.Button != MouseButtons.Left || index < 0) return;
         selected = index;
         var bounds = visibleSteps.Single(s => s.Index == index).Bounds;
-        Activate(index == path.Count - 1 || (path[index].Choices.Length > 0 && e.X >= bounds.Right - Height));
+        Activate(index == 0 || index == path.Count - 1 || (path[index].Choices.Length > 0 && e.X >= bounds.Right - Height));
     }
 
     protected override bool IsInputKey(Keys keyData) => keyData is Keys.Left or Keys.Right or Keys.Down || base.IsInputKey(keyData);
@@ -169,7 +192,7 @@ internal sealed class MapBreadcrumb : Control
         var step = path[selected];
         if (step.Id.HasValue && (!dropdown || step.Choices.Length == 0 && visibleSteps[0].Index == 0))
         {
-            if (selected != path.Count - 1) Navigate?.Invoke(step.Id.Value);
+            if (step.Id != activeMapId) Navigate?.Invoke(step.Id.Value);
             return;
         }
         while (menu.Items.Count > 0) menu.Items[0].Dispose();
@@ -177,8 +200,15 @@ internal sealed class MapBreadcrumb : Control
         {
             var item = new ToolStripMenuItem(choice.Caption.Replace("&", "&&"))
                 { ForeColor = Color.White, Padding = new(7, 3, 9, 3) };
-            if (choice.Id is int id)
-                item.Click += (_, _) => { if (id != path[^1].Id) Navigate?.Invoke(id); };
+            if (choice.RetailClient is bool edition)
+            {
+                item.Checked = edition == retailClient;
+                item.Enabled = item.Checked || CanSelectClient?.Invoke(edition) == true;
+                if (!item.Enabled) item.ToolTipText = "Import a character from this client to select it.";
+                item.Click += (_, _) => { if (!item.Checked) SelectClient?.Invoke(edition); };
+            }
+            else if (choice.Id is int id)
+                item.Click += (_, _) => { if (id != activeMapId) Navigate?.Invoke(id); };
             else
                 foreach (var child in choice.Choices) item.DropDownItems.Add(Entry(child));
             return item;

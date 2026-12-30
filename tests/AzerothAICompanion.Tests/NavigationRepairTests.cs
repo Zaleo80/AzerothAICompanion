@@ -74,6 +74,46 @@ public sealed class NavigationRepairTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task AppliedAdviceRepairCreditsTheDraftSelectedByTheEngine(bool retainOriginal)
+    {
+        var captured = State() with { PendingAutomaticRefresh = null, NavigationRefresh = null };
+        var store = new Store(captured);
+        var clock = new Clock();
+        var samples = new List<TurnMetrics>();
+        var choice = new SubscriptionModels.Choice("model", "medium", "", () => { }, samples.Add);
+        using var feedback = new SelectionFeedback();
+        var advisor = new Advisor(clock, n =>
+        {
+            feedback.Begin(choice);
+            feedback.Metrics = new("Forever", "Parsed", new(100, 0, 100), 0, 0, 0, 150, 0, 0, [],
+                new() { GroundedDestinations = n }) { Effort = "medium" };
+            var label = n == 1 ? "Original" : "Corrected";
+            var itinerary = new ProgressionItinerary([
+                new(label, 1, label, [], true, [], [], "", [], RequiresDestination: false)
+            ]);
+            return new Recommendation(label, [], label, Advice: new(NextSteps: itinerary.Text, Itinerary: itinerary))
+            {
+                ReviewGaps = n == 1 || retainOriginal ? ["Check preparation"] : []
+            };
+        });
+
+        var receipt = await new ObservationEngine(store, advisor, clock)
+            .AskAsync(captured.CharacterId, ConversationHistory.UpdateAdviceQuestion, null, false, default);
+        Assert.True(receipt.Applied);
+        Assert.Empty(samples);
+        feedback.Complete(receipt.Applied);
+
+        Assert.Contains(retainOriginal ? "Original" : "Corrected", store.State.Advice.NextSteps);
+        var sample = Assert.Single(samples);
+        Assert.Equal(retainOriginal ? 1 : 2, sample.Links!.GroundedDestinations);
+        Assert.Equal(0, sample.Links.PublishedLocations);
+        Assert.Equal(300, sample.DurationMs);
+        Assert.Equal(200, sample.Usage!.TotalTokens);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task OnlyConfirmedCorrectionTimeoutRetainsFirstAnswer(bool acknowledged)
     {
         var state = State() with { PendingAutomaticRefresh = null, NavigationRefresh = null };

@@ -6,6 +6,9 @@ namespace AzerothAICompanion.Core;
 public sealed record NavigationNode(string Id, string Name, int MapId, double X, double Y, string SourceUrl, string AccessToken = "")
 {
     [System.Text.Json.Serialization.JsonIgnore] public int? OriginMapId {get;init;}
+    // Alternative entrances satisfy one ordered objective. The label stays
+    // on the actual entrance, so leaving by another one requires a real path.
+    [System.Text.Json.Serialization.JsonIgnore] internal string? ObjectiveStop {get;init;}
     [System.Text.Json.Serialization.JsonIgnore] public string? ServiceName {get;init;}
     [System.Text.Json.Serialization.JsonIgnore] public string? ServiceSourceUrl {get;init;}
     public MapPoint Position => new(X, Y);
@@ -15,7 +18,11 @@ public sealed record NavigationEdge(string Id, string From, string To, string Mo
     string Faction, List<string> Requirements, List<MapPoint> ShapePoints, string SourceUrl, string Notes,
     bool Bidirectional = false, bool TimeEstimated = true, string GeometryKind = "Unknown",string BindName="")
 {
+    [System.Text.Json.Serialization.JsonIgnore] internal double? DepartureHeight {get;init;}
+    [System.Text.Json.Serialization.JsonIgnore] internal double? ArrivalHeight {get;init;}
     [System.Text.Json.Serialization.JsonIgnore] internal bool RequiresTransportArrival {get;init;}
+    [System.Text.Json.Serialization.JsonIgnore] internal string? ApproachTo {get;init;}
+    [System.Text.Json.Serialization.JsonIgnore] internal bool MissingStart {get;init;}
     [System.Text.Json.Serialization.JsonIgnore] public bool LocalJoin {get;init;}
     [System.Text.Json.Serialization.JsonIgnore] public bool IncludesSwimming {get;init;}
     [System.Text.Json.Serialization.JsonIgnore] public double BoardingWaitSeconds {get;init;}
@@ -39,12 +46,61 @@ public sealed record NavigationNetwork(string ClientKey, long ResearchedAt, long
     public int RequestedStepCount { get; init; }
     public string ItineraryFingerprint {get;init;}="";
 }
-public sealed record NavigationLeg(NavigationEdge Edge, NavigationNode From, NavigationNode To, int AdviceStep,double WaitSeconds=0);
+internal sealed record FlightFareEstimate(long MinimumCopper, long MaximumCopper)
+{
+    internal static readonly FlightFareEstimate Unquoted = new(100, 500);
+
+    internal static FlightFareEstimate? ForLegs(IEnumerable<NavigationLeg> legs)
+    {
+        long minimum = 0, maximum = 0;
+        var estimated = false;
+        foreach (var leg in legs)
+        {
+            var fare = leg.Edge.CostCopper;
+            if (fare >= 0)
+            {
+                if (fare > long.MaxValue - maximum) return null;
+                minimum += fare;
+                maximum += fare;
+            }
+            else if (leg.EstimatedFare is { } range)
+            {
+                if (range.MaximumCopper > long.MaxValue - maximum) return null;
+                minimum += range.MinimumCopper;
+                maximum += range.MaximumCopper;
+                estimated = true;
+            }
+            else return null;
+        }
+        return estimated ? new(minimum, maximum) : null;
+    }
+
+    public override string ToString() => $"{Money(MinimumCopper)}–{Money(MaximumCopper)}";
+
+    private static string Money(long copper) => string.Join(" ", new[]
+    {
+        copper >= 10000 ? $"{copper / 10000}g" : "",
+        copper % 10000 >= 100 ? $"{copper / 100 % 100}s" : "",
+        copper % 100 > 0 ? $"{copper % 100}c" : ""
+    }.Where(part => part.Length > 0));
+}
+
+public sealed record NavigationLeg(NavigationEdge Edge, NavigationNode From, NavigationNode To, int AdviceStep,double WaitSeconds=0)
+{
+    [System.Text.Json.Serialization.JsonIgnore] internal FlightFareEstimate? EstimatedFare { get; init; }
+}
 public sealed record NavigationRoute(List<NavigationLeg> Legs, double Seconds, long CostCopper, int CompletedStops,
     int RequestedStops, string Status, bool Conditional = false, double JoinDistance = 0)
 {
     public bool HasUnknownFare => CostCopper < 0 || Legs.Any(leg => leg.Edge.CostCopper < 0);
     public long KnownCostCopper => HasUnknownFare ? Legs.Sum(leg => Math.Max(0, leg.Edge.CostCopper)) : CostCopper;
+    [System.Text.Json.Serialization.JsonIgnore] internal FlightFareEstimate? EstimatedFare => FlightFareEstimate.ForLegs(Legs);
+
+    internal string? EstimatedFareText(long? budgetCopper) => EstimatedFare is not { } estimate ? null
+        : $"Estimated travel cost {estimate}."
+            + (budgetCopper < estimate.MinimumCopper ? " The estimate exceeds the available budget."
+                : budgetCopper < estimate.MaximumCopper ? " The upper estimate exceeds the available budget." : "");
+
     public static NavigationRoute Empty(string status, int requested = 0) => new([], 0, 0, 0, requested, status);
 }
 
@@ -85,7 +141,10 @@ public static class NavigationNetworks
             if (edge is null || string.IsNullOrWhiteSpace(edge.Id) || edge.Id.Length > 100 || edge.Notes?.Length > 2000
                 || string.IsNullOrWhiteSpace(edge.From) || string.IsNullOrWhiteSpace(edge.To)
                 || !nodes.TryGetValue(edge.From, out var from) || !nodes.TryGetValue(edge.To, out var to)
-                || !Modes.Contains(edge.Mode) || !double.IsFinite(edge.Seconds) || edge.Seconds <= 0 || edge.Seconds > 86400
+                || (!Modes.Contains(edge.Mode) && !(network.NativeRoutes && edge.Mode=="PersonalFlight"
+                    && edge.From=="local:position" && edge is {CostCopper:0,Bidirectional:false}
+                    && edge.Requirements is [string capability] && capability.StartsWith("personal-flight:",StringComparison.Ordinal)))
+                || !double.IsFinite(edge.Seconds) || edge.Seconds <= 0 || edge.Seconds > 86400
                 || edge.CostCopper < -1 || edge.Requirements is null || edge.Requirements.Count > 16
                 || edge.Requirements.Any(r => string.IsNullOrWhiteSpace(r) || r.Length > 100)
                 || edge.ShapePoints is null || edge.ShapePoints.Count > (network.NativeRoutes ? 32768 : 128) || edge.ShapePoints.Any(p => p is null || !p.Valid)
@@ -103,9 +162,20 @@ public static class NavigationNetworks
             else if (edge.ShapePoints.Count != 0) return false; // A transport crossing is not a walkable map line.
             if (edge.Mode is "Flight" or "Portal" or "Hearthstone" or "Mount" && edge.Requirements.Count == 0) return false;
             if (edge.Mode == "Flight" && edge.Requirements.Where(r => r.StartsWith("flight:", StringComparison.Ordinal)).Distinct().Count() < 2) return false;
-            if ((edge.Mode == "Hearthstone" || edge.Mode == "Portal" && !edge.Requirements.Any(r => r.StartsWith("portal:", StringComparison.Ordinal)))
-                && (!edge.Requirements.Any(r => r.StartsWith("ready:", StringComparison.Ordinal)) && edge.CooldownResource.Length==0
-                || !edge.Requirements.Any(r => r.StartsWith("spell:", StringComparison.Ordinal) || r.StartsWith("item:", StringComparison.Ordinal)))) return false;
+            if (edge.Mode=="Hearthstone" || edge.Mode=="Portal" && !edge.Requirements.Any(r=>r.StartsWith("portal:",StringComparison.Ordinal)))
+            {
+                // Older observations use ready:<id>. They still have to match the
+                // actual ability, and the solver requires the recorded token verbatim.
+                bool Ready(string ability)
+                {
+                    if (!ability.StartsWith("spell:",StringComparison.Ordinal) && !ability.StartsWith("item:",StringComparison.Ordinal))
+                        return false;
+                    var id=ability[(ability.IndexOf(':')+1)..];
+                    return edge.Requirements.Contains("ready:"+ability) || edge.CooldownResource=="ready:"+ability
+                        || int.TryParse(id,out var number) && number>0 && edge.Requirements.Contains("ready:"+id);
+                }
+                if (!edge.Requirements.Any(Ready)) return false;
+            }
         }
         if (network.Opportunities?.Count > 64 || (network.Opportunities ?? []).Any(o => o is null || string.IsNullOrWhiteSpace(o.NodeId) || !nodes.ContainsKey(o.NodeId)
             || !OpportunityCategories.Contains(o.Category)
@@ -142,12 +212,42 @@ public static class NavigationNetworks
             var cited = (researched ? sources : []).Select(source => source.Url).ToHashSet(StringComparer.Ordinal);
             var reusedNodes = nodes.Where(node => !researched || !cited.Contains(node.SourceUrl)).ToList();
             var reusedEdges = suppliedEdges.Where(edge => !researched || !cited.Contains(edge.SourceUrl)).ToList();
-            if (reusedNodes.Any(node => cached?.Nodes.Contains(node) != true)
-                || reusedEdges.Any(edge => !SameEdge(edge)
+            // Navigation can supplement the original advice before a routing graph exists.
+            // A pin proves only the identical manual stop, never an access token or an edge.
+            var pins = new List<ResearchKnowledge>();
+            var missing = reusedNodes.Where(node => cached?.Nodes.Contains(node) != true).ToList();
+            if (missing.Count > 0)
+            {
+                if (!navigationOnly || !reuseCachedGraph || !researched || sources.Count == 0) return null;
+                var verified = ResearchMapPins.VerifiedEntries(state, now);
+                var plan = ResearchMapPins.ForPlan(state, now).Where(p => p.Valid && p.NextStep && p.Geometry is "Point" or "Area").ToList();
+                var actions = ProgressionItineraries.For(state).Actions.Where(a => a.RequiresDestination)
+                    .Take(MainAdvice.DisplayLimit(state)).ToDictionary(a => a.Number,
+                        a => MainAdvice.DestinationPins(state, a.Number, a.Text, plan));
+                foreach (var node in missing)
+                {
+                    var uses = stops.Where(s => s.NodeId == node.Id).ToList();
+                    if (node.AccessToken != "" || uses.Count == 0 || cached?.Nodes.Any(n => n.Id == node.Id) == true
+                        || verified.Where(e => e.Location.Id == node.Id).Take(2).ToArray() is not [var entry]) return null;
+                    var pin = entry.Location;
+                    // An objective area supplies a manual target, never a service
+                    // endpoint. The original boundary remains on the advice pin.
+                    if (pin.Geometry=="Area" && (pin is not {QuestId:>0,QuestPhase:"Objective"}
+                        || suppliedEdges.Any(e=>e.From==node.Id || e.To==node.Id))) return null;
+                    if (pin.Name != node.Name || pin.MapId != node.MapId || pin.X != node.X || pin.Y != node.Y
+                        || pin.SourceUrl != node.SourceUrl || pin.Geometry is not ("Point" or "Area")
+                        || uses.Any(s => s.Completion != "Manual" || s.QuestId != (pin.QuestId ?? 0)
+                            || s.QuestPhase != pin.QuestPhase || !actions.TryGetValue(s.AdviceStep, out var selected)
+                            || !selected.Any(p => p.Id == node.Id))) return null;
+                    pins.Add(entry);
+                }
+            }
+            if (reusedEdges.Any(edge => !SameEdge(edge)
                     || !new[] { edge.From, edge.To }.All(id => nodes.FirstOrDefault(node => node.Id == id) is { } node && cached!.Nodes.Contains(node)))) return null;
             if (!researched && (cached is null || nodes.Count == 0)) return null;
             var reusedUrls = reusedNodes.Select(node => node.SourceUrl).Concat(reusedEdges.Select(edge => edge.SourceUrl)).ToHashSet();
             var citations = (researched ? sources : []).Concat((cached?.Sources ?? []).Where(source => reusedUrls.Contains(source.Url)))
+                .Concat(pins.Select(p => new Citation(p.Location.Source, p.Location.SourceUrl!)))
                 .DistinctBy(source => source.Url).ToList();
             var result = new NavigationNetwork(key, now, now + 7 * 86400,
                 nodes, suppliedEdges, stops, citations,
@@ -162,6 +262,9 @@ public static class NavigationNetworks
                     ResearchedAt = Math.Min(now, cached.ResearchedAt), ExpiresAt = Math.Min(result.ExpiresAt, cached.ExpiresAt), UpdatedAt = now
                 };
             }
+            if (pins.Count > 0)
+                result = result with { ResearchedAt = Math.Min(result.ResearchedAt, pins.Min(p => p.ResearchedAt)),
+                    ExpiresAt = Math.Min(result.ExpiresAt, pins.Min(p => p.ExpiresAt)), UpdatedAt = now };
             return Valid(result) ? reuseCachedGraph ? NavigationNetworkUpdates.Apply(cached, result, now) : result : null;
         }
         catch (Exception error) when (error is JsonException or InvalidOperationException or FormatException or NullReferenceException or ArgumentException) { return null; }
@@ -201,7 +304,12 @@ public static class NavigationNetworks
 /// <summary>Time-minimal routing with a cumulative budget for known fares; unknown flight fares remain explicit.</summary>
 public static class NavigationSolver
 {
-    private sealed record Label(string Node, int Stop, double Seconds, long Cost, ulong Consumed, Label? Previous, NavigationEdge? Edge);
+    private sealed record Label(string Node, int Stop, double Seconds, long Cost, ulong Consumed, Label? Previous, NavigationEdge? Edge)
+    {
+        public bool MissingStart {get;} = Previous?.MissingStart==true || Edge?.MissingStart==true;
+        public (bool,double,long) Priority => (MissingStart,Seconds,Cost);
+        public bool Dominates(Label other)=> (!MissingStart || other.MissingStart) && Cost<=other.Cost && Seconds<=other.Seconds;
+    }
     public static NavigationRoute Find(NavigationNetwork network, string start, IReadOnlyList<string> stops,
         long? budgetCopper, string faction, IReadOnlySet<string> access, bool conditional = false,long now=0)
     {
@@ -214,9 +322,17 @@ public static class NavigationSolver
             .Where(e => e.Faction is "Any" or "Neutral" || e.Faction == faction).ToList();
         bool PriceEligible(NavigationEdge edge) => edge.CostCopper < 0 ? edge.Mode == "Flight"
             : edge.CostCopper == 0 || budgetCopper is >= 0;
+        bool EndpointLearned(NavigationNode node)
+        {
+            var token = node.AccessToken.StartsWith("flight:", StringComparison.Ordinal) ? node.AccessToken : node.Id;
+            // Some sourced graphs store both endpoint tokens only as edge requirements.
+            return !token.StartsWith("flight:", StringComparison.Ordinal) || access.Contains(token);
+        }
+        bool AccessConfirmed(NavigationEdge edge) => edge.Requirements.All(access.Contains) &&
+            (edge.Mode != "Flight" || EndpointLearned(nodes[edge.From]) && EndpointLearned(nodes[edge.To]));
         var usable = supported
             .Where(PriceEligible)
-            .Where(e => conditional || e.Requirements.All(access.Contains)).ToList();
+            .Where(e => conditional || AccessConfirmed(e)).ToList();
         var edges=usable.Where(e=>!e.FromAnywhere).GroupBy(e=>e.From).ToDictionary(g=>g.Key,g=>g.ToList());
         var anywhere=usable.Where(e=>e.FromAnywhere).ToList();
         var budget = budgetCopper is { } amount ? Math.Max(0, amount) : 0;
@@ -228,23 +344,32 @@ public static class NavigationSolver
         var landings=usable.Where(e=>e.RequiresTransportArrival).Select(e=>e.From).ToHashSet();
         bool Landed(Label label) => landings.Contains(label.Node)
             && label.Edge is { LocalJoin:false, Mode:not ("Walk" or "Mount") };
-        var frontier = new Dictionary<(string, int, ulong, bool), List<Label>>();
-        var queue = new PriorityQueue<Label, (double, long)>();
-        int Advance(string node, int stop) { while (stop < stops.Count && stops[stop] == node) stop++; return stop; }
+        // Preserve arrival level when a station has several unrelated floors.
+        var frontier = new Dictionary<(string, int, ulong, bool, double?), List<Label>>();
+        // A shorter estimate that omits an initial gap must never beat an
+        // end-to-end route. Keep its label for otherwise unreachable stops.
+        var queue = new PriorityQueue<Label, (bool, double, long)>();
+        string Identity(string id)=>network.NativeRoutes && nodes.TryGetValue(id,out var node) ? node.ObjectiveStop??id : id;
+        int Advance(string node, int stop) { while (stop < stops.Count && stops[stop] == Identity(node)) stop++; return stop; }
         var initial = new Label(start, Advance(start, 0), 0, 0, 0, null, null);
-        frontier[(initial.Node, initial.Stop, initial.Consumed, false)] = [initial]; queue.Enqueue(initial, (0, 0));
+        frontier[(initial.Node, initial.Stop, initial.Consumed, false, null)] = [initial]; queue.Enqueue(initial, initial.Priority);
         var best = initial;
+        Label? approach = null;
         var expansions = 0;
         while (queue.TryDequeue(out var current, out _))
         {
             if (++expansions > 100000) return NavigationRoute.Empty("Route complexity exceeds the local planning limit.", stops.Count);
-            if (!frontier[(current.Node, current.Stop, current.Consumed, Landed(current))].Contains(current)) continue;
-            if (current.Stop > best.Stop || current.Stop == best.Stop && current.Seconds < best.Seconds) best = current;
+            if (!frontier[(current.Node, current.Stop, current.Consumed, Landed(current), current.Edge?.ArrivalHeight)].Contains(current)) continue;
+            if (current.Stop > best.Stop || current.Stop == best.Stop && current.Priority.CompareTo(best.Priority)<0) best = current;
             if (current.Stop == stops.Count) { best = current; break; }
             edges.TryGetValue(current.Node, out var outgoing);
             foreach (var edge in (outgoing ?? []).Concat(anywhere.Select(e=>e with{From=current.Node})))
             {
                 if (edge.RequiresTransportArrival && !Landed(current)) continue;
+                // Only an explicit stop may separate independently drawn floor approaches.
+                // A station must never act as an implicit elevator on a through walk.
+                if (current.Edge?.ArrivalHeight is {} arrival && edge.DepartureHeight is {} departure
+                    && Math.Abs(arrival-departure)>2.5 && current.Previous?.Stop==current.Stop) continue;
                 // This is the known subtotal, not an estimate of an unobserved flight fare.
                 // Never let the -1 sentinel reduce a later leg's budget or label the flight free.
                 var knownFare = Math.Max(0, edge.CostCopper);
@@ -255,16 +380,34 @@ public static class NavigationSolver
                 var wait=Math.Max(0,edge.NotBefore-now-current.Seconds)+edge.BoardingWaitSeconds;
                 var next = new Label(edge.To, Advance(edge.To, current.Stop), current.Seconds + wait + edge.Seconds,
                     current.Cost + knownFare, current.Consumed | consumed, current, edge);
-                var key = (next.Node, next.Stop, next.Consumed, Landed(next));
+                // An approach ends on the last known surface. Keep it only as a
+                // fallback for the next stop, never as arrival or a transfer.
+                if (edge.ApproachTo is { } target)
+                {
+                    if (Identity(target) == stops[current.Stop] && (approach is null || current.Stop > approach.Stop
+                        || current.Stop == approach.Stop && next.Priority.CompareTo(approach.Priority) < 0))
+                        approach = next with { Stop = current.Stop };
+                    continue;
+                }
+                var key = (next.Node, next.Stop, next.Consumed, Landed(next), edge.ArrivalHeight);
                 if (!frontier.TryGetValue(key, out var labels)) frontier[key] = labels = [];
-                if (labels.Any(l => l.Cost <= next.Cost && l.Seconds <= next.Seconds)) continue;
-                labels.RemoveAll(l => next.Cost <= l.Cost && next.Seconds <= l.Seconds);
-                labels.Add(next); queue.Enqueue(next, (next.Seconds, next.Cost));
+                if (labels.Any(l => l.Dominates(next))) continue;
+                labels.RemoveAll(next.Dominates);
+                labels.Add(next); queue.Enqueue(next, next.Priority);
             }
         }
+        if (approach is not null && approach.Stop == best.Stop) best = approach;
         var legs = new List<NavigationLeg>();
         for (var label = best; label.Previous is { } previous && label.Edge is { } edge; label = previous)
-            legs.Add(new(edge, nodes[edge.From], nodes[edge.To], Math.Min(previous.Stop + 1, stops.Count),Math.Max(0,edge.NotBefore-now-previous.Seconds)+edge.BoardingWaitSeconds));
+        {
+            var from = nodes[edge.From]; var to = nodes[edge.To];
+            legs.Add(new(edge, from, to, Math.Min(previous.Stop + 1, stops.Count),
+                Math.Max(0, edge.NotBefore - now - previous.Seconds) + edge.BoardingWaitSeconds)
+            {
+                EstimatedFare = edge is { Mode: "Flight", CostCopper: < 0 } && AccessConfirmed(edge)
+                    ? FlightFareEstimate.Unquoted : null
+            });
+        }
         legs.Reverse();
         string Failure()
         {
@@ -275,20 +418,23 @@ public static class NavigationSolver
                 var pending = new Queue<string>(seen);
                 while (pending.TryDequeue(out var node))
                     foreach (var edge in list.Where(edge => edge.From == node || edge.FromAnywhere))
-                        if (seen.Add(edge.To)) pending.Enqueue(edge.To);
-                return seen.Contains(target);
+                        if (edge.ApproachTo==null && seen.Add(edge.To)) pending.Enqueue(edge.To);
+                return seen.Any(id=>Identity(id)==target);
             }
             if (!Reaches(supported)) return "Sourced road or transport coverage is missing for the next destination; this is not an affordability finding.";
-            var confirmed = supported.Where(edge => conditional || edge.Requirements.All(access.Contains)).ToList();
+            var confirmed = supported.Where(edge => conditional || AccessConfirmed(edge)).ToList();
             if (!Reaches(confirmed)) return "A possible route requires unconfirmed flight discovery or other travel access.";
             if (!Reaches(confirmed.Where(edge => edge.CostCopper >= 0 || edge.Mode == "Flight"))) return "A possible non-flight connection has an unknown fare; it cannot be treated as free.";
             return "The confirmed routes exceed the remaining fare budget or require a one-use travel option already consumed by this journey.";
         }
         var unknownFare = legs.Any(leg => leg.Edge.CostCopper < 0);
+        if (best.Edge?.ApproachTo != null)
+            return new(legs, best.Seconds, unknownFare ? -1 : best.Cost, best.Stop, stops.Count,
+                "Native path to the area. Check the final approach.", true);
         return new(legs, best.Seconds, unknownFare ? -1 : best.Cost, best.Stop, stops.Count,
             best.Stop == stops.Count ? unknownFare
                 ? "Fastest route on the sourced network; flight fare unknown. Known fares fit the budget; total affordability is unconfirmed. Times are estimates."
                 : "Fastest affordable route on the sourced network; times are estimates."
-                : Failure(), conditional);
+                : Failure(), conditional || best.MissingStart);
     }
 }

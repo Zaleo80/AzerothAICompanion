@@ -45,11 +45,18 @@ public static class StrategicOrchestrator
         IReadOnlyList<OpportunityDecision> ranking, long now)
     {
         if (StrategicResources.PlanConflict(StrategicResources.Capture(state, now), chosen) is { } cost) return cost;
+        Dictionary<string, long>? currentOutcomes = null;
         foreach (var member in chosen.OrderBy(o => o.AdviceStep))
         {
             var decision = ranking.FirstOrDefault(d => d.OpportunityId == member.Id);
             if (decision is not { Eligible: true })
                 return $"Step {member.AdviceStep}: " + (decision?.Reason ?? "The activity is missing its eligibility check.");
+            // An item-only outcome must describe a change. Later steps may restore gear after a prior action.
+            if (member is { AdviceStep: 1, Domain: "Gear", OutcomeCriteria.Count: > 0 } &&
+                member.OutcomeCriteria.All(criterion => criterion.Kind == "Equipment" &&
+                    (currentOutcomes ??= OutcomeFacts.Capture(state)).TryGetValue("Equipment:" + criterion.Target, out var worn) &&
+                    worn >= criterion.Amount))
+                return $"Step {member.AdviceStep}: Current equipment already satisfies every declared equipment outcome.";
         }
         if (ActivityReview.Window(state, now) is { } window &&
             chosen.Sum(o => o.DurationSeconds ?? 0) > window.EndsAt - now)

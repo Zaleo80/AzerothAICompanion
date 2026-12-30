@@ -147,7 +147,8 @@ public sealed class NavigationLoopTests
         var plan=LocalNavigationPlanner.Build(state,new(1437,"Wetlands",new(.582,.725),null,1001,[],""),1001,allowPrevious:true);
         Assert.Contains(plan.Paths,pin=>pin.Geometry=="Path");Assert.True(plan.Retained);Assert.True(plan.NeedsResearch);Assert.False(plan.Complete);
         Assert.True(plan.UnresolvedApproach);Assert.Equal(0,plan.Route.CompletedStops);
-        Assert.Equal("Follow the path to the quest area, then look for your objective.",plan.LocalRouteNotice);
+        Assert.Contains("turn-in contact",plan.LocalRouteNotice);
+        Assert.True(plan.Route.Conditional);
         Assert.DoesNotContain(plan.Route.Legs,leg=>leg.Edge.LocalJoin&&leg.To.Id=="local:stop:0");
         var progress=new LocalRouteProgress();progress.Reset(plan);
         progress.Apply(state,new(1437,"Wetlands",new(.582,.725),null,1001,[],""),1001,true);
@@ -178,6 +179,23 @@ public sealed class NavigationLoopTests
         state=ResearchFixture.Ground(state);
         var destination=Assert.Single(LocalNavigationPlanner.Destinations(state,1001));
         Assert.Equal(.4747,destination.Position.X);Assert.Equal("https://example.com/quest",destination.SourceUrl);
+        var pin=Assert.Single(NavigationRequestContext.For(state,1001).Destinations);
+        Assert.Equal("Area",pin.Geometry);
+        var node=new NavigationNode(pin.Id,pin.Name,pin.MapId,pin.X,pin.Y,pin.SourceUrl!);
+        var stop=new NavigationStop(1,pin.Id,901);
+        const string transferSource="https://example.com/transfer";
+        var arrival=new NavigationNode("arrival","Arrival",1453,.4,.5,transferSource);
+        NavigationNetwork? Read(NavigationStop target,params NavigationEdge[] edges)
+        {
+            var answer=System.Text.Json.JsonSerializer.SerializeToNode(new {navigationNetwork=new
+                {nodes=new[]{node,arrival},stops=new[]{target},edges}},Protocol.Json);
+            return NavigationNetworks.Read(answer,[new("Transfer",transferSource)],true,state,1001,true,true);
+        }
+        var accepted=Assert.IsType<NavigationNetwork>(Read(stop));
+        Assert.Equal(1000,accepted.ResearchedAt);
+        Assert.Equal("Area",Assert.Single(ResearchMapPins.ForPlan(state with{NavigationNetwork=accepted},1001)).Geometry);
+        Assert.Null(Read(stop with{Completion="Arrival"}));
+        Assert.Null(Read(stop,new NavigationEdge("ride",pin.Id,arrival.Id,"Boat",30,0,"Any",[],[],transferSource,"")));
         var local=Assert.Single(LocalNavigationPlanner.Destinations(State(),1001));
         var network=new NavigationNetwork(LocalTerrain.Client,1000,2000,
             [new("goal","Observed area",local.MapId,local.Position.X,local.Position.Y,local.SourceUrl)],[],[new(1,"goal")],[]);

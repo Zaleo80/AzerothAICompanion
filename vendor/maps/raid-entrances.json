@@ -1,0 +1,24 @@
+[
+  {
+    "id": "reference:forever-dungeon-routes:barrow-deeps:winterspring",
+    "mapId": 1452,
+    "name": "The Barrow Deeps entrance",
+    "category": "Dungeon",
+    "x": 0.4962,
+    "y": 0.4739,
+    "source": "Forever Dungeon Routes",
+    "sourceUrl": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/4f3fa40ef2b2aac262409d5bf4839d44c4e90afe/ForeverDungeonRoutes/Data/Entrances.lua",
+    "notes": "Winterspring raid entrance from Forever build 71346. The live 71619 map frame matches the companion's reference frame. Access requires confirmation."
+  },
+  {
+    "id": "reference:forever-dungeon-routes:hyjal-summit:mount-hyjal",
+    "mapId": 2482,
+    "name": "Hyjal Summit entrance",
+    "category": "Dungeon",
+    "x": 0.8532,
+    "y": 0.3302,
+    "source": "Forever Dungeon Routes",
+    "sourceUrl": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/4f3fa40ef2b2aac262409d5bf4839d44c4e90afe/ForeverDungeonRoutes/Data/Entrances.lua",
+    "notes": "Mount Hyjal raid entrance from Forever build 71346. The live 71619 map frame matches the companion's reference frame. Access requires confirmation."
+  }
+]

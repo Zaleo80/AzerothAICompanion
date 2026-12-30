@@ -241,16 +241,29 @@ public sealed class MajorEventStatusTests
         var revised=original.Replace("https://example.com/first-source","https://example.com/another-source",StringComparison.Ordinal);
         var provider=new Provider{Reply=new("Updated citation.",[],"fake",Advice:Advice(revised))};
         var engine=new ObservationEngine(store,provider,clock);
+        Assert.Equal(MainAdvice.DestinationKey(state),MainAdvice.DestinationKey(state with { Advice=Advice(revised) }));
         Assert.Equal(NavigationMapScope.CrossMap,NavigationScope.For(state,clock.Seconds));
         await engine.AskAsync(state.CharacterId,"Update advice",null,false,default);
-        Assert.Equal(revised,store.State.Advice.NextSteps);
+        // The future client has no applicable frame for map 9999. Neither structured
+        // stop is publishable, so the prior journey must survive both updates.
+        Assert.Equal(structured ? original : revised,store.State.Advice.NextSteps);
         Assert.Equal(MainAdvice.DestinationKey(state),MainAdvice.DestinationKey(store.State));
         Assert.Null(store.State.NavigationRefresh);
         Assert.Null((await engine.PrepareAutomaticRefreshAsync(state.CharacterId,default)).PendingAutomaticRefresh);
         Assert.False(ObservationEngine.AutomaticReady(store.State,1100));Assert.Single(provider.Calls);
 
-        provider.Reply=new("Changed destination.",[],"fake",Advice:Advice(revised.Replace("Fixture item","Different item",StringComparison.Ordinal)));
+        var changed=Advice(revised.Replace("Fixture item","Different item",StringComparison.Ordinal));
+        Assert.NotEqual(MainAdvice.DestinationKey(state),MainAdvice.DestinationKey(state with { Advice=changed }));
+        provider.Reply=new("Changed destination.",[],"fake",Advice:changed);
         clock.Seconds=1100;await engine.AskAsync(state.CharacterId,"Update advice",null,false,default);
+        if(structured)
+        {
+            Assert.Equal(original,store.State.Advice.NextSteps);
+            Assert.Null(store.State.NavigationRefresh);
+            Assert.Null((await engine.PrepareAutomaticRefreshAsync(state.CharacterId,default)).PendingAutomaticRefresh);
+            Assert.Equal(2,provider.Calls.Count);
+            return;
+        }
         Assert.NotEqual(MainAdvice.DestinationKey(state),MainAdvice.DestinationKey(store.State));
         Assert.NotNull(store.State.NavigationRefresh);
         Assert.Equal(NavigationRequests.Question,(await engine.PrepareAutomaticRefreshAsync(state.CharacterId,default)).PendingAutomaticRefresh!.Question);

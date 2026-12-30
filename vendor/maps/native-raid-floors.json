@@ -1,0 +1,521 @@
+{
+  "maps": [
+    {
+      "id": 1849928878,
+      "name": "Raid · The Barrow Deeps — Vor'danaar Prison",
+      "sourceUrl": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/4f3fa40ef2b2aac262409d5bf4839d44c4e90afe/ForeverDungeonRoutes/Data/Minimaps.lua",
+      "imageSource": "https://wago.tools/db2/WmoMinimapTexture/csv?build=1.60.1.71619",
+      "artSha256": "1a2e02ac75259c0dfaa2be1af59f9b66b5462448d1b86575a84b3491fd91ec2d",
+      "points": [],
+      "instance": {
+        "slug": "barrow-deeps",
+        "name": "The Barrow Deeps",
+        "kind": "Raid",
+        "gameMapId": 3052,
+        "parentMapId": 1452,
+        "floor": 2,
+        "floorName": "Vor'danaar Prison",
+        "clientKey": "Forever/1.60.1/71619",
+        "sourceBuild": "1.60.1.71619"
+      }
+    },
+    {
+      "id": 1029423849,
+      "name": "Raid · The Barrow Deeps — The Shadow Expanse",
+      "sourceUrl": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/4f3fa40ef2b2aac262409d5bf4839d44c4e90afe/ForeverDungeonRoutes/Data/Minimaps.lua",
+      "imageSource": "https://wago.tools/db2/WmoMinimapTexture/csv?build=1.60.1.71619",
+      "artSha256": "57cf7ad7d689ba195bf70b7494a5dc86333da322c39208cbd6839b6586803fd9",
+      "points": [],
+      "instance": {
+        "slug": "barrow-deeps",
+        "name": "The Barrow Deeps",
+        "kind": "Raid",
+        "gameMapId": 3052,
+        "parentMapId": 1452,
+        "floor": 3,
+        "floorName": "The Shadow Expanse",
+        "clientKey": "Forever/1.60.1/71619",
+        "sourceBuild": "1.60.1.71619"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/4f3fa40ef2b2aac262409d5bf4839d44c4e90afe/ForeverDungeonRoutes/Data/Minimaps.lua",
+      "sha256": "7f3f362ce39b832c537a0c7ec74290832ef02a81dc01797e0098e05ae4d898b2"
+    },
+    {
+      "url": "https://wago.tools/db2/Map/csv?build=1.60.1.71619",
+      "sha256": "ad019a2827a030f5c9774a8557d2c2a69f37ad6d3182e18df417cf18b6725887"
+    },
+    {
+      "url": "https://wago.tools/db2/AreaTable/csv?build=1.60.1.71619",
+      "sha256": "a27b4d7e8fecd42b8841ab57738fc503417fb8fceeb8015be78755540de060bf"
+    },
+    {
+      "url": "https://wago.tools/db2/WMOAreaTable/csv?build=1.60.1.71619",
+      "sha256": "7c7d993af2639e903e429613e260b5871a99262d7777dc0cfc8063f695fd71f2"
+    },
+    {
+      "url": "https://wago.tools/db2/WmoMinimapTexture/csv?build=1.60.1.71619",
+      "sha256": "0f4180245b26bf881b06f4f7d16e46e3c21b9d3cab979e1cc39dd568a75c928f"
+    },
+    {
+      "url": "https://codeload.github.com/Checkov23/ForeverDungeonRoutes/zip/4f3fa40ef2b2aac262409d5bf4839d44c4e90afe",
+      "sha256": "709ed333145f6035d6290917fc5e6bf7399f873a47481ba0f34d01df8e7d1d5e"
+    }
+  ],
+  "partial": false,
+  "rooms": {
+    "1849928878": [
+      "Enfeeblement Chamber",
+      "Prison of Desire",
+      "Vor'danar Prison"
+    ],
+    "1029423849": [
+      "Seat of the Raven",
+      "Vault of Chains"
+    ]
+  },
+  "reviewedOn": "2026-12-26",
+  "placement": [
+    7556031,
+    68197471,
+    16799.833984375,
+    600.0,
+    16298.927734375,
+    0.0,
+    0.0,
+    0.0,
+    16280.294921875,
+    91.6904296875,
+    15674.9052734375,
+    17787.8046875,
+    782.9849243164062,
+    16921.015625,
+    12,
+    0,
+    0,
+    1024
+  ],
+  "groups": {
+    "1030522": [
+      {
+        "groupNumber": 1,
+        "groupId": 81474,
+        "fileId": 7584205,
+        "name": "Vor'danaar Prison",
+        "areaTableId": 17181,
+        "sha256": "6fe8372812309fbbbccdd2db5e3fdc120202fcb500ac155e3e5c0aa0bd581fea"
+      },
+      {
+        "groupNumber": 8,
+        "groupId": 81483,
+        "fileId": 7584212,
+        "name": "Vor'danaar Prison",
+        "areaTableId": 17181,
+        "sha256": "50bba9fea243c59758070b8777414e88df2d3c7d23cbb5051b7e0a29a14b621f"
+      },
+      {
+        "groupNumber": 11,
+        "groupId": 81472,
+        "fileId": 7584215,
+        "name": "Vor'danaar Prison",
+        "areaTableId": 17181,
+        "sha256": "7c19f9c485a6e4d0c11a1f32230d25cca0cd3f13cf8678b88721bfcb0607a0fb"
+      },
+      {
+        "groupNumber": 12,
+        "groupId": 81498,
+        "fileId": 7584216,
+        "name": "Vor'danaar Prison",
+        "areaTableId": 17181,
+        "sha256": "f7477db63889789edd405c97e06f5ce682cbd3f3fc25cb4cb1143432339453ee"
+      },
+      {
+        "groupNumber": 31,
+        "groupId": 86006,
+        "fileId": 7584235,
+        "name": "Vor'danaar Prison",
+        "areaTableId": 0,
+        "sha256": "2c91c011c77261196abcbdfd6538ff4a323d42cbcb92248812a9b78e2adf74ae"
+      },
+      {
+        "groupNumber": 32,
+        "groupId": 81486,
+        "fileId": 7584236,
+        "name": "Prison of Desire",
+        "areaTableId": 17181,
+        "sha256": "7e9b77b3d831fe1b179e15988d6951125858537f7257e0e9e2ae38ea58b93096"
+      },
+      {
+        "groupNumber": 33,
+        "groupId": 81786,
+        "fileId": 7584237,
+        "name": "Enfeeblement Chamber",
+        "areaTableId": 17181,
+        "sha256": "5d98b71f5bb6297df731047f876cc864e408fa4d28f639704417b15f2c20ea36"
+      },
+      {
+        "groupNumber": 34,
+        "groupId": 81494,
+        "fileId": 7584238,
+        "name": "Vor'danaar Prison",
+        "areaTableId": 17181,
+        "sha256": "b133b3e24787f57aca71d091e02f8ca691a304c00a159a3f2d961602843923c1"
+      },
+      {
+        "groupNumber": 35,
+        "groupId": 81473,
+        "fileId": 7584239,
+        "name": "Vor'danaar Prison",
+        "areaTableId": 17181,
+        "sha256": "24fa89b875925eb1a9f3700ffc2effc32ffd8085c01ea95662c502dbe0c04f9c"
+      },
+      {
+        "groupNumber": 36,
+        "groupId": 86007,
+        "fileId": 7584240,
+        "name": "Vor'danaar Prison",
+        "areaTableId": 0,
+        "sha256": "c18ba2a2dcc61a79a21e7d463ec68b116249f0bbb7d6e9e5988722a4eac76389"
+      },
+      {
+        "groupNumber": 37,
+        "groupId": 81495,
+        "fileId": 7584241,
+        "name": "Vor'danaar Prison",
+        "areaTableId": 17181,
+        "sha256": "56dbd00d0b2e4ec3130f9a7f1f2afdf2fe029492f9e14b1e23f29836b2f11f12"
+      },
+      {
+        "groupNumber": 38,
+        "groupId": 81497,
+        "fileId": 7584242,
+        "name": "Vor'danaar Prison",
+        "areaTableId": 17181,
+        "sha256": "a9b77b5e74b1548baf79e09b0f2c2d7bd6962d5df78d6fe490441c0768702081"
+      }
+    ],
+    "1030523": [
+      {
+        "groupNumber": 0,
+        "groupId": 81761,
+        "fileId": 7584204,
+        "name": "Vault of Chains",
+        "areaTableId": 17182,
+        "sha256": "d63c588fe768d5c65257b8efdecb5a7dfb257662db6947561d2dd1b6b5e7c4d6"
+      },
+      {
+        "groupNumber": 7,
+        "groupId": 81500,
+        "fileId": 7584211,
+        "name": "Seat of the Raven",
+        "areaTableId": 17184,
+        "sha256": "3a0dfa776f6c67283e1baad25013bbd4fa90fc8712d2b283574079cfd00c7430"
+      },
+      {
+        "groupNumber": 9,
+        "groupId": 81499,
+        "fileId": 7584213,
+        "name": "The Shadow Expanse",
+        "areaTableId": 17189,
+        "sha256": "5e78f4b64a595efb2c51ab4c6c531e2b6378a1e08689e9ba762b904dffa56fdc"
+      },
+      {
+        "groupNumber": 39,
+        "groupId": 86008,
+        "fileId": 7584243,
+        "name": "",
+        "areaTableId": 0,
+        "sha256": "7ed8036c1ec26b4d88fba968bd96bc26451fd402853aa977f243c2e79ba6758d"
+      }
+    ]
+  },
+  "tiles": {
+    "build": "1.60.1.71619",
+    "floors": {
+      "1030522": [
+        8111695,
+        8111735,
+        8111713,
+        8111724,
+        8111349,
+        8111688,
+        8111742,
+        8111707,
+        8111718,
+        8415537,
+        8415539,
+        8415541,
+        8111282,
+        8415449,
+        8111341,
+        8415493,
+        8111252,
+        8415423
+      ],
+      "1030523": [
+        8111287,
+        8111291,
+        8415451,
+        8415453,
+        8111295,
+        8111299,
+        8415457,
+        8415459,
+        8415461,
+        8415463,
+        8415465,
+        8415467,
+        8415469,
+        8415471,
+        8415473,
+        8415475,
+        8415477,
+        8415479,
+        8415481,
+        8415483,
+        8415485,
+        8415487,
+        8415489,
+        8111278,
+        8415447,
+        8415543,
+        8111243
+      ]
+    },
+    "files": [
+      {
+        "id": 8111695,
+        "url": "https://wago.tools/api/casc/8111695?version=1.60.1.71619",
+        "sha256": "7e6fb796a557bd625b0fceb24efa0c95df29ee063f62b2e2c0cf3e1d06468112"
+      },
+      {
+        "id": 8111735,
+        "url": "https://wago.tools/api/casc/8111735?version=1.60.1.71619",
+        "sha256": "0a903c824e6b444d46ef2834ac109bd80944af0078a80cd13b849399b8c5f997"
+      },
+      {
+        "id": 8111713,
+        "url": "https://wago.tools/api/casc/8111713?version=1.60.1.71619",
+        "sha256": "b853dc59db0700ee035256fe2e391dc02542efa253f13e5d540e9615c9f141c4"
+      },
+      {
+        "id": 8111724,
+        "url": "https://wago.tools/api/casc/8111724?version=1.60.1.71619",
+        "sha256": "d7ea50b8f086d4de1b073d4f5adcd9fabb632cfb34c0fde4ddff035cf6045b67"
+      },
+      {
+        "id": 8111349,
+        "url": "https://wago.tools/api/casc/8111349?version=1.60.1.71619",
+        "sha256": "f7031f7d5e1a092f2210f0bac2d358f25727fbfa34a9800d4c6e9bdce21822c5"
+      },
+      {
+        "id": 8111688,
+        "url": "https://wago.tools/api/casc/8111688?version=1.60.1.71619",
+        "sha256": "9087035a0e9411bfb5f568e65399fc0ffbd40fa1e76de963e38c1824b3aed937"
+      },
+      {
+        "id": 8111742,
+        "url": "https://wago.tools/api/casc/8111742?version=1.60.1.71619",
+        "sha256": "23d903740447acf302e32b6dc047a31d4e8e6b1c450eb6d60ae2dfc0d57c9ff4"
+      },
+      {
+        "id": 8111707,
+        "url": "https://wago.tools/api/casc/8111707?version=1.60.1.71619",
+        "sha256": "9f09cd7629bf2a4471d463859fc1fb3c3beb4d70c7d68c7a7e96abca50e8bc41"
+      },
+      {
+        "id": 8111718,
+        "url": "https://wago.tools/api/casc/8111718?version=1.60.1.71619",
+        "sha256": "9703e3601f160c5d98308f6c22ed1b9d04c0e9219f962c35a456e57cbf995713"
+      },
+      {
+        "id": 8415537,
+        "url": "https://wago.tools/api/casc/8415537?version=1.60.1.71619",
+        "sha256": "79935283afc39aea313a0588f95b2fa047b1afec906bc001e5b11c236e5fe698"
+      },
+      {
+        "id": 8415539,
+        "url": "https://wago.tools/api/casc/8415539?version=1.60.1.71619",
+        "sha256": "576275bae006c04936006f737ab3e9f45f2284ffd7a5d4816732fe5065e9366e"
+      },
+      {
+        "id": 8415541,
+        "url": "https://wago.tools/api/casc/8415541?version=1.60.1.71619",
+        "sha256": "e51492dde2eca73e2b78605df36904db69884a0d8095a42123b300bff4da004b"
+      },
+      {
+        "id": 8111282,
+        "url": "https://wago.tools/api/casc/8111282?version=1.60.1.71619",
+        "sha256": "62ed0032e88389d304a5e867035bd399ccdc1b3a5f88802bde117d0811ea641c"
+      },
+      {
+        "id": 8415449,
+        "url": "https://wago.tools/api/casc/8415449?version=1.60.1.71619",
+        "sha256": "f368570857a01483d8e10a962434e675b31004dec1f7c6aa76f504fcec9f9db6"
+      },
+      {
+        "id": 8111341,
+        "url": "https://wago.tools/api/casc/8111341?version=1.60.1.71619",
+        "sha256": "b3928b8b2e13fdf248fb6df6359e8edea18c2090f696635e4bf2c390c88ae396"
+      },
+      {
+        "id": 8415493,
+        "url": "https://wago.tools/api/casc/8415493?version=1.60.1.71619",
+        "sha256": "d0fefac35313010d29ce2648074258a0b83cb708cd06be681c5ba98bc33e819e"
+      },
+      {
+        "id": 8111252,
+        "url": "https://wago.tools/api/casc/8111252?version=1.60.1.71619",
+        "sha256": "fddfa68016ad62ddec5c56a4b38d15fc4f63b80f88ae1cfc71f9c8d70f9c0c3b"
+      },
+      {
+        "id": 8415423,
+        "url": "https://wago.tools/api/casc/8415423?version=1.60.1.71619",
+        "sha256": "771887f939a625164b59af1718515c282822656de5fe3eb1e75007117603bb38"
+      },
+      {
+        "id": 8111287,
+        "url": "https://wago.tools/api/casc/8111287?version=1.60.1.71619",
+        "sha256": "8f09e4978efb9cc630e7ad9c54f207f493be9ead7c42ee5fa26f76a116641f7f"
+      },
+      {
+        "id": 8111291,
+        "url": "https://wago.tools/api/casc/8111291?version=1.60.1.71619",
+        "sha256": "0d9bf524f1eb0cee52bd974bca9ab1f30ceafee9638716f9e0db17ce96a314b2"
+      },
+      {
+        "id": 8415451,
+        "url": "https://wago.tools/api/casc/8415451?version=1.60.1.71619",
+        "sha256": "f31821a05c2ac3dc7c56e5d9ade97d1ce3b1734409ac0cead8d4af8484170a69"
+      },
+      {
+        "id": 8415453,
+        "url": "https://wago.tools/api/casc/8415453?version=1.60.1.71619",
+        "sha256": "b8ae853c6308df886fe946b88c9c06cafdcb2769fab2d69872e2c302374e5fa1"
+      },
+      {
+        "id": 8111295,
+        "url": "https://wago.tools/api/casc/8111295?version=1.60.1.71619",
+        "sha256": "c6374d69f1bca6dfee71cb2ce56289004e8d71ad7d02e289a788a26b0d491e92"
+      },
+      {
+        "id": 8111299,
+        "url": "https://wago.tools/api/casc/8111299?version=1.60.1.71619",
+        "sha256": "32da8f79b905969733c2167263f6f8e851dfa43c2dfa0975b7788c2e457ea05f"
+      },
+      {
+        "id": 8415457,
+        "url": "https://wago.tools/api/casc/8415457?version=1.60.1.71619",
+        "sha256": "7e63727d1f23a35bbcb8c16011418a1f198f9b6533a9f2dbd221386a5c5181ad"
+      },
+      {
+        "id": 8415459,
+        "url": "https://wago.tools/api/casc/8415459?version=1.60.1.71619",
+        "sha256": "8d8bd5dd3431e1c36a270063268621458def6d645d513bca6ed6d41c9339fc22"
+      },
+      {
+        "id": 8415461,
+        "url": "https://wago.tools/api/casc/8415461?version=1.60.1.71619",
+        "sha256": "c262e8162aa1491b01a3606dcc798820a7a3fd291894062d82e5b837c971c1a6"
+      },
+      {
+        "id": 8415463,
+        "url": "https://wago.tools/api/casc/8415463?version=1.60.1.71619",
+        "sha256": "4484b16c5ec0d573938bfb32c9a0480c395a4df5528619ce20e7296746247c98"
+      },
+      {
+        "id": 8415465,
+        "url": "https://wago.tools/api/casc/8415465?version=1.60.1.71619",
+        "sha256": "f69b16a1d8f064b3e2955284ae8f27dd5bd9bc4ff44409cf50543fe943e5e388"
+      },
+      {
+        "id": 8415467,
+        "url": "https://wago.tools/api/casc/8415467?version=1.60.1.71619",
+        "sha256": "31c0b981f0c38952cf7795134ea98551e08d1db6d76b850a9858909ba7ec1243"
+      },
+      {
+        "id": 8415469,
+        "url": "https://wago.tools/api/casc/8415469?version=1.60.1.71619",
+        "sha256": "5bdd57f5794f278cb884130d63d5ef1010bfec54e23821c809351ed41d6eacee"
+      },
+      {
+        "id": 8415471,
+        "url": "https://wago.tools/api/casc/8415471?version=1.60.1.71619",
+        "sha256": "ef16317df32c7f949681175b7e0759da7912a45b1c4b6f4caad02b01d4a3081b"
+      },
+      {
+        "id": 8415473,
+        "url": "https://wago.tools/api/casc/8415473?version=1.60.1.71619",
+        "sha256": "80fc2d91f29d02c64ae37eaff81f411790a6972ba3538ac70536f5d955951e31"
+      },
+      {
+        "id": 8415475,
+        "url": "https://wago.tools/api/casc/8415475?version=1.60.1.71619",
+        "sha256": "5af2294b5668fdf4e1b6df8df6f4a826687ce99248bc16b21e5918748031a1da"
+      },
+      {
+        "id": 8415477,
+        "url": "https://wago.tools/api/casc/8415477?version=1.60.1.71619",
+        "sha256": "21d85c28f7e653c8a2c772295a7a6823a49b4f0e6d8cfef6b84bb7601049509e"
+      },
+      {
+        "id": 8415479,
+        "url": "https://wago.tools/api/casc/8415479?version=1.60.1.71619",
+        "sha256": "a88485a8cec377b659aa179842a0364910d49596495e6525d63b3e185e62ea2c"
+      },
+      {
+        "id": 8415481,
+        "url": "https://wago.tools/api/casc/8415481?version=1.60.1.71619",
+        "sha256": "3a17a7e476b3582f2c9556ddb0ea6fa78ce7fb96785aa99bca2ca33b5ed60c76"
+      },
+      {
+        "id": 8415483,
+        "url": "https://wago.tools/api/casc/8415483?version=1.60.1.71619",
+        "sha256": "bfc59ebe34862f9154a52aa6f605f69addfe6e31079a0dfacd968d3550451135"
+      },
+      {
+        "id": 8415485,
+        "url": "https://wago.tools/api/casc/8415485?version=1.60.1.71619",
+        "sha256": "1dd77174163f3a363f4e2d75024cc587def7309ded74d09b9ae67da1ab7b957d"
+      },
+      {
+        "id": 8415487,
+        "url": "https://wago.tools/api/casc/8415487?version=1.60.1.71619",
+        "sha256": "e4e5c649fad19a6fb8ab1033c7c1de122c6e165502630b4838aaa82df54ea672"
+      },
+      {
+        "id": 8415489,
+        "url": "https://wago.tools/api/casc/8415489?version=1.60.1.71619",
+        "sha256": "e7c72bc5b9b09770d9a233c9235ed8f80643dfc07c07b5bedff05aba3b031b91"
+      },
+      {
+        "id": 8111278,
+        "url": "https://wago.tools/api/casc/8111278?version=1.60.1.71619",
+        "sha256": "ce0cc7bc9a2bb2e0864ce1f6b5cdc70c49b57107c9497e71af88407089dc3da7"
+      },
+      {
+        "id": 8415447,
+        "url": "https://wago.tools/api/casc/8415447?version=1.60.1.71619",
+        "sha256": "be910b93c6a7ffe981bb2256954d9f416f7e4a1894791970dfce8bf3151def94"
+      },
+      {
+        "id": 8415543,
+        "url": "https://wago.tools/api/casc/8415543?version=1.60.1.71619",
+        "sha256": "45ed2b3cb6f2245a5fc93057760ff1c2f12c3cc12941faf4dff8db8cdb065d11"
+      },
+      {
+        "id": 8111243,
+        "url": "https://wago.tools/api/casc/8111243?version=1.60.1.71619",
+        "sha256": "3774ccef469eea0b1f1ba306ff9d321c56e9f5d0421b4d1602705c97e59220a6"
+      }
+    ]
+  },
+  "rawAssets": {
+    "7642759.wdt": "68bb4c88e6a2b6561cbd3911676a167178d2114c85d0b15dfbb69a89e144fb63",
+    "7643200.adt": "ee21a85d3f5139b271025687f35125d732757368345705f9211178da19089208",
+    "7556031.wmo": "6848ca06cac945b84a6cd061c0bb89e8a79a991f281408d9f5b019dd5b29ecaa"
+  }
+}

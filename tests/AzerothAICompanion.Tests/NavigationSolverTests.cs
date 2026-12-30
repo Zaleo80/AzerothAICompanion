@@ -17,6 +17,33 @@ public sealed class NavigationSolverTests
         new("Forever/1.60.1/71139", 1000, long.MaxValue, nodes.ToList(), edges.ToList(), stops?.ToList() ?? [], [new("Fixture", Source)], reserve);
 
     [Fact]
+    public void ObjectiveEntranceKeepsItsOwnExitAndOptimizesTheEntireBudgetedJourney()
+    {
+        var start=Node("start");
+        var west=Node("site",x:.4);
+        var east=Node("east",x:.6) with{ObjectiveStop=west.Id};
+        var end=Node("finish",x:.8);
+        var near=Road(start,west,1,false);
+        var far=Road(start,east,10,false);
+        var longWay=Road(west,end,60,false);
+        var ferry=Transport("ride",east,end,"Boat",3,100);
+        NavigationRoute Solve(long money,params NavigationEdge[] edges)=>
+            NavigationSolver.Find(Network([start,west,east,end],edges,[new(1,west.Id),new(2,end.Id)]) with{NativeRoutes=true},
+                start.Id,[west.Id,end.Id],money,"Alliance",new HashSet<string>());
+        var fastest=Solve(100,near,far,longWay,ferry);
+        Assert.Equal(2,fastest.CompletedStops);
+        Assert.Equal(13,fastest.Seconds);
+        Assert.Equal(100,fastest.KnownCostCopper);
+        Assert.Equal(new[]{far.Id,ferry.Id},fastest.Legs.Select(l=>l.Edge.Id));
+        Assert.Equal(61,Solve(99,near,far,longWay,ferry).Seconds);
+        Assert.Equal(1,Solve(100,near,ferry).CompletedStops);
+        var gap=far with{MissingStart=true};
+        Assert.Equal(61,Solve(100,near,gap,longWay,ferry).Seconds);
+        Assert.True(Solve(100,gap,ferry).Conditional);
+        Assert.Null(JsonSerializer.Deserialize<NavigationNode>(JsonSerializer.Serialize(east))!.ObjectiveStop);
+    }
+
+    [Fact]
     public void EveryMapUsesSourcedRoadBendsInsteadOfAnUnverifiedStraightItinerary()
     {
         foreach(var map in new[]{1455,1426,1432,9999})
@@ -32,6 +59,35 @@ public sealed class NavigationSolverTests
             Assert.Contains(new MapPoint(.4,.64),route.Legs[1].Edge.ShapePoints);
             Assert.Equal(0,NavigationSolver.Find(graph with{Edges=[unsafeShortcut]},a.Id,[b.Id],0,"Alliance",new HashSet<string>()).CompletedStops);
         }
+    }
+
+    [Fact]
+    public void AShortApproachCannotDisplaceAConnectedStopOrUnlockAnotherLeg()
+    {
+        var a=Node("start");var b=Node("first",x:.3);var c=Node("last",x:.5);
+        var near=Node("near",x:.29);var end=Node("end",x:.49);
+        var approach=Road(a,near,1,false) with{ApproachTo=b.Id};
+        var onward=Transport("ride",near,b,"Boat",1,0);
+        var finish=Road(b,end,1,false) with{ApproachTo=c.Id};
+        var crossing=Transport("crossing",a,b,"Boat",60,20,["permission"]);
+        var graph=Network([a,b,c,near,end],[approach,onward,finish,crossing,Road(a,end,1,false) with{ApproachTo=c.Id}]);
+        NavigationRoute Solve(long budget,bool allowed)=>NavigationSolver.Find(graph,a.Id,[b.Id,c.Id],budget,"Alliance",
+            allowed?new HashSet<string>{"permission"}:new HashSet<string>());
+        foreach(var partial in new[]{Solve(19,true),Solve(20,false)})
+        {
+            Assert.True(partial.Conditional);
+            Assert.Equal(0,partial.CompletedStops);
+            Assert.Equal(near.Id,Assert.Single(partial.Legs).To.Id);
+            Assert.Equal(0,partial.CostCopper);
+        }
+        var connected=Solve(20,true);
+        Assert.Equal(1,connected.CompletedStops);
+        Assert.True(connected.Conditional);
+        Assert.Equal(20,connected.CostCopper);
+        Assert.Equal(61,connected.Seconds);
+        Assert.Equal(new[]{b.Id,end.Id},connected.Legs.Select(l=>l.To.Id));
+        Assert.Equal(new[]{1,2},connected.Legs.Select(l=>l.AdviceStep));
+        Assert.DoesNotContain("approachTo",JsonSerializer.Serialize(approach,Protocol.Json));
     }
 
     [Fact]
@@ -94,18 +150,29 @@ public sealed class NavigationSolverTests
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData(0L)]
-    [InlineData(100L)]
-    public void LearnedFlightWithUnknownFareCompetesOnTimeWithoutClaimingToBeFree(long? budget)
+    [InlineData(false, null)]
+    [InlineData(false, 0L)]
+    [InlineData(false, 100L)]
+    [InlineData(true, null)]
+    [InlineData(true, 0L)]
+    [InlineData(true, 100L)]
+    public void LearnedFlightWithUnknownFareCompetesOnTimeWithoutClaimingToBeFree(bool retail, long? budget)
     {
         var a=Node("flight:1");var b=Node("flight:2",x:.4);
         var graph=Network([a,b],[Road(a,b,100),Transport("flight",a,b,"Flight",20,-1,[a.Id,b.Id])]);
+        if (retail) graph = graph with { ClientKey = "Retail/12.1.7/71586" };
         var route=NavigationSolver.Find(graph,a.Id,[b.Id],budget,"Alliance",new HashSet<string>{a.Id,b.Id});
         Assert.Equal("Flight",Assert.Single(route.Legs).Edge.Mode);Assert.Equal(1,route.CompletedStops);
         Assert.True(route.HasUnknownFare);Assert.Equal(-1,route.CostCopper);Assert.Equal(0,route.KnownCostCopper);
         Assert.Contains("fare unknown",route.Status);Assert.DoesNotContain("Fastest affordable",route.Status);
-        Assert.Equal("Walk",Assert.Single(NavigationSolver.Find(graph,a.Id,[b.Id],budget,"Alliance",new HashSet<string>{a.Id}).Legs).Edge.Mode);
+        Assert.Equal(new FlightFareEstimate(100, 500), route.EstimatedFare);
+        var notLearned = new HashSet<string> { a.Id };
+        var walking = NavigationSolver.Find(graph, a.Id, [b.Id], budget, "Alliance", notLearned);
+        Assert.Equal("Walk", Assert.Single(walking.Legs).Edge.Mode);
+        Assert.Null(walking.EstimatedFare);
+        var hypothetical = NavigationSolver.Find(graph, a.Id, [b.Id], budget, "Alliance", notLearned, conditional: true);
+        Assert.Equal("Flight", Assert.Single(hypothetical.Legs).Edge.Mode);
+        Assert.Null(hypothetical.EstimatedFare);
     }
 
     [Fact]
@@ -122,6 +189,34 @@ public sealed class NavigationSolverTests
         route=NavigationSolver.Find(graph,a.Id,[b.Id,c.Id],100,"Alliance",access);
         Assert.Equal(new[]{"Flight","Boat"},route.Legs.Select(leg=>leg.Edge.Mode));
         Assert.Equal(-1,route.CostCopper);Assert.Equal(100,route.KnownCostCopper);
+        Assert.Equal(new FlightFareEstimate(200, 600), route.EstimatedFare);
+        Assert.Contains("2s–6s", route.EstimatedFareText(100));
+        Assert.Contains("exceeds the available budget", route.EstimatedFareText(100));
+    }
+
+    [Fact]
+    public void ACombinedFlightEstimateKeepsKnownFaresAndSumsOnlyTheUnquotedHops()
+    {
+        var a = Node("flight:1"); var b = Node("flight:2", x: .4); var c = Node("flight:3", x: .5);
+        var access = new HashSet<string> { a.Id, b.Id, c.Id };
+        var graph = Network([a, b, c], [Transport("unknown", a, b, "Flight", 10, -1, [a.Id, b.Id]),
+            Transport("priced", b, c, "Flight", 10, 200, [b.Id, c.Id])]);
+        var route = NavigationSolver.Find(graph, a.Id, [c.Id], 200, "Alliance", access);
+        var ride = Assert.Single(TransportDirections.Rides(route.Legs));
+        Assert.Equal(-1, ride.Edge.CostCopper);
+        Assert.Equal(new FlightFareEstimate(300, 700), ride.EstimatedFare);
+        Assert.Equal(ride.EstimatedFare, route.EstimatedFare);
+    }
+
+    [Fact]
+    public void ListedRequirementsCannotReplaceAnExplicitUnlearnedEndpoint()
+    {
+        var a = Node("start") with { AccessToken = "flight:1" };
+        var b = Node("finish", x: .6) with { AccessToken = "flight:2" };
+        var graph = Network([a, b], [Road(a, b, 100), Transport("flight", a, b, "Flight", 10, -1, ["flight:3", "flight:4"])]);
+        var route = NavigationSolver.Find(graph, a.Id, [b.Id], 0, "Alliance", new HashSet<string> { "flight:3", "flight:4" });
+        Assert.Equal("Walk", Assert.Single(route.Legs).Edge.Mode);
+        Assert.Null(route.EstimatedFare);
     }
 
     [Fact]

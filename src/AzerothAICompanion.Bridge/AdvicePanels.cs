@@ -143,6 +143,65 @@ internal sealed class AdvicePanels : UserControl
         WowTheme.Apply(dialog);
         return dialog;
     }
+    private sealed record StepLocationLine(string Text, string Label, string Coordinates, MapPoi Source, MapPoi Target);
+
+    internal static IEnumerable<string> FormatStepLocations(
+        IEnumerable<(MapPoi Point, bool Approximate, AdviceLocationAvailability Availability)> points,
+        Func<int, string> mapName, CharacterState? state = null) =>
+        StepLocationLines(points, mapName, state).Select(line => line.Text);
+
+    private static IEnumerable<StepLocationLine> StepLocationLines(
+        IEnumerable<(MapPoi Point, bool Approximate, AdviceLocationAvailability Availability)> points,
+        Func<int, string> mapName, CharacterState? state)
+    {
+        foreach (var group in points.GroupBy(location =>
+            (location.Point.MapId, location.Point.X, location.Point.Y, location.Approximate,
+                location.Availability, location.Point.QuestPhase)))
+        {
+            var (mapId, x, y, approximate, availability, _) = group.Key;
+            var source = group.First().Point;
+            var label = MainAdvice.LocationLabel(availability, approximate);
+            var names = string.Join(" / ", group.Select(location => location.Point.Name).Distinct(StringComparer.OrdinalIgnoreCase));
+            var precision = approximate ? "approx. " : "";
+            var coordinates = FormattableString.Invariant($"({precision}{x * 100:0.0}, {y * 100:0.0})");
+            yield return new($"**{label}**  {names} · {mapName(mapId)} {coordinates}", label, coordinates, source, source);
+            if (state is null || !GameProduct.Retail(state) || approximate) continue;
+            var atlas = RetailAtlas.For(state);
+            foreach (var version in atlas.Versions(mapId))
+            {
+                if (atlas.ProjectAdviceLocation(state, source, version.MapId) is not { } target) continue;
+                var location = FormattableString.Invariant($"({target.X * 100:0.0}, {target.Y * 100:0.0})");
+                yield return new($"**Also on**  {mapName(version.MapId)} · {version.Label} {location}", "Also on", location,
+                    source, source with { MapId = version.MapId, X = target.X, Y = target.Y });
+                break;
+            }
+        }
+    }
+
+    private IEnumerable<InlineTextAction> LocationLinks(string text, int start, int end, int step,
+        CharacterState owner, IEnumerable<StepLocationLine> notes)
+    {
+        foreach (var note in notes)
+        {
+            while (start < end)
+            {
+                var found = text.IndexOf('\n', start, end - start);
+                var next = found < 0 ? end : found;
+                var line = text.AsSpan(start, next - start).TrimEnd('\r');
+                var offset = start + line.Length - note.Coordinates.Length;
+                start = next + 1;
+                // Resolve only the coordinate label of this step's generated location line.
+                if (!line.StartsWith(note.Label + "  ", StringComparison.Ordinal) ||
+                    !line.EndsWith(note.Coordinates, StringComparison.Ordinal)) continue;
+                yield return new(offset, note.Coordinates.Length, note.Target.Name,
+                    $"advice-location:{step}:{note.Source.Id}:{note.Source.QuestPhase}:{note.Target.MapId}",
+                    () => itemLinks.MapLinks?.OpenAdviceLocation(owner, step, note.Source, note.Target),
+                    "Show this step's location on the map.", TextLabel: true);
+                break;
+            }
+        }
+    }
+
     internal long? DisplayedFallbackPlanRevision { get; private set; }
 
     public void Display(AdviceSections? sections, IReadOnlyList<Citation> sources, ObjectivePlan? plan = null, CharacterState? state = null,
@@ -157,7 +216,7 @@ internal sealed class AdvicePanels : UserControl
         }
         var items = ItemCatalog.From(state).WithNamedLinks(string.Join("\n", sections?.NextSteps, sections?.Quests, sections?.Professions, sections?.Gear, sections?.Inventory, sections?.Navigation));
         var quests = QuestCatalog.From(state).WithNamedLinks(string.Join("\n", sections?.NextSteps, sections?.Quests, sections?.Professions, sections?.Gear, sections?.Inventory, sections?.Navigation));
-        var destinations = DestinationCatalog.From(state, includeStepReferences: true);
+        var destinations = MapCatalog.Destinations(state, includeStepReferences: true);
         sections = presentation.Advice;
         strategy = sections.StrategicReview;
         if (state is not null && strategy?.IntentSnapshot?.CharacterId != state.CharacterId) strategy = null;
@@ -194,15 +253,31 @@ internal sealed class AdvicePanels : UserControl
         });
         opening = System.Text.RegularExpressions.Regex.Replace(opening, @"(?m)^(?:[☐☑] )?\d+[.)][^\r\n]+",
             match => match.Value.TrimEnd() + "\u00a0" + NextStepInformation.Icon + "\u00a0\u00a0" + NextStepInformation.AiIcon);
-        if(state is not null)
+        var locationLines = new Dictionary<int, StepLocationLine[]>();
+        if (state is not null)
         {
             var itinerary = ProgressionItineraries.For(state);
-            opening=System.Text.RegularExpressions.Regex.Replace(opening,@"(?m)^(?:[☐☑] )?(\d+)[.)][^\r\n]+",match=>
+            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var locations = MainAdvice.StepLocations(state, now);
+            var travel = TravelStepChecks.Checks(state, navigationPlan, now);
+            var maps = locations.Count == 0 ? [] : MapCatalog.For(state);
+            opening = System.Text.RegularExpressions.Regex.Replace(opening, @"(?m)^(?:[☐☑] )?(\d+)[.)][^\r\n]+", match =>
             {
-                var action=itinerary.Actions.FirstOrDefault(action=>action.Number==int.Parse(match.Groups[1].Value));
-                if(action is null||checks.Any(check=>check.Number==action.Number&&check.CompletedAt is not null))return match.Value;
-                if (requests.Any(step => step.Id == action.Id)) return match.Value + "\u00a0\u00a0Cancel";
+                var number = int.Parse(match.Groups[1].Value);
+                var action = itinerary.Actions.FirstOrDefault(action => action.Number == number);
                 var notes = new List<string>();
+                if (locations.TryGetValue(number, out var points))
+                {
+                    var lines = StepLocationLines(points,
+                        mapId => maps.FirstOrDefault(candidate => candidate.Id == mapId)?.Name ?? "Unknown area", state).ToArray();
+                    locationLines[number] = lines;
+                    notes.AddRange(lines.Select(line => line.Text));
+                }
+                if (action is null) return match.Value + (notes.Count > 0 ? "\n\n" + string.Join("\n", notes) : "");
+                if (checks.Any(check => check.Number == number && check.CompletedAt is not null)) return match.Value;
+                var checkTravel = travel.TryGetValue(number, out var instruction) ? "  " + instruction : "";
+                if (requests.Any(step => step.Id == action.Id))
+                    return match.Value + "\u00a0\u00a0Cancel" + checkTravel + (notes.Count > 0 ? "\n\n" + string.Join("\n", notes) : "");
                 if (focus?.Number == action.Number)
                 {
                     if (!PriorityScheduling.ContextPending(state))
@@ -222,9 +297,13 @@ internal sealed class AdvicePanels : UserControl
                             notes.Add("**Your goal**  " + Clean(goal));
                     }
                 }
+                if (action.Requirements.Any(requirement => requirement.Phase == "TurnIn") &&
+                    !string.IsNullOrWhiteSpace(action.Condition) &&
+                    !Clean(action.Text).Contains(Clean(action.Condition), StringComparison.OrdinalIgnoreCase))
+                    notes.Insert(0, "**Before turning in**  " + Clean(action.Condition));
                 notes.AddRange(action.Opportunities.Where(opportunity=>opportunity.RequiredSkillId==0||MapRelevance.HasProfession(state,opportunity.RequiredSkillId))
                     .Select(opportunity=>"Optional: "+Clean(opportunity.Text+" "+opportunity.Condition)));
-                return match.Value+(notes.Count>0?"\n\n"+string.Join("\n",notes):"");
+                return match.Value+checkTravel+(notes.Count>0?"\n\n"+string.Join("\n",notes):"");
             });
         }
         var paragraphs = new List<string> { "# Your next adventure" };
@@ -234,6 +313,9 @@ internal sealed class AdvicePanels : UserControl
                 : focus is not null && checks.Count > 1 ? $"Next steps · {focus.Number} of {checks.Count}" : "Next steps";
             paragraphs.Add("## " + heading + "\n\n" + opening);
         }
+        if (sections?.Itinerary?.DeferredTravel is { Count: > 0 } deferred)
+            paragraphs.Add("## Later, once the destination is verified\n\n"
+                + string.Join("\n", deferred.Select(text => "- " + Clean(text))));
         foreach (var (heading, detail) in new[] {
             ("Quests", QuestActions.NeutralAdvice(sections?.Quests ?? "", state)),
             ("Professions", sections?.Professions), ("Gear", sections?.Gear), ("Inventory", sections?.Inventory) })
@@ -358,10 +440,18 @@ internal sealed class AdvicePanels : UserControl
         var questions = new List<InlineTextAction>();
         var cancellations = new List<InlineTextAction>();
         // Resolve ranges after Markdown and reference brackets have produced the final native text.
-        foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(briefing.Text,
-            @"(?m)^(?:[☐☑] )?(\d+)[.)][^\r\n]+" + NextStepInformation.Icon))
+        var displayed = briefing.Text;
+        var headings = System.Text.RegularExpressions.Regex.Matches(displayed,
+            @"(?m)^(?:[☐☑] )?(\d+)[.)][^\r\n]+" + NextStepInformation.Icon);
+        for (var index = 0; index < headings.Count; index++)
         {
+            var match = headings[index];
             var number = int.Parse(match.Groups[1].Value);
+            if (state is not null && itemLinks.MapLinks is not null && locationLines.TryGetValue(number, out var lines))
+            {
+                var end = index + 1 < headings.Count ? headings[index + 1].Index : displayed.Length;
+                menuLinks.AddRange(LocationLinks(displayed, match.Index + match.Length, end, number, state, lines));
+            }
             var original = originalActions.FirstOrDefault(action => action.Number == number).Text
                 ?? match.Value[(match.Groups[1].Index - match.Index + match.Groups[1].Length + 1)..].Trim().TrimEnd(NextStepInformation.Icon[0]).Trim();
             information.Add(NextStepInformation.Resolve(match.Index + match.Length - NextStepInformation.Icon.Length,

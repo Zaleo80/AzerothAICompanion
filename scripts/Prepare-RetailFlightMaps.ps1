@@ -4,6 +4,7 @@ param(
     [switch]$Collect,
     [switch]$Instance,
     [switch]$Native,
+    [switch]$AlternateArt,
     [int[]]$MapId
 )
 $ErrorActionPreference = 'Stop'
@@ -12,8 +13,9 @@ $vendor = Join-Path $PSScriptRoot '../vendor/retail'
 $target = Join-Path $vendor $(if ($Instance) { 'instance-maps' } else { 'flight-maps' })
 if ($Native) {
     if ($Collect -or $Instance -or !$MapId) { throw 'Native rendering requires offline inputs and explicit IDs.' }
-    $target = Join-Path $Source 'rendered'
+    $target = Join-Path $Source $(if ($AlternateArt) { 'alternate-art' } else { 'rendered' })
 }
+if ($AlternateArt -and !$Native) { throw 'Alternate artwork requires native tiles.' }
 $null = New-Item -ItemType Directory -Force -Path $Source,$target
 Add-Type -AssemblyName System.Drawing
 Add-Type -Path (Join-Path $PSScriptRoot 'RetailMapTile.cs')
@@ -62,15 +64,28 @@ if ($Native) {
     $maps = @(Read-FlightTable UiMap | Where-Object { [int]$_.ID -in $MapId })
     if ($maps.Count -ne $MapId.Count) { throw 'Missing or duplicate native map.' }
 }
+$frames = foreach ($map in $maps) {
+    $id = [int]$map.ID
+    if ($MapId -and $id -notin $MapId) { continue }
+    $link = $links["$id"]
+    $base = @($link | Where-Object PhaseID -eq 0)
+    if ($base.Count -ne 1 -or (!$Native -and $link.Count -ne 1)) { throw "Ambiguous art for $id." }
+    if ($AlternateArt) {
+        $variants = $link | Where-Object {$_.PhaseID -ne 0 -and $_.UiMapArtID -ne $base[0].UiMapArtID} |
+            Group-Object UiMapArtID
+        foreach ($variant in $variants) {
+            @{ Map=$map; ArtId=$variant.Name; Stem="$id-$($variant.Name)" }
+        }
+    } else {
+        @{ Map=$map; ArtId=$base[0].UiMapArtID; Stem="$id" }
+    }
+}
 try {
-    foreach ($map in $maps) {
+    foreach ($frame in $frames) {
+        $map = $frame.Map
         $id = [int]$map.ID
-        if ($MapId -and $id -notin $MapId) { continue }
-        $link = $links["$id"]
-        if ($Native) { $link = @($link | Where-Object PhaseID -eq 0) }
-        if ($link.Count -ne 1 -or $link[0].PhaseID -ne 0) { throw "Ambiguous art for $id." }
-        $key = $link[0].UiMapArtID
-        $file = Join-Path $target "$id.jpg"
+        $key = $frame.ArtId
+        $file = Join-Path $target "$($frame.Stem).jpg"
         $record = [ordered]@{ mapId=$id; artId=[int]$key; build=$build; tables=$tables }
         if ($map.Type -eq 3 -and !$Native) {
             $area = @($areas["$id"].AreaID | Where-Object { $_ } | Sort-Object -Unique)
@@ -154,7 +169,7 @@ try {
             } finally { $image.Dispose() }
         }
         $record.sha256 = (Get-FileHash -LiteralPath $file).Hash
-        $record | ConvertTo-Json -Depth 6 -Compress | Set-Content -Encoding utf8NoBOM -LiteralPath "$target/$id.json"
+        $record | ConvertTo-Json -Depth 6 -Compress | Set-Content -Encoding utf8NoBOM -LiteralPath "$target/$($frame.Stem).json"
         Write-Output "Verified $id $($map.Name_lang) ($($record.sources.Count) sources)"
     }
 } finally { $http.Dispose() }

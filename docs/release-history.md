@@ -376,7 +376,7 @@ when Windows has no saved characters yet. Discovery uses the existing capture an
 opt-ins, bounded assembly, freshness, checksum and exact identity validation. On each new character,
 enable addon collection with `/ai export` and its display with `/ai visual on`; keep the game display
 visible until all snapshot pages arrive. The character then appears under **Character** in Windows.
-`/ai export` followed by a manual `/acc update` or `/accupdate` remains the disk fallback. Existing character preferences,
+`/ai export` followed by reloading the WoW UI remains the disk fallback. Existing character preferences,
 consent and event-based advice rules are preserved. This Windows-only fix requires no addon update.
 Automated checks use generated frames and fake providers; in-game discovery and authenticated live
 research must be checked separately.

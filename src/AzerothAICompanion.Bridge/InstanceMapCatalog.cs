@@ -15,9 +15,7 @@ internal static class InstanceMapCatalog
             ?? throw new InvalidDataException("Bundled instance maps are missing.");
         var maps = JsonSerializer.Deserialize<List<MapDefinition>>(stream, Protocol.Json)
             ?? throw new InvalidDataException("Bundled instance maps are invalid.");
-        if (maps.Select(m => m.Id).Distinct().Count() != maps.Count || maps.Any(m => m.Id < 1_000_000_000
-            || m.Instance is not { GameMapId: > 0, Floor: > 0 } || m.Points.Any(p => !p.Valid || p.MapId != m.Id || p.Category != "Boss")))
-            throw new InvalidDataException("Invalid instance floor identities or boss positions.");
+        ValidateFloors(maps);
         var counts = maps.GroupBy(m => m.Instance!.Slug).ToDictionary(g => g.Key, g => g.Count());
         return maps.Select(map => counts[map.Instance!.Slug] == 1 ? map with
         {
@@ -25,9 +23,101 @@ internal static class InstanceMapCatalog
             Points = map.Points.Select(pin => pin with { Notes = pin.Notes?.Replace(" · " + map.Instance.FloorName + ".", ".", StringComparison.Ordinal) }).ToList()
         } : map).ToList();
     });
-    private static readonly ConditionalWeakTable<ReferenceAssetSet, List<MapDefinition>> mapped = new();
+    private sealed record RaidDiagrams(List<MapDefinition> Maps);
+    private static readonly Lazy<IReadOnlyList<MapDefinition>> raidDiagrams = new(() =>
+    {
+        using var stream = GameFiles.Open("Maps.raid-diagrams.json");
+        if (stream is null) return [];
+        var source = JsonSerializer.Deserialize<RaidDiagrams>(stream, Protocol.Json)
+            ?? throw new InvalidDataException("Bundled raid diagrams are invalid.");
+        ValidateFloors(source.Maps);
+        if (source.Maps.Any(map => map.Instance is not { Kind: "Raid", UiMapId: null } floor ||
+            !floor.ClientKey.StartsWith("Forever/", StringComparison.Ordinal)))
+            throw new InvalidDataException("Invalid Forever raid diagram identity.");
+        return source.Maps;
+    });
+    private sealed record SharedWing(string NeighborSlug, int OverviewMapId, string OverviewArtSha256)
+    {
+        internal bool IsOverview(MapDefinition map) => map.Id == OverviewMapId && map.ArtSha256 == OverviewArtSha256;
+    }
+
+    private sealed record NativeFloors(List<MapDefinition> Maps, List<PublicPoiSource> Sources,
+        bool Partial = true, Dictionary<int, string[]>? Rooms = null, SharedWing? SharedWing = null);
+    private static readonly Lazy<NativeFloors[]> nativeFloors = new(() =>
+        [ReadNativeFloors("Maps.native-instance-floors.json"), ReadNativeFloors("Maps.native-raid-floors.json"),
+         ReadNativeFloors("Maps.native-spire-floors.json")]);
+
+    private static NativeFloors ReadNativeFloors(string name)
+    {
+        using var stream = GameFiles.Open(name);
+        if (stream is null) return new([], []);
+        var source = JsonSerializer.Deserialize<NativeFloors>(stream, Protocol.Json)
+            ?? throw new InvalidDataException("Bundled native instance floors are invalid.");
+        ValidateFloors(source.Maps);
+        if (source.Maps.Any(map => map.Instance is not
+            { Kind: "Dungeon" or "Raid", Floor: > 1, UiMapId: null, SourceBuild: { Length: > 0 } } floor ||
+            !floor.ClientKey.StartsWith("Forever/", StringComparison.Ordinal) || map.Points.Count != 0))
+            throw new InvalidDataException("Invalid Forever minimap floor identity.");
+        return source;
+    }
+
+    private static NativeFloors? NativeFloor(MapDefinition? map) =>
+        map?.Instance is not null && GameFiles.Forever ? nativeFloors.Value.FirstOrDefault(source =>
+            source.Maps.Any(item => item.Id == map.Id && item.ArtSha256 == map.ArtSha256 && item.Instance == map.Instance)) : null;
+
+    internal static IReadOnlyList<PublicPoiSource>? NativeFloorSources(MapDefinition? map) =>
+        NativeFloor(map)?.Sources;
+
+    internal static string? NativeFloorNotice(MapDefinition? map) => NativeFloor(map) is { } source
+        ? $"{(source.Partial ? "Partial minimap imagery" : "Minimap imagery")} · {map!.Instance!.SourceBuild}" : null;
+
+    internal static bool IsBundledOverview(MapDefinition map) =>
+        GameFiles.Forever && nativeFloors.Value.Any(source => source.SharedWing?.IsOverview(map) == true);
+
+    private static void ValidateFloors(List<MapDefinition> maps)
+    {
+        if (maps.Select(m => m.Id).Distinct().Count() != maps.Count || maps.Any(m => m.Id < 1_000_000_000
+            || m.Instance is not { GameMapId: > 0, Floor: > 0 } || m.Points.Any(p => !p.Valid || p.MapId != m.Id || p.Category != "Boss")))
+            throw new InvalidDataException("Invalid instance floor identities or boss positions.");
+    }
+
+    private static IReadOnlyList<MapDefinition> IncludeBundledDiagrams(List<MapDefinition> maps)
+    {
+        var worlds = maps.Select(map => map.Instance!.GameMapId).ToHashSet();
+        var displayIds = maps.Select(map => map.Id).ToHashSet();
+        List<MapDefinition> result = [.. maps, .. raidDiagrams.Value.GroupBy(map => map.Instance!.GameMapId)
+            .Where(raid => !worlds.Contains(raid.Key) && raid.All(map => !displayIds.Contains(map.Id)))
+            .SelectMany(raid => raid)];
+        foreach (var source in nativeFloors.Value)
+        {
+            foreach (var map in source.Maps)
+            {
+                var floor = map.Instance!;
+                var siblings = result.Where(item => item.Instance!.GameMapId == floor.GameMapId).ToArray();
+                if (siblings.Length == 0 || siblings.Any(item => item.Instance!.Kind != floor.Kind ||
+                    item.Instance.ParentMapId != floor.ParentMapId ||
+                    item.Instance.Slug != floor.Slug && item.Instance.Slug != source.SharedWing?.NeighborSlug ||
+                    item.Instance.Slug == floor.Slug && (item.Instance.Floor == floor.Floor ||
+                        RoomKey(item.Instance.FloorName) == RoomKey(floor.FloorName))) ||
+                    result.Any(item => item.Id == map.Id)) continue;
+                result.Add(map);
+            }
+            if (source.SharedWing is not { } wing) continue;
+            var index = result.FindIndex(wing.IsOverview);
+            if (index >= 0)
+            {
+                var overview = result[index];
+                result[index] = overview with { Name = overview.Instance!.Kind + " · " + overview.Instance.Name + " — Overview",
+                    Instance = overview.Instance with { FloorName = "Overview" } };
+            }
+        }
+        return result;
+    }
+
+    private static readonly Lazy<IReadOnlyList<MapDefinition>> bundled = new(() => IncludeBundledDiagrams(catalog.Value));
+    private static readonly ConditionalWeakTable<ReferenceAssetSet, IReadOnlyList<MapDefinition>> mapped = new();
     internal static IReadOnlyList<MapDefinition> Maps => !GameFiles.Forever ? [] : PublicReferenceAssets.Current(PublicResourceComponent.InstanceAtlas) is { } set
-        ? mapped.GetValue(set, RestoreUiMapIdentities) : catalog.Value;
+        ? mapped.GetValue(set, value => IncludeBundledDiagrams(RestoreUiMapIdentities(value))) : bundled.Value;
 
     // Older validated generations already retain this information in their original public snapshot.
     // Derive presentation metadata once without fetching, rewriting the generation or renewing evidence.
@@ -169,6 +259,7 @@ internal static class InstanceMapCatalog
     {
         var floor = map.Instance!;
         if (RoomKey(floor.FloorName) == key) return 2;
+        if (NativeFloor(map)?.Rooms?.GetValueOrDefault(map.Id)?.Any(label => RoomKey(label) == key) == true) return 1;
         if (!GameFiles.Forever || !diagrams.Value.TryGetValue(map.ArtSha256, out var diagram) || diagram.GameMapId != floor.GameMapId) return 0;
         if (RoomKey(diagram.Floor) == key) return 2;
         return diagram.Rooms.Any(label => RoomKey(label) == key) ? 1 : 0;
@@ -178,7 +269,9 @@ internal static class InstanceMapCatalog
     {
         var key = RoomKey(room);
         if (key.Length == 0) return null;
-        return floors.Select(map => (Map: map, Score: Rank(map, key))).Where(item => item.Score > 0)
+        var matches = floors.Select(map => (Map: map, Score: Rank(map, key))).Where(item => item.Score > 0).ToArray();
+        if (matches.Select(item => item.Map.Instance!.Slug).Distinct().Take(2).Count() > 1) return null;
+        return matches
             .OrderByDescending(item => item.Score).ThenByDescending(item => item.Map.Id == selected?.Id)
             .ThenBy(item => item.Map.Instance!.Floor).ThenBy(item => item.Map.Id)
             .Select(item => item.Map).FirstOrDefault();
@@ -237,7 +330,9 @@ internal static class InstanceMapCatalog
             ? progression!.ObservedAt == observation.ObservedAt
             : target.Name.Equals(zone, StringComparison.OrdinalIgnoreCase)
                 || current?["name"] is JsonValue name && name.TryGetValue<string>(out var instanceName)
-                    && instanceName.Equals(zone, StringComparison.OrdinalIgnoreCase));
+                    && instanceName.Equals(zone, StringComparison.OrdinalIgnoreCase)
+                || Maps.Any(map => map.Instance!.GameMapId == target.GameMapId &&
+                    map.Instance.Name.Equals(zone, StringComparison.OrdinalIgnoreCase)));
         if (!sameZone && !MatchesMap("minimapMapId") && !MatchesMap("mapId")) return null;
         // A room guides presentation only. It never supplies coordinates or proves progress.
         return new(string.Join(" ", area.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), observation.ObservedAt);

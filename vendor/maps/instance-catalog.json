@@ -3006,6 +3006,82 @@
     }
   },
   {
+    "id": 1893691039,
+    "name": "Dungeon · Shadowfang Keep — Lord Godfrey's Chamber",
+    "imageSource": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/9e8f3b382160c4a702b3152ed41575167cf05c3f/ForeverDungeonRoutes/Data/Floors.lua",
+    "sourceUrl": "https://github.com/Checkov23/ForeverDungeonRoutes/tree/9e8f3b382160c4a702b3152ed41575167cf05c3f",
+    "artSha256": "e292529ee75a89f5bde6ce81b80d604ca842793d5710fc421169719e7f6cef42",
+    "points": [],
+    "instance": {
+      "slug": "shadowfang-keep",
+      "name": "Shadowfang Keep",
+      "kind": "Dungeon",
+      "gameMapId": 33,
+      "parentMapId": 1421,
+      "floor": 6,
+      "floorName": "Lord Godfrey's Chamber",
+      "clientKey": "Forever/1.60.1/71619",
+      "sourceBuild": "1.60.1.71619"
+    }
+  },
+  {
+    "id": 1766984407,
+    "name": "Dungeon · Shadowfang Keep — Lower Observatory",
+    "imageSource": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/9e8f3b382160c4a702b3152ed41575167cf05c3f/ForeverDungeonRoutes/Data/Floors.lua",
+    "sourceUrl": "https://github.com/Checkov23/ForeverDungeonRoutes/tree/9e8f3b382160c4a702b3152ed41575167cf05c3f",
+    "artSha256": "0160c5c0e2ad4f9c9283a39358cc7381ed79ec33e311f1bda56ec98ea0ecd048",
+    "points": [],
+    "instance": {
+      "slug": "shadowfang-keep",
+      "name": "Shadowfang Keep",
+      "kind": "Dungeon",
+      "gameMapId": 33,
+      "parentMapId": 1421,
+      "floor": 4,
+      "floorName": "Lower Observatory",
+      "clientKey": "Forever/1.60.1/71619",
+      "sourceBuild": "1.60.1.71619"
+    }
+  },
+  {
+    "id": 1685613589,
+    "name": "Dungeon · Shadowfang Keep — The Wall Walk",
+    "imageSource": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/9e8f3b382160c4a702b3152ed41575167cf05c3f/ForeverDungeonRoutes/Data/Floors.lua",
+    "sourceUrl": "https://github.com/Checkov23/ForeverDungeonRoutes/tree/9e8f3b382160c4a702b3152ed41575167cf05c3f",
+    "artSha256": "bde09218d8969c2e90a1c2ba2ae86450d98021c305babe503846290e28c99271",
+    "points": [],
+    "instance": {
+      "slug": "shadowfang-keep",
+      "name": "Shadowfang Keep",
+      "kind": "Dungeon",
+      "gameMapId": 33,
+      "parentMapId": 1421,
+      "floor": 7,
+      "floorName": "The Wall Walk",
+      "clientKey": "Forever/1.60.1/71619",
+      "sourceBuild": "1.60.1.71619"
+    }
+  },
+  {
+    "id": 1325511924,
+    "name": "Dungeon · Shadowfang Keep — Upper Observatory",
+    "imageSource": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/9e8f3b382160c4a702b3152ed41575167cf05c3f/ForeverDungeonRoutes/Data/Floors.lua",
+    "sourceUrl": "https://github.com/Checkov23/ForeverDungeonRoutes/tree/9e8f3b382160c4a702b3152ed41575167cf05c3f",
+    "artSha256": "531a1767b0d77d01b44a31c97946c1ba3e91e8caaf91d80e3d35abd6b286eeaa",
+    "points": [],
+    "instance": {
+      "slug": "shadowfang-keep",
+      "name": "Shadowfang Keep",
+      "kind": "Dungeon",
+      "gameMapId": 33,
+      "parentMapId": 1421,
+      "floor": 5,
+      "floorName": "Upper Observatory",
+      "clientKey": "Forever/1.60.1/71619",
+      "sourceBuild": "1.60.1.71619"
+    }
+  },
+  {
     "id": 1371134617,
     "name": "Dungeon · Shaper's Terrace — Level 1",
     "imageSource": "https://foreverjournal.pro/journal/maps/shapers-terrace-1.webp",

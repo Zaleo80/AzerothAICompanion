@@ -17,6 +17,7 @@ public sealed partial class RetailAtlas
     }
 
     private readonly Dictionary<string,TerrainPoint> taxiPositions = [];
+    internal TerrainPoint? PublishedTaxiPosition(string id) => taxiPositions.GetValueOrDefault(id);
     private readonly HashSet<string> restrictedTaxis = [];
     private sealed record Transfer(MapPoi A,MapPoi B,string Mode,int Seconds,string Side,int Level,int Quest);
     private readonly List<Transfer> routes = [];
