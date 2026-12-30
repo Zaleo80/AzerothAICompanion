@@ -118,17 +118,21 @@ public sealed class LocalNavigationSession : IDisposable
         }
         // Publish a finished first plot before movement can discard it and start another search.
         // A map crossing or changed plan still invalidates the old calculation immediately.
-        var firstPlotReady = result is null && key == revision && work?.IsCompletedSuccessfully == true
-            && work.Result.Paths.Count > 0;
+        // Take one completion snapshot. A solve finishing mid-poll must get a chance to
+        // publish below before movement can replace it on the next poll.
+        var calculating = work is { IsCompleted: false };
+        var completed = calculating ? null : work;
+        var firstPlotReady = result is null && key == revision && completed?.IsCompletedSuccessfully == true
+            && completed.Result.Paths.Count > 0;
         // A short walk can clear a missing or stacked surface. Only reconsider a failed start
         // on fresh movement, keeping the normal pacing and all usable plots.
         var distance=locationIsCurrent&&now-snapshot.ObservedAt is >=0 and <=3&&!PriorityScheduling.IsUnloadedSnapshot(state)
-            &&work?.IsCompletedSuccessfully==true&&work.Result.BlockedByOriginFloor?8:80;
+            &&completed?.IsCompletedSuccessfully==true&&completed.Result.BlockedByOriginFloor?8:80;
         var moved=!firstPlotReady&&position is not null&&origin is not null&&position.Map==origin.Map&&now-startedAt>=10
-            && !progress.TransportActive&&work?.IsCompleted!=false&&Math.Pow(position.X-origin.X,2)+Math.Pow(position.Y-origin.Y,2)>distance*distance;
-        moved|=position is not null&&origin is not null&&position.Map!=origin.Map&&!progress.TransportActive&&work?.IsCompleted!=false;
+            && !progress.TransportActive&&!calculating&&Math.Pow(position.X-origin.X,2)+Math.Pow(position.Y-origin.Y,2)>distance*distance;
+        moved|=position is not null&&origin is not null&&position.Map!=origin.Map&&!progress.TransportActive&&!calculating;
         // A changed itinerary may have been cleared while only an expired fallback was available.
-        moved|=position is not null&&origin is null&&(waitingForOrigin||work?.IsCompleted==true);
+        moved|=position is not null&&origin is null&&(waitingForOrigin||completed is not null);
         if(key!=revision||moved)
         {
             cancellation?.Cancel();cancellation?.Dispose();cancellation=new();
