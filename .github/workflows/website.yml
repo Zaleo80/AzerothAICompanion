@@ -29,6 +29,7 @@ jobs:
           test -s website/index.html
           test -z "$(find website -type l -print -quit)"
           node --check website/site.js
+          node --check website/wow-api.js
           php -l website/sponsor-goal.php
       - name: Sign in with GitHub OIDC
         uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2 # v2.3.2

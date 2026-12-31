@@ -19,6 +19,9 @@ jobs:
     if: github.repository == 'Zaleo80/AzerothAICompanion' && github.ref == 'refs/heads/main'
     runs-on: windows-latest
     environment: release
+    outputs:
+      published_tag: ${{ steps.publish.outputs.tag }}
+      published_sha: ${{ steps.publish.outputs.sha }}
     timeout-minutes: 55
     permissions:
       contents: write
@@ -47,6 +50,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ./scripts/Test-ReleaseVersion.ps1
+          ./scripts/Test-CurseForge.ps1
+          ./scripts/Test-WowApi.ps1
           ./scripts/Test-PublicationPrivacyRules.ps1
           ./scripts/Test-IntelligenceDownload.ps1
           ./scripts/Prepare-PublicReferenceBundle.ps1 -VerifyOnly
@@ -110,6 +115,7 @@ jobs:
             Set-Content (Join-Path $out 'SHA256SUMS.txt') -Encoding ascii
           ./scripts/Test-PublicationPrivacy.ps1 -Path $out
       - name: Publish only a successful main push
+        id: publish
         if: github.event_name == 'push' && vars.AUTO_PUBLISH == 'true'
         shell: pwsh
         env:
@@ -138,7 +144,13 @@ jobs:
           $out = Join-Path $env:RUNNER_TEMP 'portable'
           $assets = @(Get-ChildItem $out -File)
           $paths = $assets.FullName
-          gh release create $tag --verify-tag --draft --title "AzerothAICompanion $tag for Windows x64" --notes "Download AzerothAICompanion.exe for Windows x64. It includes the Collector and Intelligence. The separate worker is for contributors." @paths
+          $notes = "Download AzerothAICompanion.exe for Windows x64. It includes the Collector and Intelligence. The separate worker is for contributors."
+          $changes = "docs/releases/$tag.md"
+          if (Test-Path -LiteralPath $changes) {
+            ./scripts/Test-PublicationPrivacy.ps1 -Path $changes
+            $notes += [Environment]::NewLine * 2 + (Get-Content -LiteralPath $changes -Raw)
+          }
+          gh release create $tag --verify-tag --draft --title "AzerothAICompanion $tag for Windows x64" --notes $notes @paths
           if ($LASTEXITCODE) { throw 'Could not stage release assets.' }
           $remote = gh release view $tag --json assets | ConvertFrom-Json
           if ($remote.assets.Count -ne $assets.Count) { throw 'Upload incomplete.' }
@@ -149,9 +161,67 @@ jobs:
           }
           gh release edit $tag --draft=false --latest
           if ($LASTEXITCODE) { throw 'Release remains unpublished.' }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "sha=$sha" >> $env:GITHUB_OUTPUT
           # Only fast-forward a development branch that has not moved beyond the merged work.
           git push origin "${sha}:refs/heads/Develop"
           if ($LASTEXITCODE) {
             Write-Warning 'Develop has new work. Merge the version commit back before the next promotion.'
             $global:LASTEXITCODE = 0
           }
+
+  curseforge:
+    name: CurseForge ${{ matrix.edition }}
+    needs: release
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'Zaleo80/AzerothAICompanion' &&
+      needs.release.outputs.published_tag != '' && needs.release.outputs.published_sha != '' &&
+      vars.CURSEFORGE_PROJECT_ID != ''
+    environment: release
+    permissions:
+      contents: read
+      actions: read
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [Forever, Retail]
+    env:
+      RELEASE_TAG: ${{ needs.release.outputs.published_tag }}
+      RELEASE_SHA: ${{ needs.release.outputs.published_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.published_sha }}
+          persist-credentials: false
+      - name: Verify published tag and prepare standalone Collector
+        id: prepare
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          . ./scripts/CurseForge.ps1
+          Assert-CollectorRelease $env:RELEASE_TAG $env:RELEASE_SHA
+          if (Test-CollectorUploaded '${{ matrix.edition }}' $env:GITHUB_RUN_ID $env:GITHUB_RUN_ATTEMPT) {
+            "Skipped an already successful CurseForge upload for ${{ matrix.edition }}." >> $env:GITHUB_STEP_SUMMARY
+            exit 0
+          }
+          $privacy = Join-Path $env:LOCALAPPDATA 'AzerothAICompanion'
+          New-Item -ItemType Directory -Force $privacy | Out-Null
+          @($env:USERNAME, $env:COMPUTERNAME) | Set-Content (Join-Path $privacy 'publication-private.txt')
+          New-CollectorPackage $env:RELEASE_TAG '${{ matrix.edition }}' $env:RUNNER_TEMP
+          "ready=true" >> $env:GITHUB_OUTPUT
+      - name: Upload standalone Collector to CurseForge
+        if: steps.prepare.outputs.ready == 'true'
+        shell: pwsh
+        env:
+          CURSEFORGE_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          . ./scripts/CurseForge.ps1
+          $fileId = Publish-CollectorPackage $env:RELEASE_TAG '${{ matrix.edition }}' $env:RUNNER_TEMP
+          "CurseForge ${{ matrix.edition }} $env:RELEASE_TAG uploaded as file $fileId." >> $env:GITHUB_STEP_SUMMARY

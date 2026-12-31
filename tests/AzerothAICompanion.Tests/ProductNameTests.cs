@@ -18,6 +18,7 @@ public sealed class ProductNameTests
             File.WriteAllText(Path.Combine(game, "Wow.exe"), "");
             var addon = BundledAssets.InstallAddon(game, root.FullName);
             var version = SoftwareRelease.Current;
+            Assert.Contains("A.installedByCompanion = true", File.ReadLines(Path.Combine(addon, "Bootstrap.lua")));
             Assert.Contains($"## Version: {version}", File.ReadLines(Path.Combine(addon, "AzerothAICompanion_Collector.toc")));
             Assert.Contains($"A.collectorVersion = \"{version}\"", File.ReadLines(Path.Combine(addon, "Bootstrap.lua")));
         }

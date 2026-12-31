@@ -25,11 +25,7 @@ internal sealed partial class MapCanvas
         var player=Player is {} position?Project(position):(PointF?)null;
         // Use the same projected geometry as the dotted route, including segments whose
         // vertices are outside the label. A route's bounding box hides too much free space.
-        var routes=DisplayedPoints.Where(pin=>pin.Geometry=="Path"&&pin.ShapePoints?.Count>=2)
-            .Select(pin=>pin.ShapePoints!.Select(Project).ToArray()).ToList();
-        if(Hearthstone is {} hearth)
-            routes.Add([Project(hearth.Position),HearthstoneIconPosition(Project(hearth.Position),
-                new((float)map.X,(float)map.Y,(float)map.Width,(float)map.Height),scale)]);
+        var routes=ProjectedPaths(DisplayedPoints);
         positions ??= SymbolPositions(VisiblePoints());
         var markers=TravelNotes.Where(note=>note.Position is not null).Select(note=>Project(note.Position!)).ToList();
         markers.AddRange(DisplayedPoints.Where(pin=>pin.RouteDestination).Select(pin=>Project(pin.ShapePoints is {Count:>0}
@@ -86,6 +82,19 @@ internal sealed partial class MapCanvas
             result.Add(new(note,placed,anchor,text,fixedPoi is not null));
         }
         return result;
+    }
+    private List<PointF[]> ProjectedPaths(IEnumerable<MapPoi> points)
+    {
+        var routes = points.Where(pin => pin.Geometry == "Path" && pin.ShapePoints?.Count >= 2)
+            .Select(pin => pin.ShapePoints!.Select(Project).ToArray()).ToList();
+        if (Hearthstone is {} hearth)
+        {
+            var map = View.Rectangle(Width, Height);
+            var start = Project(hearth.Position);
+            routes.Add([start, HearthstoneIconPosition(start,
+                new((float)map.X, (float)map.Y, (float)map.Width, (float)map.Height), DeviceDpi / 96f)]);
+        }
+        return routes;
     }
     private static double Area(RectangleF bounds)=>Math.Max(0,bounds.Width)*(double)Math.Max(0,bounds.Height);
     private static double CoveredRouteLength(RectangleF bounds,PointF start,PointF end)

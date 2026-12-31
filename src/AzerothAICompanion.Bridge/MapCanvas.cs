@@ -326,7 +326,7 @@ internal sealed partial class MapCanvas : Control
     {
         Dictionary<int, RectangleF> labels = [];
         var scale = DeviceDpi / 96f;
-        var radius = PoiIconSize / 2 + 2;
+        var radius = PoiIconSize / 2 + 2 + 6 * scale;
         var icons = MapTargets.Count == 0 ? [] : DisplayedPoints.Where(p => p.Geometry != "Path")
             .Select(p => Project(new(p.X, p.Y)))
             .Select(p => new RectangleF(p.X - radius, p.Y - radius, radius * 2, radius * 2)).ToArray();
@@ -380,11 +380,12 @@ internal sealed partial class MapCanvas : Control
     {
         if (modelDetailsOnly) return null;
         var points = VisiblePoints();
-        var advice = SymbolPositions(points);
+        var obstacles = new MarkerObstacles(TargetLabels().Values, ProjectedPaths(points), DeviceDpi / 96f);
+        var advice = SymbolPositions(points, obstacles);
         // Nearby docks/towers can overlap at region scale. Prefer the actual nearest
         // icon center; drawing order only breaks a tie at the same sourced position.
         var icon=points.AsEnumerable().Reverse().Where(pin=>pin.Geometry!="Path" && !pin.RouteDestination)
-            .Select(pin=>(Pin:pin,Point:advice.TryGetValue(pin.Id,out var position)?position:IconPosition(pin,points)))
+            .Select(pin=>(Pin:pin,Point:advice.TryGetValue(pin.Id,out var position)?position:IconPosition(pin,points,obstacles)))
             .Where(item=>Math.Abs(item.Point.X-point.X)<=PoiIconSize/2+2&&Math.Abs(item.Point.Y-point.Y)<=PoiIconSize/2+2)
             .OrderBy(item=>Math.Pow(item.Point.X-point.X,2)+Math.Pow(item.Point.Y-point.Y,2))
             .ThenByDescending(item=>item.Pin.AdviceAvailability.HasValue).FirstOrDefault();
@@ -396,7 +397,7 @@ internal sealed partial class MapCanvas : Control
         {
             var destination = pin.Geometry == "Path" ? pin.ShapePoints![^1] : new(pin.X, pin.Y);
             var radius = 16 * DeviceDpi / 96f;
-            if (DestinationIconPosition(destination, points, advice) is { } end
+            if (DestinationIconPosition(destination, points, advice, obstacles) is { } end
                 && Math.Abs(end.X - point.X) <= radius && Math.Abs(end.Y - point.Y) <= radius) return true;
             if (pin.Geometry == "Point") return false;
         }
@@ -485,16 +486,31 @@ internal sealed partial class MapCanvas : Control
         var marker = animation.Read(animationClock.Elapsed);
         lastFrame = marker;
         var points = VisiblePoints();
-        var advice = SymbolPositions(points);
+        var obstacles = new MarkerObstacles(targetLabels.Values, ProjectedPaths(points), DeviceDpi / 96f);
+        var advice = SymbolPositions(points, obstacles);
         var trail = new RouteTrail(routePhase, ClientRectangle);
         var laterTrail = new RouteTrail(routePhase, ClientRectangle, later: true);
         // Current red dots stay on top where an outward and a return walk share the same street.
         var symbols = points.OrderBy(pin => pin.LaterVisit ? -1 : pin.Geometry == "Path" || pin.RouteDestination ? 0 : pin.AdviceAvailability.HasValue ? 2 : 1)
-            .Select(pin => (Pin: pin, Point: advice.TryGetValue(pin.Id, out var icon) ? icon : IconPosition(pin, points)))
+            .Select(pin => (Pin: pin, Point: advice.TryGetValue(pin.Id, out var icon) ? icon : IconPosition(pin, points, obstacles)))
             .ToArray();
         DrawApproach(g, rect, points);
+        // Draw paths below the arrows so an animated dot cannot cover an arrowhead.
+        var routeLayer = g.Save();
+        g.SetClip(rect, CombineMode.Intersect);
+        foreach (var (pin, _) in symbols)
+        {
+            if (pin.Geometry == "Path" && pin.ShapePoints?.Count >= 2)
+            {
+                DrawRouteDots(g, pin.ShapePoints.Select(Project).ToArray(), DeviceDpi / 96f,
+                    pin.LaterVisit ? laterTrail : pin.Category == "Route" ? trail : null);
+                if (pin.RouteDestination) DrawDestination(g, pin.ShapePoints[^1], points, advice, obstacles);
+            }
+            else if (pin.Category == "Route" && pin.RouteDestination && pin.Geometry == "Point")
+                DrawDestination(g, new(pin.X, pin.Y), points, advice, obstacles);
+        }
+        g.Restore(routeLayer);
         // A leader from a later contact must not paint over another contact's icon or step number.
-        using (var leader = new Pen(Color.DeepSkyBlue, 2 * DeviceDpi / 96f))
         {
             using var background = new Pen(Color.FromArgb(200, 45, 28, 12), 2 * DeviceDpi / 96f);
             using var fine = new Pen(Color.FromArgb(225, 255, 222, 143), DeviceDpi / 96f);
@@ -502,32 +518,18 @@ internal sealed partial class MapCanvas : Control
             {
                 var anchor = Project(new(pin.X, pin.Y));
                 if (anchor == point) continue;
-                if (pin.AdviceAvailability.HasValue || pin.Category == "Flight") g.DrawLine(leader, anchor, point);
+                if (pin.AdviceAvailability.HasValue || pin.Category == "Flight") DrawPinArrow(g, point, anchor);
                 else { g.DrawLine(background, anchor, point); g.DrawLine(fine, anchor, point); }
             }
         }
         foreach (var (pin, point) in symbols)
         {
+            if (pin.Geometry == "Path" || pin.Category == "Route" && pin.RouteDestination && pin.Geometry == "Point") continue;
             var quest = pin.Category == "Quest" ? Quest?.Invoke(pin) : null;
             var color = pin.Category == "Quest" ? QuestColor(quest?.Difficulty ?? QuestDifficulty.Band.Unknown)
                 : pin.Category is "Mining" or "Herbalism"
                 ? Gathering?.Invoke(pin) == MapRelevance.GatheringState.NoSkillUps ? Color.Yellow : Color.DarkOrange
                 : PinColor(pin.Category);
-            if(pin.Category=="Route" && pin.RouteDestination && pin.Geometry=="Point")
-            {
-                var saved=g.Save();g.SetClip(rect,CombineMode.Intersect);
-                DrawDestination(g,new(pin.X,pin.Y),points,advice);g.Restore(saved);continue;
-            }
-            if (pin.Geometry == "Path" && pin.ShapePoints?.Count >= 2)
-            {
-                var saved = g.Save();
-                g.SetClip(rect, CombineMode.Intersect);
-                var scale = DeviceDpi / 96f;
-                DrawRouteDots(g, pin.ShapePoints.Select(Project).ToArray(), scale, pin.LaterVisit ? laterTrail : pin.Category == "Route" ? trail : null);
-                if (!pin.RouteDestination) { g.Restore(saved); continue; }
-                DrawDestination(g, pin.ShapePoints[^1], points, advice);
-                g.Restore(saved); continue;
-            }
             if (pin.Geometry == "Area")
             {
                 using var wash = new SolidBrush(Color.FromArgb(55, color));

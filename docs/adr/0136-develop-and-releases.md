@@ -62,3 +62,41 @@ and notices as a draft. Verify uploaded digests before marking the release lates
 If staging fails, inspect the existing refs and draft before retrying. Never move a
 release tag or overwrite a published asset. If Develop advanced during the build,
 merge the release commit back before the next promotion.
+
+## Standalone Collector distribution
+
+The Windows release workflow hands the tag and release commit to the CurseForge
+jobs only after GitHub has published the verified release. This keeps uploads in
+the authorized main release run, including when GitHub's workflow token created
+the tag. A tag push alone, a draft, a prerelease, manual validation and a release
+created outside this workflow do not publish the Collector.
+
+For initial setup, store the CurseForge upload token in the main-only `release`
+environment as the secret `CURSEFORGE_API_TOKEN`. Then set the Actions **repository
+variable** `CURSEFORGE_PROJECT_ID` to the numeric Collector project ID. The job
+condition reads that variable before the environment is entered. Leave it unset
+to disable distribution. The existing `AUTO_PUBLISH` switch still governs releases.
+Only the final upload step receives the CurseForge token.
+
+Each job checks out the released commit and verifies the published stable
+`vX.Y.Z` release and its lightweight tag against that commit. Package the standalone
+TOC, its Lua files and the license under `AzerothAICompanion_Collector/`. Keep
+the standalone setup instructions enabled. Run the publication privacy scan
+on the ZIP before sending it. No Windows binaries or player files belong in it.
+
+| Edition | TOC flavor | CurseForge game version type | File channel |
+| --- | --- | --- | --- |
+| Forever | camelot | 88568 | release |
+| Retail | mainline | 517 | beta |
+
+Match both the edition type and the exact supported version against the live
+WoW catalog. The [WoW packager](https://github.com/BigWigsMods/packager/blob/master/release.sh)
+documents the game type mapping in its upload logic. The
+[CurseForge Upload API](https://support.curseforge.com/support/solutions/articles/9000197321)
+returns a file ID on acceptance. Check moderation separately in the author dashboard.
+
+If an upload fails, the published GitHub release stays intact. Check the project
+files first, especially after a timeout or missing receipt. If the file is absent,
+fix the configuration and rerun only the failed edition job. Successful edition
+jobs in the same run are skipped on rerun. No automatic POST retries are made.
+Run `./scripts/Test-CurseForge.ps1` for offline package and request checks.

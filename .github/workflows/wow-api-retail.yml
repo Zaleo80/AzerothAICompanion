@@ -1,0 +1,12 @@
+name: WoW:Retail API
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    uses: ./.github/workflows/wow-api.yml
+    with:
+      edition: Retail

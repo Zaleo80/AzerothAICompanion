@@ -417,6 +417,9 @@ local function event(_, name, ...)
             and select(4, GetBuildInfo()) == 120107 then id = "Retail:" .. id end
         local s = AzerothAICompanionDB.characters[id]
         if not s then
+            if not A.installedByCompanion then
+                A.Print("For maps and advice, get the Windows app. Type /ai for download instructions.")
+            end
             s = { characterId = id }
             A.ResetStripeGeometry(s)
         end
@@ -851,6 +854,29 @@ local function buildCollectorPanel(panel)
     local status=button("Print diagnostics",156,406,150,function() action("status") end)
     local reload=button("Reload UI",312,406,134,reloadInterface)
     label(panel,"Save with /ai update or logout.",20,446,"GameFontHighlightSmall")
+
+    if not A.installedByCompanion then
+        label(panel,"Get the Windows app for maps and advice",20,470,"GameFontNormal")
+        label(panel,"Click the project address, press Ctrl+C and paste it into your browser.",20,490,"GameFontHighlightSmall")
+        label(panel,"Go to Releases and download the latest AzerothAICompanion.exe.",20,506,"GameFontHighlightSmall")
+        local url="https://github.com/Zaleo80/AzerothAICompanion"
+        local link=CreateFrame("EditBox",nil,panel,"InputBoxTemplate")
+        link:SetPoint("TOPLEFT",panel,"TOPLEFT",26,-523)
+        link:SetSize(420,26)
+        link:SetAutoFocus(false)
+        link:SetText(url)
+        link:SetCursorPosition(0)
+        link:SetScript("OnMouseUp",function(self) self:HighlightText() end)
+        link:SetScript("OnTextChanged",function(self,userInput)
+            if userInput then self:SetText(url); self:HighlightText() end
+        end)
+        link:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
+        link:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
+        link:SetScript("OnEditFocusLost",function(self)
+            self:HighlightText(0,0)
+            self:SetCursorPosition(0)
+        end)
+    end
 
     refresh=function()
         local state=A.state

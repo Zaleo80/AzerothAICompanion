@@ -82,6 +82,7 @@ function A.PersonalFlight(flying, air, area)
     for i = 1, math.min(#mounts, 512) do
         local mount = read(get, mounts, i)
         if id(mount) and read(api.GetMountUsabilityByID, mount, true) == true then
+            ---@cast mount number
             local _,_,_,active=api.GetMountInfoByID(mount)
             if scalar(active) == true then
                 return {mountId=mount, active=true, usable=true, advanced=true, unlocked=true, canGlide=true}
@@ -94,6 +95,7 @@ function A.RetailSpecialization()
     local api = C_SpecializationInfo or {}
     local index = read(api.GetSpecialization)
     if not id(index) then return nil end
+    ---@cast index number
     return read(function()
         local spec, name, _, _, role, stat = api.GetSpecializationInfo(index)
         spec = scalar(spec)
@@ -187,6 +189,7 @@ function A.JournalEntrances(zone)
         local x,y = position:GetXY()
         x,y = scalar(x),scalar(y)
         if type(x)~="number" or type(y)~="number" or x<0 or x>1 or y<0 or y>1 then return end
+        ---@cast poi number
         seen[poi] = true
         return {id="retail:area:"..poi,mapId=zone,name=name,category="Landmark",journalInstanceId=journal,
             x=x,y=y,source="Game Encounter Journal",notes="Observed entrance. Access and floor unknown."}
@@ -209,6 +212,7 @@ local function worldTasks(zone, markers)
             local x,y = field(info,"x"),field(info,"y")
             if seen[quest] or not expiry or type(title)~="string" or #title==0 or #title>250
                 or type(x)~="number" or type(y)~="number" or x<0 or x>1 or y<0 or y>1 then return end
+            ---@cast quest number
             seen[quest] = true
             return {id="worldquest:"..quest, mapId=zone, name="World quest · "..title, category="Landmark",
                 x=x, y=y, worldQuestExpiresAt=expiry, source="Game task quest map API",

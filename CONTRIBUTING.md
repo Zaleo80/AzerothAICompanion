@@ -39,10 +39,44 @@ by the host. You do not need the Codex CLI to build.
 ./scripts/Test-Contributor.ps1
 ```
 
-This runs the managed Release build, storage checks, fake-provider tests and
+This runs the collector code quality check, managed Release build, storage checks, fake-provider tests and
 synthetic protocol checks. The build uses a 20 GiB temporary-output budget
 outside the checkout. Run one build at a time per checkout. A running test
 host can lock the next build's DLLs.
+
+### Collector code quality
+
+[![WoW:Forever API check on Develop](https://github.com/Zaleo80/AzerothAICompanion/actions/workflows/wow-api-forever.yml/badge.svg?branch=Develop&event=push)](https://github.com/Zaleo80/AzerothAICompanion/actions/workflows/wow-api-forever.yml?query=branch%3ADevelop+event%3Apush)
+[![WoW:Retail API check on Develop](https://github.com/Zaleo80/AzerothAICompanion/actions/workflows/wow-api-retail.yml/badge.svg?branch=Develop&event=push)](https://github.com/Zaleo80/AzerothAICompanion/actions/workflows/wow-api-retail.yml?query=branch%3ADevelop+event%3Apush)
+
+Run `./scripts/Test-WowApi.ps1` for the same standalone check as Windows CI.
+It downloads and verifies SHA-256 pins for [LuaLS 3.19.4](https://github.com/LuaLS/lua-language-server/releases/tag/3.19.4)
+and [Ketho's WoW API 0.22.3](https://github.com/Ketho/vscode-wow-api/releases/tag/0.22.3)
+on first use. Neither VS Code nor an installed extension is required.
+Warnings and errors fail the check for all collector Lua files except the
+vendored LibDeflate library. The two saved variables come from the addon TOC.
+
+Both profiles use Ketho's Lua environment. Each reads only its SHA-256-pinned
+Blizzard API declarations from the Gethe UI mirror as text. Use
+`-Edition Forever` or `-Edition Retail` to run a single profile.
+
+| Profile | API source | Scope |
+| --- | --- | --- |
+| Forever | [1.60.1 build 71619](https://github.com/Gethe/wow-ui-source/tree/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac) | Shared collector files |
+| Retail | [12.1.7 build 71586](https://github.com/Gethe/wow-ui-source/tree/1b7e7107d1f403ecbffa334516e711861f8eb15e) | Shared files and RetailCollectors.lua, plus a separate pass with Ketho's full Mainline 12.0.1 library |
+
+`scripts/WowApi/Build-Library.ps1` converts referenced System functions and
+primitive signatures to LuaLS declarations. Complex types may resolve to
+`any`. Contracts for UI globals, optional legacy fallbacks and Ketho gaps
+live under `scripts/WowApi` outside the addon. Static checks do not prove
+runtime availability. Preserve capability checks and both editions' fixtures.
+
+The two `wow-api-<edition>.yml` workflows call the shared `wow-api.yml` on
+pushes and pull requests. README badges and website follow push runs on
+`Develop`. The website queries GitHub's
+public API without credentials on page load, on return to the tab and every
+three minutes while visible. Run `node scripts/Test-WowApiStatus.mjs` to check the
+display with simulated responses, including missing and failed runs.
 
 ## Working with an agent
 
