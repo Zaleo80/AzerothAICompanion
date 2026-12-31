@@ -1444,6 +1444,8 @@ public sealed class MapHierarchyTests
                 form.Show();
                 form.PerformLayout();
                 var breadcrumb = Descendants(form).OfType<MapBreadcrumb>().Single();
+                // Exercise the full path menu even when the desktop caps the form width.
+                breadcrumb.MinimumSize = new(1100, 0);
                 const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
                 var menu = (ContextMenuStrip)typeof(MapBreadcrumb).GetField("menu", flags)!.GetValue(breadcrumb)!;
                 void OpenClients() => typeof(MapBreadcrumb).GetMethod("OnMouseClick", flags)!
@@ -2255,6 +2257,9 @@ public sealed class MapHierarchyTests
                     var coordinates = FormattableString.Invariant($"({point.X * 100:0.0}, {point.Y * 100:0.0})");
                     var index = briefing.Text.IndexOf(coordinates, StringComparison.Ordinal);
                     Assert.True(index >= 0, $"Missing coordinates for {point.MapId}: {briefing.Text}");
+                    briefing.Select(index + 1, 0);
+                    briefing.ScrollToCaret();
+                    Application.DoEvents();
                     var position = briefing.GetPositionFromCharIndex(index + 1);
                     Assert.True(panel.ActivateStepInformation(new(position.X + 2, position.Y + 6)));
                     Assert.Equal(point.MapId, form.Canvas.Tag);
@@ -2663,7 +2668,8 @@ public sealed class MapHierarchyTests
                 Assert.Equal("Forever > Azeroth > Eastern Kingdoms > Dun Morogh > Ironforge", path.AccessibleName);
                 void Press(Keys key) => typeof(MapBreadcrumb).GetMethod("OnKeyDown", BindingFlags.Instance | BindingFlags.NonPublic)!
                     .Invoke(path, [new KeyEventArgs(key)]);
-                form.Width = 1750;
+                // Hidden ancestors are added to the menu on narrow screens.
+                path.MinimumSize = new(1100, 0);
                 form.PerformLayout();
                 Press(Keys.Left);
                 Press(Keys.Left);
