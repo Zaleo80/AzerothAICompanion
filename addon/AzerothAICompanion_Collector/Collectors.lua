@@ -30,7 +30,9 @@ end
 
 A.collectors.character = function()
     -- Forever's second name component is a surname, not a realm.
-    local firstName, familyName = UnitName("player")
+    local firstName, secondName = UnitName("player")
+    ---@type string?
+    local familyName = secondName
     if WOW_PROJECT_MAINLINE and WOW_PROJECT_ID == WOW_PROJECT_MAINLINE and GetBuildInfo and select(4, GetBuildInfo()) == 120107 then familyName = nil end
     local fullName = firstName
     if type(familyName) == "string" and familyName ~= "" then
@@ -387,6 +389,7 @@ A.collectors.stablePets = function()
     local pets={}
     for i=1,math.min(#rows,64) do
         local pet=rows[i]
+        ---@cast pet CollectorStablePet
         pets[#pets+1]={id=pet.petNumber,name=pet.name,level=pet.level,family=pet.familyName,
             loyaltyLevel=pet.loyaltyLevel,experience=pet.experience,experienceNeeded=pet.experienceNeeded}
     end
@@ -396,6 +399,7 @@ end
 A.collectors.equipment = function()
     local slots, incomplete = {}, false
     for slot = firstEquipmentSlot(), 19 do
+        ---@type number?
         local id = GetInventoryItemID("player", slot)
         if id == 0 then id = nil end -- Lua considers zero truthy; item ID zero is not an item.
         local entry = { slot = slot, slotName = equipmentSlotNames[slot], empty = not id }

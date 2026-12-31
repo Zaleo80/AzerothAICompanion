@@ -9,6 +9,60 @@ namespace AzerothAICompanion.Tests;
 
 public sealed class MapPoiIconTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AdviceClearsCrossingRouteAndReturnsWhenMapChanges(bool retail)
+    {
+        using var canvas = new MapCanvas { Size = new(1002, 668), RetailTargets = retail, Tag = 1432 };
+        var pin = new MapPoi("stop", 1432, "Contact", "Quest", .5, .5, "Fixture", NextStep: true)
+            { AdviceAvailability = AdviceLocationAvailability.Current };
+        var route = new MapPoi("route", 1432, "Road", "Route", .2, .5, "Fixture",
+            Geometry: "Path", ShapePoints: [new(.2, .5), new(.8, .5)]);
+        canvas.Points = [pin, route];
+        canvas.StepNumbers[pin.Id] = 10;
+        var anchor = canvas.IconPosition(pin, canvas.Points);
+        var moved = canvas.AdviceIconPositions(canvas.Points)[pin.Id];
+        Assert.True(Math.Abs(moved.Y - anchor.Y) >= 26 * canvas.DeviceDpi / 96f);
+        Assert.Equal(pin, canvas.HitTest(Point.Round(moved)));
+        Assert.Equal(route, canvas.HitTest(Point.Round(anchor)));
+        using var frame = new Bitmap(canvas.Width, canvas.Height);
+        canvas.SetArt(new Bitmap(canvas.Width, canvas.Height));
+        canvas.DrawToBitmap(frame, canvas.ClientRectangle);
+        var dx = moved.X - anchor.X;
+        var dy = moved.Y - anchor.Y;
+        var unit = canvas.DeviceDpi / 96f / MathF.Sqrt(dx * dx + dy * dy);
+        Color ArrowPixel(float back, float side) => frame.GetPixel(
+            (int)Math.Round(anchor.X + (dx * back - dy * side) * unit),
+            (int)Math.Round(anchor.Y + (dy * back + dx * side) * unit));
+        // A wide red head at the sourced location and a narrow shaft toward the pin.
+        Assert.True(ArrowPixel(7, 2) is { R: > 180, G: < 90, B: < 90 });
+        Assert.True(ArrowPixel(19, 0) is { R: > 180, G: < 90, B: < 90 });
+        Assert.True(ArrowPixel(19, 4).R < 100);
+        canvas.Points = [pin, route with { MapId = 1433 }];
+        Assert.Equal(pin, canvas.HitTest(Point.Round(anchor)));
+        Assert.Null(canvas.HitTest(Point.Round(moved)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DisplacedAdviceSkipsNearbyPlaceName(bool retail)
+    {
+        using var canvas = new MapCanvas { Size = new(1002, 668), RetailTargets = retail };
+        var first = new MapPoi("a", 1432, "Contact", "Quest", .5, .5, "Fixture", NextStep: true)
+            { AdviceAvailability = AdviceLocationAvailability.Current };
+        var second = first with { Id = "b" };
+        canvas.Points = [first, second];
+        var initial = canvas.AdviceIconPositions(canvas.Points)[second.Id];
+        var location = canvas.View.Unproject(initial.X, initial.Y, canvas.Width, canvas.Height)!;
+        canvas.MapTargets = [new(987654, 1432, "Inn", new(location.X - .01, location.Y - .01, .02, .02))];
+        var moved = canvas.AdviceIconPositions(canvas.Points)[second.Id];
+        Assert.NotEqual(initial, moved);
+        Assert.Equal(second, canvas.HitTest(Point.Round(moved)));
+        Assert.Equal(987654, canvas.HitTestMap(Point.Round(initial))?.MapId);
+    }
+
     [Fact]
     public void FixedTramEntrancesRemainVisibleWithoutAdviceOrPathfindingAndRespectMapFiltersAndBuild()
     {

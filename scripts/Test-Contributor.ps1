@@ -22,6 +22,8 @@ try {
         if (!$bundle -or $bundle.Length -lt 1024) {
             throw 'Missing public references or Git LFS pointer. Run git lfs pull in a clone or extract the release corresponding-source ZIP.'
         }
+        & (Join-Path $PSScriptRoot 'Test-CurseForge.ps1')
+        & (Join-Path $PSScriptRoot 'Test-WowApi.ps1')
         & (Join-Path $PSScriptRoot 'Build.ps1')
     }
     & (Join-Path $PSScriptRoot 'Test-IntelligenceProtocol.ps1')

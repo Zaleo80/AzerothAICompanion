@@ -7,7 +7,8 @@
 <meta name="description" content="Help shape AzerothAICompanion. Share a moment from your game or help build the Windows interface.">
 <link rel="canonical" href="https://azerothaicompanion.com/community.html">
 <link rel="icon" href="assets/favicon.ico">
-<link rel="stylesheet" href="style.css?v=journey-2">
+<link rel="stylesheet" href="style.css?v=collector-101">
+<script src="wow-api.js?v=3" defer></script>
 </head>
 <body id="top">
 <header><div class="wrap bar">
@@ -37,6 +38,10 @@
 <h3>Try a first contribution</h3>
 <p>Check keyboard focus in a dialog, test a map filter or investigate clipped labels at 150% display scaling. Browse <a href="https://github.com/Zaleo80/AzerothAICompanion/issues">open issues</a> or discuss your idea before starting.</p>
 <p>Fork the repository and branch from <code>Develop</code>. Start in <a href="https://github.com/Zaleo80/AzerothAICompanion/tree/Develop/src/AzerothAICompanion.Bridge">the Windows UI project</a>. Run <code>./scripts/Test-Contributor.ps1</code> from the root in PowerShell 7. Open a pull request against <code>Develop</code> and describe what you tested for Retail and Forever.</p>
+<div class="api-checks" role="group" aria-label="Collector API checks">
+<div class="api-check"><a data-api-check="forever" aria-live="polite" href="https://github.com/Zaleo80/AzerothAICompanion/actions/workflows/wow-api-forever.yml?query=branch%3ADevelop+event%3Apush"><span>WoW:Forever API</span><strong>GitHub ↗</strong></a><small>Develop</small></div>
+<div class="api-check"><a data-api-check="retail" aria-live="polite" href="https://github.com/Zaleo80/AzerothAICompanion/actions/workflows/wow-api-retail.yml?query=branch%3ADevelop+event%3Apush"><span>WoW:Retail API</span><strong>GitHub ↗</strong></a><small>Develop</small></div>
+</div>
 </section>
 </div>
 <div class="wrap cross"><a href="trust.html">How the companion handles player data →</a></div>

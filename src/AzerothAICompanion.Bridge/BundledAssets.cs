@@ -227,6 +227,8 @@ internal static class BundledAssets
                 ?? throw new InvalidOperationException("The bundled addon is incomplete.");
             using var reader = new StreamReader(resource, Encoding.UTF8);
             var content = reader.ReadToEnd();
+            if (file == "Bootstrap.lua")
+                content += "\nA.installedByCompanion = true\n";
             var manifest = file == Collector + ".toc";
             if (manifest && product == "Retail")
                 content = content.Replace("## Interface: 16001", $"## Interface: {AzerothAICompanion.Core.GameProduct.RetailInterface}")

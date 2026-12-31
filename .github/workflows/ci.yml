@@ -14,9 +14,14 @@ jobs:
           lfs: true
       - shell: pwsh
         run: ./scripts/Test-PublicationPrivacyRules.ps1
+      - name: Test website display of collector checks
+        run: node scripts/Test-WowApiStatus.mjs
       - name: Test release version selection
         shell: pwsh
         run: ./scripts/Test-ReleaseVersion.ps1
+      - name: Test standalone Collector packages and simulated uploads
+        shell: pwsh
+        run: ./scripts/Test-CurseForge.ps1
       - name: Test optional worker download with synthetic data
         shell: pwsh
         run: ./scripts/Test-IntelligenceDownload.ps1

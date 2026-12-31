@@ -1,0 +1,26 @@
+name: Collector API check
+on:
+  workflow_call:
+    inputs:
+      edition:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  collector:
+    name: Collector Lua quality
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Check collector against the selected client
+        shell: pwsh
+        env:
+          EDITION: ${{ inputs.edition }}
+        run: ./scripts/Test-WowApi.ps1 -Edition $env:EDITION

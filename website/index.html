@@ -14,7 +14,8 @@
 <meta property="og:image" content="https://azerothaicompanion.com/assets/journey.png">
 <link rel="icon" href="assets/favicon.ico">
 <link rel="preload" href="assets/title.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=routes-1">
+<link rel="stylesheet" href="style.css?v=collector-101">
+<script src="wow-api.js?v=3" defer></script>
 <script src="site.js?v=routes-1" defer></script>
 </head>
 <body id="overview">
@@ -76,7 +77,12 @@
 <p><strong class="play-promise">The more you play, the better your companion gets.</strong>Get advice tailored to your goals and progress across <a href="#playstyle">19 areas of play</a> and follow your route on a second screen.</p>
 <div class="actions"><a class="btn primary" href="#download"><svg><use href="#windows"/></svg>Download</a>
 <a class="btn" href="#screenshots"><svg><use href="#gallery"/></svg>View screenshots</a></div>
-<div class="meta"><a href="#releases">New in 0.10.0</a> <i></i> Windows x64 <i></i> Portable <i></i> Works with ChatGPT Free or Go</div>
+<div class="meta"><a href="#releases">New in 0.10.1</a> <i></i> Windows x64 <i></i> Portable <i></i> Works with ChatGPT Free or Go</div>
+<div class="links"><a href="trust.html#collector-checks">Collector API checks with Ketho and LuaLS</a></div>
+<div class="api-checks" role="group" aria-label="Collector API checks">
+<div class="api-check"><a data-api-check="forever" aria-live="polite" href="https://github.com/Zaleo80/AzerothAICompanion/actions/workflows/wow-api-forever.yml?query=branch%3ADevelop+event%3Apush"><span>WoW:Forever API</span><strong>GitHub ↗</strong></a><small>Develop</small></div>
+<div class="api-check"><a data-api-check="retail" aria-live="polite" href="https://github.com/Zaleo80/AzerothAICompanion/actions/workflows/wow-api-retail.yml?query=branch%3ADevelop+event%3Apush"><span>WoW:Retail API</span><strong>GitHub ↗</strong></a><small>Develop</small></div>
+</div>
 <div class="links join"><a href="community.html#players">Test the WoW:Retail beta features</a> · <a href="community.html#developers">Build the Windows UI</a></div>
 </div></div></section>
 <section class="screens" id="screenshots" aria-label="Screenshots">
@@ -146,7 +152,7 @@
 <h2>Get AzerothAICompanion</h2>
 <p><a class="btn primary" href="https://github.com/Zaleo80/AzerothAICompanion/releases/latest/download/AzerothAICompanion.exe"><svg><use href="#windows"/></svg>Download for Windows</a></p>
 <p class="links"><a href="trust.html">What data does the companion use?</a></p>
-<p>Version 0.10.0 includes <strong>WoW:Retail beta support</strong> alongside full support for <strong>WoW:Forever</strong>. We’ll release version 1 only if Retail support is stable and adds real value for players.</p>
+<p>The companion includes <strong>WoW:Retail beta support</strong> alongside full support for <strong>WoW:Forever</strong>. We’ll release version 1 only if Retail support is stable and adds real value for players.</p>
 <p>We especially need patient Retail testers. Try a quest or route and <a href="https://github.com/Zaleo80/AzerothAICompanion/discussions">share your feedback on GitHub</a>. Tell us what helped and where the advice or map went wrong. Please omit character names and personal details.</p>
 <p><strong>You need an OpenAI ChatGPT account to use AzerothAICompanion. A Free or Go account works, though less capable models may give less accurate advice.</strong> If you play regularly, you'll probably reach the Free plan's usage limit within 30 days.</p>
 <p>The portable app includes the Collector add-on and needs no separate .NET installation. On first use, it downloads maps for the game you select. You can use those maps offline afterwards.</p>
@@ -168,6 +174,15 @@
 </div>
 <p class="links"><a href="trust.html">Trust &amp; Transparency</a> · <a href="https://github.com/Zaleo80/AzerothAICompanion">GitHub ↗</a> · <a href="#releases">Release notes</a></p></section>
 <section id="releases" class="notes wrap"><h2>Release notes</h2>
+<details open class="release-current" id="v0-10-1">
+<summary>Version 0.10.1 <small>Clearer map pins</small></summary>
+<ul>
+<li>When pins overlap, the map looks for space away from route lines and place names. Red arrows point from displaced advice and flight icons to their actual locations. Click the icon to select it.</li>
+<li>Check the Collector’s Lua code for Forever and Retail separately. The badges above show the latest results on Develop. <a href="trust.html#collector-checks">See what Ketho and LuaLS check</a>.</li>
+<li>Installed the Collector separately? Type <code>/ai</code> for Windows setup instructions. The Windows app still includes the add-on.</li>
+</ul>
+<p class="links"><a href="https://github.com/Zaleo80/AzerothAICompanion/releases/tag/v0.10.1">Release files and checksums ↗</a></p>
+</details>
 <details open class="release-current" id="v0-10-0">
 <summary>Version 0.10.0 <small>WoW:Retail beta</small></summary>
 <p><strong>Version 0.10.0 includes beta support for live WoW:Retail.</strong> WoW:Forever remains fully supported. Set up both games in one companion and switch between characters without mixing their maps, goals or progress.</p>

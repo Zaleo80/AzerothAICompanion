@@ -5,11 +5,45 @@ public sealed class CollectorPanelTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void SettingsShareCollectorActionsAndPreserveCharacterChoices(bool modern)
+    public void OnlyStandaloneCollectorExplainsSetupOnFirstCharacterLogin(bool bundled)
+    {
+        var lua = AddonTests.Runtime();
+        lua.Globals["bundled"] = bundled;
+        lua.DoString("""
+            SlashCmdList={}
+            if bundled then A.installedByCompanion=true end
+            function CreateFrame()
+                rootFrame={RegisterEvent=function()end,SetScript=function(self,key,fn) self[key]=fn end}
+                return rootFrame
+            end
+            function UnitGUID() return "fixture" end
+            function time() return 1000 end
+            """);
+        lua.Call(lua.Globals.Get("module"), File.ReadAllText(Path.Combine(TestRepository.Root,
+            "addon/AzerothAICompanion_Collector/CollectorCore.lua")));
+        lua.DoString("""
+            local hints=0
+            A.Print=function(message)
+                if message:find("/ai for download instructions",1,true) then hints=hints+1 end
+            end
+            rootFrame.OnEvent(rootFrame,"PLAYER_LOGIN")
+            rootFrame.OnEvent(rootFrame,"PLAYER_LOGIN")
+            assert(hints==(bundled and 0 or 1))
+            """);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void SettingsShareCollectorActionsAndPreserveCharacterChoices(bool modern, bool bundled)
     {
         var lua=AddonTests.Runtime();
         lua.Globals["modern"]=modern;
+        lua.Globals["bundled"]=bundled;
         lua.DoString("""
+            if bundled then A.installedByCompanion=true end
             SlashCmdList={}
             checks={}
             buttons={}
@@ -19,6 +53,10 @@ public sealed class CollectorPanelTests
                     SetOrientation=noop,SetMinMaxValues=noop,SetThumbTexture=noop,SetColorTexture=noop,
                     SetButtonState=noop,Hide=noop}
                 function item:SetScript(key,fn) self[key]=fn end
+                function item:SetAutoFocus(value) self.autoFocus=value end
+                function item:SetCursorPosition(value) self.cursor=value end
+                function item:HighlightText(start,finish) self.selected=finish==nil end
+                function item:ClearFocus() self:OnEditFocusLost() end
                 function item:SetText(value)
                     self.text=value
                     if kind=="Button" then buttons[value]=self end
@@ -37,6 +75,7 @@ public sealed class CollectorPanelTests
                 function item:GetThumbTexture() return self end
                 if kind=="CheckButton" then table.insert(checks,item) end
                 if kind=="Slider" then slider=item end
+                if kind=="EditBox" then link=item end
                 return item
             end
             if modern then
@@ -67,6 +106,19 @@ public sealed class CollectorPanelTests
             assert(#checks==3 and not checks[1].checked and checks[2].checked and checks[3].checked)
             assert(exports==0 and reloads==0 and first.stripePosition==.4 and not buttons.Top.enabled)
             assert(not buttons["Refresh data"].enabled)
+            if bundled then
+                assert(not link)
+            else
+                local url="https://github.com/Zaleo80/AzerothAICompanion"
+                assert(link.text==url and link.autoFocus==false and link.cursor==0)
+                link:OnMouseUp()
+                assert(link.selected)
+                link.text="changed"
+                link:OnTextChanged(true)
+                assert(link.text==url and link.selected)
+                link:OnEscapePressed()
+                assert(not link.selected and link.cursor==0 and exports==0 and reloads==0)
+            end
             local function toggle(i)
                 checks[i].checked=not checks[i].checked
                 checks[i]:OnClick()

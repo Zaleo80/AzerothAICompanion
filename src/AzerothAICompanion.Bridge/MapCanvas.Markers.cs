@@ -4,16 +4,24 @@ namespace AzerothAICompanion.Bridge;
 
 internal sealed partial class MapCanvas
 {
-    internal static void DrawTargetArrow(Graphics graphics, RectangleF label, PointF anchor, float scale)
+    internal static void DrawTargetArrow(Graphics graphics, RectangleF label, PointF anchor, float scale) =>
+        DrawArrow(graphics, new(Math.Clamp(anchor.X, label.Left, label.Right),
+            Math.Clamp(anchor.Y, label.Top, label.Bottom)), anchor, scale, 0);
+
+    private void DrawPinArrow(Graphics graphics, PointF icon, PointF anchor) =>
+        DrawArrow(graphics, icon, anchor, DeviceDpi / 96f, PoiIconSize / 2);
+
+    private static void DrawArrow(Graphics graphics, PointF origin, PointF anchor, float scale, float inset)
     {
-        var dx = Math.Clamp(anchor.X, label.Left, label.Right) - anchor.X;
-        var dy = Math.Clamp(anchor.Y, label.Top, label.Bottom) - anchor.Y;
-        var length = MathF.Sqrt(dx * dx + dy * dy);
+        var dx = origin.X - anchor.X;
+        var dy = origin.Y - anchor.Y;
+        var distance = MathF.Sqrt(dx * dx + dy * dy);
+        var length = distance - inset;
         if (length < scale) return;
 
-        // Measure from the tip back to the closest label edge. Short gaps get a compact head.
-        dx /= length;
-        dy /= length;
+        // Measure from the true location back to the label or pin edge.
+        dx /= distance;
+        dy /= distance;
         PointF At(float back, float side) =>
             new(anchor.X + dx * back - dy * side, anchor.Y + dy * back + dx * side);
         var head = Math.Min(8 * scale, length * .8f);
@@ -55,15 +63,42 @@ internal sealed partial class MapCanvas
     private static bool IconsOverlap(PointF first, PointF second, float separation) =>
         Math.Abs(first.X - second.X) < separation && Math.Abs(first.Y - second.Y) < separation;
 
-    internal Dictionary<string, PointF> AdviceIconPositions(IReadOnlyList<MapPoi> points)
+    private sealed record MarkerObstacles(IEnumerable<RectangleF> Labels, List<PointF[]> Paths, float Scale)
+    {
+        public bool Clear(PointF center, Size number, bool checkPath = true)
+        {
+            var radius = 14 * Scale + 2;
+            var icon = new RectangleF(center.X - radius, center.Y - radius, radius * 2, radius * 2);
+            if (!ClearBounds(icon)) return false;
+            return number.IsEmpty || ClearBounds(new RectangleF(icon.Right, icon.Top - 8, number.Width, number.Height));
+
+            bool ClearBounds(RectangleF bounds)
+            {
+                bounds.Inflate(6 * Scale, 6 * Scale);
+                foreach (var label in Labels)
+                    if (bounds.IntersectsWith(label)) return false;
+                if (!checkPath) return true;
+                bounds.Inflate(5 * Scale, 5 * Scale);
+                foreach (var path in Paths)
+                    for (var i = 1; i < path.Length; i++)
+                        if (CoveredRouteLength(bounds, path[i - 1], path[i]) > 0) return false;
+                return true;
+            }
+        }
+    }
+
+    internal Dictionary<string, PointF> AdviceIconPositions(IReadOnlyList<MapPoi> points) =>
+        AdviceIconPositions(points, new(TargetLabels().Values, ProjectedPaths(points), DeviceDpi / 96f));
+
+    private Dictionary<string, PointF> AdviceIconPositions(IReadOnlyList<MapPoi> points, MarkerObstacles obstacles)
     {
         var advised = points.Where(pin => pin.AdviceAvailability.HasValue && pin.Geometry is "Point" or "Area" && !pin.RouteDestination)
             .OrderBy(pin => StepNumbers.GetValueOrDefault(pin.Id, int.MaxValue)).ThenBy(pin => pin.Id, StringComparer.Ordinal)
-            .Select(pin => (pin.Id, Anchor: IconPosition(pin, points))).ToList();
+            .Select(pin => (pin.Id, Anchor: IconPosition(pin, points, obstacles))).ToList();
         var positions = new Dictionary<string, PointF>(StringComparer.Ordinal);
         if (advised.Count == 0) return positions;
         var reserved = points.Where(pin => pin.Geometry != "Path" && !pin.RouteDestination)
-            .Select(pin => IconPosition(pin, points)).ToList();
+            .Select(pin => IconPosition(pin, points, obstacles)).ToList();
         var separation = PoiIconSize + 6 * DeviceDpi / 96f;
         // Move only the symbol. The area outline and the leader stay anchored to the evidence.
         var priority = new List<PointF>(advised.Count + 1);
@@ -76,9 +111,10 @@ internal sealed partial class MapCanvas
         foreach (var (id, anchor) in advised)
         {
             var position = anchor;
+            var number = StepNumbers.TryGetValue(id, out var step) ? TextRenderer.MeasureText(step.ToString(), Font) : Size.Empty;
             if (ClientRectangle.Contains(Point.Round(anchor))
-                && priority.Any(other => IconsOverlap(anchor, other, separation)))
-                position = NearbyIconPosition(anchor, reserved, separation, rings: 3, priority: priority) ?? anchor;
+                && (!obstacles.Clear(anchor, number) || priority.Any(other => IconsOverlap(anchor, other, separation))))
+                position = NearbyIconPosition(anchor, reserved, separation, obstacles, number, rings: 3, priority: priority) ?? anchor;
             positions.Add(id, position);
             priority.Add(position);
             if (position != anchor) reserved.Add(position);
@@ -88,9 +124,12 @@ internal sealed partial class MapCanvas
 
     // Place visible services after the player and numbered stops. A small screen grid bounds
     // collision checks even when the map contains hundreds of points. Never edit map coordinates.
-    internal Dictionary<string, PointF> SymbolPositions(IReadOnlyList<MapPoi> points)
+    internal Dictionary<string, PointF> SymbolPositions(IReadOnlyList<MapPoi> points) =>
+        SymbolPositions(points, new(TargetLabels().Values, ProjectedPaths(points), DeviceDpi / 96f));
+
+    private Dictionary<string, PointF> SymbolPositions(IReadOnlyList<MapPoi> points, MarkerObstacles obstacles)
     {
-        var positions = AdviceIconPositions(points);
+        var positions = AdviceIconPositions(points, obstacles);
         var scale = DeviceDpi / 96f;
         var spacing = PoiIconSize + 4 * scale;
         var margin = spacing / 2;
@@ -147,7 +186,7 @@ internal sealed partial class MapCanvas
         foreach (var pin in points)
         {
             if (pin.RouteDestination || pin.Geometry == "Path" || positions.ContainsKey(pin.Id)) continue;
-            var center = IconPosition(pin, points);
+            var center = IconPosition(pin, points, obstacles);
             if (!ClientRectangle.Contains(Point.Round(center))) continue;
             if (pin.MapId >= 1_000_000_000 || pin.Category is "Mining" or "Herbalism" || pin.Geometry != "Point")
                 Reserve(center);
@@ -167,13 +206,17 @@ internal sealed partial class MapCanvas
         foreach (var (pin, anchor) in crowded)
         {
             var center = anchor;
+            PointF? fallback = null;
             foreach (var (x, y) in SymbolOffsets)
             {
                 var candidate = new PointF(anchor.X + x * spacing / 2, anchor.Y + y * spacing / 2);
                 if (!Fits(candidate) || !Clear(candidate)) continue;
+                fallback ??= candidate;
+                if (!obstacles.Clear(candidate, Size.Empty)) continue;
                 center = candidate;
                 break;
             }
+            if (center == anchor && fallback.HasValue) center = fallback.Value;
             positions[pin.Id] = center;
             Reserve(center);
         }
@@ -185,7 +228,10 @@ internal sealed partial class MapCanvas
          let distance = x * x + y * y where distance is > 0 and <= 81
          orderby distance select (x, y)).ToArray();
 
-    internal PointF IconPosition(MapPoi pin, IReadOnlyList<MapPoi> points)
+    internal PointF IconPosition(MapPoi pin, IReadOnlyList<MapPoi> points) =>
+        IconPosition(pin, points, new(TargetLabels().Values, ProjectedPaths(points), DeviceDpi / 96f));
+
+    private PointF IconPosition(MapPoi pin, IReadOnlyList<MapPoi> points, MarkerObstacles obstacles)
     {
         var anchor = Project(new(pin.X, pin.Y));
         if (pin.Category != "Flight" || pin.Geometry != "Point" || lastFrame.Position is not { } player
@@ -194,30 +240,36 @@ internal sealed partial class MapCanvas
         var margin = PoiIconSize / 2 + 3;
         if (!IconsOverlap(anchor, center, margin + 19)) return anchor;
         var distance = margin + 23;
+        PointF? fallback = null;
         foreach (var direction in new PointF[] { new(1,0), new(-1,0), new(0,-1), new(0,1) })
         {
             var candidate = new PointF(center.X + direction.X * distance, center.Y + direction.Y * distance);
             if (candidate.X < margin || candidate.X > Width - margin || candidate.Y < margin || candidate.Y > Height - margin
                 || IconsOverlap(candidate, anchor, margin)) continue;
-            if (!points.Any(other => other.Id != pin.Id && other.Geometry != "Path"
-                && IconsOverlap(candidate, Project(new(other.X, other.Y)), PoiIconSize))) return candidate;
+            if (points.Any(other => other.Id != pin.Id && other.Geometry != "Path"
+                && IconsOverlap(candidate, Project(new(other.X, other.Y)), PoiIconSize))) continue;
+            if (obstacles.Clear(candidate, Size.Empty)) return candidate;
+            fallback ??= candidate;
         }
-        return anchor;
+        return fallback ?? anchor;
     }
 
     private PointF? DestinationIconPosition(MapPoint destination, IReadOnlyList<MapPoi> points,
-        IReadOnlyDictionary<string, PointF> advice)
+        IReadOnlyDictionary<string, PointF> advice, MarkerObstacles obstacles)
     {
         var anchor = Project(destination);
         var centers = points.Where(pin => pin.Geometry != "Path" && !pin.RouteDestination)
-            .Select(pin => advice.TryGetValue(pin.Id, out var icon) ? icon : Project(new(pin.X, pin.Y))).ToList();
+            .Select(pin => advice.TryGetValue(pin.Id, out var icon) ? icon : IconPosition(pin, points, obstacles)).ToList();
         var separation = PoiIconSize / 2 + 17 * DeviceDpi / 96f;
-        if (!centers.Any(center => IconsOverlap(anchor, center, separation))) return anchor;
+        // The X belongs on its own route endpoint unless another symbol or label occupies it.
+        if (!centers.Any(center => IconsOverlap(anchor, center, separation)) &&
+            obstacles.Clear(anchor, Size.Empty, checkPath: false)) return anchor;
         // A crowded edge may omit the extra X. Keep the interaction symbols readable.
-        return NearbyIconPosition(anchor, centers, separation);
+        return NearbyIconPosition(anchor, centers, separation, obstacles, Size.Empty);
     }
 
-    private PointF? NearbyIconPosition(PointF anchor, IReadOnlyList<PointF> centers, float separation, int rings = 1,
+    private PointF? NearbyIconPosition(PointF anchor, IReadOnlyList<PointF> centers, float separation,
+        MarkerObstacles obstacles, Size number, int rings = 1,
         IReadOnlyList<PointF>? priority = null)
     {
         var scale = DeviceDpi / 96f;
@@ -225,16 +277,20 @@ internal sealed partial class MapCanvas
         var margin = 16 * scale;
         bool Fits(PointF p) => p.X - margin >= Math.Max(0, map.X) && p.X + margin <= Math.Min(Width, map.X + map.Width)
             && p.Y - margin >= Math.Max(0, map.Y) && p.Y + margin <= Math.Min(Height, map.Y + map.Height);
-        PointF[] offsets = [new(36, 24), new(-36, 24), new(36, -36), new(-36, -36), new(48, 0), new(-48, 0)];
+        PointF[] offsets = [new(36, 24), new(-36, 24), new(36, -36), new(-36, -36), new(48, 0), new(-48, 0),
+            new(0, 48), new(0, -48)];
+        PointF? fallback = null;
         for (var ring = 1; ring <= rings; ring++)
         {
             foreach (var offset in offsets)
             {
                 var candidate = new PointF(anchor.X + offset.X * scale * ring, anchor.Y + offset.Y * scale * ring);
-                if (Fits(candidate) && !centers.Any(center => IconsOverlap(candidate, center, separation))) return candidate;
+                if (!Fits(candidate) || centers.Any(center => IconsOverlap(candidate, center, separation))) continue;
+                if (obstacles.Clear(candidate, number)) return candidate;
+                fallback ??= candidate;
             }
         }
-        if (priority is null) return null;
+        if (priority is null) return fallback;
 
         // At a crowded map edge, search the gaps between the usual offsets. Keep the
         // player and earlier advice clear even if background icons must overlap a little.
@@ -248,24 +304,20 @@ internal sealed partial class MapCanvas
             var candidate = new PointF(anchor.X + x * 36 * scale, anchor.Y + y * 36 * scale);
             if (!Fits(candidate) || priority.Any(center => IconsOverlap(candidate, center, separation))) continue;
             var distance = centers.Min(center => Math.Max(Math.Abs(center.X - candidate.X), Math.Abs(center.Y - candidate.Y)));
-            if (distance >= separation) return candidate;
+            if (distance >= separation && obstacles.Clear(candidate, number)) return candidate;
             if (distance <= clearance) continue;
             clearance = distance;
             best = candidate;
         }
-        return best;
+        return fallback ?? best;
     }
 
     private void DrawDestination(Graphics graphics, MapPoint destination, IReadOnlyList<MapPoi> points,
-        IReadOnlyDictionary<string, PointF> advice)
+        IReadOnlyDictionary<string, PointF> advice, MarkerObstacles obstacles)
     {
         var anchor = Project(destination);
-        if (DestinationIconPosition(destination, points, advice) is not { } icon) return;
-        if (icon != anchor)
-        {
-            using var leader = new Pen(Color.FromArgb(190, 160, 30, 22), DeviceDpi / 96f);
-            graphics.DrawLine(leader, anchor, icon);
-        }
+        if (DestinationIconPosition(destination, points, advice, obstacles) is not { } icon) return;
+        if (icon != anchor) DrawPinArrow(graphics, icon, anchor);
         DrawRouteDestination(graphics, icon, DeviceDpi / 96f);
     }
 }

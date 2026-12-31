@@ -1,5 +1,10 @@
 # AzerothAICompanion
 
+[![WoW:Forever API check on Develop](https://github.com/Zaleo80/AzerothAICompanion/actions/workflows/wow-api-forever.yml/badge.svg?branch=Develop&event=push)](https://github.com/Zaleo80/AzerothAICompanion/actions/workflows/wow-api-forever.yml?query=branch%3ADevelop+event%3Apush)
+[![WoW:Retail API check on Develop](https://github.com/Zaleo80/AzerothAICompanion/actions/workflows/wow-api-retail.yml/badge.svg?branch=Develop&event=push)](https://github.com/Zaleo80/AzerothAICompanion/actions/workflows/wow-api-retail.yml?query=branch%3ADevelop+event%3Apush)
+
+[Collector checks](CONTRIBUTING.md#collector-code-quality) use LuaLS and Ketho’s WoW API definitions alongside separate Blizzard API declarations for each client. The Retail job also checks the full Ketho Mainline library.
+
 *Your journey. Your goals. Your AI companion.*
 
 AzerothAICompanion is a Windows companion for World of Warcraft. Tell it how you like to play, then use the advice and map together to decide what to do next.
@@ -16,7 +21,7 @@ Your companion remembers your goals and uses your progress to suggest what to do
 
 **[Download for Windows x64](https://github.com/Zaleo80/AzerothAICompanion/releases/latest/download/AzerothAICompanion.exe)** · [Release files and checksums](https://github.com/Zaleo80/AzerothAICompanion/releases/latest)
 
-Version **0.10.0** expands terrain and interior maps, marks later visits in amber and lets you ask Chat for directions at an unresolved stop. The starter guide covers ChatGPT sign-in, Collector installation and your first character.
+Version **0.10.1** moves overlapping pins away from routes and place names where space permits. Red arrows point to the source locations. Type `/ai` in the standalone Collector for Windows setup instructions. The starter guide covers ChatGPT sign-in, Collector installation and your first character.
 
 **You need an OpenAI ChatGPT account to use AzerothAICompanion. A Free or Go account works, though less capable models may give less accurate advice.** If you play regularly, you'll probably reach the Free plan's usage limit within 30 days.
 

@@ -68,6 +68,17 @@ h2,h3,.shot strong{font:650 clamp(25px,2.38vw,38px)/1.25 var(--title);letter-spa
 .get .links{margin:14px 0;font-size:15px}
 .links a,footer a,summary,code{color:var(--gold)}
 .links a:hover,footer a:hover,summary:hover{text-decoration:underline}
+.api-checks{display:flex;flex-wrap:wrap;gap:12px 18px;margin-top:14px}
+.api-check{display:grid;justify-items:center;gap:3px}
+.api-check a[data-api-check]:any-link{display:inline-flex;overflow:hidden;border-radius:5px;box-shadow:0 0 0 1px #ffffff38,0 2px 6px #0005;background:#253142;color:#fff;text-decoration:none;font:600 13px/26px "Segoe UI",sans-serif}
+.api-check a:hover{filter:brightness(1.2)}
+.api-check span,.api-check strong{padding:0 10px}
+.api-check strong{background:#535f70}
+.api-check [data-state="passed"] strong{background:#126b40}
+.api-check [data-state="failed"] strong{background:#a62c39}
+.api-check [data-state="pending"] strong{background:#f0bb58;color:#241803}
+.api-check small{font:12px/1.5 Consolas,monospace;color:#d4dce6;text-shadow:0 1px 3px #000}
+@media(max-width:700px){.api-checks{justify-content:center}}
 h3{font-size:23px;color:#f2d394}
 ol,ul{padding-left:22px}
 li{margin:9px 0;padding-left:6px}

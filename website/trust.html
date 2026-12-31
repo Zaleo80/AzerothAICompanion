@@ -7,7 +7,8 @@
 <meta name="description" content="What the addon reads, what Windows saves and when your character context goes to ChatGPT.">
 <link rel="canonical" href="https://azerothaicompanion.com/trust.html">
 <link rel="icon" href="assets/favicon.ico">
-<link rel="stylesheet" href="style.css?v=journey-2">
+<link rel="stylesheet" href="style.css?v=collector-101">
+<script src="wow-api.js?v=3" defer></script>
 </head>
 <body id="top">
 <header><div class="wrap bar">
@@ -34,6 +35,11 @@
 <p>Close the companion and WoW. Back up anything you want to keep. Removing the companion’s <code>Data</code> folder beside the executable clears the local profiles, history and downloads stored there for all characters. If that location was unwritable, check <code>%LOCALAPPDATA%&#92;AzerothAICompanion&#92;PortableData</code> or the older <code>AIAssistant&#92;PortableData</code> under the same base folder.</p>
 <p>Remove the collector from each game installation you used and remove only its own saved files from WoW’s SavedVariables folders. Clearing local files does not revoke sign-in or delete data already sent to OpenAI.</p></section>
 <section><h2>What can I inspect?</h2>
+<div id="collector-checks" class="api-checks" role="group" aria-label="Collector API checks">
+<div class="api-check"><a data-api-check="forever" aria-live="polite" href="https://github.com/Zaleo80/AzerothAICompanion/actions/workflows/wow-api-forever.yml?query=branch%3ADevelop+event%3Apush"><span>WoW:Forever API</span><strong>GitHub ↗</strong></a><small>Develop</small></div>
+<div class="api-check"><a data-api-check="retail" aria-live="polite" href="https://github.com/Zaleo80/AzerothAICompanion/actions/workflows/wow-api-retail.yml?query=branch%3ADevelop+event%3Apush"><span>WoW:Retail API</span><strong>GitHub ↗</strong></a><small>Develop</small></div>
+</div>
+<p>Each badge links to the latest GitHub Actions check on Develop. LuaLS checks the shared addon code against separate Forever and Retail API declarations. Retail also checks its own adapter and the full <a href="https://github.com/Ketho/vscode-wow-api">Ketho WoW API annotations</a>. Both clients still need in-game testing.</p>
 <p>The <a href="https://github.com/Zaleo80/AzerothAICompanion">Windows companion and Lua collector</a> are public. The <a href="https://github.com/Zaleo80/AzerothAICompanion/blob/Develop/docs/intelligence-protocol.md">worker protocol</a> is documented. The Intelligence engine is closed source and required for AI features.</p>
 <p>Get the Windows app and its <code>SHA256SUMS.txt</code> from the same <a href="https://github.com/Zaleo80/AzerothAICompanion/releases/latest">GitHub release</a>. Compare the entry for <code>AzerothAICompanion.exe</code> with the result of <code>Get-FileHash .&#92;AzerothAICompanion.exe -Algorithm SHA256</code> for that exact file before opening it.</p></section>
 <a href="community.html">Ask a question in the community →</a>
