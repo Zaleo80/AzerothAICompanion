@@ -13,7 +13,7 @@
 <header><div class="wrap bar">
 <a class="brand" href="index.html"><img src="assets/emblem.png" width="56" height="56" alt=""><span>Azeroth<span>AI</span>Companion</span></a>
 <nav aria-label="Main"><a href="index.html#screenshots">Screenshots</a><a href="index.html#playstyle">Playstyle</a><a href="community.html">Community</a><a aria-current="page" href="trust.html">Trust</a></nav>
-<a class="btn top" href="index.html#download">Support &amp; testing</a>
+<a class="btn top" href="index.html#download">Download</a>
 </div></header>
 <main class="guide">
 <div class="mast"><div class="wrap"><h1>Trust &amp; Transparency</h1><p>What the addon reads, what Windows saves and when your character context goes to ChatGPT.</p></div></div>
@@ -35,7 +35,7 @@
 <p>Remove the collector from each game installation you used and remove only its own saved files from WoW’s SavedVariables folders. Clearing local files does not revoke sign-in or delete data already sent to OpenAI.</p></section>
 <section><h2>What can I inspect?</h2>
 <p>The <a href="https://github.com/Zaleo80/AzerothAICompanion">Windows companion and Lua collector</a> are public. The <a href="https://github.com/Zaleo80/AzerothAICompanion/blob/Develop/docs/intelligence-protocol.md">worker protocol</a> is documented. The Intelligence engine is closed source and required for AI features.</p>
-<p>Use <a href="https://github.com/Zaleo80/AzerothAICompanion/releases">GitHub Releases</a> when a build is available. If a SHA-256 checksum is provided, compare it with the result of <code>Get-FileHash .&#92;AzerothAICompanion.exe -Algorithm SHA256</code> for that exact file before opening it.</p></section>
+<p>Get the Windows app and its <code>SHA256SUMS.txt</code> from the same <a href="https://github.com/Zaleo80/AzerothAICompanion/releases/latest">GitHub release</a>. Compare the entry for <code>AzerothAICompanion.exe</code> with the result of <code>Get-FileHash .&#92;AzerothAICompanion.exe -Algorithm SHA256</code> for that exact file before opening it.</p></section>
 <a href="community.html">Ask a question in the community →</a>
 </div>
 </main>

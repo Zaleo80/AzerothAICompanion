@@ -23,6 +23,25 @@ public sealed class SelectedPoiContextTests
         "Exported game map · Game quest map API",Notes:"Quest map marker; not an exact spawn location",
         QuestId:42,QuestLevel:20,Faction:"Alliance");
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NewestApplicableQuestResearchPrecedesGenericQuestPage(bool retail)
+    {
+        var state=RetailTests.State(retail);
+        var pin=Pin() with { QuestId=7, MapId=retail?37:1429, QuestPhase="Objective" };
+        ResearchKnowledge Entry(string path,long at,long expiry=200) =>
+            new(SqliteKnowledgeStore.ClientKey(state)!,at,expiry,
+                pin with { Id=path, SourceUrl="https://example.org/"+path, Notes=path }, OwnerCharacterId:state.CharacterId);
+        state=state with { Research=[Entry("older",100),Entry("current",110),
+            Entry(retail?"forever/location":"retail/location",120),Entry("expired",130,140),Entry("future",160)] };
+        var result=SelectedPoiContext.From(pin,state,150);
+        Assert.True(result.RelatedGuidance);
+        Assert.Equal("current",result.Progression);
+        Assert.Equal("https://example.org/current",result.References.First().Url);
+        Assert.Contains(result.References,r=>r.Url==QuestCatalog.WowheadUrl(7,retail).AbsoluteUri);
+    }
+
     [Fact]
     public void GamePoiShowsCurrentQuestProgressPlanAndResearchedPurposeWithoutGenericApiNotesOrLevelStrategy()
     {

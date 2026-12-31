@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "edition": "Retail",
+  "purpose": "Developer source review",
+  "retrievedAt": "2026-12-26T22:35:51.9698915+01:00",
+  "sources": [
+    {
+      "project": "Mapzeroth",
+      "revision": "ac3786e076f24b30cb0216fbc79935124c3a2fc2",
+      "release": "retail-2.8.0",
+      "license": "MIT",
+      "publisherTransitBuild": null,
+      "files": [
+        {
+          "path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/tr0tsky0/Mapzeroth/ac3786e076f24b30cb0216fbc79935124c3a2fc2/LICENSE",
+          "bytes": 1064,
+          "sha256": "3aab6d314cb5f6b0812f3c9fa42ff512df6407307c3a26830410f404e8be38c6"
+        },
+        {
+          "path": "source/Modern/Containers.lua",
+          "url": "https://raw.githubusercontent.com/tr0tsky0/Mapzeroth/ac3786e076f24b30cb0216fbc79935124c3a2fc2/Data/Modern/Containers.lua",
+          "bytes": 8811,
+          "sha256": "f6fe7f7df11be00c6c8edbcd858828b1655d3d3651753bbde3ca26fb050592f5"
+        },
+        {
+          "path": "source/Modern/Geometry.lua",
+          "url": "https://raw.githubusercontent.com/tr0tsky0/Mapzeroth/ac3786e076f24b30cb0216fbc79935124c3a2fc2/Data/Modern/Geometry.lua",
+          "bytes": 555359,
+          "sha256": "31a45876f1e914bd6e7245d42f0f080a7df7393a5e7f6a254768c819a0c63fd8"
+        },
+        {
+          "path": "source/Modern/Movement.lua",
+          "url": "https://raw.githubusercontent.com/tr0tsky0/Mapzeroth/ac3786e076f24b30cb0216fbc79935124c3a2fc2/Data/Modern/Movement.lua",
+          "bytes": 2135,
+          "sha256": "bd50d70562672563105aa5263b3a805fdddf08fb4e22a8492c865c88d5ef50fe"
+        }
+      ]
+    }
+  ]
+}

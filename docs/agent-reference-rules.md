@@ -87,7 +87,7 @@ zone POIs into a reusable atomic local cache, retaining the previous data on fai
 the bundled offline starting catalogue. No AI, addon change or game interaction is involved.
 POI downloads do not replace terrain, transport topology or character unlock evidence.
 
-The Product Owner subsequently authorized ADR 0067: use the exact last logout/reload SavedVariables
+The Product Owner subsequently authorized ADR 0067: use the exact last logout or UI reload SavedVariables
 as the fixed visual-context baseline. Send only changed sections/maps and events newer than that
 file; do not periodically transmit its full context or historical journal again. Repeat cumulative
 updates for missed frames. The saved file is a structural anchor, never renewed observation evidence;

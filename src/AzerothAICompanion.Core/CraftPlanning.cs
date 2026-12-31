@@ -55,17 +55,50 @@ public static class CraftPlanning
         return lowest;
     }
 
-    internal static IEnumerable<JsonObject> Recipes(CharacterState state)
+    internal static IEnumerable<JsonObject> Recipes(CharacterState state) =>
+        RecipeRows(state).Select(entry => entry.Recipe);
+
+    internal static IEnumerable<(string Book, string? Name, JsonObject Recipe, long At)> RecipeRows(
+        CharacterState state, ObservedSection? observation = null)
     {
-        if (state.Sections.GetValueOrDefault("recipes") is not { Status: "available" or "partial" or "stale", Data: { } data } section
+        if ((observation ?? state.Sections.GetValueOrDefault("recipes")) is not { Status: "available" or "partial" or "stale", Data: { } data } section
             || data["observedClient"] is not JsonObject origin || Client(origin) != SqliteKnowledgeStore.ClientKey(state)
             || data["professions"] is not JsonObject professions) yield break;
-        foreach (var (_, skill) in professions)
+        foreach (var (book, skill) in professions)
             if ((skill as JsonObject)?["knownById"] is JsonObject known)
                 foreach (var (key, entry) in known)
                     if (entry is JsonObject row && Positive(row["recipeId"]).ToString() == key && key != "0"
                         && long.TryParse(row["observedAt"]?.ToString(), out var at) && at > 0 && at <= section.ObservedAt)
-                        yield return row;
+                        yield return (book, skill?["name"]?.ToString(), row, at);
+    }
+
+    private static IEnumerable<(int Item, int Quantity)> FixedInputs(JsonArray slots, int id)
+    {
+        var included = false;
+        foreach (var value in slots)
+        {
+            if (value is JsonObject optional && optional["required"]?.ToString() == "false") continue;
+            if (value is not JsonObject slot || slot["required"]?.ToString() != "true"
+                || slot["variableQuantities"] is not (null or JsonArray { Count: 0 })
+                || slot["reagents"] is not JsonArray { Count: 1 } alternatives || alternatives[0] is not JsonObject reagent
+                || reagent["currencyID"] is not null || Positive(reagent["itemID"]) == 0 || Positive(slot["quantityRequired"]) == 0)
+                throw new InvalidDataException($"Resolve variable or alternative ingredients for item {id}.");
+            included = true;
+            yield return (Positive(reagent["itemID"]), Positive(slot["quantityRequired"]));
+        }
+        if (!included) throw new InvalidDataException("Required ingredients unconfirmed.");
+    }
+
+    internal static Dictionary<int, long>? CarriedInputs(JsonObject recipe, IReadOnlyDictionary<int, long> available)
+    {
+        if (recipe["reagents"] is not JsonArray slots) return null;
+        try
+        {
+            var amounts = FixedInputs(slots, Positive(recipe["outputItemId"]))
+                .GroupBy(i => i.Item).ToDictionary(g => g.Key, g => g.Sum(i => (long)i.Quantity));
+            return amounts.All(pair => available.GetValueOrDefault(pair.Key) >= pair.Value) ? amounts : null;
+        }
+        catch (InvalidDataException) { return null; }
     }
 
     public static ProductionPlan Plan(CharacterState state, int item, long desired, long now)
@@ -102,19 +135,8 @@ public static class CraftPlanning
                 var count = (shortage + yield - 1) / yield;
                 needs[^1] = line with { Recipe = Positive(recipe["recipeId"]), Crafts = count,
                     RecipeObservedAt = long.Parse(recipe["observedAt"]!.ToString()) };
-                var included = false;
-                foreach (var value in slots)
-                {
-                    if (value is JsonObject optional && optional["required"]?.ToString() == "false") continue;
-                    if (value is not JsonObject slot || slot["required"]?.ToString() != "true"
-                        || slot["variableQuantities"] is not (null or JsonArray { Count: 0 })
-                        || slot["reagents"] is not JsonArray { Count: 1 } alternatives || alternatives[0] is not JsonObject reagent
-                        || reagent["currencyID"] is not null || Positive(reagent["itemID"]) == 0 || Positive(slot["quantityRequired"]) == 0)
-                        throw new InvalidDataException($"Resolve variable or alternative ingredients for item {id}.");
-                    included = true;
-                    Require(Positive(reagent["itemID"]), checked(count * Positive(slot["quantityRequired"])));
-                }
-                if (!included) throw new InvalidDataException("Required ingredients unconfirmed.");
+                foreach (var input in FixedInputs(slots, id))
+                    Require(input.Item, checked(count * input.Quantity));
                 available[id] += count * yield - shortage;
             }
             else if (shortage > 0)

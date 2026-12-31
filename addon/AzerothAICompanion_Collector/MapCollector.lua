@@ -1,5 +1,13 @@
 local _, A = ...
 
+local function flightFaction(row)
+    local value
+    if A.RetailField then value=A.RetailField(row,"faction") else value=row.faction end
+    if value==1 then return "Horde" end
+    if value==2 then return "Alliance" end
+    if value==0 or not A.RetailField then return "Neutral" end
+end
+
 -- Map observations are a separate local layer. They are never strategic sections or AI triggers.
 function A.ObserveMap(mapId)
     if not mapId then return { status = "unavailable", observedAt = time(), diagnostic = "No player UI map available." } end
@@ -14,18 +22,22 @@ function A.ObserveMap(mapId)
         layers[name] = ok and "available" or "unavailable"
         if ok then for _, point in ipairs(rows) do points[#points + 1] = point end end
     end
-    layer("landmarks", function()
-        local result = {}
-        for _, id in ipairs(C_AreaPoiInfo.GetAreaPOIForMap(mapId)) do
-            local info = C_AreaPoiInfo.GetAreaPOIInfo(mapId, id)
-            if info and info.position then
-                local x, y = info.position:GetXY()
-                result[#result + 1] = { id = "area:" .. id, mapId = mapId, name = info.name,
-                    category = "Landmark", x = x, y = y, notes = info.description, source = "Game area POI API" }
+    if A.RetailAreaLayers then
+        A.RetailAreaLayers(mapId,layer)
+    else
+        layer("landmarks", function()
+            local result = {}
+            for _, id in ipairs(C_AreaPoiInfo.GetAreaPOIForMap(mapId)) do
+                local info = C_AreaPoiInfo.GetAreaPOIInfo(mapId, id)
+                if info and info.position then
+                    local x, y = info.position:GetXY()
+                    result[#result + 1] = { id = "area:" .. id, mapId = mapId, name = info.name,
+                        category = "Landmark", x = x, y = y, notes = info.description, source = "Game area POI API" }
+                end
             end
-        end
-        return result
-    end)
+            return result
+        end)
+    end
     layer("quests", function()
         local result = {}
         for _, info in ipairs(C_QuestLog.GetQuestsOnMap(mapId)) do
@@ -52,7 +64,7 @@ function A.ObserveMap(mapId)
                 local x, y = info.position:GetXY()
                 local point = { id = "flight:" .. info.nodeID, mapId = mapId, name = info.name,
                     category = "Flight", x = x, y = y, source = "Game taxi map API",
-                    faction = info.faction == 1 and "Horde" or info.faction == 2 and "Alliance" or "Neutral",
+                    faction = flightFaction(info),
                     notes = info.isUndiscovered and "Undiscovered flight point; access is not confirmed"
                         or "Flight point on map; a usable route is not confirmed" }
                 if info.isUndiscovered == true then point.flightUndiscovered = true end
@@ -61,7 +73,19 @@ function A.ObserveMap(mapId)
         end
         return result
     end)
+    if A.JournalEntrances then
+        layer("entrances", function() return A.JournalEntrances(mapId) end)
+    end
+    if A.WorldQuestMarkers then
+        layer("worldQuests", function() return A.WorldQuestMarkers(mapId) end)
+    end
     local complete = layers.landmarks == "available" and layers.quests == "available" and layers.flights == "available"
+    complete = complete and (not A.WorldQuestMarkers or layers.worldQuests == "available")
+    complete = complete and (not A.JournalEntrances or layers.entrances == "available")
+    if A.RetailAreaLayers then
+        complete = complete and layers.events=="available" and layers.delves=="available"
+            and layers.races=="available" and layers.questHubs=="available"
+    end
     local worldSize
     if C_Map and type(C_Map.GetMapWorldSize)=="function" then
         pcall(function()
@@ -162,6 +186,50 @@ local function compatibleFlightClients(source,current)
     return major~=nil and major==currentMajor and minor==currentMinor
 end
 
+-- The Retail catalogue alone has more than 512 public flight points.
+-- Keep unlock evidence ahead of map hints if the bounded cache fills.
+local flightLimit = 1024
+-- The active mount and its current run speed are character observations.
+-- Ownership, riding rank and the speed of another character are not substitutes.
+local function riding(observed,area)
+    local function public(value)
+        if not issecretvalue or not issecretvalue(value) then return value end
+    end
+    if public(IsMounted())~=true or public(IsOutdoors())~=true
+        or public(UnitOnTaxi("player"))~=false or public(UnitInVehicle("player"))~=false
+        or public(UnitIsDeadOrGhost("player"))~=false or public(UnitAffectingCombat("player"))~=false then return end
+    local map=public(C_Map.GetBestMapForUnit("player"))
+    if type(map)~="number" or map<=0 then return end
+    local row={mapId=map,observedAt=observed,mounted=true,outdoors=true}
+    local _,run,air,swim=GetUnitSpeed("player")
+    local flying=public(IsFlying("player"))
+    local swimming=public(IsSwimming("player"))
+    local submerged=public(IsSubmerged("player"))
+    if flying==false and swimming==true and public(swim) and swim>0 and swim<=100 then
+        row.swimming=true
+        row.swimSpeed=swim
+    end
+    if swimming==false and submerged==false then
+        row.onDryLand=flying==false
+        if row.onDryLand and public(run) and run>7 and run<=21 then row.runSpeed=run end
+    end
+    if A.PersonalFlight and area and area.mapId==map and swimming==false and submerged==false then
+        local ok,flight=pcall(A.PersonalFlight,flying,public(air),area)
+        if ok then row.flight=flight end
+    end
+    -- Equipment identity is a lookup lead. Suppression, terrain and effect
+    -- applicability are independent. Never infer water walking from ownership.
+    local ok,equipment=pcall(function()
+        if public(C_PlayerInfo.CanPlayerUseMountEquipment())==true
+            and public(C_MountJournal.AreMountEquipmentEffectsSuppressed())==false then
+            local item=public(C_MountJournal.GetAppliedMountEquipmentID())
+            if type(item)=="number" and item>0 then return item end
+        end
+    end)
+    if ok then row.equipmentItemId=equipment end
+    if row.runSpeed or row.flight or row.swimSpeed or row.equipmentItemId then return row end
+end
+
 A.collectors.travel=function()
     local client=A.collectors.client()
     local key=client.flavor.."/"..client.version.."/"..tostring(client.build)
@@ -178,13 +246,13 @@ A.collectors.travel=function()
     if previousClient~=key then cache.fares=A.Object() end
     cache.clientKey=key
     local observed=time()
-    local function remember(id,name,map,undiscovered,evidence)
+    local function remember(id,name,map,undiscovered,evidence,faction)
         if type(id)~="number" or id<=0 or type(name)~="string" or #name==0 or #name>300
             or type(map)~="number" or map<=0 or type(undiscovered)~="boolean" then return end
         local identity="flight:"..tostring(id)
         local old=cache.flights[identity]
         if old and old.evidence=="TaxiWindow" and evidence~="TaxiWindow" then return end
-        local row={id=identity,name=name,mapId=map,undiscovered=undiscovered,observedAt=observed,evidence=evidence,sourceClientKey=key}
+        local row={id=identity,name=name,mapId=map,undiscovered=undiscovered,observedAt=observed,evidence=evidence,sourceClientKey=key,faction=faction}
         A.Json.encode(row)
         cache.flights[identity]=row
     end
@@ -197,9 +265,9 @@ A.collectors.travel=function()
             local ok,rows=pcall(C_TaxiMap.GetTaxiNodesForMap,map)
             if ok and type(rows)=="table" then
                 for i,row in ipairs(rows) do
-                    if i>512 then break end
+                    if i>flightLimit then break end
                     -- A missing flag is unknown, never evidence that a flight point is learned.
-                    if row.isUndiscovered==true then remember(row.nodeID,row.name,map,true,"MapHint") end
+                    if row.isUndiscovered==true then remember(row.nodeID,row.name,map,true,"MapHint",client.flavor=="Retail" and flightFaction(row) or nil) end
                 end
             end
         end
@@ -226,7 +294,7 @@ A.collectors.travel=function()
         end
         local origin
         for i,row in ipairs(rows or {}) do
-            if i>512 then break end
+            if i>flightLimit then break end
             local state=characterState(row)
             if not row.isMapLayerTransition and state then
                 remember(row.nodeID,row.name,taxiMap,false,"TaxiWindow")
@@ -235,7 +303,7 @@ A.collectors.travel=function()
         end
         if origin and type(TaxiNodeCost)=="function" then
             for i,row in ipairs(rows or {}) do
-                if i>512 then break end
+                if i>flightLimit then break end
                 if characterState(row)=="REACHABLE" and not row.isMapLayerTransition and not row.useSpecialIcon and row.slotIndex then
                     local ok,cost=pcall(TaxiNodeCost,row.slotIndex)
                     if ok and type(cost)=="number" and cost>=0 then
@@ -248,17 +316,28 @@ A.collectors.travel=function()
             end
         end
     end
-    local function bounded(rows)
+    local function bounded(rows,limit,access)
         local result={}
         for _,row in pairs(rows) do result[#result+1]=row end
-        table.sort(result,function(a,b)
+        local function recent(a,b)
             if a.observedAt~=b.observedAt then return a.observedAt>b.observedAt end
             return (a.id or a.from..">"..a.to)<(b.id or b.from..">"..b.to)
-        end)
-        while #result>512 do table.remove(result) end
+        end
+        local function learned(row)
+            return row.undiscovered==false and row.evidence=="TaxiWindow"
+        end
+        if access and #result>limit then
+            table.sort(result,function(a,b)
+                if learned(a)~=learned(b) then return learned(a) end
+                return recent(a,b)
+            end)
+            while #result>limit do table.remove(result) end
+        end
+        table.sort(result,recent)
+        while #result>limit do table.remove(result) end
         return result
     end
-    local flights,fares=bounded(cache.flights),bounded(cache.fares)
+    local flights,fares=bounded(cache.flights,flightLimit,true),bounded(cache.fares,512,false)
     local ready={}
     local spells=A.sections and A.sections.spells
     if spells and spells.data and C_Spell and C_Spell.GetSpellCooldown then
@@ -296,9 +375,18 @@ A.collectors.travel=function()
     local transport={}
     if type(UnitOnTaxi)=="function" then transport.onTaxi=UnitOnTaxi("player")==true end
     if type(UnitInVehicle)=="function" then transport.inVehicle=UnitInVehicle("player")==true end
-    if type(GetUnitSpeed)=="function" then transport.moving=GetUnitSpeed("player")>0 end
+    if type(GetUnitSpeed)=="function" then pcall(function()
+        local speed=GetUnitSpeed("player")
+        if not issecretvalue or not issecretvalue(speed) then transport.moving=speed>0 end
+    end) end
     local data={clientKey=key,flights=flights,fares=fares,readyAccess=ready,transport=transport,priceRevision=A.state.travelPriceRevision or 0,
         coverage="Learned flights require Current/Reachable character states from a manually opened flight window. Passive map markers are not learned access. Confirmed observations persist across maps; missing nodes remain unknown. Fares are directional game quotes."}
+    if A.FlightArea then
+        local ok,area=pcall(A.FlightArea)
+        if ok then data.flightArea=area end
+    end
+    local ridingOk,mount=pcall(riding,observed,data.flightArea)
+    if ridingOk then data.riding=mount end
     local hearthOk,hearth=pcall(A.ObserveHearthstone,key)
     data.hearthstone=hearthOk and hearth or {observedAt=observed,currentTime=observed,cooldownKnown=false,diagnostic="Hearthstone information unavailable or restricted."}
     A.Json.encode(data)

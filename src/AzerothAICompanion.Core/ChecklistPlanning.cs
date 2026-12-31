@@ -16,7 +16,10 @@ public static class ChecklistPlanning
         var fast = span > 0 && left <= times.Length
             && span * left <= PriorityScheduling.MinimumRequestInterval * (times.Length - 1);
         if (left * left > times.Length && !fast) return null;
-        return ProgressionItineraries.ConfirmationScope(state) + (left == 0 ? ":finished" : ":extend");
+        var scope = NextStepChecklist.UsesLocalPlan(state)
+            ? NavigationNetworks.Fingerprint(string.Join(":", checks.Select(check => check.Key)))
+            : ProgressionItineraries.ConfirmationScope(state);
+        return scope + (left == 0 ? ":finished" : ":extend");
     }
 
     public static bool LocalProgress(CharacterState state)

@@ -79,7 +79,14 @@ dotnet test AzerothAICompanion.sln -c Release --no-build --filter FullyQualified
 For packaging changes, `./scripts/Publish-Portable.ps1 -LocalOnly -VerifyOnly`
 builds, tests and smoke-checks a staged package without replacing an installation.
 
-## Open a pull request
+## Share a batch of changes
+
+Keep iteration, verification and intermediate commits on your local branch.
+Push the selected changes together when you are ready to share them. If you are
+working with an agent, explicitly ask it to push and open or update the pull
+request. The agent runs the local checks before the push and waits for GitHub
+Actions for the submitted revision. If those checks fail, reproduce and fix the
+problem locally before sending the next update.
 
 Target **Develop**. The owner promotes stable work to main. See [the release process](docs/adr/0136-develop-and-releases.md).
 
@@ -102,7 +109,25 @@ git push -u origin HEAD
 Open a [pull request](https://github.com/Zaleo80/AzerothAICompanion/compare)
 from your fork's branch to `Zaleo80/AzerothAICompanion` on `Develop`. Describe the
 behavior, reproduction steps and checks. Report in-game checks and authenticated
-research separately. Review the Windows CI results and push fixes to the same branch.
+research separately. Review the Windows CI results for the submitted revision.
+
+## Local field testing with unpublished references
+
+A field build from an exported tree or edited vendor files can expect different
+bytes from those available on GitHub. For an authorized local field deployment,
+pass `-FieldProduct Forever` or `-FieldProduct Retail` to `Publish-Portable.ps1`.
+This pins the current public main commit before building. After smoke checks,
+it compares the selected game's inputs with that commit and stages only missing
+or differing files in the portable data cache. Keep that cache alongside the
+field executable. Matching files still download from GitHub on first use.
+Existing files and other games are left alone.
+Use the normal release workflow without this option for public distribution.
+
+To repair a field cache, use the exact source tree that produced the executable.
+Run `./scripts/Prepare-FieldReferences.ps1 -Product Forever -OutputDirectory <portable-folder>`
+for a Forever build, then reopen the companion. A different checkout may have
+different hashes and leave the download incomplete. The companion verifies the
+whole group against its own index before activation.
 
 ## Optional Intelligence binary
 

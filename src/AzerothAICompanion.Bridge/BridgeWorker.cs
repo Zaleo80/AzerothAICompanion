@@ -9,18 +9,22 @@ namespace AzerothAICompanion.Bridge;
 internal sealed class RuntimeSettings(BridgeSettings settings)
 {
     private BridgeSettings current = settings;
+    internal sealed record VisibleClient(string Folder, string? Product, bool Missing);
+    internal volatile VisibleClient? Visible;
     public BridgeSettings Current { get => Volatile.Read(ref current); set => Volatile.Write(ref current, value); }
     internal void FollowVisibleGame(BridgeSettings snapshot, IReadOnlyList<VisibleGame> windows)
     {
-        if (!snapshot.EnableVisualLocationCapture || windows.Count == 0 || !ReferenceEquals(snapshot, Current)) return;
+        if (!ReferenceEquals(snapshot, Current)) return;
+        if (!snapshot.EnableVisualLocationCapture || windows.Count == 0) { Visible = null; return; }
         var foreground = windows.Any(w => w.Foreground);
         var candidates = windows.Where(w => !foreground || w.Foreground)
             .Select(w => Path.TrimEndingDirectorySeparator(w.Directory)).Distinct(StringComparer.OrdinalIgnoreCase).Take(2).ToArray();
-        if (candidates.Length != 1) return;
+        if (candidates.Length != 1) { Visible = new("", null, false); return; }
         var folder = candidates[0];
+        var client = new VisibleClient(folder, BundledAssets.Product(folder), !BundledAssets.HasAddon(folder));
+        Visible = client;
         if (folder.Equals(Path.TrimEndingDirectorySeparator(snapshot.GameDirectory), StringComparison.OrdinalIgnoreCase)
-            || BundledAssets.Product(folder) is not { } product
-            || !BundledAssets.HasAddon(folder)) return;
+            || client.Product is not { } product || client.Missing) return;
 
         // Only switch between products. Never silently replace a chosen installation or account.
         if (BundledAssets.Product(snapshot.GameDirectory) is not { } previous || product == previous) return;
@@ -69,11 +73,18 @@ internal sealed class SubscriptionAdvisor(RuntimeSettings settings, ICodexRpc rp
         if (update.Purpose != RequestPurpose.Chat && NavigationRequests.IsNavigationOnly(update.Question, context))
             update = update with { NavigationMapImages = GameProduct.Retail(context) || LocalTerrain.Available(context) ? [] : BundledNavigationMaps.For(context, DateTimeOffset.UtcNow.ToUnixTimeSeconds()) };
         var debug = new SqliteLlmDebugStore(current.StateDirectory);
-        var activity = update.Purpose == RequestPurpose.Chat ? "Chat"
-            : NavigationRequests.IsNavigationOnly(update.Question, context) ? "Navigation" : "Advice";
-        var selectedModel = activity == "Navigation" ? current.NavigationModel : current.Model;
+        var navigation = update.Purpose != RequestPurpose.Chat && NavigationRequests.IsNavigationOnly(update.Question, context);
+        var activity = LlmCommunication.ActivityFor(context, update.Purpose == RequestPurpose.Chat, navigation,
+            update.CharacterSetup is not null, update.MapSearch, update.Question);
+        var models = await SubscriptionModels.ReadAsync(rpc, token);
+        var choice = models.Choose(rpc, navigation ? current.NavigationModel : current.Model, activity,
+            SqliteKnowledgeStore.ClientKey(context) ?? context.CharacterId, update,
+            navigation ? current.NavigationEffort : current.AdviceEffort, captured: context);
+        SelectionFeedback.Current?.Begin(choice);
+        var selectedModel = choice.Name;
+        var effort = choice.Effort;
         var atlas = GameProduct.Retail(context) ? RetailAtlas.For(context) : null;
-        var key = (atlas is not null ? "Retail:" + SqliteKnowledgeStore.ClientKey(context) + ":" + atlas.Revision : context.CharacterId == ObservationEngine.GeneralChat ? "General" : "Forever:" + GameFiles.Forever) + ":" + current.StateDirectory + ":" + current.CodexWorkspace + ":" + selectedModel + ":" + (activity == "Navigation" ? "navigation" : "advice");
+        var key = (atlas is not null ? "Retail:" + SqliteKnowledgeStore.ClientKey(context) + ":" + atlas.Revision : context.CharacterId == ObservationEngine.GeneralChat ? "General" : "Forever:" + GameFiles.Forever) + ":" + current.StateDirectory + ":" + current.CodexWorkspace + ":" + selectedModel + ":" + effort + ":" + (activity == "Navigation" ? "navigation" : "advice");
         IAdvisor selected;
         lock (routeGate)
         {
@@ -81,13 +92,14 @@ internal sealed class SubscriptionAdvisor(RuntimeSettings settings, ICodexRpc rp
           {
             var maps = context.CharacterId == ObservationEngine.GeneralChat ? [] : (atlas is not null ? atlas.World : MapCatalog.WorldMaps).Select(m => new AdvisorMap(m.Id, m.Name, m.ImageSource, m.SourceUrl, atlas is null ? "Forever" : "Retail")).ToArray();
             selected = new ChatGptAdvisor(rpc, selectedModel, current.CodexWorkspace, maps, RecordUsage, debug.Record,
-                state => GameDataReferenceCatalog.Capture(state, current.StateDirectory, atlas), retailAtlas: atlas);
+                state => GameDataReferenceCatalog.Capture(state, current.StateDirectory, atlas), retailAtlas: atlas, effortOverride: effort);
             advisors.Add(key, selected);
           }
         }
         debug.Record(new("chatgpt", selectedModel, update.CharacterId, update.BatchId, activity,
             context.UncertainBatchId is not null && update.Purpose != RequestPurpose.Chat ? "Retry" : "Started",
-            System.Text.Json.JsonSerializer.Serialize(new { update.Question, update.SnapshotVersion,
+            System.Text.Json.JsonSerializer.Serialize(new { update.Question, update.SnapshotVersion, modelSelection = choice.Reason,
+                effortOverride = effort,
                 retryOf = update.Purpose == RequestPurpose.Chat ? null : context.UncertainBatchId }, Protocol.Json)));
         try
         {
@@ -98,6 +110,7 @@ internal sealed class SubscriptionAdvisor(RuntimeSettings settings, ICodexRpc rp
         }
         catch (Exception error)
         {
+            if (error is RecommendationRejectedException && SelectionFeedback.Current is null) choice.Rejected();
             debug.Record(new("chatgpt", selectedModel, update.CharacterId, update.BatchId, activity,
                 error is OperationCanceledException ? "Interrupted" : "Error",
                 "No complete result was captured. " + error.GetType().Name
@@ -238,9 +251,14 @@ internal sealed partial class BridgeWorker : BackgroundService
         }
     }
 
+    public override async Task StartAsync(CancellationToken cancellationToken)
+    {
+        await LoadProfilesAsync(cancellationToken);
+        await base.StartAsync(cancellationToken);
+    }
+
     protected override async Task ExecuteAsync(CancellationToken token)
     {
-        await LoadProfilesAsync(token);
         try
         {
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
@@ -264,7 +282,8 @@ internal sealed partial class BridgeWorker : BackgroundService
                     var product = BundledAssets.Product(current.GameDirectory);
                     var eligible = Characters.Values.Where(s =>
                         (current.GameDirectory.Length == 0 || BridgeSettings.MatchesId(s.CharacterId, product)) &&
-                        s.CharacterId != ObservationEngine.GeneralChat && s.Preferences.Playstyle is not null && s.Preferences.LlmRequestsEnabled && s.Sections.Count > 0
+                        s.CharacterId != ObservationEngine.GeneralChat && !s.Preferences.IsBankAlt
+                        && s.Preferences.Playstyle is not null && s.Preferences.LlmRequestsEnabled && s.Sections.Count > 0
                         && PriorityScheduling.HasRecentContext(s, now)
                         && (!current.EnableVisualContextImport || current.EnableVisualLocationCapture
                             && visualBlocked.TryGetValue(s.CharacterId, out var live) && !live.Blocked
@@ -355,7 +374,7 @@ internal sealed partial class BridgeWorker : BackgroundService
             var state = await engine.ImportAsync(export, token);
             RecordImport(state);
             previousHash = hash; previousPath = path;
-            Status = "Imported saved WoW observations. Disk export requires UI reload/logout; this is not live tracking.";
+            Status = "Imported saved WoW observations. Use /ai update in WoW chat to save a new snapshot.";
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ProtocolException)
@@ -398,6 +417,7 @@ internal sealed partial class BridgeWorker : BackgroundService
         if (!await lane.WaitAsync(0, token)) throw new ProviderRejectedException(chat
             ? "A Chat request is already running. Please wait for its reply."
             : "Advice or navigation research is already running. Chat remains available.");
+        using var feedback = new SelectionFeedback();
         if (setup is null) LastCharacterId = id;
         try
         {
@@ -413,16 +433,22 @@ internal sealed partial class BridgeWorker : BackgroundService
             var target = setup is not null && registration?.Draft is { } draft && draft.CharacterId == id
                 ? engine.ForSetupDraft(draft) : engine;
             var receipt = await target.AskAsync(id, text, note, automatic, token, chat, location, images, objective, setup, mapSearch, chatWindow);
+            feedback.Complete(receipt.Applied);
+            new SqliteLlmDebugStore(settings.Current.StateDirectory).Record(new("chatgpt",
+                navigation ? settings.Current.NavigationModel : settings.Current.Model, id, receipt.BatchId,
+                LlmCommunication.ActivityFor(state, chat, navigation, setup is not null, mapSearch, text),
+                receipt.Applied ? "Applied" : "Superseded", "{}"));
             if (!chat) { LastRecommendation = receipt; Status = !receipt.Applied
                 ? receipt.Text : "Reply ready. Game observations remain based on the last saved export."; }
             return receipt;
         }
         catch (Exception error)
         {
+            feedback.Complete(false, error is RecommendationRejectedException);
             if (error is RecommendationRejectedException rejected)
                 new SqliteLlmDebugStore(settings.Current.StateDirectory).Record(new("chatgpt",
                     navigation ? settings.Current.NavigationModel : settings.Current.Model,
-                    id, rejected.BatchId, chat ? "Chat" : navigation ? "Navigation" : "Advice",
+                    id, rejected.BatchId, LlmCommunication.ActivityFor(state, chat, navigation, setup is not null, mapSearch, text),
                     "Rejected", rejected.Message + " Pending changes and previous advice are retained; no recovery review is required."));
             if (!chat && error is RecommendationRejectedException)
             {

@@ -36,6 +36,9 @@ public sealed class CharacterVoiceTests
         var state=State();var rpc=new ChatGptAdvisorTests.FakeRpc();
         await new ChatGptAdvisor(rpc,"fixture-model","fixture-workspace").RecommendAsync(state,Update(mode),default);
         var instructions=rpc.Calls.Single(call=>call.Method=="thread/start").Parameters["baseInstructions"]!.ToString();
+        foreach (var style in new[] { "preserve the existing voice, vocabulary", "Australian surfer", "Liverpool rock star",
+            "Scottish cadence", "posh English", "High Order", "Windshaper", "New York patter", "Haranir" })
+            Assert.Contains(style, instructions);
         if (EngineFixture.Official)
         {
             Assert.Contains("For guidance, lead with the next useful action",instructions);
@@ -117,6 +120,8 @@ public sealed class CharacterVoiceTests
             Update("Chat") with{CharacterId=state.CharacterId,Sections=[]},default);
         var input=JsonNode.Parse(rpc.Calls.Single(call=>call.Method=="turn/start").Parameters["input"]![0]!["text"]!.ToString())!;
         Assert.Null(input["sections"]!["character"]);Assert.Empty(state.PlayerNotes);
+        Assert.DoesNotContain("Australian surfer", rpc.Calls.Single(call => call.Method == "thread/start")
+            .Parameters["baseInstructions"]!.ToString());
         if (EngineFixture.Official)
         {
             var instructions=rpc.Calls.Single(call=>call.Method=="thread/start").Parameters["baseInstructions"]!.ToString();

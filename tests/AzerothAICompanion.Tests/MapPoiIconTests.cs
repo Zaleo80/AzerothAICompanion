@@ -215,6 +215,39 @@ public sealed class MapPoiIconTests
     }
 
     [Fact]
+    public void NearbyAdvisedContactsHaveSeparateSelectableIconsAtOverviewScale()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                using var canvas = new MapCanvas { Size = new(1002, 668) };
+                var first = new MapPoi("first", 1432, "First contact", "Quest", .356, .107,
+                    "Fixture", QuestId: 1, QuestPhase: "TurnIn", NextStep: true)
+                    { AdviceAvailability = AdviceLocationAvailability.TurnInWhenReady };
+                var second = first with { Id = "second", Name = "Second contact", QuestId = 2, X = .357, Y = .108 };
+                var third = first with { Id = "third", Name = "Third contact", QuestId = 3 };
+                var unrelated = first with { Id = "background", QuestId = 4, AdviceAvailability = null, NextStep = false };
+                canvas.Points = [unrelated, first, second, third];
+                canvas.StepNumbers = new() { [first.Id] = 7, [second.Id] = 7, [third.Id] = 7 };
+                var positions = canvas.AdviceIconPositions(canvas.Points);
+                Assert.Equal(3, positions.Values.Distinct().Count());
+                foreach (var pin in new[] { first, second, third })
+                    Assert.Equal(pin, canvas.HitTest(Point.Round(positions[pin.Id])));
+                var sourced = canvas.View.Project(new(second.X, second.Y), canvas.Width, canvas.Height);
+                Assert.NotEqual(new PointF((float)sourced.X, (float)sourced.Y), positions[second.Id]);
+                Assert.Equal((.357, .108), (canvas.Points[2].X, canvas.Points[2].Y));
+            }
+            catch (Exception error) { failure = error; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
+    }
+
+    [Fact]
     public void NativeIconsRenderAtMapSizeAndKeepPointAreaAndRouteSelectionWorking()
     {
         Exception? failure = null;

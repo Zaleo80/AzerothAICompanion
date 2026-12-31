@@ -85,7 +85,7 @@ internal sealed class DialogCard : Panel
         if (sender is Control { IsHandleCreated: true } workspace) EnableWindow(workspace.Handle, false);
     }
     private readonly Control? previous;
-    private readonly Size preferred;
+    private Size preferred;
     private readonly Label title;
     private Point? drag;
     private bool moved;
@@ -103,6 +103,8 @@ internal sealed class DialogCard : Panel
         dialog.ShowInTaskbar = false;
         dialog.TopLevel = false;
         dialog.FormBorderStyle = FormBorderStyle.None;
+        // A form can retain its desktop offset when reparented into the scrollable viewport.
+        dialog.Location = Point.Empty;
         dialog.ClientSize = size;
         dialog.DialogResult = DialogResult.None;
         Name = "DialogCard";
@@ -131,6 +133,12 @@ internal sealed class DialogCard : Panel
         Controls.Add(viewport);
         Controls.Add(bar);
         preferred = new(dialog.Width + Padding.Horizontal, dialog.Height + bar.Height + Padding.Vertical);
+        if (dialog is SettingsDialog settings)
+            settings.PreferredHeightChanged += (_, _) =>
+            {
+                preferred.Height = settings.PreferredHeight + bar.Height + Padding.Vertical;
+                Arrange(null, EventArgs.Empty);
+            };
         UpdateTitle(null, EventArgs.Empty);
     }
 

@@ -37,6 +37,7 @@ public static class TransportDirections
         {
             var first=legs[i];var end=RideEnd(legs,i);
             if(end==i){yield return first;continue;}
+            var estimate = FlightFareEstimate.ForLegs(legs.GetRange(i, end - i + 1));
             var fare=first.Edge.CostCopper;var seconds=first.Edge.Seconds;
             while(i<end)
             {
@@ -44,7 +45,8 @@ public static class TransportDirections
                 seconds+=hop.Seconds;
                 fare=fare<0||hop.CostCopper<0||fare>long.MaxValue-hop.CostCopper?-1:fare+hop.CostCopper;
             }
-            yield return first with{To=legs[end].To,Edge=first.Edge with{To=legs[end].To.Id,Seconds=seconds,CostCopper=fare}};
+            yield return first with{To=legs[end].To,Edge=first.Edge with{To=legs[end].To.Id,Seconds=seconds,CostCopper=fare},
+                EstimatedFare=estimate};
         }
     }
 
@@ -54,7 +56,31 @@ public static class TransportDirections
         var rides=Rides(original).ToList();
         if(rides.Count!=original.Count)plan=plan with{Route=plan.Route with{Legs=rides}};
         var current=Current(plan,state,now,references);
-        if (state is null || current.MapNotes is not {Count:>0} notes) return current;
+        if (state is null || !state.NavigationOptions.Enabled) return current;
+        var home=plan.ReturnHome;
+        if(!plan.Retained && home!=null && home.Ready(state,now))
+        {
+            bool currentReturn=home.Stop==1 && plan.TravelProgress?.AtAction!=true;
+            var title=(currentReturn?"":"Later · ")+home.Title;
+            var hint=home.Instruction+(plan.Route.Legs.Any(l=>l.AdviceStep==home.Stop)
+                ?" The plotted route is an alternative.":"");
+            var departure=new TransportMapNote(hint,home.Departure,Mode:"Hearthstone",Title:title);
+            current=currentReturn ? new(hint,plan.Sources,[departure])
+                :current with{MapNotes=[..current.MapNotes??[],departure]};
+        }
+        if (plan.FloorChange is {} door && plan.Paths.Count>0)
+        {
+            var title=$"Check the entrance and floor at {door.Name}";
+            var note=new TransportMapNote(plan.LocalRouteNotice,door,Title:title,Retained:plan.Retained);
+            current=current with{MapNotes=[..current.MapNotes??[],note]};
+        }
+        if(plan.TransferNotice is {} missing && current.MapNotes is [var first,..])
+        {
+            var items=current.MapNotes.ToList();
+            items[0]=first with{Text=first.Text+"\n"+missing,Title=(first.Title??first.Text.Split('\n')[0])+" · check approach"};
+            current=current with{Text=current.Text+"\n"+missing,MapNotes=items};
+        }
+        if(current.MapNotes is not {Count:>0} notes) return current;
 
         // The current instruction stays on the current action. Each remaining
         // connection gets its own map anchors, including transfers after a walk.
@@ -67,6 +93,7 @@ public static class TransportDirections
         var seen=notes.Select(n=>(n.Anchor.Id,n.Arrival?.Id,n.Mode)).ToHashSet();
         foreach (var leg in plan.Route.Legs.Where(LocalRouteProgress.IsTransport))
         {
+            if (!plan.Retained && home?.Stop==leg.AdviceStep && home.Ready(state,now)) continue;
             if (!seen.Add((leg.From.Id,leg.To.Id,leg.Edge.Mode))) continue;
             var transfer=DescribeTransport(plan with {TravelProgress=null},leg,state,now,references,false,later:true);
             notes.Add(transfer.MapNotes![0]);
@@ -89,7 +116,7 @@ public static class TransportDirections
             if (plan.TravelProgress?.AtAction!=true && remaining.FirstOrDefault() is {} current)
                 remaining=remaining.SkipWhile(l=>l.AdviceStep==current.AdviceStep);
             var upcoming=remaining.FirstOrDefault();
-            if(upcoming is null || !LocalRouteProgress.IsTransport(upcoming))
+            if(upcoming is null || upcoming.AdviceStep==plan.ReturnHome?.Stop || !LocalRouteProgress.IsTransport(upcoming))
                 return new(text,sources.ToList(),notes);
             var preview=DescribeTransport(plan,upcoming,state,now,references,false);
             var previewNote=preview.MapNotes![0] with{Text="After this action: "+preview.Text,Title="After this action: "+preview.MapNotes[0].Title};
@@ -102,6 +129,15 @@ public static class TransportDirections
         if(plan.TravelProgress is {AtAction:true,LocationName:{} location})
             return WithUpcomingTransport(prefix+"At "+location+"\nFollow the current next-step action here.",plan.Sources,plan.TravelProgress.ActionNode);
         var next=plan.Route.Legs.FirstOrDefault(leg=>!leg.Edge.LocalJoin);
+        if(plan.FlightOption && !plan.Retained && RidingAccess.Current(state,now) is {AirSpeed:>0} flight
+            && plan.Paths.FirstOrDefault(p=>p.RouteDestination) is {} pin && pin.MapId==flight.MapId
+            && (next is null || next.Edge.HasGroundGeometry))
+        {
+            var target=new NavigationNode("flight:option",pin.Name,pin.MapId,pin.X,pin.Y,pin.SourceUrl??"");
+            var alternative=next==null ? "" : " The plotted path is the ground alternative.";
+            return WithUpcomingTransport($"Fly toward {pin.Name} on your mount if the way is clear. Check the landing.{alternative}",
+                plan.Sources,target);
+        }
         if(next is null)return new("",[]);
         // A retained local connector can still carry the previous action number.
         // Start grouping at the same non-connector leg used to select the next action.
@@ -114,7 +150,8 @@ public static class TransportDirections
         if(leg is null)
         {
             var target=identity?.Name??endpoint.Name;
-            return WithUpcomingTransport(prefix+(next.Edge.Mode=="Mount"?"Ride to ":"Walk to ")+Located(target)+"\nFollow the plotted path.",
+            return WithUpcomingTransport(prefix+(next.Edge.Mode=="Mount"?"Ride to ":"Walk to ")+Located(target)
+                +(next.Edge.Id.StartsWith("local:ride:",StringComparison.Ordinal)?"\nDismount where required.":"\nFollow the plotted path."),
                 plan.Sources.Concat(identity is null?[]:new[]{new Citation("Destination identity — "+identity.Name,identity.SourceUrl)}).DistinctBy(source=>source.Url).ToList(),endpoint);
         }
         return DescribeTransport(plan,leg,state,now,references,next.Edge.HasGroundGeometry);
@@ -125,14 +162,16 @@ public static class TransportDirections
         var identity=Identity(leg.To,state,now,references);
         var map=identity?.MapName??NavigationLocations.MapName(state,leg.To);
         string Located(string name)=>!string.IsNullOrWhiteSpace(map)&&!name.Contains(map,StringComparison.OrdinalIgnoreCase)?name+" — "+map:name;
-        var verb=leg.Edge.Mode switch{"Flight"=>"Fly to","Boat"=>"Sail to","Zeppelin"=>"Take the zeppelin to",
+        var verb=leg.Edge.Mode switch{"PersonalFlight"=>"Fly on your mount to","Flight"=>"Fly to","Boat"=>"Sail to","Zeppelin"=>"Take the zeppelin to",
             "Tram"=>"Take the tram to","Portal"=>"Take the portal to","Hearthstone"=>"Hearthstone to",_=>"Continue to"};
         var departure=Identity(leg.From,state,now,references);
         var details=new List<string>{"From "+(departure?.Name??leg.From.Name)};
         details.Add("Arrival: "+Located(identity?.Name??leg.To.Name));
         if(approach)details.Add("Follow the plotted path to the departure point");
         if(plan.TravelProgress?.InTransit==true)details.Add("On transport");
-        if(leg.Edge.CostCopper>=0)details.Add("Fare: "+Money(leg.Edge.CostCopper));
+        if(leg.Edge.Mode=="PersonalFlight")details.Add("Choose a clear landing, then follow the local path");
+        else if(leg.Edge.CostCopper>=0)details.Add("Fare: "+Money(leg.Edge.CostCopper));
+        else if (leg.EstimatedFare is { } estimate) details.Add("Estimated fare " + estimate);
         var wait=leg.Edge.NotBefore>0?Math.Max(0,leg.Edge.NotBefore-now):leg.WaitSeconds;
         if(wait>0)details.Add((leg.Edge.BoardingWaitSeconds>0?"Estimated boarding wait: about ":"Wait about ")+DurationFormat.FromMinutes((long)Math.Ceiling(wait/60)));
         var sources=plan.Sources.Where(source=>source.Url==leg.Edge.SourceUrl).ToList();

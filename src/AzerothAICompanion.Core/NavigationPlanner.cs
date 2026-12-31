@@ -16,12 +16,28 @@ public sealed record NavigationPresentation(NavigationRoute Route, List<MapPoi> 
     public bool UnresolvedApproach {get;init;}
     public bool UnresolvedOriginApproach {get;init;}
     internal bool BlockedByOriginFloor {get;init;}
+    internal NavigationNode? FloorChange {get;init;}
+    internal int? FloorChangeAtStep {get;init;}
+    internal int? FloorChangeBeforeStep {get;init;}
+    internal string? TransferNotice {get;init;}
+    internal CityReturn? ReturnHome {get;init;}
+    internal bool FlightOption {get;init;}
+    internal bool OnlyMissingBind {get;init;}
+    internal TravelStepChecks? TravelStepChecks {get;init;}
     public bool WalkingGap {get;init;}
 }
 
 /// <summary>Projects the current observation onto a sourced road, then plans the ordered advice stops locally.</summary>
 public static class NavigationPlanner
 {
+    internal static NavigationAbility? HearthstoneMarker(NavigationRoute route, int originMap, MapPoint origin)
+    {
+        var hearth = route.Legs.FirstOrDefault(l => l.Edge.Mode == "Hearthstone");
+        var castAtOrigin = hearth is not null && hearth == route.Legs.FirstOrDefault() && hearth.Edge.FromAnywhere;
+        return hearth is null ? null : new(castAtOrigin ? originMap : hearth.From.MapId,
+                castAtOrigin ? origin : hearth.From.Position,
+                (hearth.WaitSeconds > 0 ? $"Wait {DurationFormat.FromMinutes((long)Math.Ceiling(hearth.WaitSeconds / 60))}, then use Hearthstone" : "Use Hearthstone") + " → " + hearth.To.Name);
+    }
     public static bool AwaitingAssessment(CharacterState state)
     {
         if (state.Strategy.PendingPresentation is not null) return true;
@@ -159,8 +175,7 @@ public static class NavigationPlanner
         else if (graph.Stops.Count == 0)
         {
             // Match the displayed fallback actions. Item requirements do not establish acquisition destinations.
-            foreach (var step in state.Plan.Steps.Take(MainAdvice.Limit(state)).Where(step=>!QuestActions.IsRequirementOnly(step,state)
-                && !ObjectivePlanner.IsSuggestedForAbandonment(state,step.QuestId)))
+            foreach (var step in state.Plan.NumberedSteps(state).Where(step=>!ObjectivePlanner.IsSuggestedForAbandonment(state,step.QuestId)))
             {
                 var pin = ResearchMapPins.ForPlan(state, now).FirstOrDefault(p => p.QuestId == step.QuestId && p.QuestPhase == step.Phase && p.Valid);
                 var node = pin is null ? null : graph.Nodes.Where(n => n.MapId == pin.MapId && (n.Name.Equals(pin.Name, StringComparison.OrdinalIgnoreCase)
@@ -267,6 +282,7 @@ public static class NavigationPlanner
             var coveredActions = stops.Take(route.CompletedStops).Select(s => s.AdviceStep).Distinct().Count();
             lines.Add($"**Follow the red dashed route** {(unresolvedApproaches.Count > 0 ? "toward" : "for")} the next {coveredActions} advice action{(coveredActions == 1 ? "" : "s")}. "
                 + $"~{DurationFormat.FromMinutes(Math.Max(1, (long)Math.Ceiling(route.Seconds / 60)))}"+(route.HasUnknownFare?".":$"; {Money(route.CostCopper)} travel."));
+            if (route.EstimatedFareText(budget) is { } estimatedFare) lines.Add(estimatedFare);
             if (gap > .002 && route.Legs.FirstOrDefault()?.Edge.FromAnywhere!=true) lines.Add("Join the marked road at the red ring nearby.");
             foreach (var (step, index) in stops.Take(route.CompletedStops).Select((step, index) => (step, index)))
             {
@@ -274,7 +290,8 @@ public static class NavigationPlanner
                 // those stops without adding a leg; their actions still belong in the directions.
                 var legs = route.Legs.Where(leg => leg.AdviceStep == index + 1).ToList();
                 var transfers = legs.Where(l => l.Edge.Mode is not ("Walk" or "Mount" or "Transition"))
-                    .Select(l => $"{l.Edge.Mode}: {(l.Edge.FromAnywhere ? "current location" : l.From.Name)} → {l.To.Name}"+(l.Edge.CostCopper>=0?$" ({Money(l.Edge.CostCopper)})":"")
+                    .Select(l => $"{l.Edge.Mode}: {(l.Edge.FromAnywhere ? "current location" : l.From.Name)} → {l.To.Name}"+(l.Edge.CostCopper>=0?$" ({Money(l.Edge.CostCopper)})"
+                        : l.EstimatedFare is { } estimate ? $" (estimated {estimate})" : "")
                         + (l.WaitSeconds>0 ? $"; cooldown wait about {DurationFormat.FromMinutes((long)Math.Ceiling(l.WaitSeconds/60))} included" : "")).ToList();
                 lines.Add($"{step.AdviceStep}. **{nodes[step.NodeId].Name}** — "
                     + (PlannedFollowup(step) && !Eligible(step, state) ? "after completing the preceding objective, " : "")
@@ -294,14 +311,10 @@ public static class NavigationPlanner
             + $". Adds about {DurationFormat.FromSeconds(Math.Max(0,(long)Math.Ceiling(route.Seconds-baseSeconds)))}; no extra travel fare.");
         var paths = Paths(route, stops, destination, graph, state, roadAccess);
         var nextStop = stops.FirstOrDefault() is { } first && Eligible(first, state) ? first : null;
-        var hearth = route.Legs.FirstOrDefault(l => l.Edge.Mode == "Hearthstone");
-        var castAtOrigin = hearth is not null && hearth == route.Legs.FirstOrDefault() && hearth.Edge.FromAnywhere;
         return new(route, paths, string.Join("\n\n", lines), graph.Sources, nextStop,
             nextStop is null ? null : CompletionKey(graph, nextStop),new(snapshot.MapId.Value,
                 route.Legs.FirstOrDefault()?.Edge.FromAnywhere==true ? snapshot.Position : connected.Nodes.Single(n=>n.Id==origin).Position),
-            hearth is null ? null : new(castAtOrigin ? snapshot.MapId.Value : hearth.From.MapId,
-                castAtOrigin ? snapshot.Position : hearth.From.Position,
-                (hearth.WaitSeconds > 0 ? $"Wait {DurationFormat.FromMinutes((long)Math.Ceiling(hearth.WaitSeconds / 60))}, then use Hearthstone" : "Use Hearthstone") + " → " + hearth.To.Name), needsResearch,
+            HearthstoneMarker(route, snapshot.MapId.Value, snapshot.Position), needsResearch,
             Complete: !needsResearch && route.CompletedStops == route.RequestedStops,
             UpdatedAt: Math.Max(graph.ResearchedAt, graph.UpdatedAt), LocalDirections: route.Legs.Count > 0,
             RouteDestinationKey: MainAdvice.DestinationKey(state));
@@ -354,22 +367,34 @@ public static class NavigationPlanner
 
     public static HashSet<string> Access(CharacterState state,long? observedNow=null)
     {
+        var now=observedNow ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        return AccessAt(state,now,TravelNavigation.PlanningContextAt(state,now),RidingAccess.Current(state,now));
+    }
+
+    internal static HashSet<string> AccessAt(CharacterState state,long currentTime,TravelPlanningContext context,RidingAccess? riding)
+    {
         var result = new HashSet<string>(StringComparer.Ordinal);
         result.UnionWith(LocalNavigationPlanner.FixedPortalAccess(state));
-        var currentTime=observedNow ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var stone=TravelNavigation.HearthstoneContext(state,currentTime);
-        if(stone.Owned==true && stone.ItemId is { } hearthItem && stone.CooldownStatus is "observed" or "retained")
+        if (riding != null)
+        {
+            if (riding.SwimSpeed>0) result.Add(riding.SwimToken);
+            if (riding.AirSpeed>0) result.Add(riding.FlightToken);
+            if (riding.GroundSpeed>0) result.Add(riding.GroundToken);
+        }
+        var stone=context.Hearthstone;
+        if(stone?.Owned==true && stone.ItemId is { } hearthItem && stone.CooldownStatus is "observed" or "retained")
         {
             result.Add("item:"+hearthItem);
             if(stone is {RemainingSeconds:0}) result.Add("ready:item:"+hearthItem);
         }
-        foreach (var flight in TravelNavigation.PlanningContext(state).Flights.Where(f => f.Undiscovered == false)) result.Add(flight.Id);
+        foreach (var flight in context.Flights.Where(f => f.Undiscovered == false)) result.Add(flight.Id);
         if (state.Sections.GetValueOrDefault("spells") is { Status: "available" or "partial", Data: { } spells } && spells["known"] is JsonArray known)
             foreach (var spell in known) if (spell?["spellId"] is { } id) result.Add("spell:" + id);
         if (state.Sections.GetValueOrDefault("inventory") is { Status: "available" or "partial", Data: { } inventory } && inventory["items"] is JsonArray items)
             foreach (var item in items) if (item?["itemId"] is { } id) result.Add("item:" + id);
         if (state.Sections.GetValueOrDefault("travel") is { Status: "available" or "partial", Data: { } travel } observation
-            && Math.Abs(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - observation.ObservedAt) <= 120 && travel["readyAccess"] is JsonArray ready)
+            && (travel["clientKey"] is null || travel["clientKey"]?.ToString()==SqliteKnowledgeStore.ClientKey(state))
+            && currentTime - observation.ObservedAt is >= 0 and <= 120 && travel["readyAccess"] is JsonArray ready)
             foreach (var token in ready.Take(128).OfType<JsonValue>()) if (token.TryGetValue<string>(out var text) && text.Length<=100 && text.StartsWith("ready:", StringComparison.Ordinal)) result.Add(text);
         return result;
     }

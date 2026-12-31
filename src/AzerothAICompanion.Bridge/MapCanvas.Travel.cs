@@ -9,10 +9,11 @@ internal sealed partial class MapCanvas
 {
     internal List<MapTravelNote> TravelNotes = [];
     internal IReadOnlyList<MapTravelLabel> TravelLabels => LayoutTravelNotes();
-    private List<MapTravelLabel> LayoutTravelNotes()
+    private List<MapTravelLabel> LayoutTravelNotes(Dictionary<string, PointF>? positions = null)
     {
         var result=new List<MapTravelLabel>();
-        if(TravelNotes.Count==0||Width<60||Height<60)return result;
+        var approach = VisibleApproach(DisplayedPoints);
+        if ((TravelNotes.Count == 0 && approach == null) || Width < 60 || Height < 60) return result;
         var scale=DeviceDpi/96f;
         var map=View.Rectangle(Width,Height);
         var viewport=Rectangle.Intersect(ClientRectangle,Rectangle.Round(new RectangleF((float)map.X,(float)map.Y,(float)map.Width,(float)map.Height)));
@@ -29,22 +30,31 @@ internal sealed partial class MapCanvas
         if(Hearthstone is {} hearth)
             routes.Add([Project(hearth.Position),HearthstoneIconPosition(Project(hearth.Position),
                 new((float)map.X,(float)map.Y,(float)map.Width,(float)map.Height),scale)]);
+        positions ??= SymbolPositions(VisiblePoints());
         var markers=TravelNotes.Where(note=>note.Position is not null).Select(note=>Project(note.Position!)).ToList();
         markers.AddRange(DisplayedPoints.Where(pin=>pin.RouteDestination).Select(pin=>Project(pin.ShapePoints is {Count:>0}
             ?pin.ShapePoints[^1]:new(pin.X,pin.Y))));
+        markers.AddRange(positions.Values);
         if(RouteJoin is {} join)markers.Add(Project(join));
-        foreach(var note in TravelNotes)
+        var notes = TravelNotes.AsEnumerable();
+        if (approach is { Floor: false })
+            notes = notes.Append(new MapTravelNote("approach:" + approach.Id,
+                (approach.Later ? "Later · " : "") + "Path ends here · check final access",
+                approach.Tail[0], "Approach"));
+        foreach(var note in notes)
         {
             var fixedPoi=note.Position is not null&&note.PoiId is {} poiId?DisplayedPoints.FirstOrDefault(pin=>pin.Id==poiId&&pin.Geometry!="Path"):null;
             // Off-map departures keep their clickable caption without inventing a stop at the player.
-            PointF? anchor=fixedPoi is {} pin?Project(new(pin.X,pin.Y)):note.Position is {} point?Project(point):null;
+            PointF? anchor=fixedPoi is {} pin?positions.GetValueOrDefault(pin.Id, Project(new(pin.X,pin.Y))):note.Position is {} point?Project(point):null;
             var text=note.Text;
             var arrow=note.OpenMapId is not null?arrowWidth:0;
             var measured=TextRenderer.MeasureText(text,font,new Size(Math.Max(20,maxWidth-padding*2-arrow),int.MaxValue),
                 TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding);
             var size=new Size(Math.Min(maxWidth,measured.Width+padding*2+arrow),measured.Height+padding*2);
             var origin=anchor??new PointF(viewport.Left,viewport.Top);
-            var offsets=from gap in new[]{24*scale,56*scale}
+            var gaps = positions.Count > 8 ? new[]{24, 56, 88, 120, 152, 184, 216} : new[]{24, 56};
+            var offsets=from step in gaps
+                let gap=step*scale
                 from y in new[]{-size.Height-gap,-size.Height/2f,gap}
                 from x in new[]{-size.Width-gap,-size.Width/2f,gap}
                 where x!=-size.Width/2f||y!=-size.Height/2f
@@ -97,23 +107,32 @@ internal sealed partial class MapCanvas
     }
     private static MapPoiSymbol TravelSymbol(string mode)=>mode switch
     {
-        "Flight"=>MapPoiSymbol.Gryphon,"Boat"=>MapPoiSymbol.Boat,"Zeppelin"=>MapPoiSymbol.Zeppelin,
+        "Flight" or "PersonalFlight"=>MapPoiSymbol.Gryphon,"Boat"=>MapPoiSymbol.Boat,"Zeppelin"=>MapPoiSymbol.Zeppelin,
         "Tram"=>MapPoiSymbol.Tram,"Portal"=>MapPoiSymbol.Portal,"Hearthstone"=>MapPoiSymbol.Hearthstone,_=>MapPoiSymbol.Objective
     };
-    private void DrawTravelNotes(Graphics graphics)
+    private void DrawTravelNotes(Graphics graphics, List<MapTravelLabel> labels)
     {
         var scale=DeviceDpi/96f;
         using var font=new Font("Segoe UI",9.5f,FontStyle.Bold);
-        foreach(var label in LayoutTravelNotes())
+        foreach(var label in labels)
         {
-            var color=label.Note.Arrival?Color.FromArgb(110,225,190):Color.FromArgb(105,210,255);
+            var color=label.Note.Mode=="Approach"?Color.Gold:label.Note.Arrival?Color.FromArgb(110,225,190):Color.FromArgb(105,210,255);
             if(label.Anchor is {} anchor)
             {
                 var join=new PointF(Math.Clamp(anchor.X,label.Bounds.Left,label.Bounds.Right),Math.Clamp(anchor.Y,label.Bounds.Top,label.Bounds.Bottom));
                 using var shadow=new Pen(Color.FromArgb(220,15,20,25),4*scale);
                 using var leader=new Pen(color,2*scale){EndCap=LineCap.Round};
-                graphics.DrawLine(shadow,anchor,join);graphics.DrawLine(leader,anchor,join);
-                if(ClientRectangle.Contains(Point.Round(anchor)))
+                var start = anchor;
+                if (label.Note.Mode == "Approach" || label.UsesPoi || label.Note.Mode == "Walk")
+                {
+                    var dx = join.X - anchor.X;
+                    var dy = join.Y - anchor.Y;
+                    var length = MathF.Sqrt(dx * dx + dy * dy);
+                    if (length > 0) start = new(anchor.X + dx * Math.Min(1, 21 * scale / length),
+                        anchor.Y + dy * Math.Min(1, 21 * scale / length));
+                }
+                graphics.DrawLine(shadow,start,join);graphics.DrawLine(leader,start,join);
+                if(label.Note.Mode != "Approach" && ClientRectangle.Contains(Point.Round(anchor)))
                 {
                     using var ring=new Pen(color,2*scale);
                     graphics.DrawEllipse(ring,anchor.X-18*scale,anchor.Y-18*scale,36*scale,36*scale);

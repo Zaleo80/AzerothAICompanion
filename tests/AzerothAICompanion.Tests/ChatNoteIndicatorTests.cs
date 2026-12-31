@@ -202,7 +202,10 @@ public sealed class ChatNoteIndicatorTests
             if (failSave)
             {
                 Assert.DoesNotContain(AdviceView.SavedNoteIndicator, log.Text);
-                Assert.Empty(store.State.PlayerNotes); Assert.Equal(0, advisor.Calls); Assert.True(input.KeepNote);
+                Assert.Empty(store.State.PlayerNotes); Assert.Equal(0, advisor.Calls);
+                Assert.Empty(input.Text);
+                input.PressKey(Keys.Up);
+                Assert.True(input.KeepNote);
             }
             else
             {
@@ -217,6 +220,8 @@ public sealed class ChatNoteIndicatorTests
                 if (failProvider)
                 {
                     Assert.Empty(store.State.Conversation); Assert.NotNull(store.State.ChatUncertainBatchId);
+                    Assert.Empty(input.Text);
+                    input.PressKey(Keys.Up);
                     Assert.True(input.KeepNote); Assert.True(input.CanSend);
                 }
                 else Assert.Single(store.State.Conversation);

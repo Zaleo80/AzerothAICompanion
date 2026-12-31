@@ -82,6 +82,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -- src/AzerothAICompanion.Bridge/AzerothAICompanion.Bridge.csproj vendor/public-references/manifest.json scripts/Intelligence.sha256
+          git add -- addon/AzerothAICompanion_Collector/AzerothAICompanion_Collector.toc addon/AzerothAICompanion_Collector/Bootstrap.lua
           git commit -m "Release $tag"
           if ($LASTEXITCODE) { throw 'Could not prepare release commit.' }
           "tag=$tag" >> $env:GITHUB_OUTPUT
@@ -128,6 +129,12 @@ jobs:
           if ($LASTEXITCODE) { throw 'Release refs rejected. Existing versions must never be replaced.' }
           $branch = gh api "repos/$env:GITHUB_REPOSITORY/branches/Release_$tag" | ConvertFrom-Json
           if (!$branch.protected -or $branch.commit.sha -ne $sha) { throw 'Release branch is missing or unprotected.' }
+          # Only the pushed commit can be checked anonymously, including Git LFS.
+          $index = Join-Path $env:RUNNER_TEMP 'release-game-files.json'
+          ./scripts/Index-GameFiles.ps1 -OutputFile $index
+          $files = Get-Content -LiteralPath $index -Raw | ConvertFrom-Json
+          $missing = @(./scripts/Compare-PublicGameFiles.ps1 -Files $files -Revision $sha)
+          if ($missing.Count) { throw "Unavailable or mismatched release data: $($missing.Name -join ', ')" }
           $out = Join-Path $env:RUNNER_TEMP 'portable'
           $assets = @(Get-ChildItem $out -File)
           $paths = $assets.FullName

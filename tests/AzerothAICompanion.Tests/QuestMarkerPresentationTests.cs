@@ -151,6 +151,9 @@ public sealed class QuestMarkerPresentationTests
                 // Nearby distinct interactions remain selectable even when their icon edges overlap.
                 var nearby = pickup with { Id = "nearby", Name = "Other fixture keeper", X = .52 };
                 canvas.Points = [handIn, nearby];
+                var shifted = canvas.SymbolPositions(canvas.Points)[nearby.Id];
+                Assert.NotEqual(new Point(hit.X + 20, hit.Y), Point.Round(shifted));
+                Assert.Equal(nearby, canvas.HitTest(Point.Round(shifted)));
                 Assert.Equal(nearby, canvas.HitTest(new(hit.X + 20, hit.Y)));
                 Assert.Equal(handIn, canvas.HitTest(hit));
             }

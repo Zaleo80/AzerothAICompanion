@@ -3,7 +3,12 @@ using System.Text.Json.Nodes;
 namespace AzerothAICompanion.Core;
 
 public sealed record FlightObservation(string Id, string Name, int MapId, bool? Undiscovered, long ObservedAt, string Evidence="",
-    string? SourceClientKey=null);
+    string? SourceClientKey=null)
+{
+    public string? Faction {get;init;}
+    internal static string? KnownFaction(JsonNode? value) =>
+        value?.ToString() is "Alliance" or "Horde" or "Neutral" ? value.ToString() : null;
+}
 public sealed record TravelPlanningContext(long? MoneyCopper, string MoneyStatus,
     long? MoneyObservedAt, string FlightCoverage, List<FlightObservation> Flights,List<FlightFareObservation>? Fares=null,
     HearthstonePlanningContext? Hearthstone=null);
@@ -29,20 +34,24 @@ public static class TravelNavigation
         return result;
     }
 
-    public static TravelPlanningContext PlanningContext(CharacterState state)
+    public static TravelPlanningContext PlanningContext(CharacterState state) =>
+        PlanningContextAt(state,DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+
+    internal static TravelPlanningContext PlanningContextAt(CharacterState state,long now)
     {
         var character = state.Sections.GetValueOrDefault("character");
         var money = ObservedMoney(character);
         return new(money, money is null ? character?.Status == "stale" ? "stale" : "unknown" : "observed",
             character?.ObservedAt, "Learned access requires retained character-specific flight-window Current/Reachable evidence or an actual flight quote. Passive map markers and legacy false flags do not prove learning. Missing nodes remain unknown; current game fare quotes override reference fares.",
-            TravelEvidence.Merge(state).Flights,TravelEvidence.CurrentFares(state,DateTimeOffset.UtcNow.ToUnixTimeSeconds()),
-            HearthstoneContext(state,DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+            TravelEvidence.Merge(state).Flights,TravelEvidence.CurrentFares(state,now),HearthstoneContext(state,now));
     }
 
     public static HearthstonePlanningContext HearthstoneContext(CharacterState state,long now)
     {
         var section=state.Sections.GetValueOrDefault("travel");
-        var data=section?.Status is "available" or "partial" ? section.Data?["hearthstone"] : null;
+        var data=section is {Status:"available" or "partial", Data: JsonObject travel}
+            && (travel["clientKey"] is null || travel["clientKey"]?.ToString()==SqliteKnowledgeStore.ClientKey(state))
+            ? travel["hearthstone"] as JsonObject : null;
         var name=data is null ? state.Sections.GetValueOrDefault("zone")?.Data?["hearthstone"]?.ToString() : data["bindName"]?.ToString();
         if(string.IsNullOrWhiteSpace(name) || name.Length>300) name=null;
         int? Positive(string field)=>int.TryParse(data?[field]?.ToString(),out var value) && value>0 ? value : null;
@@ -67,7 +76,7 @@ public static class TravelNavigation
         {
             foreach (var entry in points.Take(5000))
             {
-                if (flights.Count == 256) break;
+                if (flights.Count == TravelEvidence.FlightLimit) break;
                 if (entry is not JsonObject point) continue;
                 if (point?["category"]?.ToString() != "Flight" || point["mapId"]?.ToString() != mapId.ToString()
                     || point["name"] is not JsonValue nameValue || !nameValue.TryGetValue<string>(out var name)
@@ -75,7 +84,7 @@ public static class TravelNavigation
                     || point["id"] is not JsonValue idValue || !idValue.TryGetValue<string>(out var id)
                     || !id.StartsWith("flight:", StringComparison.Ordinal) || id.Length > 80) continue;
                 bool? undiscovered = point["flightUndiscovered"] is JsonValue flag && flag.TryGetValue<bool>(out var value) && value ? true : null;
-                flights.Add(new(id, name, mapId, undiscovered, observed.ObservedAt,"MapHint"));
+                flights.Add(new(id, name, mapId, undiscovered, observed.ObservedAt,"MapHint"){Faction=FlightObservation.KnownFaction(point["faction"])});
             }
         }
         return flights;

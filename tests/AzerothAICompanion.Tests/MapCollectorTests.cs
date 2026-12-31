@@ -118,6 +118,66 @@ public sealed class MapCollectorTests
             """);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FullFlightCatalogueSurvivesNewerPassiveHintsAndReload(bool retail)
+    {
+        var state=RetailTests.State(retail);
+        var catalogue=retail ? RetailAtlas.For(state).FlightMapNodes.Count : FlightReferences.Catalogue.Flights.Count;
+        Assert.InRange(catalogue,retail?880:1,TravelEvidence.FlightLimit);
+        var lua=AddonTests.Runtime();
+        lua.Call(lua.Globals.Get("module"),File.ReadAllText(Path.Combine(TestRepository.Root,"addon/AzerothAICompanion_Collector/MapCollector.lua")));
+        lua.Globals["client"]=lua.DoString("return "+(retail
+            ? "{flavor='Retail',version='12.1.7',build='71586'}"
+            : "{flavor='Forever',version='1.60.1',build='71542'}"));
+        lua.Globals["count"]=catalogue;
+        lua.Globals["limit"]=TravelEvidence.FlightLimit;
+        lua.DoString("""
+            A.collectors.client=function()return client end
+            A.state={}; A.taxiOpen=true
+            time=function()return 1000 end
+            GetTaxiMapID=function()return 1 end
+            Enum={FlightPathState={Current=1,Reachable=2}}
+            C_TaxiMap={GetAllTaxiNodes=function()
+                local rows={}
+                for i=1,count do rows[i]={nodeID=i,name='Learned '..i,state=i==1 and 1 or 2} end
+                return rows
+            end}
+            assert(#A.collectors.travel().flights==count)
+            A.taxiOpen=false
+            time=function()return 2000 end
+            C_Map={GetBestMapForUnit=function()return 1 end}
+            C_TaxiMap.GetTaxiNodesForMap=function()
+                local rows={}
+                for i=1,limit do rows[i]={nodeID=i+limit,name='Hint '..i,isUndiscovered=true} end
+                return rows
+            end
+            local mixed=A.collectors.travel()
+            assert(#mixed.flights==limit and mixed.flights[1].observedAt==2000)
+            A.state=A.Json.decode(A.Json.encode(A.state))
+            C_TaxiMap=nil
+            exported=A.Json.encode(A.collectors.travel())
+            """);
+        var data=System.Text.Json.Nodes.JsonNode.Parse(lua.Globals.Get("exported").String)!.AsObject();
+        state.Sections["travel"]=new("partial",2000,data);
+        var saved=TravelEvidence.Merge(state);
+        Assert.Equal(TravelEvidence.FlightLimit,saved.Flights.Count);
+        Assert.Equal(catalogue,saved.Flights.Count(f=>f is {Undiscovered:false,Evidence:"TaxiWindow",ObservedAt:1000}));
+        Assert.Empty(saved.Fares);
+        state.Sections.Remove("travel");
+        state=state with {TravelKnowledge=saved};
+        var hints=Enumerable.Range(1,TravelEvidence.FlightLimit).Select(i=>new FlightObservation(
+            "flight:"+(i+3000),"Recent hint",1,true,3000,"MapHint")).ToArray();
+        state.Sections["travel"]=new("partial",3000,new(){
+            ["flights"]=System.Text.Json.JsonSerializer.SerializeToNode(hints,Protocol.Json)});
+        var merged=TravelEvidence.Merge(state);
+        Assert.Equal(TravelEvidence.FlightLimit,merged.Flights.Count);
+        Assert.Equal(3000,merged.Flights.First().ObservedAt);
+        Assert.Equal(catalogue,merged.Flights.Count(f=>f.Undiscovered==false && f.ObservedAt==1000));
+        Assert.Empty(TravelEvidence.Merge(RetailTests.State(!retail) with {TravelKnowledge=merged}).Flights);
+    }
+
     [Fact]
     public void FlightUnlocksMigrateAcrossCompatiblePatchesWithOriginalProofButWithoutPricesOrUnknownHints()
     {
@@ -136,7 +196,7 @@ public sealed class MapCollectorTests
             assert(retained.clientKey=='Forever/1.60.1/71309' and #retained.flights==1 and #retained.fares==0)
             assert(retained.flights[1].id=='flight:6' and retained.flights[1].observedAt==1000)
             assert(retained.flights[1].sourceClientKey=='Forever/1.60.1/71139')
-            -- JSON round-trip represents SavedVariables/reload restoration without opening a flight window.
+            -- JSON round-trip represents SavedVariables restoration after a UI reload without opening a flight window.
             A.state=A.Json.decode(A.Json.encode(A.state));version='1.60.2';build='71400'
             local patch=A.collectors.travel()
             assert(#patch.flights==1 and patch.flights[1].sourceClientKey=='Forever/1.60.1/71139' and patch.flights[1].observedAt==1000)

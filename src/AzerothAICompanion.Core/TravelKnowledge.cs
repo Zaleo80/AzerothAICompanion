@@ -10,6 +10,8 @@ public sealed record TravelKnowledge(string ClientKey, List<FlightObservation> F
 /// <summary>Retains bounded public access observations independently of the currently displayed map.</summary>
 public static class TravelEvidence
 {
+    internal const int FlightLimit=1024;
+
     // Character unlocks survive compatible patches; reference facts and prices still use exact builds.
     internal static bool CompatibleClients(string source, string current)
     {
@@ -84,12 +86,13 @@ public static class TravelEvidence
         {
             var sourceClient=data["clientKey"]?.ToString() ?? key;
             if(data["flights"] is JsonArray rows)
-                foreach(var row in rows.Take(512).OfType<JsonObject>())
+                foreach(var row in rows.Take(FlightLimit).OfType<JsonObject>())
                 {
                     var id=row["id"]?.ToString() ?? "";var name=row["name"]?.ToString() ?? "";
                     if(int.TryParse(row["mapId"]?.ToString(),out var map) && long.TryParse(row["observedAt"]?.ToString(),out var at))
                         Add(new(id,name,map,row["undiscovered"] is JsonValue flag && flag.TryGetValue<bool>(out var b) ? b : null,at,
-                            row["evidence"]?.ToString() ?? "",row["sourceClientKey"]?.ToString()),sourceClient);
+                            row["evidence"]?.ToString() ?? "",row["sourceClientKey"]?.ToString())
+                            {Faction=FlightObservation.KnownFaction(row["faction"])},sourceClient);
                 }
             if(data["fares"] is JsonArray quotes)
                 foreach(var row in quotes.Take(512).OfType<JsonObject>())
@@ -108,7 +111,13 @@ public static class TravelEvidence
         // These quotes can only be collected from reachable rows in a manually opened flight window.
         // Their pricing may expire independently; the observed character unlock remains retained.
         foreach(var fare in fares.Values) AddQuoteAccess(fare,fare.SourceClientKey ?? key);
-        return new(key,flights.Values.OrderByDescending(f=>f.ObservedAt).ThenBy(f=>f.Id).Take(512).ToList(),
+        // Preserve permanent unlocks before newer passive hints, then present
+        // the retained evidence in chronological order across both sources.
+        IEnumerable<FlightObservation> retained=flights.Values;
+        if (flights.Count>FlightLimit)
+            retained=retained.OrderByDescending(Learned).ThenByDescending(f=>f.ObservedAt)
+                .ThenBy(f=>f.Id,StringComparer.Ordinal).Take(FlightLimit);
+        return new(key,retained.OrderByDescending(f=>f.ObservedAt).ThenBy(f=>f.Id,StringComparer.Ordinal).ToList(),
             fares.Values.OrderByDescending(f=>f.ObservedAt).ThenBy(f=>f.From).ThenBy(f=>f.To).Take(512).ToList());
 
         void AddQuoteAccess(FlightFareObservation fare,string sourceClient)

@@ -22,7 +22,7 @@ public static class ProgressionOverview
         var places = WorldProgress.Visits(state).ToList();
         var funds = StrategicResources.Capture(state, now);
         var gear = DevelopmentReview.Targets(state);
-        var skills = CraftPlanning.Rows(Data(state,"professions")?["observedSkillLines"]);
+        var skills = ObservedSkills.Read(state);
         var account = CraftPlanning.Rows(Data(state,"legacy")?["challenges"]).ToList();
         var goals = GoalPreferences.Effective(state).Goals.ToDictionary(g => g.Id);
         var phase = mode.Mode switch { "EndGame" => "End-game", "Levelling" => "Levelling", _ => "Level cap unknown" };
@@ -39,7 +39,7 @@ public static class ProgressionOverview
             .AppendLine($"  Historical quest flags · {(Data(state,"completedQuests")?["historicalCompletedIds"] as JsonArray)?.Count.ToString() ?? "unknown"}");
         if (!GameProduct.Retail(state)) text.AppendLine($"  Visible Legacy challenges · {account.Count(c => c["earnedByMe"]?.ToString()=="true")} personal · {account.Count(c => c["completed"]?.ToString()=="true")} with completion credit");
         text.AppendLine().AppendLine("Skills and resources");
-        foreach (var skill in skills) text.AppendLine($"  {skill["name"]} · {skill["rank"]} / {skill["maximumRank"]} training limit");
+        foreach (var skill in skills) text.AppendLine($"  {skill.Name} · {skill.Rank} / {skill.Cap} training limit");
         text.AppendLine($"  Recipes · {CraftPlanning.Recipes(state).Count()} recorded on this build")
             .AppendLine($"  Copper · {funds.GoldReserved} reserved · {funds.SpendableCopper?.ToString() ?? "unknown"} spendable");
         foreach (var conflict in funds.Conflicts) text.AppendLine("  " + conflict);
@@ -84,9 +84,9 @@ public static class ProgressionOverview
             if (client is null) continue;
             string AsOf(string section) => Date(state.Sections.GetValueOrDefault(section)?.ObservedAt ?? 0);
             text.AppendLine($"  Carried copper {StrategicResources.CarriedMoney(state)?.ToString() ?? "unknown"} · {AsOf("character")}")
-                .AppendLine($"  Visible skill lines · {AsOf("professions")}");
-            foreach (var row in CraftPlanning.Rows(Data(state,"professions")?["observedSkillLines"]))
-                text.AppendLine($"    {row["name"]} [{row["skillId"]}] · {row["rank"]}/{row["maximumRank"]}");
+                .AppendLine("  Visible skill lines");
+            foreach (var row in ObservedSkills.Read(state))
+                text.AppendLine($"    {row.Name} [{row.Id}] · {row.Rank}/{row.Cap} · {Date(row.At)}");
             var recipes = CraftPlanning.Recipes(state).ToList();
             text.AppendLine($"  {recipes.Count} observed recipes");
             if (itemId is > 0)

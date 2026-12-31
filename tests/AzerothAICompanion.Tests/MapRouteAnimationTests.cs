@@ -9,6 +9,32 @@ public sealed class MapRouteAnimationTests
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
+    public void OrangeLaterWalkUsesTheSameDotSpacingAndAnimationAsTheRedWalk(int phase)
+    {
+        using var bitmap = new Bitmap(160, 50);
+        using var graphics = Graphics.FromImage(bitmap);
+        var viewport = new Rectangle(Point.Empty, bitmap.Size);
+        var later = new MapCanvas.RouteTrail(phase, viewport, later: true);
+        MapCanvas.DrawRouteDots(graphics, [new(10,12), new(30,12)], 1, later);
+        MapCanvas.DrawRouteDots(graphics, [new(30,12), new(110,12)], 1, later);
+        MapCanvas.DrawRouteDots(graphics, [new(10,36), new(110,36)], 1, new(phase, viewport));
+        for (var index = 0; index < 6; index++)
+        {
+            var x = 10 + index * 19;
+            Assert.True(later.Bounds.Contains(x, 12));
+            var orange = bitmap.GetPixel(x + 1, 12);
+            Assert.True(orange.R > 230 && orange.G > 130 && orange.B < 80);
+            Assert.Equal(index % 3 == phase, orange.G > 180);
+            Assert.True(bitmap.GetPixel(x + 1, 36).G < 80);
+        }
+        for (var x = 0; x < bitmap.Width; x++)
+            Assert.Equal(bitmap.GetPixel(x, 12).A, bitmap.GetPixel(x, 36).A);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
     public void HighlightMovesForwardAcrossChunksAndClippedDots(int phase)
     {
         using var bitmap = new Bitmap(116, 24);

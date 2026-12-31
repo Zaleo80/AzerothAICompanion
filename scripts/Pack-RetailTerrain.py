@@ -14,15 +14,21 @@ step, vendor, client, digest = (source[k] for k in ("STEP", "VENDOR", "CLIENT", 
 
 def pack(root, listfile):
     worlds, maps, frames = source["tables"]()
+    areas = json.loads((root/"areas.json").read_bytes())
+    by_world = {entry["world"]:entry for entry in areas["worlds"]}
+    if (areas["client"] != client or len(by_world) != len(areas["worlds"])
+            or set(by_world) != {p[0] for group in frames.values() for p in group}):
+        raise ValueError("Mismatched terrain area sources")
     source["roads"](listfile)  # Check the classification input, omit unrelated filenames.
     index = dict(client=client, worlds=[], frames=[], listHash=source["LIST_HASH"],
-                 observed="2026-12-23")
-    report = ["# Retail outdoor terrain coverage", "", client,
+                 observed="2026-12-25",edgeClearance=True,modernDecorations=True,planeClearance=True,cellMasks=True,modelBounds=True,subdividedBounds=True,corridorYards=1,directionalClearance=True,waterMask=True)
+    report = ["# Retail world and zone terrain coverage", "", client,
               "", "Counts are candidate cells, the subset with road-like paint and neighbour links. The final column counts links with road paint at both ends. "
               "Map rectangles overlap. Links describe adjacent pairs. They do not establish end-to-end access.",
               "", "| World | UI map | Name | Candidates | Painted | Links | Painted links |", "|---|---|---|---:|---:|---:|---:|"]
     linked_roads = set()
     total_links = 0
+    water_cells = 0
     target = vendor / "terrain.zip"
     stage = target.with_suffix(".tmp")
     with zipfile.ZipFile(stage, "w") as archive:
@@ -35,18 +41,45 @@ def pack(root, listfile):
             receipt = (root / f"{wid}.json").read_bytes()
             info = json.loads(receipt)
             data = (root / f"{wid}.bin").read_bytes()
-            if (info["client"] != client or info["world"] != wid or info["missing"]
+            heights = (root / f"{wid}.height").read_bytes()
+            if (info["client"] != client or info["world"] != wid or info["missing"] or info.get("cellMasks") is not True
+                    or by_world[wid]["sha256"] != info["sha256"]
+                    or info.get("modelBounds") is not True or info.get("liquidHashes") != source["LIQUID_HASHES"]
+                    or info.get("edgeClearance") is not True or info.get("modernDecorations") is not True
+                    or info.get("directionalClearance") is not True or info.get("planeClearance") is not True
+                    or info.get("coastalMask") is not True or info.get("directionalSlopes") is not True
+                    or info.get("subdividedBounds") is not True or info.get("corridorYards") != 1
+                    or len(heights) != 2*info["cells"] or info.get("heightSha256") != digest(heights)
                     or info["wdt"] != int(worlds[wid]["WdtFileDataID"]) or info["sha256"] != digest(data)):
                 raise ValueError(f"Unverified world {wid}")
             add(f"{wid}.json",receipt)
             add(f"{wid}.bin",data)
-            index["worlds"].append({k:info[k] for k in ("world","tiles","cells","roads","sha256")})
+            add(f"{wid}.height",heights)
+            index["worlds"].append({k:info[k] for k in ("world","tiles","cells","roads","sha256","heightSha256")})
+            boxes = {}
+            for area,*parts in by_world[wid]["bounds"]:
+                if area <= 0 or area in boxes or not 0 < len(parts) <= 2048 or len(parts)%4:
+                    raise ValueError("Invalid area extent")
+                for i in range(0,len(parts),4):
+                    x,y,right,bottom = parts[i:i+4]
+                    if not (0 <= x < right <= 1024 and 0 <= y < bottom <= 1024):
+                        raise ValueError("Invalid area rectangle")
+                boxes[area] = parts
+            index["worlds"][-1]["areas"] = boxes
             grid = np.zeros((8192,8192),np.uint8)
-            for record in np.frombuffer(data,np.uint8).reshape(info["tiles"],8194):
+            water_count = 0
+            for record in np.frombuffer(data,np.uint8).reshape(info["tiles"],10242):
                 x,y = int(record[0])*128,int(record[1])*128
-                bits = record[2:].reshape(128,64)
+                bits = record[2:8194].reshape(128,64)
                 grid[y:y+128,x:x+128:2] = bits & 15
                 grid[y:y+128,x+1:x+128:2] = bits >> 4
+                water = np.unpackbits(record[8194:],bitorder="little").reshape(128,128)
+                if np.any((water == 1) & ((grid[y:y+128,x:x+128] & 3) != 1)):
+                    raise ValueError("Invalid water mask")
+                water_count += int(water.sum())
+            if water_count != info["water"]:
+                raise ValueError("Invalid water count")
+            water_cells += water_count
             if np.count_nonzero(grid & 1) != info["cells"] or np.count_nonzero(grid & 2) != info["roads"]:
                 raise ValueError("Invalid counts")
             y,x = np.nonzero(grid)
@@ -87,18 +120,19 @@ def pack(root, listfile):
     for field in ("mapId","world"):
         print(field,len({f[field] for f in covered}),len({f[field] for f in covered if f["roads"]}))
     print("No connected terrain",[(m,maps[m]["Name_lang"]) for m in set(frames)-{f["mapId"] for f in covered}])
-    print("No outdoor frame",[(m,r["Name_lang"]) for m,r in maps.items() if m not in frames][:30])
+    print("No terrain frame",[(m,r["Name_lang"]) for m,r in maps.items() if m not in frames][:30])
     print("Totals",sum(w["cells"] for w in index["worlds"]),sum(w["roads"] for w in index["worlds"]))
     print(target.stat().st_size,digest(target.read_bytes()))
     report[4:4] = [
-        f"{len({f['mapId'] for f in covered})} outdoor maps have linked terrain across "
+        f"{len({f['mapId'] for f in covered})} world and zone maps have linked terrain across "
         f"{len({f['world'] for f in covered})} world IDs. {len(linked_roads)} maps have at least one linked pair "
-        f"of painted cells. World grids contain {total_links:,} unique links before cropping.", "",
+        f"of painted cells. World grids contain {total_links:,} unique links and {water_cells:,} water cells before cropping.", "",
         "Blue road candidates and green terrain can both form disconnected islands. "
         "See [preparation and limitations](retail-isolation.md#mainline-terrain-preview).", ""]
-    report += ["", "## Maps without an outdoor frame", "",
-               "These maps have no eligible outdoor transform in this build. No geometry is inferred.", ""]
-    report.extend(f"- {m} {r['Name_lang']}" for m,r in sorted(maps.items()) if m not in frames)
+    report += ["", "## Maps without a linked terrain frame", "",
+               "These maps lack a usable transform or connected terrain in this build. No geometry is inferred.", ""]
+    linked_maps = {f["mapId"] for f in covered}
+    report.extend(f"- {m} {r['Name_lang']}" for m,r in sorted(maps.items()) if m not in linked_maps)
     (vendor.parents[1]/"docs"/"retail-road-coverage.md").write_text("\n".join(report)+"\n",encoding="utf-8")
 
 

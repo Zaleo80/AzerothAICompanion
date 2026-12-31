@@ -19,8 +19,8 @@ internal sealed class CharacterPreferencesDialog : Form
             var box=new ComboBox{Dock=DockStyle.Fill,DropDownStyle=ComboBoxStyle.DropDownList};
             box.Items.AddRange(values.Cast<object>().ToArray()); box.SelectedItem=selected; return box;
         }
-        var soloRole=Choice(["Unspecified","Healer","Tank","Damage"],pref.SoloRole);
-        var groupRole=Choice(["Unspecified","Healer","Tank","Damage"],pref.GroupRole);
+        var soloRole=Choice([.. CharacterPreferences.Roles],pref.SoloRole);
+        var groupRole=Choice([.. CharacterPreferences.Roles],pref.GroupRole);
         var group=Choice(["Observed","Solo","Group"],pref.GroupMode);
         var risk=new CheckBox{Text="Allow +2/+3 level challenges",Checked=pref.AllowChallenging,AutoSize=true};
         var steps=new NumericUpDown{ Name="MaximumNextSteps",Minimum=1,Maximum=MainAdvice.Capacity,Value=MainAdvice.Limit(state),Width=110 };

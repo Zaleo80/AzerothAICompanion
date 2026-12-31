@@ -8,6 +8,21 @@ namespace AzerothAICompanion.Tests;
 public sealed class LlmDebugTests
 {
     [Fact]
+    public void DebugDistinguishesRequestsSharingTheChatAndAdviceLanes()
+    {
+        var state = RetailTests.State();
+        var bank = state with { Preferences = state.Preferences with { IsBankAlt = true } };
+        Assert.Equal("Onboarding", LlmCommunication.ActivityFor(bank, true, false, true, false, null));
+        Assert.Equal("Map search", LlmCommunication.ActivityFor(bank, true, false, false, true, "fixture"));
+        Assert.Equal("Chat route", LlmCommunication.ActivityFor(bank, true, false, false, false, "/nav fixture"));
+        Assert.Equal("Navigation", LlmCommunication.ActivityFor(bank, false, true, false, false, null));
+        Assert.Equal("Bank chat", LlmCommunication.ActivityFor(bank, true, false, false, false, null));
+        Assert.Equal("Bank advice", LlmCommunication.ActivityFor(bank, false, false, false, false, null));
+        Assert.Equal("Advice", LlmCommunication.ActivityFor(state, false, false, false, false, null));
+        Assert.Equal("Chat", LlmCommunication.ActivityFor(state, true, false, false, false, null));
+    }
+
+    [Fact]
     public void LocalLogPersistsTrafficWithCorrelationAndExcludesSecretsReasoningAndTransientLocation()
     {
         var directory = Path.Combine(Path.GetTempPath(), "AzerothAICompanion-debug-" + Guid.NewGuid());
@@ -60,6 +75,19 @@ public sealed class LlmDebugTests
                 Application.DoEvents();
                 Assert.Contains("reportedReused",text.Text);
                 Assert.Single(Children(debug).OfType<ListView>().Single().Items.Cast<ListViewItem>());
+                var sample = ModelComparisonTests.Sample(1, "fixture-model", "request-three");
+                var store = new SqliteLlmDebugStore(directory);
+                store.Record(sample);
+                store.Record(sample with { Stage = "Applied", Detail = "{}" });
+                var filter = Children(debug).OfType<ComboBox>().Single(c => c.Name == "LlmDebugFilter");
+                filter.SelectedItem = "Model comparison";
+                Application.DoEvents();
+                Assert.Contains("fixture-model", text.Text);
+                Assert.Contains("Shared", text.Text);
+                Assert.All(StrategicOpportunities.Domains, d => Assert.Contains(d, text.Text));
+                filter.SelectedItem = "Knowledge";
+                Application.DoEvents();
+                Assert.Contains("reportedReused", text.Text);
                 debug.Close(); Assert.True(debug.IsDisposed);
             }
             catch (Exception error) { failure = error; }

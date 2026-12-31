@@ -38,6 +38,28 @@ public static class FlightReferences
     public static FlightReferenceCatalogue Catalogue=>!GameFiles.Forever ? new("", "", "", 0, [], []) : PublicReferenceAssets.Current(PublicResourceComponent.FlightCatalogue)?.Manifest.Flights??bundle.Value;
     public static FlightReferenceCatalogue For(CharacterState? state) =>
         GameProduct.Retail(state) ? RetailAtlas.For(state).Flights : Catalogue;
+
+    // A taxi observation can name the station on a continent chart while a cited
+    // destination names the NPC on a zone map. Match the typed node on its own
+    // reviewed frame. Neither proximity alone nor a name in the advice grants access.
+    internal static bool MatchesStation(CharacterState state, FlightObservation observation, MapPoi pin)
+    {
+        var catalogue = For(state);
+        if ($"{catalogue.Flavor}/{catalogue.Version}/{catalogue.SourceBuild}" != observation.SourceClientKey
+            || catalogue.Flights.Where(f => f.Id == observation.Id).Take(2).ToArray() is not [var station]
+            || station.MapId != pin.MapId || station.X is not double x || station.Y is not double y
+            || !station.Name.Equals(observation.Name, StringComparison.OrdinalIgnoreCase)
+            || string.IsNullOrWhiteSpace(station.CoordinateSourceUrl)
+            || !MapRelevance.Includes(pin with
+            {
+                Faction = station.Faction == "Unknown" ? observation.Faction : station.Faction,
+                ClassToken = station.ClassToken
+            }, state)) return false;
+        if (GameProduct.Retail(state) && !RetailAtlas.For(state).ObservedFlights(state, [])
+                .Any(pair => pair.Flight.Id == station.Id)) return false;
+        return NavigationLocations.Distance(state, pin.MapId, new(pin.X, pin.Y), pin.MapId, new(x, y)) <= 24;
+    }
+
     public static object? PlanningContext(CharacterState state,long now,IReadOnlySet<int>? selectedMaps=null,
         RetailAtlas? retailAtlas=null)
     {

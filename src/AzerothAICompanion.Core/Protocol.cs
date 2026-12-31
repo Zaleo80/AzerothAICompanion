@@ -53,20 +53,54 @@ public sealed record ContextUpdate(int SchemaVersion, string Type, string Charac
     [property: System.Text.Json.Serialization.JsonIgnore] IReadOnlyList<NavigationMapImage>? NavigationMapImages = null,
     [property: System.Text.Json.Serialization.JsonIgnore] ChatObjectiveContext? ChatObjective = null,
     [property: System.Text.Json.Serialization.JsonIgnore] CharacterSetupContext? CharacterSetup = null,
-    [property: System.Text.Json.Serialization.JsonIgnore] string[]? ConcurrentActivities = null);
+    [property: System.Text.Json.Serialization.JsonIgnore] string[]? ConcurrentActivities = null,
+    [property: JsonIgnore] bool MapSearch = false)
+{
+    [JsonIgnore] internal AdviceRevision? RevisionRequest { get; init; }
+}
+internal sealed record AdviceRevision(string[] Gaps, RevisionAction[] DraftActions,
+    AdviceCoverage.GroupInstanceLead? GroupCheckpoint = null, QuestAreas.DestinationLead? DestinationCheckpoint = null,
+    string? DestinationSearchQuery = null)
+{
+    public QuestAreas.DestinationLead? DestinationAlternative { get; init; }
+    public string? DestinationAlternativeSearchQuery { get; init; }
+    [JsonIgnore] internal StrategicOpportunity[] RetainedResearch { get; init; } = [];
+}
+internal sealed record RevisionAction(string Id, int Number, string Action, string Condition, string[] DependsOn,
+    bool ManualOnly, StepQuestRequirement[] Requirements, bool RequiresDestination, bool MissingDestination,
+    string[] CapturedDestinationKeys, RevisionBenefit[] Benefits, PlanBenefit[] RelatedBenefits);
+internal sealed record RevisionBenefit(string Id, string Domain, string ExpectedOutcome, OpportunityContribution[] Contributions, long? CostCopper,
+    double? DurationSeconds, Dictionary<int, long> RequiredItems, RevisionOutcome[] Outcomes, string? ObservationSection,
+    string[]? ResearchSourceUrls = null, string[]? ObjectiveIds = null, bool RetainVerifiedResearch = false);
+internal sealed record RevisionOutcome(string Kind, string Target, long Amount);
 public sealed record Citation(string Title, string Url);
 public sealed record Recommendation(string Text, List<Citation> Sources, string ProviderResponseId, bool ContextRebuilt = false,
     bool WebResearchPerformed = false, AdviceSections? Advice = null, List<MapPoi>? MapPins = null,
     List<int>? PlannedQuestIds = null, NavigationNetwork? NavigationNetwork = null, List<int>? OpportunisticQuestIds = null,
     List<int>? AbandonQuestIds = null, ChatJourney? ChatJourney = null, PlayerMemoryUpdate? Memory = null)
 {
+    [JsonIgnore] internal string[] ReviewGaps { get; init; } = [];
+    [JsonIgnore] internal AdviceCoverage.GroupInstanceLead? GroupCheckpoint { get; init; }
+    [JsonIgnore] internal QuestAreas.DestinationLead? DestinationCheckpoint { get; init; }
+    [JsonIgnore] internal QuestAreas.DestinationLead? DestinationAlternative { get; init; }
+    [JsonIgnore] internal bool SelectionConflict { get; init; }
+    [JsonIgnore] internal string[] ConflictingReviewDomains { get; init; } = [];
+    [JsonIgnore] internal int[] ConflictingActivitySteps { get; init; } = [];
+    [JsonIgnore] internal int? UnverifiedResearchStep { get; init; }
     [JsonIgnore] internal bool AppendPins { get; init; }
     [JsonIgnore] internal bool UnresolvedBindings { get; init; }
+    [JsonIgnore] internal List<int> UnresolvedDestinationSteps { get; init; } = [];
     [JsonIgnore] internal bool NoRouteEvidence { get; init; }
+    [JsonIgnore] internal bool DestinationUnresolved { get; init; }
+    [JsonIgnore] internal Dictionary<int, List<PlanBenefit>> RelatedBenefits { get; init; } = [];
+    [JsonIgnore] internal List<ResearchKnowledge>? CapturedResearch { get; init; }
+    [JsonIgnore] internal StrategicOpportunity[] RevisionResearch { get; init; } = [];
     public StrategicResponse? StrategyResponse { get; init; }
     [JsonIgnore] internal List<WorldFact> Findings { get; init; } = [];
     public List<StrategyProposal> StrategicToolProposals { get; init; } = [];
     public List<GoalSuggestion> SetupSuggestions { get; init; } = [];
+    internal SetupRole? SetupSoloRole { get; init; }
+    internal SetupRole? SetupGroupRole { get; init; }
     public PreferenceProposal? ToolPreferenceProposal { get; init; }
     public StrategicResponse? ToolDevelopment { get; init; }
     public List<StepEdit> StepEdits { get; init; } = [];
@@ -88,6 +122,7 @@ public sealed record CharacterState
     [JsonIgnore] public SessionActivity? Activity { get; init; }
     [JsonIgnore] public long? ExpectedSharedStrategyVersion { get; init; }
     [JsonIgnore] internal List<WorldFact>? WorldFacts { get; init; }
+    [JsonIgnore] internal IReadOnlyList<GameDataRecord> QuestLeads { get; init; } = [];
     public string CharacterId { get; init; } = "";
     public string SessionId { get; init; } = "";
     public long Version { get; init; }
@@ -134,6 +169,7 @@ public sealed record CharacterState
     public NavigationRefreshTicket? NavigationRefresh { get; init; }
     public long RetryAfter { get; init; }
     public string? FailedAdviceBatchFingerprint { get; init; }
+    public bool AdviceAwaitingDestination { get; init; }
     public bool BlockedAtExport { get; init; }
     public ObservedSection? Telemetry { get; init; }
     public ObservedSection? MapObservation { get; init; }
@@ -165,7 +201,10 @@ public sealed record CharacterState
     public TravelKnowledge? TravelKnowledge { get; init; }
 }
 
-public sealed class ProtocolException(string message) : Exception(message);
+public sealed class ProtocolException(string message) : Exception(message)
+{
+    internal int? UnverifiedResearchStep { get; init; }
+}
 public class ProviderRejectedException(string message) : Exception(message);
 
 /// <summary>A completed reply was rejected locally; its outcome is known and needs no uncertainty review.</summary>

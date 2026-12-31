@@ -29,7 +29,9 @@ public static class StrategicOrchestrator
             Resources = StrategicResources.Capture(state, now), Reservations = state.Strategy.Reservations,
             Gear = state.Strategy.Gear.Where(gear => StrategicSources.Current(gear.Source, state, now)),
             Opportunities = opportunities, Ranking = StrategicOpportunities.Rank(state, opportunities, now),
-            GeographicGroups = StrategicOpportunities.Groups(state, opportunities, now), state.Strategy.Plan,
+            GeographicGroups = StrategicOpportunities.Groups(state, opportunities, now),
+            Plan = state.Strategy.Plan is { } plan ? plan with
+                { Steps = plan.Steps.Select(step => step with { RelatedBenefits = [] }).ToList() } : null,
             Recommendations = state.Strategy.Recommendations.Where(record => !RecommendationLifecycle.Terminal(record.Status)).TakeLast(64),
             Outcomes = state.Strategy.Outcomes.TakeLast(32), Evidence = state.Strategy.Evidence.TakeLast(64),
             ObservationSources = state.Sections.Select(pair => new { Id = pair.Key, pair.Value.Status, pair.Value.ObservedAt,
@@ -37,6 +39,29 @@ public static class StrategicOrchestrator
             Activity = StrategicIntervention.Classify(state, now), state.Strategy.Metrics,
             Policy = "One immutable selected-character context. Intent, forecasts, observed facts, outcomes and causal uncertainty remain distinct. No field authorizes a new request."
         };
+    }
+
+    internal static string? SelectionConflict(CharacterState state, IReadOnlyList<StrategicOpportunity> chosen,
+        IReadOnlyList<OpportunityDecision> ranking, long now)
+    {
+        if (StrategicResources.PlanConflict(StrategicResources.Capture(state, now), chosen) is { } cost) return cost;
+        Dictionary<string, long>? currentOutcomes = null;
+        foreach (var member in chosen.OrderBy(o => o.AdviceStep))
+        {
+            var decision = ranking.FirstOrDefault(d => d.OpportunityId == member.Id);
+            if (decision is not { Eligible: true })
+                return $"Step {member.AdviceStep}: " + (decision?.Reason ?? "The activity is missing its eligibility check.");
+            // An item-only outcome must describe a change. Later steps may restore gear after a prior action.
+            if (member is { AdviceStep: 1, Domain: "Gear", OutcomeCriteria.Count: > 0 } &&
+                member.OutcomeCriteria.All(criterion => criterion.Kind == "Equipment" &&
+                    (currentOutcomes ??= OutcomeFacts.Capture(state)).TryGetValue("Equipment:" + criterion.Target, out var worn) &&
+                    worn >= criterion.Amount))
+                return $"Step {member.AdviceStep}: Current equipment already satisfies every declared equipment outcome.";
+        }
+        if (ActivityReview.Window(state, now) is { } window &&
+            chosen.Sum(o => o.DurationSeconds ?? 0) > window.EndsAt - now)
+            return "The selected itinerary exceeds the remaining session time.";
+        return null;
     }
 
     public static CharacterState Commit(CharacterState previous, CharacterState updated, CharacterState captured,
@@ -63,16 +88,9 @@ public static class StrategicOrchestrator
         var chosen = opportunities.Where(opportunity => opportunity.AdviceStep > 0).ToList();
         if (response is not null && itinerary.Actions.Any(action => chosen.All(opportunity => opportunity.AdviceStep != action.Number)))
             throw new ProtocolException("Each selected itinerary step needs a validated strategic opportunity and shared resource accounting.");
-        if (chosen.Any(opportunity => !numbers.Contains(opportunity.AdviceStep)
-            || ranking.All(decision => decision.OpportunityId != opportunity.Id || !decision.Eligible)))
-            throw new ProtocolException("The selected strategic plan includes an ineligible or unbound opportunity.");
-        if (ActivityReview.Window(updated, now) is { } window &&
-            chosen.Sum(o => o.DurationSeconds ?? 0) > window.EndsAt - now)
-            throw new ProtocolException("The selected itinerary exceeds the remaining session time.");
-        var requiredItems = chosen.SelectMany(opportunity => opportunity.RequiredItems).GroupBy(pair => pair.Key)
-            .ToDictionary(group => group.Key, group => group.Sum(pair => pair.Value));
-        var knownCost = chosen.Where(opportunity => opportunity.CostCopper is not null).Sum(opportunity => opportunity.CostCopper!.Value);
-        if (StrategicResources.CheckCost(StrategicResources.Capture(updated, now), knownCost, requiredItems) is { } conflict)
+        if (chosen.Any(o => !numbers.Contains(o.AdviceStep)))
+            throw new ProtocolException("A selected activity points outside the current itinerary.");
+        if (SelectionConflict(updated, chosen, ranking, now) is { } conflict)
             throw new ProtocolException(conflict);
         var context = PlanningRevision(updated, now);
         var same = previous.Strategy.Plan is { } existing && previous.Advice.Itinerary?.Actions.Count == itinerary.Actions.Count
@@ -85,15 +103,16 @@ public static class StrategicOrchestrator
         {
             var members = chosen.Where(opportunity => opportunity.AdviceStep == action.Number).ToList();
             foreach (var member in members)
-                foreach (var objectiveId in member.ObjectiveIds.Where(id => !(action.ObjectiveIds ?? []).Contains(id)))
-                    throw new ProtocolException($"Strategic opportunity '{member.Id}' at adviceStep {action.Number} references objective '{objectiveId}', "
-                        + "but that objective's Advancing strategicReview decision does not include this step. Pending advice is not applied.");
+                StrategicPlanning.ValidateMemberLinks(action, member);
             var reason = string.Join(" ", updated.Advice.StrategicReview?.Goals.Where(goal => goal.AdviceSteps.Contains(action.Number)).Select(goal => goal.Reason) ?? []);
             return new StrategicPlanStep(action.Id, action.Number, action.ObjectiveIds ?? [], members.Select(opportunity => opportunity.Id).ToList(),
                 action.DependsOn, action.DestinationKeys, members.Count > 0 ? string.Join("; ", members.Select(opportunity => opportunity.ExpectedOutcome)) : action.Text,
                 action.Requirements, members.All(opportunity => opportunity.CostCopper is not null) ? members.Sum(opportunity => opportunity.CostCopper ?? 0) : null,
                 members.SelectMany(opportunity => opportunity.RequiredItems).GroupBy(pair => pair.Key).ToDictionary(group => group.Key, group => group.Sum(pair => pair.Value)),
-                reason.Length > 0 ? reason : planReason);
+                reason.Length > 0 ? reason : planReason)
+            {
+                RelatedBenefits = answer.RelatedBenefits.GetValueOrDefault(action.Number) ?? []
+            };
         }).ToList();
         var plan = new StrategicPlan(planId, same ? previous.Strategy.Plan!.Version : (previous.Strategy.Plan?.Version ?? 0) + 1,
             context, SqliteKnowledgeStore.ClientKey(updated) ?? "", updated.SessionId, same ? previous.Strategy.Plan!.CreatedAt : now,

@@ -146,8 +146,8 @@ public static class DevelopmentReview
             text.AppendLine($"Changed since assessment — {change.Name}  {change.Before} → {change.After}" + (change.VariantChanged ? " (variant changed)" : "")
                 + string.Concat(change.StatChanges.Select(pair => $"  {pair.Key} {pair.Value:+0.##;-0.##;0}")));
         text.AppendLine().AppendLine("Observed skills");
-        foreach (var row in Rows(Available(state, "professions"), "observedSkillLines"))
-            text.AppendLine($"[{row["skillId"]}] {row["name"]}  {row["rank"]}/{row["maximumRank"]}");
+        foreach (var row in ObservedSkills.Read(state))
+            text.AppendLine($"[{row.Id}] {row.Name}  {row.Rank}/{row.Cap}");
         foreach (var pet in Rows(Available(state, "stablePets"), "pets"))
             text.AppendLine($"Pet {pet["id"]}  {pet["name"]} · level {pet["level"]}");
         foreach (var mount in Rows(Available(state, "mounts"), "collected"))

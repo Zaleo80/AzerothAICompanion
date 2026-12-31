@@ -35,7 +35,11 @@ from baker import gen_nav as nav  # noqa: E402
 out = ROOT / "vendor" / "local-navigation"
 out.mkdir(parents=True, exist_ok=True)
 for name in ("LICENSE", "THIRD_PARTY.md"):
-    (out / name).write_bytes((source / name).read_bytes())
+    content = (source / name).read_bytes()
+    if name == "THIRD_PARTY.md":
+        # Describe the upstream feature without suggesting a chat command.
+        content = re.sub(rb"journeys after `/\w+`", b"journeys after a UI reload", content)
+    (out / name).write_bytes(content)
 if not (ROOT / "LICENSE").exists():
     (ROOT / "LICENSE").write_bytes((source / "LICENSE").read_bytes())
 

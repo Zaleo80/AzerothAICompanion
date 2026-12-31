@@ -12,6 +12,7 @@ public static class ReferenceBrackets
 
     private static string FormatProse(string text, ItemCatalog items, QuestCatalog quests, DestinationCatalog? destinations)
     {
+        text = quests.ResolveProse(text);
         var spans = items.Mentions(text).Select(m => (m.Start, m.Length))
             .Concat(quests.Mentions(text).Select(m => (m.Start, m.Length)))
             .Concat((destinations ?? DestinationCatalog.Empty).Mentions(text).Select(m => (m.Start, m.Length)))

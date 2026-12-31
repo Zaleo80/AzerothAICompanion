@@ -218,6 +218,35 @@ public sealed class ActiveCharacterTests
     }
 
     [Fact]
+    public void OpenCharacterMenuDefersAutomaticSelectorChangesWhileRefreshingAdvice()
+    {
+        RunSta(directory =>
+        {
+            List<CharacterState> states = [new() { CharacterId = First }];
+            string? login = null;
+            using var form = new MapForm(() => states, directory, First, useLocalRouting: false,
+                takeLogin: () => Interlocked.Exchange(ref login, null)) { Opacity = 0, ShowInTaskbar = false };
+            form.Show();
+            var menu = form.MainMenuStrip!.Items.OfType<ToolStripMenuItem>().Single(item => item.Text == "Character");
+            var selector = (ComboBox)menu.DropDownItems.OfType<ToolStripControlHost>().Single().Control;
+            var refresh = typeof(MapForm).GetMethod("RefreshMap", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            menu.ShowDropDown();
+            Assert.True(menu.DropDown.Visible);
+            states.Add(new() { CharacterId = Second });
+            login = Second;
+            refresh.Invoke(form, null);
+            Assert.Single(selector.Items);
+            Assert.Equal(First, Selected(form));
+            Assert.Equal(Second, login);
+            menu.HideDropDown();
+            refresh.Invoke(form, null);
+            Assert.Equal(2, selector.Items.Count);
+            Assert.Equal(Second, Selected(form));
+            Assert.Null(login);
+        });
+    }
+
+    [Fact]
     public void OfflineSelectorRestoresArtworkFromTheSelectedCharactersCatalogue()
     {
         RunSta(directory =>

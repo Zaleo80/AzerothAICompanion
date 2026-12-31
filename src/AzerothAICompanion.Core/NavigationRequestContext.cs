@@ -19,6 +19,31 @@ internal sealed record NavigationRequestContext(List<MapPoi> Destinations, HashS
 
     internal RetailAtlas? Atlas { get; private init; }
 
+    // A name in itinerary prose is only a lookup lead. Never promote it to a
+    // destination, trigger research from it, or use it for automatic map scope.
+    internal static string[] MapLeads(CharacterState state, IReadOnlyList<AdvisorMap>? maps)
+    {
+        if (maps is null) return [];
+        var actions = ProgressionItineraries.For(state).Actions.Where(a => a.RequiresDestination)
+            .Take(MainAdvice.DisplayLimit(state)).ToArray();
+        return maps.Where(m => m.Name.Length is > 1 and <= 100)
+            .GroupBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() == 1 && actions.Any(a => ContainsName(a.Text, group.Key)))
+            .Take(16).Select(group => $"{group.Key} [{group.Single().Id}]").ToArray();
+
+        static bool ContainsName(string text, string name)
+        {
+            for (int index = 0; index < text.Length; index++)
+            {
+                index = text.IndexOf(name, index, StringComparison.OrdinalIgnoreCase);
+                if (index < 0) break;
+                if ((index == 0 || !char.IsLetterOrDigit(text[index - 1])) &&
+                    (index + name.Length == text.Length || !char.IsLetterOrDigit(text[index + name.Length]))) return true;
+            }
+            return false;
+        }
+    }
+
     internal static NavigationRequestContext For(CharacterState state, long now, IReadOnlyList<MapLink>? mapLinks = null,
         RetailAtlas? retailAtlas = null)
     {
@@ -38,7 +63,8 @@ internal sealed record NavigationRequestContext(List<MapPoi> Destinations, HashS
             return null;
         }
         var actions = ProgressionItineraries.For(state).Actions.Take(MainAdvice.DisplayLimit(state)).Where(action=>action.RequiresDestination).ToList();
-        var pins = ResearchMapPins.ForPlan(state, now).Where(pin => pin.Valid && pin.NextStep && pin.Geometry == "Point").ToList();
+        var pins = ResearchMapPins.ForPlan(state, now).Where(pin => pin.Valid && pin.NextStep
+            && (pin.Geometry=="Point" || pin is {Geometry:"Area",QuestId:>0,QuestPhase:"Objective"})).ToList();
         var destinations = actions.SelectMany(action => MainAdvice.DestinationPins(state, action.Number, action.Text, pins))
             .DistinctBy(pin => pin.Id).ToList();
         bool Mentioned(int id, string title) => actions.Any(action => !string.IsNullOrWhiteSpace(title)

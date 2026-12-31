@@ -122,7 +122,7 @@ public sealed class PhaseOneIntegrationTests
             await Assert.ThrowsAsync<RecommendationRejectedException>(() => worker.AskAsync(state.CharacterId, "Review", null, false, default));
             Assert.Empty(worker.Status);
             var retained = (await store.LoadAsync(state.CharacterId, default))!;
-            Assert.Empty(GuidanceStatus.For(retained, new(NavigationRoute.Empty("Fixture"), [], "", []), 1000));
+            Assert.Equal("Advice update failed.", GuidanceStatus.For(retained, new(NavigationRoute.Empty("Fixture"), [], "", []), 1000));
             var rejection = Assert.Single(new SqliteLlmDebugStore(directory).Read(), entry => entry.Stage == "Rejected");
             Assert.Equal(state.CharacterId, rejection.CharacterId); Assert.NotEmpty(rejection.RequestId);
             Assert.Contains("Each selected itinerary step", rejection.Detail);
@@ -237,14 +237,18 @@ public sealed class PhaseOneIntegrationTests
     public async Task AutomaticSetupAnalysisCannotRewriteProseOrPersistGoalsBeforeFinalSave()
     {
         var state = State(); var store = new Store(state);
-        var draft = state.Preferences with { Playstyle = new(Goals: "Enjoy the story") { UnifiedDescription = true } };
+        var draft = state.Preferences with { SoloRole = "Unspecified", GroupRole = "Unspecified",
+            Playstyle = new(Goals: "Enjoy the story, deal damage solo and heal groups") { UnifiedDescription = true } };
         var advisor = new Advisor { Result = new("Analysed", [], "fake", Memory: new([
             new("remember", "durable", "goals", "Rewritten words", "Enjoy the story", "goals", [])]))
-            { SetupSuggestions = [new("story", "Enjoy the story", "Enjoy the story", "Goal", "character", "ExplicitStatement", "Enjoy the story", "", false)] } };
+            { SetupSoloRole = new("Damage", "deal damage solo"), SetupGroupRole = new("Healer", "heal groups"),
+              SetupSuggestions = [new("story", "Enjoy the story", "Enjoy the story", "Goal", "character", "ExplicitStatement", "Enjoy the story", "", false)] } };
         var engine = new ObservationEngine(store, advisor, new Clock());
         var result = await engine.AskAsync(state.CharacterId, "Analyse my goals", null, false, default,
             chat: true, setup: new(draft));
         Assert.Equal(draft.Playstyle, result.SetupDraft!.Playstyle);
+        Assert.Equal("Damage", result.SetupDraft.SoloRole);
+        Assert.Equal("Healer", result.SetupDraft.GroupRole);
         Assert.Single(result.SetupDraft.GoalPreferences.Suggestions);
         Assert.Equal(state.Preferences, store.State.Preferences); Assert.Equal(state.Objectives, store.State.Objectives);
         Assert.Equal(state.Conversation, store.State.Conversation); Assert.Equal(1, advisor.Calls);

@@ -19,6 +19,49 @@ public sealed class NavigationLoopTests
         return state with{AssessedSections=new(state.Sections)};
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReuseOnlyOwnedUnexpiredQuestStopsForTheSamePhaseWithoutRenewingEvidence(bool retail)
+    {
+        const string url = "https://example.com/quest";
+        var state=RetailTests.State(retail);
+        state.Sections["quests"].Data!["active"]![0]!["readyToTurnIn"]=true;
+        var step = new ItineraryAction("report",1,"Report to the contact.",[new(7,"TurnIn")],true,[],[],"",[]);
+        var trip = new ProgressionItinerary([step]);
+        var receipt = new Receipt(1,state.CharacterId,"one","batch",1,100,"Route",[new("Contact",url)],
+            true,Purpose:RequestPurpose.Assessment);
+        state=state with { Advice=new(NextSteps:trip.Text,Itinerary:trip), WorldFacts=[],
+            Receipts=new() { ["batch"]=new("",receipt) } };
+        var graph=new NavigationNetwork(SqliteKnowledgeStore.ClientKey(state)!,100,200,
+            [new("contact","Contact",42,.3,.2,url)],[],[new(1,"contact",7,"TurnIn")],receipt.Sources)
+            { ItineraryFingerprint=ProgressionItineraries.ConfirmationScope(state) };
+        state=state with { NavigationNetwork=graph };
+        var entry=Assert.Single(ResearchMapPins.JourneyStops(state,101));
+        Assert.Equal(100,entry.ResearchedAt);
+        Assert.Equal(200,entry.ExpiresAt);
+        Assert.False(entry.Location.NextStep);
+        Assert.Empty(ResearchMapPins.Evidence(state,101));
+        var request=state with { Research=[entry] };
+        var update=new ContextUpdate(1,"snapshot",state.CharacterId,"one","batch2",0,1,101,[],[],ConversationHistory.UpdateAdviceQuestion);
+        var summary=JsonSerializer.SerializeToNode(new KnowledgeRequest(request,update,101).Summary,Protocol.Json)!;
+        var offered=Assert.Single(summary["researchLocationIds"]!.AsArray())!;
+        Assert.Equal(entry.Location.Id,offered["id"]!.ToString());
+        Assert.Null(offered["x"]); Assert.Null(offered["y"]);
+        var selected=step with { DestinationKeys=[entry.Location.Id] };
+        Recommendation Plan(ItineraryAction action)=>new("Report",[],"id",Advice:new(Itinerary:new([action])));
+        Assert.Empty(ResearchMapPins.SelectedStops(state,Plan(step),101));
+        Assert.Empty(ResearchMapPins.SelectedStops(state,Plan(selected with { Requirements=[new(7,"Objective")] }),101));
+        Assert.Equal(entry,Assert.Single(ResearchMapPins.SelectedStops(state,Plan(selected),101)));
+        ProgressionItineraries.ValidateBindings(request,Plan(selected),101);
+        Assert.Empty(ResearchMapPins.JourneyStops(state,200));
+        Assert.Empty(ResearchMapPins.JourneyStops(state with { CharacterId="different" },101));
+        Assert.Empty(ResearchMapPins.JourneyStops(state with { NavigationNetwork=graph with { ClientKey="other" } },101));
+        Assert.Empty(ResearchMapPins.JourneyStops(state with { NavigationNetwork=graph with { Stops=[new(1,"contact",7,"Objective")] } },101));
+        Assert.Empty(ResearchMapPins.JourneyStops(state with { Receipts=new() { ["batch"]=new("",receipt with { Purpose=RequestPurpose.Chat }) } },101));
+        Assert.Empty(ResearchMapPins.JourneyStops(state with { Receipts=new() { ["batch"]=new("",receipt with { WebResearchPerformed=false }) } },101));
+    }
+
     [Fact]
     public void RemovingOnlyAConfirmedActionDoesNotRenewTransportResearch()
     {
@@ -104,7 +147,8 @@ public sealed class NavigationLoopTests
         var plan=LocalNavigationPlanner.Build(state,new(1437,"Wetlands",new(.582,.725),null,1001,[],""),1001,allowPrevious:true);
         Assert.Contains(plan.Paths,pin=>pin.Geometry=="Path");Assert.True(plan.Retained);Assert.True(plan.NeedsResearch);Assert.False(plan.Complete);
         Assert.True(plan.UnresolvedApproach);Assert.Equal(0,plan.Route.CompletedStops);
-        Assert.Equal("Follow the path to the quest area, then look for your objective.",plan.LocalRouteNotice);
+        Assert.Contains("turn-in contact",plan.LocalRouteNotice);
+        Assert.True(plan.Route.Conditional);
         Assert.DoesNotContain(plan.Route.Legs,leg=>leg.Edge.LocalJoin&&leg.To.Id=="local:stop:0");
         var progress=new LocalRouteProgress();progress.Reset(plan);
         progress.Apply(state,new(1437,"Wetlands",new(.582,.725),null,1001,[],""),1001,true);
@@ -135,6 +179,23 @@ public sealed class NavigationLoopTests
         state=ResearchFixture.Ground(state);
         var destination=Assert.Single(LocalNavigationPlanner.Destinations(state,1001));
         Assert.Equal(.4747,destination.Position.X);Assert.Equal("https://example.com/quest",destination.SourceUrl);
+        var pin=Assert.Single(NavigationRequestContext.For(state,1001).Destinations);
+        Assert.Equal("Area",pin.Geometry);
+        var node=new NavigationNode(pin.Id,pin.Name,pin.MapId,pin.X,pin.Y,pin.SourceUrl!);
+        var stop=new NavigationStop(1,pin.Id,901);
+        const string transferSource="https://example.com/transfer";
+        var arrival=new NavigationNode("arrival","Arrival",1453,.4,.5,transferSource);
+        NavigationNetwork? Read(NavigationStop target,params NavigationEdge[] edges)
+        {
+            var answer=System.Text.Json.JsonSerializer.SerializeToNode(new {navigationNetwork=new
+                {nodes=new[]{node,arrival},stops=new[]{target},edges}},Protocol.Json);
+            return NavigationNetworks.Read(answer,[new("Transfer",transferSource)],true,state,1001,true,true);
+        }
+        var accepted=Assert.IsType<NavigationNetwork>(Read(stop));
+        Assert.Equal(1000,accepted.ResearchedAt);
+        Assert.Equal("Area",Assert.Single(ResearchMapPins.ForPlan(state with{NavigationNetwork=accepted},1001)).Geometry);
+        Assert.Null(Read(stop with{Completion="Arrival"}));
+        Assert.Null(Read(stop,new NavigationEdge("ride",pin.Id,arrival.Id,"Boat",30,0,"Any",[],[],transferSource,"")));
         var local=Assert.Single(LocalNavigationPlanner.Destinations(State(),1001));
         var network=new NavigationNetwork(LocalTerrain.Client,1000,2000,
             [new("goal","Observed area",local.MapId,local.Position.X,local.Position.Y,local.SourceUrl)],[],[new(1,"goal")],[]);

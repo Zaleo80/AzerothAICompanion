@@ -27,14 +27,20 @@ public static class TransportMapNotes
             // Artwork can overlap adjacent zones. Only the endpoint's actual region or its
             // ancestor/child map may show an endpoint; overlap never creates an arrival pin.
             if(!Ancestor(region,mapId)&&!Ancestor(mapId,region))return null;
-            return hierarchy.VisiblePosition(node.Position,node.MapId,mapId);
+            var projected = hierarchy.VisiblePosition(node.Position,node.MapId,mapId);
+            if (projected is not null || region != mapId || !RouteSources.Available(state)) return projected;
+            // Some zones have no rectangular parent transform. Use only a reversible native frame.
+            var terrain = RouteSources.Terrain(state);
+            return terrain.PreferZoneFrame && terrain.World(node.MapId,node.Position) is {} world
+                && terrain.OnMap(world,mapId) is {} local && local.Map == mapId ? local.Point : null;
         }
         var result=new List<MapTravelNote>();
         string? PoiId(NavigationNode node)
         {
-            if (!GameFiles.Forever || GameProduct.Retail(state)) return null;
-            var data=LocalNavigationPlanner.Travel;
+            if (!RouteSources.Available(state)) return null;
+            var data=RouteSources.Travel(state);
             var id=data.MapPoints?.FirstOrDefault(pin=>pin.Id==node.Id)?.Id;
+            id??=data.Nodes.FirstOrDefault(point=>point.Id==node.Id)?.MapPoiId;
             id??=data.Edges.FirstOrDefault(edge=>edge.To==node.Id&&edge.DestinationPoiId.Length>0)?.DestinationPoiId;
             id??=data.Nodes.FirstOrDefault(point=>point.Id==node.Id&&point.Mode=="Tram") is {} tram
                 ?data.MapPoints?.FirstOrDefault(pin=>pin.Category=="Tram"&&pin.MapId==tram.MapId)?.Id:null;

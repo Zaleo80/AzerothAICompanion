@@ -24,7 +24,8 @@ local eventCollectors={
     ENCOUNTER_END={"activities","progression"},UPDATE_INSTANCE_INFO={"activities"},
     PVP_MATCH_COMPLETE={"activities"},PLAYER_PVP_RANK_CHANGED={"activities"},HONOR_XP_UPDATE={"activities"},HONOR_LEVEL_UPDATE={"activities"},
     PLAYER_DEAD={"statistics","equipment"},PLAYER_ALIVE={"statistics"},PLAYER_UNGHOST={"statistics"},
-    ZONE_CHANGED={"discovery"},ZONE_CHANGED_NEW_AREA={"discovery","travel","progression"},
+    PLAYER_MOUNT_DISPLAY_CHANGED={"travel"},ZONE_CHANGED_INDOORS={"travel"},
+    ZONE_CHANGED={"discovery","travel"},ZONE_CHANGED_NEW_AREA={"discovery","travel","progression"},
     MAP_EXPLORATION_UPDATED={"discovery"}, NEW_MOUNT_ADDED={"mounts"},
     NEW_PET_ADDED={"companions"},PET_JOURNAL_PET_DELETED={"companions"},
     PET_STABLE_SHOW={"stablePets"},PET_STABLE_UPDATE={"stablePets"},PET_STABLE_CLOSED={"stablePets"},
@@ -414,7 +415,11 @@ local function event(_, name, ...)
         -- Scope the wire ID before hashing, restoring a baseline or queuing any events.
         if WOW_PROJECT_MAINLINE and WOW_PROJECT_ID == WOW_PROJECT_MAINLINE and GetBuildInfo
             and select(4, GetBuildInfo()) == 120107 then id = "Retail:" .. id end
-        local s = AzerothAICompanionDB.characters[id] or { characterId = id }
+        local s = AzerothAICompanionDB.characters[id]
+        if not s then
+            s = { characterId = id }
+            A.ResetStripeGeometry(s)
+        end
         AzerothAICompanionDB.characters[id] = s
         restoreBaseline(id, s)
         A.state = s
@@ -449,7 +454,7 @@ local function event(_, name, ...)
         end
         A.ExportObservation()
         if s.collectContext and not AzerothAICompanionExport and not s.visualBaseline then
-            A.Print("Collector ready. After entering the world, use /reload once to save your character for Windows.")
+            A.Print("Collector ready. After entering the world, use /ai update once to save your character for Windows.")
         end
         return
     end
@@ -502,7 +507,8 @@ local function event(_, name, ...)
     if name=="NEW_PET_ADDED" or name=="PET_JOURNAL_PET_DELETED"
         or name=="MAP_EXPLORATION_UPDATED" or name=="NEW_MOUNT_ADDED" or name=="PET_STABLE_SHOW"
         or name=="PET_STABLE_UPDATE" or name=="PET_STABLE_CLOSED" then contextRefreshDue=true end
-    if name=="ZONE_CHANGED" or name=="ZONE_CHANGED_NEW_AREA" then
+    if name=="ZONE_CHANGED" or name=="ZONE_CHANGED_NEW_AREA" or name=="ZONE_CHANGED_INDOORS"
+        or name=="PLAYER_MOUNT_DISPLAY_CHANGED" then
         contextRefreshDue=true
     end
     if fullCollectionEvents[name] then fullCollectionDue=true end
@@ -657,6 +663,7 @@ for name in pairs(A.retailEvents or {}) do
 end
 for _, name in ipairs({"PLAYER_LOGIN","PLAYER_LOGOUT","PLAYER_LEAVING_WORLD","PLAYER_ENTERING_WORLD","QUEST_ACCEPTED","QUEST_TURNED_IN",
     "QUEST_REMOVED","QUEST_LOG_UPDATE","PLAYER_LEVEL_UP","PLAYER_EQUIPMENT_CHANGED","EQUIPMENT_SETS_CHANGED","EQUIPMENT_SWAP_FINISHED","ZONE_CHANGED","ZONE_CHANGED_NEW_AREA",
+    "PLAYER_MOUNT_DISPLAY_CHANGED","ZONE_CHANGED_INDOORS",
     "PLAYER_XP_UPDATE","PLAYER_MAX_LEVEL_UPDATE","PLAYER_MONEY","BAG_UPDATE_DELAYED","ITEM_DATA_LOAD_RESULT","UPDATE_INVENTORY_DURABILITY","AREA_POIS_UPDATED","TAXI_NODE_STATUS_CHANGED","TAXIMAP_OPENED","TAXIMAP_CLOSED","PLAYER_CONTROL_LOST","PLAYER_CONTROL_GAINED","HEARTHSTONE_BOUND","UNIT_SPELLCAST_SUCCEEDED",
     "SKILL_LINES_CHANGED","FACTION_STANDING_CHANGED","PLAYER_TALENT_UPDATE","TRAIT_CONFIG_UPDATED","PLAYER_SPECIALIZATION_CHANGED",
     "TRAIT_TREE_CURRENCY_INFO_UPDATED","ACHIEVEMENT_EARNED",
@@ -700,12 +707,30 @@ frame:SetScript("OnUpdate", function(_, delta)
     end
 end)
 
+local function reloadInterface()
+    if C_UI and C_UI.Reload then C_UI.Reload() else ReloadUI() end
+end
+
 SLASH_AZEROTHAICOMPANION1 = "/ai"
-SLASH_AZEROTHAICOMPANION2 = "/azerothaicompanion"
-SlashCmdList.AZEROTHAICOMPANION = function(input)
-    if not A.state then A.Print("Character context is not ready."); return end
+SLASH_AZEROTHAICOMPANIONLEGACY1 = "/azerothaicompanion"
+SLASH_AZEROTHAICOMPANIONLEGACY2 = "/aac"
+local function printCollectorHelp()
+    A.Print("/ai opens Collector settings. /ai help lists commands.")
+    A.Print("/ai update reloads the UI and saves collected data. /ai refresh collects a fresh snapshot.")
+    A.Print("/ai export resumes collection. /ai stop pauses collection. /ai status prints diagnostics.")
+    A.Print("/ai visual on or off toggles the display. /ai fps:1 through /ai fps:5 sets its update rate.")
+    A.Print("/ai stripe, compact or legacy changes display mode. /ai top, bottom, left or right changes the edge.")
+    A.Print("/ai unlock or lock controls dragging in legacy mode. /ai reset restores the default display position.")
+end
+
+local function collectorCommand(input)
     local command = (input or ""):lower():match("^%s*(%S*)")
-    if command=="fps" or command:match("^fps:") then
+    if command == "help" then return printCollectorHelp() end
+    if not A.state then A.Print("Character context is not ready."); return end
+    if command=="compact" or command=="stripe" or command=="legacy" or command=="top" or command=="bottom" or command=="left" or command=="right"
+        or command=="reset" or command=="lock" or command=="unlock" then
+        A.StripeCommand(command)
+    elseif command=="fps" or command:match("^fps:") then
         local text=(input or ""):lower():match("^%s*fps%s*:%s*(.-)%s*$")
             or (input or ""):lower():match("^%s*fps%s+(.-)%s*$")
         local rate=tonumber(text)
@@ -714,7 +739,7 @@ SlashCmdList.AZEROTHAICOMPANION = function(input)
         A.Print("Visual display rate: "..rate.." updates per second. Windows synchronizes automatically. Collection and display settings are unchanged.")
     elseif command == "export" or command == "update" or command == "refresh" then
         A.state.collectContext = true; dirty = true; contextRefreshDue = true; fullCollectionDue=true; A.ExportObservation()
-        A.Print("Local export enabled. Reload the UI or log out to save it for Windows. This does not send data to an AI provider.")
+        A.Print("Local export enabled. Use /ai update, or log out, to save it for Windows. This does not send data to an AI provider.")
     elseif command == "visual" then
         local mode = (input or ""):lower():match("^%s*visual%s+(%S+)")
         if mode ~= "on" and mode ~= "off" then A.Print("/ai visual on | off. Show or hide the read-only visual display. Windows capture is always enabled."); return end
@@ -728,10 +753,174 @@ SlashCmdList.AZEROTHAICOMPANION = function(input)
         A.Print("Local export disabled. Use /ai export to resume.")
     elseif command == "status" then
         A.Print((A.state.collectContext and "Local export enabled." or "Local export disabled.")
-            .. " Disk export requires UI reload/logout; no live connection. Events retained: " .. #A.state.collectorEvents
+            .. " Save with /ai update or logout; no live connection. Events retained: " .. #A.state.collectorEvents
             .. "; expired journal entries: " .. (A.state.expiredEvents or 0).."; visual updates/sec: "..A.VisualUpdatesPerSecond())
         for key, message in pairs(A.diagnostics) do A.Print(key .. ": " .. message) end
     else
-        A.Print("/ai export | update | refresh | stop | status | visual on/off | fps:1-5. Chat, goals and AI advice are in AzerothAICompanion (AzerothAICompanion.exe).")
+        printCollectorHelp()
     end
 end
+local openOptions
+-- The legacy aliases keep their export-only update behavior.
+SlashCmdList.AZEROTHAICOMPANIONLEGACY = collectorCommand
+SlashCmdList.AZEROTHAICOMPANION = function(input)
+    local text = (input or ""):lower()
+    if text:match("^%s*$") and openOptions then return openOptions() end
+    if text:match("^%s*update%s*$") then return reloadInterface() end
+    if text:match("^%s*update%s") then return A.Print("Usage: /ai update") end
+    return collectorCommand(input)
+end
+
+-- Register once for either edition. Build widgets on first show, after character
+-- selection. Reading a setting must never trigger an export or change a choice.
+local function buildCollectorPanel(panel)
+    local refresh
+    local function label(parent,text,x,y,font)
+        local item=parent:CreateFontString(nil,"ARTWORK",font or "GameFontHighlight")
+        item:SetPoint("TOPLEFT",parent,"TOPLEFT",x,-y)
+        item:SetText(text)
+        return item
+    end
+    local function action(command)
+        if not A.state then return end
+        collectorCommand(command)
+        refresh()
+    end
+    local function button(text,x,y,width,click)
+        local item=CreateFrame("Button",nil,panel,"UIPanelButtonTemplate")
+        item:SetPoint("TOPLEFT",panel,"TOPLEFT",x,-y)
+        item:SetSize(width,26)
+        item:SetText(text)
+        item:SetScript("OnClick",click)
+        return item
+    end
+    local function check(text,y,on,off)
+        local item=CreateFrame("CheckButton",nil,panel,"UICheckButtonTemplate")
+        item:SetPoint("TOPLEFT",panel,"TOPLEFT",16,-y)
+        item:SetSize(28,28)
+        item:SetHitRectInsets(0,-300,0,0)
+        label(item,text,32,7)
+        item:SetScript("OnClick",function(self) action(self:GetChecked() and on or off) end)
+        return item
+    end
+
+    label(panel,"AzerothAICompanion",20,14,"GameFontNormalLarge")
+    label(panel,"Changes apply immediately to this character.",20,43,"GameFontHighlightSmall")
+    local export=check("Collect and export local game context",68,"export","stop")
+    local display=check("Show the visual display",98,"visual on","visual off")
+    local legacy=check("Use the original movable display",128,"legacy","stripe")
+    label(panel,"Updates per second",20,176,"GameFontNormal")
+    local rates={}
+    for i=1,5 do
+        local rate=i
+        rates[i]=button(tostring(rate),190+(i-1)*52,169,48,function() action("fps:"..rate) end)
+    end
+
+    local sizeLabel=label(panel,"Height (pixels)",20,208,"GameFontNormal")
+    local sizes={}
+    for i=1,3 do
+        local n=i
+        sizes[i]=button(tostring(i),190+(i-1)*52,201,48,function()
+            A.state.stripeSize=n
+            refresh()
+        end)
+    end
+    label(panel,"Start offset (px)",20,242,"GameFontNormal")
+    local offsetLabel=label(panel,"0",277,242)
+    local function shift(delta)
+        A.state.stripeOffset=math.min(256,math.max(0,(A.state.stripeOffset or 0)+delta))
+        refresh()
+    end
+    local offsets={}
+    for i,d in ipairs({-16,-1,1,16}) do
+        local delta=d
+        offsets[i]=button(d>0 and "+"..d or tostring(d),({175,222,320,367})[i],235,44,function() shift(delta) end)
+    end
+    local top=button("Top",20,276,48,function() action("top") end)
+    local bottom=button("Bottom",72,276,72,function() action("bottom") end)
+    local left=button("Left",148,276,50,function() action("left") end)
+    local right=button("Right",202,276,58,function() action("right") end)
+    local drag=button("Unlock",264,276,72,function()
+        action(A.StripeUnlocked() and "lock" or "unlock")
+    end)
+    local reset=button("Reset stripe",340,276,106,function() action("reset") end)
+    local mode=label(panel,"",20,316,"GameFontHighlightSmall")
+    label(panel,"Local export",20,358,"GameFontNormal")
+    local summary=label(panel,"",20,382,"GameFontHighlightSmall")
+    local update=button("Refresh data",20,406,130,function() action("refresh") end)
+    local status=button("Print diagnostics",156,406,150,function() action("status") end)
+    local reload=button("Reload UI",312,406,134,reloadInterface)
+    label(panel,"Save with /ai update or logout.",20,446,"GameFontHighlightSmall")
+
+    refresh=function()
+        local state=A.state
+        local ready=state~=nil
+        local automatic=ready and not state.legacyDisplay
+        export:SetChecked(ready and state.collectContext or false)
+        display:SetChecked(ready and state.visualLocationEnabled or false)
+        legacy:SetChecked(ready and state.legacyDisplay or false)
+        for _,item in ipairs({export,display,legacy,reset,status,reload}) do item:SetEnabled(ready) end
+        update:SetEnabled(ready and state.collectContext or false)
+        for i,item in ipairs(rates) do
+            local selected=ready and i==A.VisualUpdatesPerSecond()
+            item:SetEnabled(ready)
+            item:SetButtonState(selected and "PUSHED" or "NORMAL",selected)
+            item:SetText(selected and ("|cffffd100"..i.."|r") or tostring(i))
+        end
+        local active=ready and state.collectContext and state.visualLocationEnabled
+        for _,item in ipairs({top,bottom,left,right,offsets[1],offsets[2],offsets[3],offsets[4]}) do item:SetEnabled(active and automatic or false) end
+        sizeLabel:SetText(ready and state.stripeEdge and "Width (pixels)" or "Height (pixels)")
+        offsetLabel:SetText(tostring(ready and state.stripeOffset or 0))
+        for i,item in ipairs(sizes) do
+            item:SetEnabled(active and automatic or false)
+            local selected=ready and (state.stripeSize or 1)==i
+            item:SetButtonState(selected and "PUSHED" or "NORMAL",selected)
+        end
+        local count,offset,length=A.StripeDimensions()
+        drag:SetEnabled(active and not automatic or false)
+        local unlocked=A.StripeUnlocked()
+        drag:SetText(unlocked and "Lock" or "Unlock")
+        local edge=ready and (state.stripeEdge or (state.stripePosition==1 and "bottom" or "top"))
+        mode:SetText(not active and "Enable collection and visual display to position it."
+            or unlocked and "Drag the handle, then click it to lock."
+            or state.legacyDisplay and "Original display. Unlock to move or reset to return to the top left."
+            or not A.StripeVisible() and "Switching display or using the original display in a small window."
+            or (edge.." · "..count.." px thick · "..length.." px long · offset "..offset.." px"))
+        summary:SetText(ready and ("Events retained: "..#(state.collectorEvents or {})..
+            "     Expired: "..(state.expiredEvents or 0)) or "")
+    end
+    local elapsed=0
+    panel:SetScript("OnUpdate",function(_,delta)
+        elapsed=elapsed+delta
+        if elapsed>=.5 then elapsed=0; refresh() end
+    end)
+    return refresh
+end
+
+local function registerCollectorPanel()
+    local modern=Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory
+    if not modern and not InterfaceOptions_AddCategory then return end
+    local panel=CreateFrame("Frame",nil,UIParent)
+    panel.name="AzerothAICompanion"
+    panel:Hide()
+    local refresh
+    panel:SetScript("OnShow",function()
+        refresh=refresh or buildCollectorPanel(panel)
+        refresh()
+    end)
+    if modern then
+        local category=Settings.RegisterCanvasLayoutCategory(panel,panel.name)
+        Settings.RegisterAddOnCategory(category)
+        openOptions=function()
+            if Settings.OpenToCategory then Settings.OpenToCategory(category:GetID())
+            else collectorCommand("help") end
+        end
+    else
+        InterfaceOptions_AddCategory(panel)
+        openOptions=function()
+            if InterfaceOptionsFrame_OpenToCategory then InterfaceOptionsFrame_OpenToCategory(panel)
+            else collectorCommand("help") end
+        end
+    end
+end
+registerCollectorPanel()

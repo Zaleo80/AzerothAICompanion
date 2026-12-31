@@ -45,9 +45,8 @@ public static class StrategicDevelopment
             else if (requirement.Kind == "Gold") value = StrategicResources.CarriedMoney(state);
             else if (requirement.Kind == "Item" && int.TryParse(requirement.Target, out var item))
                 value = items.TryGetValue(item, out var count) ? count : state.Sections.GetValueOrDefault("inventory")?.Status == "available" ? 0 : null;
-            else if (requirement.Kind == "Profession" && state.Sections.GetValueOrDefault("professions") is { Status: "available" or "partial" } professions
-                && (professions.Data?["observedSkillLines"] as JsonArray ?? []).OfType<JsonObject>().FirstOrDefault(row => row["skillId"]?.ToString() == requirement.Target) is { } skill
-                && long.TryParse(skill["rank"]?.ToString(), out var rank)) value = rank;
+            else if (requirement.Kind == "Profession")
+                value = ObservedSkills.Read(state).FirstOrDefault(s=>s.Id.ToString()==requirement.Target)?.Rank;
             else if (requirement.Kind == "Spell" && state.Sections.GetValueOrDefault("spells") is { Status: "available" or "partial" } spells
                 && (spells.Data?["known"] as JsonArray ?? []).OfType<JsonObject>().Any(row => row["spellId"]?.ToString() == requirement.Target)) value = 1;
             else if (requirement.Kind == "Quest" && state.Sections.GetValueOrDefault("completedQuests") is { Status: "available" or "partial" } completed

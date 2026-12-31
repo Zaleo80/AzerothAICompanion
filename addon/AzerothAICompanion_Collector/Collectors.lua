@@ -42,12 +42,12 @@ A.collectors.character = function()
             fullName = observed
         end
     end
-    local class, classToken = UnitClass("player")
-    local race, raceToken = UnitRace("player")
+    local class, classToken, classId = UnitClass("player")
+    local race, raceToken, raceId = UnitRace("player")
     return { name = firstName, firstName = firstName, familyName = familyName, fullName = fullName,
         specialization = A.RetailSpecialization and A.RetailSpecialization(),
         guid = UnitGUID("player"), realm = GetRealmName(),
-        class = class, classToken = classToken, race = race, raceToken = raceToken,
+        class = class, classToken = classToken, classId = classId, race = race, raceToken = raceToken, raceId = raceId,
         faction = UnitFactionGroup("player"), level = UnitLevel("player"),
         maximumLevel = characterCap(), experience = UnitXP("player"), requiredExperience = UnitXPMax("player"),
         restedExperience = GetXPExhaustion(), moneyCopper = GetMoney(), locale = GetLocale() }
@@ -111,7 +111,20 @@ A.collectors.location = function()
         if type(x)~="number" or type(y)~="number" or x<0 or x>1 or y<0 or y>1 then return nil end
         return result
     end)
-    if data.position then data.x=data.position.x;data.y=data.position.y;data.position=nil end
+    if data.position then
+        data.x=data.position.x;data.y=data.position.y;data.position=nil
+        -- Optional local routing evidence. Keep only the vertical sample and
+        -- its world, never the independent world X/Y or a restricted value.
+        local ok,height,world=pcall(function()
+            if not UnitPosition then return end
+            local _,_,z,id=UnitPosition("player")
+            if issecretvalue and (issecretvalue(z) or issecretvalue(id)) then return end
+            A.Json.encode({z=z,id=id})
+            if type(z)=="number" and math.abs(z)<=100000 and type(id)=="number"
+                and id>=0 and id<1000000000 and id%1==0 then return z,id end
+        end)
+        if ok and height then data.worldHeight=height;data.heightWorld=world end
+    end
     read("zone",function()return GetZoneText and GetZoneText()end)
     read("subzone",function()return GetSubZoneText and GetSubZoneText()end)
     read("mapName",function()
@@ -154,15 +167,29 @@ local function questFailed(api, id)
     local ok, value = pcall(api.IsFailed, id)
     if ok and not (issecretvalue and issecretvalue(value)) and type(value) == "boolean" then return value end
 end
+-- Keep the visible log category as a grouping hint only. A heading need not
+-- name the destination, the quest phase or even an instance.
+local function questLogHeader(info)
+    local ok, title = pcall(function()
+        local value = info.title
+        if issecretvalue and issecretvalue(value) then return nil end
+        if type(value) == "string" and #value <= 160 and value:find("%S") then return value end
+    end)
+    return ok and title or nil
+end
 A.collectors.quests = function()
     local api = C_QuestLog or {}
     local count, reportedCount = requireApi(api.GetNumQuestLogEntries, "C_QuestLog.GetNumQuestLogEntries")()
-    local quests = {}
+    local quests, header = {}, nil
     for index = 1, count do
         local info = requireApi(api.GetInfo, "C_QuestLog.GetInfo")(index)
-        if info and not info.isHeader then
+        if not info then
+            header = nil
+        elseif info.isHeader then
+            header = questLogHeader(info)
+        else
             local metadata=A.QuestMetadata(info.questID,info)
-            quests[#quests + 1] = { id = info.questID, title = info.title, level = info.level,
+            quests[#quests + 1] = { id = info.questID, title = info.title, level = info.level, logHeader = header,
                 retail = A.RetailQuest and A.RetailQuest(info),
                 difficultyLevel=metadata.difficultyLevel,suggestedGroup=metadata.suggestedGroup,
                 tag=metadata.tag,requiresGroup=metadata.requiresGroup,
@@ -338,13 +365,19 @@ A.collectors.mounts = function()
     local mounts={}
     for i=1,math.min(#ids,512) do
         local id=ids[i]; A.Json.encode(id)
-        local name,spell,_,_,_,_,_,_,_,hidden,collected,returned=C_MountJournal.GetMountInfoByID(id)
+        local name,spell,_,active,usable,_,_,_,_,hidden,collected,returned=C_MountJournal.GetMountInfoByID(id)
         A.Json.encode({hidden=hidden,collected=collected,returned=returned})
         if collected==true and hidden==false and returned==id then
-            mounts[#mounts+1]={id=id,name=name,spellId=spell}
+            local row={id=id,name=name,spellId=spell}
+            if (not issecretvalue or not issecretvalue(active)) and type(active)=="boolean" then row.active=active end
+            if (not issecretvalue or not issecretvalue(usable)) and type(usable)=="boolean" then row.usable=usable end
+            mounts[#mounts+1]=row
         end
     end
-    return {collected=mounts},"partial","Visible journal ownership only. Does not establish current riding access."
+    local journal={collected=mounts}
+    local ok,client=pcall(A.collectors.client)
+    if ok and client then journal.clientKey=client.flavor.."/"..client.version.."/"..tostring(client.build) end
+    return journal,"partial","Visible journal entries at observation time. Does not establish riding or flight permission."
 end
 
 A.collectors.stablePets = function()

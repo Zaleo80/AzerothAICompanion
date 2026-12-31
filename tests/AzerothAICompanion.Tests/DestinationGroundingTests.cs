@@ -37,7 +37,7 @@ public sealed class DestinationGroundingTests
         var rpc=new ChatGptAdvisorTests.FakeRpc{WebSearch=searched,Response=Response(x,y)};
         var error=await Assert.ThrowsAsync<RecommendationRejectedException>(()=>
             new ChatGptAdvisor(rpc,"fixture","fixture",clock:new ResearchFixture.Clock(1001)).RecommendAsync(state,update,default));
-        Assert.Contains("current-client sourced map pins",error.Message);
+        Assert.Contains(searched ? "current-client sourced map pins" : "matching research evidence",error.Message);
         Assert.Single(rpc.Calls,call=>call.Method=="turn/start");
         Assert.Equal(before,JsonSerializer.Serialize(state,Protocol.Json));
     }
@@ -87,7 +87,9 @@ public sealed class DestinationGroundingTests
             _=>entry
         };
         state=state with{Research=[entry]};
-        var rpc=new ChatGptAdvisorTests.FakeRpc{Response=Response(includePin:false)};
+        var cached = JsonNode.Parse(Response(includePin:false))!;
+        cached["researchCheck"] = "Cached";
+        var rpc=new ChatGptAdvisorTests.FakeRpc{Response=cached.ToJsonString()};
         var advisor=new ChatGptAdvisor(rpc,"fixture","fixture",clock:new ResearchFixture.Clock(1001));
         if(evidence!="valid")
             await Assert.ThrowsAsync<RecommendationRejectedException>(()=>advisor.RecommendAsync(state,update,default));

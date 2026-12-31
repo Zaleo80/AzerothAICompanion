@@ -47,8 +47,13 @@ internal sealed class TravelMapForm : Form
             toolbar.Controls.AddRange([directOnly, fit]);
             directOnly.CheckedChanged += (_, _) => LoadPages();
             var mapped = pages.SelectMany(p => p.Markers).Select(m => m.Pin.Id).ToHashSet();
-            foreach (var f in RetailAtlas.For(state).Flights.Flights.Where(f => !mapped.Contains(f.Id)).OrderBy(f => f.Name))
-                other.Items.Add($"{f.Name}   ·   {f.Id}");
+            var atlas=RetailAtlas.For(state);
+            foreach (var f in atlas.Flights.Flights.Where(f => !mapped.Contains(f.Id) && pages.Count>0).OrderBy(f => f.Name))
+            {
+                var location=atlas.FlightMapOnly.TryGetValue(f.Id,out var map)
+                    ? atlas.Maps.FirstOrDefault(m=>m.Id==map)?.Name : null;
+                other.Items.Add($"{f.Name}   ·   {f.Id}"+(location==null?"":"   ·   "+location+" (map only)"));
+            }
             Controls.Add(other);
             chart.MouseWheel += (_, e) =>
             {

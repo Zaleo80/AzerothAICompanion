@@ -22,12 +22,16 @@ internal sealed class ComponentUpdatesForm : Form
     private string? outcome;
     internal event Action<string?>? BatchFinished;
     private bool acting;
+    private readonly QuestChainUpdates chains;
+    private readonly Label chainStatus=Label("");
+    private readonly Button chainAction=new(){Name="QuestChainsAction",AutoSize=true,Margin=new(8,12,8,12),Anchor=AnchorStyles.Top};
     private bool disposed;
     private static readonly Lazy<List<BundledComponent>> bundled=new(CreateBundled);
 
     internal ComponentUpdatesForm(Func<CharacterState?> readCharacter,string directory,Func<bool> readBusy,
-        Func<PublicResourceComponent,bool,IProgress<string>,CancellationToken,Task> run)
+        Func<PublicResourceComponent,bool,IProgress<string>,CancellationToken,Task> run,QuestChainUpdates? questUpdates=null)
     {
+        chains=questUpdates??new(directory);
         this.readCharacter=readCharacter;this.readBusy=readBusy;this.run=run;checks=new(directory);
         Name="ComponentUpdates";Text="External updates";Size=new(1180,800);MinimumSize=new(950,520);DoubleBuffered=true;
         StartPosition=FormStartPosition.CenterParent;
@@ -57,6 +61,13 @@ internal sealed class ComponentUpdatesForm : Form
             rows.Add(new(component,installed,compatibility,status,action));
             action.Click+=async(_,_)=>await Act(component);
         }
+        table.RowStyles.Add(new(SizeType.AutoSize));
+        table.Controls.Add(SourceCell("Forever Quest Chains",()=>[new("CurseForge",QuestChainUpdates.Publisher("Forever"))]),0,index);
+        table.Controls.Add(Label("Source build unknown"),1,index);
+        table.Controls.Add(Label("Forever 1.60.1 · research leads"),2,index);
+        table.Controls.Add(chainStatus,3,index);
+        table.Controls.Add(chainAction,4,index++);
+        chainAction.Click+=async(_,_)=>await Act(null,chainsOnly:true);
         foreach(var component in bundled.Value)
         {
             table.Controls.Add(SourceCell(component.Name,()=>component.Sources),0,index);
@@ -153,10 +164,15 @@ internal sealed class ComponentUpdatesForm : Form
         foreach(var component in bundled.Value)
             if(Controls.Find("Compatibility"+component.Key,true).FirstOrDefault() is Label label)
                 SetText(label,component.Client is null?"No game build dependency":PublicComponentUpdates.Compatibility(state,component.Client));
-        updateAll.Enabled=newer&&!acting&&!busy&&key is not null;
+        var supported=QuestChainUpdates.Supports(key)&&!GameProduct.RetailKey(key);
+        var available=supported&&chains.Available(key!);
+        SetText(chainStatus,supported?chains.Status(key!):"Select a supported Forever character");
+        SetText(chainAction,available?"Fetch update":"Check");
+        chainAction.Enabled=supported&&!acting&&!busy;
+        updateAll.Enabled=(newer||available)&&!acting&&!busy&&key is not null;
         if(!acting)SetText(activity,busy?"A public revision check is running…":outcome??"Update all newer resources includes only rows marked Update available. Software components update with an application release.");
     }
-    private async Task Act(PublicResourceComponent? selected)
+    private async Task Act(PublicResourceComponent? selected,bool chainsOnly=false)
     {
         if(acting||readBusy())return;var state=readCharacter();if(state is null)return;
         var key=SqliteKnowledgeStore.ClientKey(state);if(key is null)return;
@@ -169,6 +185,7 @@ internal sealed class ComponentUpdatesForm : Form
         {
             var failures=new List<string>();
             var mapFailed=false;
+            if(chainsOnly)pending.Clear();
             foreach(var component in pending)
             {
                 token.ThrowIfCancellationRequested();
@@ -185,7 +202,17 @@ internal sealed class ComponentUpdatesForm : Form
                     if(!PublicReferenceAssets.Supports(component))mapFailed=true;
                 }
             }
-            if(selected is null&&!token.IsCancellationRequested)
+            bool SameClient()=>!token.IsCancellationRequested&&readCharacter() is {} current&&SqliteKnowledgeStore.ClientKey(current)==key;
+            if(selected is null&&!GameProduct.RetailKey(key)&&SameClient())
+            {
+                if(chains.Available(key))
+                {
+                    try{await chains.FetchAsync(key,SameClient,token);}
+                    catch(Exception error) when(!chainsOnly&&!token.IsCancellationRequested){failures.Add("Forever Quest Chains — "+error.Message);}
+                }
+                else if(chainsOnly)await chains.CheckAsync(key,token);
+            }
+            if(selected is null&&!chainsOnly&&!token.IsCancellationRequested)
             {
                 Close();
                 BatchFinished?.Invoke(failures.Count==0?null:string.Join(Environment.NewLine,failures));

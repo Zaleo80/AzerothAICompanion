@@ -103,6 +103,10 @@ public sealed class JourneyPlanningTests
             Assert.Equal(4 + i, Query(rpc.ToolSessions[i], "bags/items/0")["data"]!["value"]!["count"]!.GetValue<int>());
             Assert.Contains("Relaxed efficient", input["playerSuppliedNotes"]![0]!["text"]!.GetValue<string>());
             Assert.Contains(turns[i].Parameters["outputSchema"]!["required"]!.AsArray(), value => value!.ToString() == "journeyReview");
+            var quests = turns[i].Parameters["outputSchema"]!["properties"]!["journeyReview"]!["properties"]!["quests"]!;
+            Assert.Equal(new[] { "101", "202", "303" }, quests["required"]!.AsArray().Select(id => id!.ToString()).Order());
+            Assert.Equal(3, quests["properties"]!.AsObject().Count);
+            Assert.All(quests["properties"]!.AsObject(), pair => Assert.Equal("#/$defs/quests", pair.Value!["$ref"]!.ToString()));
             Assert.DoesNotContain("0.123456789", input.ToJsonString());
             Assert.DoesNotContain("0.987654321", input.ToJsonString());
         }
@@ -215,7 +219,15 @@ public sealed class JourneyPlanningTests
         await Assert.ThrowsAsync<RecommendationRejectedException>(() => engine.AskAsync(state.CharacterId, "Update advice", null, false, default));
         Assert.Equal(state.Advice, store.State.Advice);
         Assert.Single(store.State.PendingEvents); Assert.Null(store.State.UncertainBatchId);
-        Assert.Empty(store.State.Receipts); Assert.Single(rpc.Calls, call => call.Method == "turn/start");
+        Assert.Empty(store.State.Receipts);
+        var turns = rpc.Calls.Where(call => call.Method == "turn/start").ToArray();
+        Assert.Equal(problem == "hidden-opportunity" ? 2 : 1, turns.Length);
+        if (problem == "hidden-opportunity")
+        {
+            var repairInput = JsonNode.Parse(turns[1].Parameters["input"]![0]!["text"]!.GetValue<string>())!;
+            Assert.Contains(repairInput["revisionRequest"]!["gaps"]!.AsArray(),
+                gap => gap!.ToString().Contains("no accounted quest work", StringComparison.Ordinal));
+        }
     }
 
     [Fact]
@@ -224,10 +236,18 @@ public sealed class JourneyPlanningTests
         var directory = Path.Combine(Path.GetTempPath(), "AzerothAICompanion-journey-review-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var store = new SqliteCharacterStore(directory); var state = State();
+            var store = new SqliteCharacterStore(directory);
+            var state = ResearchFixture.Ground(State() with { AdviceMapPins = [
+                new("work", 1433, "Quarry", "Quest", .4, .5, "Fixture", QuestId: 101, NextStep: true),
+                new("return", 1433, "Contact", "Quest", .5, .6, "Fixture", QuestId: 101, QuestPhase: "TurnIn", NextStep: true)
+            ] });
             await store.SaveAsync(state, default);
-            var rpc = new ChatGptAdvisorTests.FakeRpc { Response = Answer().ToJsonString() };
-            var engine = new ObservationEngine(store, new ChatGptAdvisor(rpc, "fixture", "fixture"), new Clock());
+            var answer = Answer();
+            foreach (var action in answer["itinerary"]!.AsArray())
+                action!["destinationKeys"] = new JsonArray(action["id"]!.GetValue<string>());
+            var rpc = new ChatGptAdvisorTests.FakeRpc { Response = answer.ToJsonString() };
+            var clock = new Clock();
+            var engine = new ObservationEngine(store, new ChatGptAdvisor(rpc, "fixture", "fixture", clock: clock), clock);
             await engine.AskAsync(state.CharacterId, "Update advice", null, false, default);
             var saved = (await new SqliteCharacterStore(directory).LoadAsync(state.CharacterId, default))!;
             Assert.Equal(3, saved.Advice.JourneyReview!.Quests.Count);
@@ -238,7 +258,9 @@ public sealed class JourneyPlanningTests
             Assert.Equal(new[] { "Objective", "TurnIn" }, NextStepChecklist.Current(saved, 1000)
                 .Select(check => Assert.Single(check.Requirements).Phase));
             Assert.All(NextStepChecklist.Current(saved, 1000), check => Assert.Null(check.CompletedAt));
-            Assert.Empty(saved.History); Assert.Empty(saved.AdviceMapPins); Assert.Empty(saved.Research);
+            Assert.Empty(saved.History);
+            Assert.Equal(state.AdviceMapPins, saved.AdviceMapPins);
+            Assert.Equal(state.Research.Select(p => p.Location.Id), saved.Research.Select(p => p.Location.Id));
             Assert.Equal(state.Sections["quests"].Data!.ToJsonString(), saved.Sections["quests"].Data!.ToJsonString());
             Assert.Equal(saved.Advice.JourneyReview, saved.Advice.Merge(new(Navigation: "Local navigation.")).JourneyReview);
             Assert.Null(saved.Advice.Merge(new(NextSteps: "1. A different journey.")).JourneyReview);
@@ -246,6 +268,91 @@ public sealed class JourneyPlanningTests
             Assert.Null(NavigationRequests.Schema()["properties"]?["journeyReview"]);
         }
         finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+    }
+
+    [Theory]
+    [InlineData(false, false, "", true)]
+    [InlineData(false, false, "After the quest log marks it ready.", false)]
+    [InlineData(true, false, "", false)]
+    [InlineData(false, true, "", false)]
+    public void FullObjectiveCountersCannotAuthorizeAnImmediateTurnIn(bool complete, bool ready, string condition,
+        bool conflicted)
+    {
+        var state = State();
+        var quest = state.Sections["quests"].Data!["active"]![0]!;
+        quest["complete"] = complete;
+        quest["readyToTurnIn"] = ready;
+        quest["objectives"]![0]!["numFulfilled"] = 6;
+        var action = new ItineraryAction("quarry-return", 1, "Return Quarry supplies.", [new(101, "TurnIn")],
+            true, [], [], condition, []);
+        Assert.Equal(conflicted, QuestActions.TurnInConflict(state, new([action])) is not null);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FullUnconfirmedObjectiveCountersRequireAConditionForKnownResources(bool retail)
+    {
+        var state = State();
+        state.Sections["client"] = RetailTests.State(retail).Sections["client"];
+        var quest = state.Sections["quests"].Data!["active"]![0]!;
+        quest["complete"] = false;
+        quest["readyToTurnIn"] = false;
+        var counter = quest["objectives"]![0]!;
+        counter["finished"] = false;
+        counter["numFulfilled"] = 6;
+        var action = new ItineraryAction("work", 1, "Use a supply to satisfy the objective.", [new(101, "Objective")],
+            true, [], [], "", [], false);
+        var spend = new StrategicOpportunity("use-supply", "Quests", "Use a supply.", [], [], [], [], [],
+            "Advance the quest objective.", null, null, 1, 0, [], [], new() { [501] = 1 },
+            new("Model", "fixture", SqliteKnowledgeStore.ClientKey(state)!, 1000, 0, new('A', 64)))
+            { AdviceStep = 1 };
+        string? Check(ItineraryAction step, StrategicOpportunity opportunity) =>
+            QuestActions.EvidenceConflict(state, new("Advice", [], "fixture", Advice: new(Itinerary: new([step])))
+            {
+                StrategyResponse = new([opportunity], [], [], [], [], [])
+            });
+        Assert.Contains("objective counters are full", Check(action, spend));
+        Assert.Null(Check(action with { Condition = "Only if the objective still requires this item." }, spend));
+        Assert.Null(Check(action, spend with { RequiredItems = [] }));
+        Assert.NotNull(Check(action, spend with { RequiredItems = [], CostCopper = 1 }));
+        Assert.Null(Check(action with { Requirements = [new(202, "Objective")] }, spend));
+
+        var projected = JsonSerializer.SerializeToNode(QuestDifficulty.PlanningContext(state), Protocol.Json);
+        Assert.True(projected!["quests"]![0]!["fullCountersUnconfirmed"]!.GetValue<bool>());
+        Assert.False(projected["quests"]![0]!["readyToTurnIn"]!.GetValue<bool>());
+        counter["numFulfilled"] = 5;
+        Assert.Null(Check(action, spend));
+        counter["numFulfilled"] = 6;
+        quest["readyToTurnIn"] = true;
+        Assert.False(QuestActions.FullCountersUnconfirmed(quest));
+    }
+
+    [Theory]
+    [InlineData(202, "Objective", 1, false, true)]
+    [InlineData(202, "Objective", 1, true, true)]
+    [InlineData(303, "Objective", 1, false, false)]
+    [InlineData(202, "TurnIn", 1, false, false)]
+    [InlineData(202, "Objective", 2, false, false)]
+    public void SharedQuestCanBindToAnAccountedActivityForTheSameStepAndPhase(int questId, string phase, int step,
+        bool bundleInMain, bool valid)
+    {
+        var response = Answer();
+        var action = response["itinerary"]![0]!;
+        action["opportunities"] = new JsonArray();
+        action["requirements"]!.AsArray().Add(new JsonObject { ["questId"] = 202, ["phase"] = "Objective" });
+        var advice = AdviceFormat.Parse(response).Sections;
+        var main = new StrategicOpportunity("main", "Quests", "Recover the tools.", [], [], [], [], [],
+            "Tools recovered", 60, 0, 1, 1, [], [new(101, "Objective")], [], new("Model", "fixture", "", 1000, 0, new('A', 64)))
+            { AdviceStep = 1 };
+        var support = main with { Id = "support", AdviceStep = step, SuccessCriteria = [new(questId, phase)] };
+        var answer = new Recommendation("Reviewed", [], "fixture", Advice: advice,
+            PlannedQuestIds: [101], OpportunisticQuestIds: [202], AbandonQuestIds: [])
+            { StrategyResponse = new(bundleInMain
+                ? [main with { SuccessCriteria = [..main.SuccessCriteria, ..support.SuccessCriteria] }]
+                : [main, support], [], [], [], [], []) };
+        if (valid) JourneyPlanning.Validate(State(), answer);
+        else Assert.Throws<ProtocolException>(() => JourneyPlanning.Validate(State(), answer));
     }
 
     [Fact]

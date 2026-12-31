@@ -8,6 +8,36 @@ public sealed record ChatJourney(string Id, string Title, string Steps, string D
 
 public static class ChatJourneys
 {
+    internal static string DestinationSteps(string command) =>
+        "1. Go to " + command.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries)[1].ReplaceLineEndings(" ");
+
+    internal static string DestinationInput(CharacterState state, string steps, long now, object gameContext, object gameData)
+    {
+        var view = state with { Advice = new(NextSteps: steps), RequestedSteps = [], AdviceMapPins = [],
+            NextStepChecks = [], NavigationNetwork = null, Plan = ObjectivePlan.Empty };
+        var scope = NavigationRequestContext.For(view, now);
+        return JsonSerializer.Serialize(new
+        {
+            gameContext, nextSteps = steps, nativeRouting = true, gameData,
+            question = NavigationRequests.Question, sections = NavigationRequests.Sections(view, scope.QuestIds),
+            researchScope = LocalNavigationPlanner.ResearchScope(view, now),
+            navigationArea = new { scope.WorldJourney, MapIds = scope.MapIds.Order().ToList() },
+            travelPlanning = scope.Travel(view)
+        }, Protocol.Json);
+    }
+
+    internal static ChatJourney? ReadDestination(JsonObject answer, string steps, CharacterState state,
+        List<Citation> sources, bool researched, long now)
+    {
+        if (answer["navigationNetwork"] is not JsonObject network) return null;
+        var graph = network.DeepClone();
+        if (graph["stops"] is not JsonArray { Count: > 0 } stops ||
+            stops.OfType<JsonObject>().Any(stop => stop["completion"]?.ToString() != "Manual")) return null;
+        return Read(new JsonObject { ["chatRoute"] = new JsonObject {
+            ["requested"] = true, ["steps"] = steps, ["title"] = "Chat destination",
+            ["directions"] = answer["navigationAdvice"]?.DeepClone(), ["network"] = graph
+        } },state,sources,researched,now);
+    }
 
     public static bool Current(CharacterState state, ChatJourney? journey, long now) => journey is not null
         && state.CharacterId != ObservationEngine.GeneralChat && state.NavigationOptions.Enabled

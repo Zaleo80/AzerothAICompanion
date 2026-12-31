@@ -2,17 +2,22 @@
 
 Accepted by the Product Owner.
 
-A sender names a recipient under ADR 0121. The recipient separately declares a
-character-only bank role. Never infer the role from names or open another profile.
-The role is saved only on Done. Preserve existing independent AI and companion settings.
+The Product Owner revised onboarding and scheduling for dedicated bank alts.
+Use a sender's explicit recipient choice under ADR 0121 to preselect the role
+and omit both bank questions for an unambiguous matching character in the same
+edition. Reject known realm mismatches. Never infer a role from gameplay or
+folder names. Use only the existing local selector data and saved designation.
+Offer an editable description and equal initial focus on storage and making gold
+when no goals exist. Skip provider analysis. Only Done saves the character draft.
 
-For a dedicated bank alt, the latest pending login replaces the normal major-event
-selection. Keep readiness, quiet time, pacing, failure identity and budget checks.
-This is a narrow exception to the usual login rule. Do not generate adventure choices,
-progression plans or routes. Use the existing subscription, search and read-only game
+Never schedule bank advice or navigation automatically, including on login,
+reload, pending events or interrupted work. Preserve independent AI settings.
+Explicit Update advice and bank Chat use the existing subscription, search and read-only game
 data tools with a separate bounded response for profit, auctions, scrap, vendor and
 eligible disenchant decisions. Apply it to the inventory panel only. Chat has the
-same scope. Preserve source evidence and original observations.
+the same stock scope for ordinary questions. Explicit navigation uses the existing
+journey contracts, including /nav with a destination in Chat. Keep manual Chat
+separate from inventory advice. Preserve source evidence and original observations.
 
 For senders with a recipient, MAIL_SHOW records a mailbox opening and refreshes
 context. This event can join the existing assessment batch. It reads no mail.

@@ -1,5 +1,6 @@
 [CmdletBinding()]
-param([string]$OutputDirectory,[switch]$VerifyOnly,[switch]$LocalOnly)
+param([string]$OutputDirectory,[switch]$VerifyOnly,[switch]$LocalOnly,
+      [ValidateSet('Forever','Retail')][string]$FieldProduct)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'BuildStorage.ps1')
 . (Join-Path $PSScriptRoot 'Assert-PortableOutputClosed.ps1')
@@ -24,8 +25,25 @@ if ($LocalOnly -and $env:IntelligencePath) { throw 'A local-only package cannot 
 $null=Invoke-BuildStoragePolicy $paths.Root $paths.Workspace -ReserveBytes 4GB -AllowSdkCleanup
 $publishLock=[IO.File]::Open((Join-Path $paths.Root '.publish.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
 $stage=$null; $stageLease=$null
+$previousFieldRevision = $env:AzerothFieldRevision
 Push-Location $paths.Workspace
 try {
+    $env:AzerothFieldRevision = $null
+    if ($FieldProduct) {
+        $head = git ls-remote https://github.com/Zaleo80/AzerothAICompanion.git refs/heads/main
+        if ($LASTEXITCODE -or $head -cnotmatch '^([0-9a-f]{40})\s+refs/heads/main$') {
+            throw 'Cannot resolve the public field data revision.'
+        }
+        $env:AzerothFieldRevision = $Matches[1]
+    } elseif (!$VerifyOnly -and !$LocalOnly) {
+        if (!(Test-Path '.git') -or !(Get-Command git -ErrorAction SilentlyContinue)) {
+            throw 'Publish from a Git checkout or specify -FieldProduct for an exported field build.'
+        }
+        $changes = git status --porcelain --untracked-files=all -- vendor
+        if ($LASTEXITCODE -or $changes) {
+            throw 'Commit the public vendor inputs before release or specify -FieldProduct for local testing.'
+        }
+    }
     if ($usePin) {
         $env:IntelligencePath=$candidateEngine
         $env:IntelligenceSha256=$pin
@@ -64,6 +82,9 @@ try {
     Assert-PortableOutputClosed -Executable $exe
     New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
     Assert-PortableOutputClosed -Executable (Join-Path $OutputDirectory 'AIAssistant.exe')
+    if ($FieldProduct) {
+        & (Join-Path $PSScriptRoot 'Prepare-FieldReferences.ps1') -Product $FieldProduct -OutputDirectory $OutputDirectory -ComparePublic
+    }
     Save-PreviousPortablePackage $OutputDirectory $paths.Workspace $paths.Evidence
     $candidate=Join-Path $OutputDirectory ('.AzerothAICompanion-'+[Guid]::NewGuid().ToString('N')+'.tmp')
     try {
@@ -86,6 +107,7 @@ try {
     if ($stage -and (Test-Path -LiteralPath (Join-Path $stage 'smoke.json'))) { Copy-Item -LiteralPath (Join-Path $stage 'smoke.json') -Destination ($failure+'.smoke.json') }
     throw
 } finally {
+    $env:AzerothFieldRevision = $previousFieldRevision
     if ($usePin) {
         $env:IntelligencePath=$null
         $env:IntelligenceSha256=$null

@@ -26,18 +26,62 @@ public sealed class ObservationEngineTests
         public TaskCompletionSource? Hold { get; set; }
         public Exception? Failure { get; set; }
         public AdviceSections? Panels { get; set; }
+        public bool Unresolved { get; set; }
         public List<MapPoi>? Pins { get; set; }
         public async Task<Recommendation> RecommendAsync(CharacterState state, ContextUpdate update, CancellationToken token)
         {
             Requests.Add(update);
             if (Hold is not null) await Hold.Task.WaitAsync(token);
             if (Failure is not null) throw Failure;
-            return new("fake advice", [], "fake", update.Type == "snapshot", Advice: Panels, MapPins: Pins);
+            return new("fake advice", [], "fake", update.Type == "snapshot", Advice: Panels, MapPins: Pins)
+                { DestinationUnresolved = Unresolved };
         }
     }
     private static ObservationExport Export(string id = "export-1", double x = .2, List<GameplayEvent>? events = null) =>
         new(2, "character-1", "session-1", id, 1000, ContextTests.Update().Sections,
             events ?? [], new("available", 1000, new JsonObject { ["zone"] = "Test zone", ["mapId"] = 1, ["x"] = x, ["y"] = .5, ["facing"] = 1.2 }), false);
+
+    [Fact]
+    public async Task UnverifiedOptionalTravelCannotDisplaceIndependentAdviceOrScheduleARequest()
+    {
+        var store = new Store();
+        var plan = new ProgressionItinerary([
+            new("later", 1, "Visit the tower.", [], true, ["missing"], [], "If accessible.", []),
+            new("here", 2, "Inspect your spare gear.", [], true, [], [], "", [], false)
+        ]);
+        var advisor = new Advisor { Panels = new(NextSteps: plan.Text, Itinerary: plan) };
+        var engine = new ObservationEngine(store, advisor, new Clock());
+        await engine.ImportAsync(Export(), default);
+        var receipt = await engine.AskAsync("character-1", ConversationHistory.UpdateAdviceQuestion, null, false, default);
+        Assert.True(receipt.Applied);
+        var saved = store.States["character-1"];
+        Assert.Equal("1. Inspect your spare gear.", saved.Advice.NextSteps);
+        Assert.Equal("Visit the tower. If accessible.", Assert.Single(saved.Advice.Itinerary!.DeferredTravel!));
+        Assert.Equal("here", Assert.Single(saved.Strategy.Plan!.Steps).Id);
+        Assert.Single(NextStepChecklist.Current(saved, 1000));
+        Assert.Empty(LocalNavigationPlanner.Destinations(saved, 1000));
+        Assert.Null(saved.NavigationRefresh);
+        Assert.Single(advisor.Requests);
+    }
+
+    [Fact]
+    public async Task InconclusiveSearchPreservesDirectionsAndPendingWork()
+    {
+        var store = new Store(); var clock = new Clock();
+        var advisor = new Advisor { Unresolved = true, Panels = new(NextSteps:"[clear]", Navigation:"[clear]") };
+        var engine = new ObservationEngine(store,advisor,clock);
+        var initial = await engine.ImportAsync(Export(events:[new(1,"quest_accepted","quest",1000)]),default);
+        store.States["character-1"] = initial with { Advice = new(NextSteps:"1. Visit camp",Navigation:"Via bridge") };
+        clock.Seconds=1015;
+        var result=await engine.AskAsync("character-1","ignored",null,true,default);
+        var saved=store.States["character-1"];
+        Assert.False(result.Applied);
+        Assert.True(saved.AdviceAwaitingDestination);
+        Assert.Equal("Via bridge",saved.Advice.Navigation);
+        Assert.Equal("1. Visit camp",saved.Advice.NextSteps);
+        Assert.NotEmpty(saved.PendingEvents);
+        Assert.False(ObservationEngine.AutomaticReady(saved,3000));
+    }
 
     [Fact]
     public async Task EightQuestHubInteractionsProduceOneAssessmentAfterTheLastInteractionSettles()

@@ -5,6 +5,11 @@ checking out contributor code. It retargets other contributions to Develop. GitH
 still permits selecting a different base in the creation form. Only the repository
 owner promotes the repository's own Develop branch to main.
 
+Routine development and verification stay local. Run the contributor checks, then
+push the selected work together when explicitly approved for sharing. Review the
+GitHub Actions results for that revision. Promotion to main is a separate release
+decision by the repository owner.
+
 ## Promotion
 
 Use a merge commit from Develop to main so the release commit can fast-forward both
@@ -19,8 +24,10 @@ branches. Choose at most one label on the promotion PR before merging.
 A direct main push defaults to patch. Changes confined to `website/` do not
 trigger a release. Mixed pushes with changes outside that directory still do.
 An ambiguous selection fails. Keep the current
-version on Develop. The main workflow prepares a version commit with matching host
-and reference manifest versions. It retains the validated archive and original evidence.
+version on Develop. The main workflow assigns the same version to the host, reference
+manifest, Collector TOC and Lua export on every release, even when only desktop code
+changes. Both Forever and Retail use that version. Promotion stops if the versions
+disagree before the bump. It retains the validated archive and original evidence.
 The release commit precedes compilation so all indexed files point to that exact revision.
 
 ## Builds and publication

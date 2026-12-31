@@ -22,7 +22,7 @@ static class Program
             using var executableLease = ExecutableLease.Acquire(Environment.ProcessPath
                 ?? throw new InvalidOperationException("Unable to locate the running executable."));
             if (args is ["--apply-update"]) return PortableUpdate.Apply();
-            if (args is ["--after-update", var token] && Guid.TryParseExact(token, "N", out var id))
+            if (args is ["--after-update" or "--after-collector-update", var token] && Guid.TryParseExact(token, "N", out var id))
                 _ = PortableUpdate.CleanupAsync(id);
             var data = WritableData();
             var configPath = Option("--config") ?? Path.Combine(data, "Settings.json");
@@ -39,8 +39,10 @@ static class Program
             var settings = BridgeSettings.Load(source);
             if (source == legacy) settings = settings with { StateDirectory = data,
                 AuthenticationDirectory = settings.StateDirectory };
-            else if (!File.Exists(source)) settings = settings with { StateDirectory = data };
+            else if (!File.Exists(source)) settings = settings with { StateDirectory = data, InstallationSetupCompleted = false };
             if (args.Length == 0 && PortableUpdate.Offer(settings)) return 0;
+            if (args is ["--after-collector-update", var updateId] && Guid.TryParseExact(updateId, "N", out _))
+                PortableUpdate.ShowReloadReminder();
             var game = settings.GameDirectory.Length > 0 ? settings.GameDirectory : BundledAssets.FindGames().FirstOrDefault() ?? "";
             settings = settings with
             {
@@ -82,7 +84,6 @@ static class Program
             {
                 return VerifyChatAsync(settings, Option("--report")).GetAwaiter().GetResult() ? 0 : 2;
             }
-            var firstRun = !File.Exists(source) || args.Contains("--guided-setup");
             settings.Save(configPath);
             var runtime = new RuntimeSettings(settings);
             var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { Args = [], ContentRootPath = data });
@@ -113,9 +114,11 @@ static class Program
             builder.Services.AddHostedService(sp => sp.GetRequiredService<VisualLocationReceiver>());
             using var host = builder.Build();
             host.StartAsync().GetAwaiter().GetResult();
-            using var desktop = new DesktopContext(host.Services.GetRequiredService<BridgeWorker>(), runtime, configPath,
+            var worker = host.Services.GetRequiredService<BridgeWorker>();
+            var showInstallationGuide = args.Contains("--guided-setup") || runtime.Current.NeedsInstallationSetup(worker.HasProfiles);
+            using var desktop = new DesktopContext(worker, runtime, configPath,
                 host.Services.GetRequiredService<VisualLocationReceiver>(), instance, host.Services.GetRequiredService<SubscriptionUsageMonitor>(),
-                host.Services.GetRequiredService<ILogger<DesktopContext>>(), firstRun, host.Services.GetRequiredService<ICodexRpc>());
+                host.Services.GetRequiredService<ILogger<DesktopContext>>(), showInstallationGuide, host.Services.GetRequiredService<ICodexRpc>());
             Application.Run(desktop);
             using var shutdown = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             host.StopAsync(shutdown.Token).GetAwaiter().GetResult();
@@ -158,13 +161,12 @@ static class Program
         using var rpc = new CodexRpcClient(settings.CodexExecutable, settings.CodexWorkspace);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
         var account = await SubscriptionAccount.AccountStatusAsync(rpc, timeout.Token);
-        var models = await rpc.RequestAsync("model/list", new { limit = 100 }, timeout.Token);
-        var selected = models["data"]?.AsArray().Any(model => model?["id"]?.GetValue<string>() == settings.Model
-            || model?["model"]?.GetValue<string>() == settings.Model) == true;
+        var models = account == "chatgpt" ? await SubscriptionModels.ReadAsync(rpc, timeout.Token, signedIn: true) : null;
+        var selected = models?.Resolve(settings.Model);
         PlanUsage? planUsage = null;
         if (account == "chatgpt")
         {
-            try { planUsage = PlanUsage.Read(await rpc.RequestAsync("account/rateLimits/read", new { }, timeout.Token), settings.Model); }
+            try { planUsage = PlanUsage.Read(await rpc.RequestAsync("account/rateLimits/read", new { }, timeout.Token), selected!); }
             catch (Exception) { /* Optional quota metadata does not change the connection diagnosis. */ }
         }
         ObservationExport? export = null; string? importError = null;
@@ -178,11 +180,10 @@ static class Program
             }
             catch (Exception error) { importError = error.Message; }
         }
-        WriteResult(report, new { success = true, accountType = account, selectedModel = settings.Model,
+        WriteResult(report, new { success = true, accountType = account, selectedModel = selected,
             subscriptionUsage = planUsage, mostUsedSubscriptionWindow = planUsage?.MostUsed,
-            selectedModelAvailable = selected, navigationModel = settings.NavigationModel,
-            navigationModelAvailable = models["data"]?.AsArray().Any(model => model?["id"]?.GetValue<string>() == settings.NavigationModel
-                || model?["model"]?.GetValue<string>() == settings.NavigationModel) == true, contextSharingEnabled = true,
+            selectedModelAvailable = selected != null, navigationModel = models?.Resolve(settings.NavigationModel),
+            navigationModelAvailable = models != null, contextSharingEnabled = true,
             automaticAdviceEnabled = settings.AutomaticAdvice, supportedGameFound = Directory.Exists(settings.GameDirectory),
             transport = "SavedVariables on UI reload/logout; read-only, one-way; no live telemetry",
             experimentalVisualCaptureEnabled = settings.EnableVisualLocationCapture,
@@ -395,15 +396,23 @@ static class Program
             await engine.SaveNavigationNetworkAsync(characterId, network, CancellationToken.None);
         }
         var state = await store.LoadAsync(characterId, CancellationToken.None) ?? throw new InvalidOperationException("Character is unavailable.");
-        var navigation = RouteSources.Available(state) ? LocalNavigationPlanner.Build(state,PlayerMapSnapshot.From(state),DateTimeOffset.UtcNow.ToUnixTimeSeconds()) : NavigationPlanner.Build(state, null, null, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        NavigationPresentation navigation;
+        TravelComparison? travelComparison = null;
+        if (!RouteSources.Available(state)) navigation = NavigationPlanner.Build(state, null, null, now);
+        else if (importPath is null)
+            travelComparison = TravelComparison.Evaluate(state, PlayerMapSnapshot.From(state), now, CancellationToken.None, out navigation);
+        else navigation = LocalNavigationPlanner.Build(state, PlayerMapSnapshot.From(state), now);
         if (report is not null)
         {
             var directory = Path.GetDirectoryName(Path.GetFullPath(report))!;
             foreach (var mapId in navigation.Paths.Select(p => p.MapId).Concat(navigation.Hearthstone is { } ability ? [ability.MapId] : []).Distinct())
             {
-                var definition = MapCatalog.Maps.FirstOrDefault(m => m.Id == mapId);
-                using var canvas = new MapCanvas { Size = new(1002,668), Tag = mapId, Points = navigation.Paths.Where(p => p.MapId == mapId).ToList() };
-                canvas.SetArt(MapCatalog.Image(definition));
+                var definition = MapCatalog.For(state).FirstOrDefault(m => m.Id == mapId);
+                var retail = GameProduct.Retail(state);
+                using var canvas = new MapCanvas { Size = new(1002,668), Tag = mapId, RetailTargets = retail,
+                    Points = navigation.Paths.Where(p => p.MapId == mapId).ToList() };
+                canvas.SetArt(retail ? RetailMapImage.Create(definition, settings.StateDirectory) : MapCatalog.Image(definition));
                 canvas.RouteJoin = navigation.Join is { } join && join.MapId == mapId ? join.Position : null;
                 canvas.Hearthstone = navigation.Hearthstone is { } hearth && hearth.MapId == mapId ? hearth : null;
                 var position = PlayerMapSnapshot.From(state);
@@ -414,9 +423,10 @@ static class Program
         }
         var success = navigation.Complete && navigation.Route.Legs.Count > 0 && navigation.Paths.Count > 0;
         WriteResult(report, new { success, navigation.Route.CompletedStops, navigation.Route.RequestedStops, navigation.Route.Seconds, navigation.Route.CostCopper,
+            estimatedFareCopper = navigation.Route.EstimatedFare,
             navigation.Complete, navigation.NeedsResearch, status = navigation.Route.Status,
             route = navigation.Text, pathMaps = navigation.Paths.Select(p => p.MapId).Distinct(),
-            sources = navigation.Sources, providerRequestSent = false, importedReference = importPath is not null });
+            sources = navigation.Sources, travelComparison, providerRequestSent = false, importedReference = importPath is not null });
         return success;
     }
     private sealed class ReferenceOnlyAdvisor : IAdvisor
@@ -446,7 +456,8 @@ static class Program
             navigation.Complete, navigation.NeedsResearch, status = navigation.Route.Status,
             nodes = state.NavigationNetwork?.Nodes.Count, edges = state.NavigationNetwork?.Edges.Count, adviceStops = state.NavigationNetwork?.Stops.Count,
             connectedStops = navigation.Route.CompletedStops, requestedStops = navigation.Route.RequestedStops,
-            navigation.Route.CostCopper, navigation.Route.Seconds, pathMaps = navigation.Paths.Select(p => p.MapId).Distinct(),
+            navigation.Route.CostCopper, estimatedFareCopper = navigation.Route.EstimatedFare,
+            navigation.Route.Seconds, pathMaps = navigation.Paths.Select(p => p.MapId).Distinct(),
             route = navigation.Text, providerRequestSent = true, characterContextSent = true, playerCoordinatesSent = false });
         return success;
     }
@@ -455,16 +466,20 @@ static class Program
     {
         using var rpc = new CodexRpcClient(settings.CodexExecutable, settings.CodexWorkspace);
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
-        var advisor = new ChatGptAdvisor(rpc, settings.Model, settings.CodexWorkspace);
+        var models = await SubscriptionModels.ReadAsync(rpc, timeout.Token);
+        var advisor = new ChatGptAdvisor(rpc, models.Resolve(settings.Model), settings.CodexWorkspace);
         var temporary = Path.Combine(Path.GetTempPath(), "AzerothAICompanion-live-check-" + Guid.NewGuid().ToString("N"));
         var engine = new ObservationEngine(new JsonCharacterStore(temporary), advisor, TimeProvider.System);
-        var reply = await engine.AskAsync(ObservationEngine.GeneralChat,
-            "This is a connection check without a character snapshot. Use live web search to locate the official Blizzard World of Warcraft website. Give one short sentence and citation metadata; do not assume a player character or version. Leave advice panels empty, replaceMapPins false, mapPins empty.",
-            null, false, timeout.Token);
+        var reply = await CheckWebSearchAsync(engine, timeout.Token);
         var verified = reply.WebResearchPerformed && reply.Sources.Count > 0;
         WriteResult(report, new { success = verified, subscriptionConnection = true, withoutSnapshot = true,
             webSearchObserved = reply.WebResearchPerformed, answer = reply.Text, sources = reply.Sources,
             generatedAt = reply.GeneratedAt, characterContextSent = false });
         return verified;
     }
+
+    internal static Task<Receipt> CheckWebSearchAsync(ObservationEngine engine, CancellationToken token) =>
+        engine.AskAsync(ObservationEngine.GeneralChat,
+            "Use live web search to locate the official Blizzard World of Warcraft website. Give one short sentence and citation metadata. Do not assume a character or version.",
+            null, false, token, chat: true);
 }

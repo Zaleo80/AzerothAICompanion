@@ -1,0 +1,1478 @@
+{
+  "build": "12.1.7.71586",
+  "sources": [
+    {
+      "url": "https://wago.tools/db2/SkillLine/csv?build=12.1.7.71586",
+      "sha256": "883C81F20DF80CAF97C49264B6C80370A2049EAAD5FF5F3DE744ECAA2C79FB45",
+      "retrievedAt": 1798077469
+    },
+    {
+      "url": "https://wago.tools/db2/SkillLineAbility/csv?build=12.1.7.71586",
+      "sha256": "876B8AC13739BC41FB3D4423E2B5C75D75194E5AB9CB5D10758C10FCFE4D71F5",
+      "retrievedAt": 1798077490
+    },
+    {
+      "url": "https://wago.tools/db2/SpellName/csv?build=12.1.7.71586",
+      "sha256": "CB639FF27E63C2FC3357D90ABFD51C541346DAE952ACD9C47B0ECC4AFCCF7FDF",
+      "retrievedAt": 1798077503
+    }
+  ],
+  "limits": [
+    {
+      "skill": 2572,
+      "spell": 2658,
+      "name": "Smelt Silver",
+      "minimum": 1,
+      "trivial": 110
+    },
+    {
+      "skill": 2572,
+      "spell": 2659,
+      "name": "Smelt Bronze",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2572,
+      "spell": 3308,
+      "name": "Smelt Gold",
+      "minimum": 1,
+      "trivial": 160
+    },
+    {
+      "skill": 2572,
+      "spell": 3307,
+      "name": "Smelt Iron",
+      "minimum": 1,
+      "trivial": 150
+    },
+    {
+      "skill": 2572,
+      "spell": 3304,
+      "name": "Smelt Tin",
+      "minimum": 1,
+      "trivial": 75
+    },
+    {
+      "skill": 2572,
+      "spell": 3569,
+      "name": "Smelt Steel",
+      "minimum": 1,
+      "trivial": 135
+    },
+    {
+      "skill": 2572,
+      "spell": 2657,
+      "name": "Smelt Copper",
+      "minimum": 1,
+      "trivial": 60
+    },
+    {
+      "skill": 2572,
+      "spell": 10098,
+      "name": "Smelt Truesilver",
+      "minimum": 1,
+      "trivial": 210
+    },
+    {
+      "skill": 2572,
+      "spell": 10097,
+      "name": "Smelt Mithril",
+      "minimum": 1,
+      "trivial": 200
+    },
+    {
+      "skill": 2572,
+      "spell": 14891,
+      "name": "Smelt Dark Iron",
+      "minimum": 1,
+      "trivial": 310
+    },
+    {
+      "skill": 2572,
+      "spell": 16153,
+      "name": "Smelt Thorium",
+      "minimum": 1,
+      "trivial": 290
+    },
+    {
+      "skill": 2571,
+      "spell": 29356,
+      "name": "Smelt Fel Iron",
+      "minimum": 1,
+      "trivial": 25
+    },
+    {
+      "skill": 2571,
+      "spell": 29358,
+      "name": "Smelt Adamantite",
+      "minimum": 1,
+      "trivial": 40
+    },
+    {
+      "skill": 2571,
+      "spell": 29359,
+      "name": "Smelt Eternium",
+      "minimum": 1,
+      "trivial": 65
+    },
+    {
+      "skill": 2571,
+      "spell": 29360,
+      "name": "Smelt Felsteel",
+      "minimum": 1,
+      "trivial": 75
+    },
+    {
+      "skill": 2571,
+      "spell": 29361,
+      "name": "Smelt Khorium",
+      "minimum": 1,
+      "trivial": 75
+    },
+    {
+      "skill": 2571,
+      "spell": 29686,
+      "name": "Smelt Hardened Adamantite",
+      "minimum": 1,
+      "trivial": 75
+    },
+    {
+      "skill": 2571,
+      "spell": 35750,
+      "name": "Earth Shatter",
+      "minimum": 1,
+      "trivial": 10
+    },
+    {
+      "skill": 2571,
+      "spell": 35751,
+      "name": "Fire Sunder",
+      "minimum": 1,
+      "trivial": 10
+    },
+    {
+      "skill": 2571,
+      "spell": 46353,
+      "name": "Smelt Hardened Khorium",
+      "minimum": 1,
+      "trivial": 75
+    },
+    {
+      "skill": 2570,
+      "spell": 49252,
+      "name": "Smelt Cobalt",
+      "minimum": 1,
+      "trivial": 25
+    },
+    {
+      "skill": 2570,
+      "spell": 49258,
+      "name": "Smelt Saronite",
+      "minimum": 1,
+      "trivial": 75
+    },
+    {
+      "skill": 2570,
+      "spell": 55208,
+      "name": "Smelt Titansteel",
+      "minimum": 1,
+      "trivial": 75
+    },
+    {
+      "skill": 2570,
+      "spell": 55211,
+      "name": "Smelt Titanium",
+      "minimum": 1,
+      "trivial": 75
+    },
+    {
+      "skill": 2572,
+      "spell": 22967,
+      "name": "Smelt Enchanted Elementium",
+      "minimum": 1,
+      "trivial": 300
+    },
+    {
+      "skill": 2572,
+      "spell": 70524,
+      "name": "Enchanted Thorium Bar",
+      "minimum": 1,
+      "trivial": 290
+    },
+    {
+      "skill": 2569,
+      "spell": 74537,
+      "name": "Smelt Hardened Elementium",
+      "minimum": 1,
+      "trivial": 75
+    },
+    {
+      "skill": 2569,
+      "spell": 74530,
+      "name": "Smelt Elementium",
+      "minimum": 1,
+      "trivial": 50
+    },
+    {
+      "skill": 2569,
+      "spell": 74529,
+      "name": "Smelt Pyrite",
+      "minimum": 1,
+      "trivial": 75
+    },
+    {
+      "skill": 2569,
+      "spell": 84038,
+      "name": "Smelt Obsidium",
+      "minimum": 1,
+      "trivial": 25
+    },
+    {
+      "skill": 2568,
+      "spell": 102167,
+      "name": "Smelt Trillium",
+      "minimum": 1,
+      "trivial": 75
+    },
+    {
+      "skill": 2568,
+      "spell": 102165,
+      "name": "Smelt Ghost Iron",
+      "minimum": 1,
+      "trivial": 50
+    },
+    {
+      "skill": 2833,
+      "spell": 384688,
+      "name": "Draconium Deposit",
+      "minimum": 1,
+      "trivial": 60
+    },
+    {
+      "skill": 2833,
+      "spell": 384690,
+      "name": "Molten Draconium Deposit",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2833,
+      "spell": 384692,
+      "name": "Serevite Deposit",
+      "minimum": 1,
+      "trivial": 30
+    },
+    {
+      "skill": 2833,
+      "spell": 384693,
+      "name": "Rich Draconium Deposit",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2833,
+      "spell": 389458,
+      "name": "Draconium Seam",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2833,
+      "spell": 389406,
+      "name": "Titan-Touched Draconium Deposit",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2833,
+      "spell": 389409,
+      "name": "Primal Draconium Deposit",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2833,
+      "spell": 389413,
+      "name": "Hardened Draconium Deposit",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2833,
+      "spell": 389420,
+      "name": "Infurious Draconium Deposit",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2833,
+      "spell": 389459,
+      "name": "Molten Serevite Deposit",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2833,
+      "spell": 389460,
+      "name": "Rich Serevite Deposit",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2833,
+      "spell": 389461,
+      "name": "Titan-Touched Serevite Deposit",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2833,
+      "spell": 389462,
+      "name": "Primal Serevite Deposit",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2833,
+      "spell": 389463,
+      "name": "Hardened Serevite Deposit",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2833,
+      "spell": 389464,
+      "name": "Infurious Serevite Deposit",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2833,
+      "spell": 389465,
+      "name": "Serevite Seam",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391406,
+      "name": "Hochenblume",
+      "minimum": 1,
+      "trivial": 30
+    },
+    {
+      "skill": 2832,
+      "spell": 391441,
+      "name": "Saxifrage",
+      "minimum": 1,
+      "trivial": 60
+    },
+    {
+      "skill": 2832,
+      "spell": 391447,
+      "name": "Writhebark",
+      "minimum": 1,
+      "trivial": 60
+    },
+    {
+      "skill": 2832,
+      "spell": 391444,
+      "name": "Bubble Poppy",
+      "minimum": 1,
+      "trivial": 60
+    },
+    {
+      "skill": 2832,
+      "spell": 391505,
+      "name": "Infurious Bubble Poppy",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391498,
+      "name": "Infurious Hochenblume",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391499,
+      "name": "Infurious Saxifrage",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391506,
+      "name": "Infurious Writhebark",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391507,
+      "name": "Decayed Bubble Poppy",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391509,
+      "name": "Frigid Bubble Poppy",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391511,
+      "name": "Lush Bubble Poppy",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391513,
+      "name": "Titan-Touched Bubble Poppy",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391515,
+      "name": "Windswept Bubble Poppy",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391492,
+      "name": "Decayed Hochenblume",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391460,
+      "name": "Frigid Hochenblume",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391415,
+      "name": "Lush Hochenblume",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391496,
+      "name": "Titan-Touched Hochenblume",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391431,
+      "name": "Windswept Hochenblume",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391500,
+      "name": "Decayed Saxifrage",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391501,
+      "name": "Frigid Saxifrage",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391502,
+      "name": "Lush Saxifrage",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391503,
+      "name": "Titan-Touched Saxifrage",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391504,
+      "name": "Windswept Saxifrage",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391508,
+      "name": "Decayed Writhebark",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391510,
+      "name": "Frigid Writhebark",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391512,
+      "name": "Lush Writhebark",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391514,
+      "name": "Titan-Touched Writhebark",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 391516,
+      "name": "Windswept Writhebark",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2833,
+      "spell": 405120,
+      "name": "Metamorphic Serevite Deposit",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2833,
+      "spell": 405121,
+      "name": "Metamorphic Draconium Deposit",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 405123,
+      "name": "Lambent Hochenblume",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 405124,
+      "name": "Lambent Bubble Poppy",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 405126,
+      "name": "Lambent Saxifrage",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 405127,
+      "name": "Lambent Writhebark",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 421176,
+      "name": "Overgrown Bubble Poppy",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 421224,
+      "name": "Overgrown Hochenblume",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 421226,
+      "name": "Overgrown Saxifrage",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2832,
+      "spell": 421227,
+      "name": "Overgrown Writhebark",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2833,
+      "spell": 421247,
+      "name": "Living Draconium Deposit",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2833,
+      "spell": 421244,
+      "name": "Living Serevite Deposit",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435811,
+      "name": "Mycobloom",
+      "minimum": 1,
+      "trivial": 30
+    },
+    {
+      "skill": 2877,
+      "spell": 435812,
+      "name": "Lush Mycobloom",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435838,
+      "name": "Crystallized Mycobloom",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435843,
+      "name": "Irradiated Mycobloom",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435840,
+      "name": "Altered Mycobloom",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435850,
+      "name": "Sporefused Mycobloom",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435851,
+      "name": "Camouflaged Mycobloom",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435821,
+      "name": "Luredrop",
+      "minimum": 1,
+      "trivial": 60
+    },
+    {
+      "skill": 2877,
+      "spell": 435829,
+      "name": "Lush Luredrop",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435861,
+      "name": "Sporefused Luredrop",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435859,
+      "name": "Irradiated Luredrop",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435857,
+      "name": "Crystallized Luredrop",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435860,
+      "name": "Camouflaged Luredrop",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435858,
+      "name": "Altered Luredrop",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435822,
+      "name": "Orbinid",
+      "minimum": 1,
+      "trivial": 60
+    },
+    {
+      "skill": 2877,
+      "spell": 435867,
+      "name": "Sporefused Orbinid",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435830,
+      "name": "Lush Orbinid",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435865,
+      "name": "Irradiated Orbinid",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435862,
+      "name": "Crystallized Orbinid",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435866,
+      "name": "Camouflaged Orbinid",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435864,
+      "name": "Altered Orbinid",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435823,
+      "name": "Blessing Blossom",
+      "minimum": 1,
+      "trivial": 60
+    },
+    {
+      "skill": 2877,
+      "spell": 435873,
+      "name": "Sporefused Blessing Blossom",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435834,
+      "name": "Lush Blessing Blossom",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435871,
+      "name": "Irradiated Blessing Blossom",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435870,
+      "name": "Crystallized Blessing Blossom",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435872,
+      "name": "Camouflaged Blessing Blossom",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435826,
+      "name": "Arathor's Spear",
+      "minimum": 1,
+      "trivial": 60
+    },
+    {
+      "skill": 2877,
+      "spell": 435880,
+      "name": "Sporefused Arathor's Spear",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435836,
+      "name": "Lush Arathor's Spear",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435878,
+      "name": "Irradiated Arathor's Spear",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435877,
+      "name": "Crystallized Arathor's Spear",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 435879,
+      "name": "Camouflaged Arathor's Spear",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2881,
+      "spell": 439705,
+      "name": "Bismuth",
+      "minimum": 1,
+      "trivial": 40
+    },
+    {
+      "skill": 2881,
+      "spell": 439707,
+      "name": "Aqirite",
+      "minimum": 1,
+      "trivial": 70
+    },
+    {
+      "skill": 2881,
+      "spell": 439708,
+      "name": "Ironclaw",
+      "minimum": 1,
+      "trivial": 70
+    },
+    {
+      "skill": 2881,
+      "spell": 439709,
+      "name": "Rich Bismuth",
+      "minimum": 1,
+      "trivial": 55
+    },
+    {
+      "skill": 2881,
+      "spell": 439710,
+      "name": "Rich Aqirite",
+      "minimum": 1,
+      "trivial": 85
+    },
+    {
+      "skill": 2881,
+      "spell": 439711,
+      "name": "Rich Ironclaw",
+      "minimum": 1,
+      "trivial": 85
+    },
+    {
+      "skill": 2881,
+      "spell": 439712,
+      "name": "Bismuth Seam",
+      "minimum": 1,
+      "trivial": 70
+    },
+    {
+      "skill": 2881,
+      "spell": 439713,
+      "name": "Aqirite Seam",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2881,
+      "spell": 439714,
+      "name": "Ironclaw Seam",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2881,
+      "spell": 439715,
+      "name": "Crystallized Bismuth",
+      "minimum": 1,
+      "trivial": 90
+    },
+    {
+      "skill": 2881,
+      "spell": 439716,
+      "name": "Crystallized Aqirite",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2881,
+      "spell": 439717,
+      "name": "Crystallized Ironclaw",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2881,
+      "spell": 439718,
+      "name": "Weeping Bismuth",
+      "minimum": 1,
+      "trivial": 90
+    },
+    {
+      "skill": 2881,
+      "spell": 439719,
+      "name": "Weeping Aqirite",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2881,
+      "spell": 439720,
+      "name": "Weeping Ironclaw",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2881,
+      "spell": 439721,
+      "name": "EZ-Mine Bismuth",
+      "minimum": 1,
+      "trivial": 90
+    },
+    {
+      "skill": 2881,
+      "spell": 439722,
+      "name": "EZ-Mine Aqirite",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2881,
+      "spell": 439723,
+      "name": "EZ-Mine Ironclaw",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2881,
+      "spell": 439724,
+      "name": "Camouflaged Bismuth",
+      "minimum": 1,
+      "trivial": 70
+    },
+    {
+      "skill": 2881,
+      "spell": 439725,
+      "name": "Camouflaged Aqirite",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2881,
+      "spell": 439726,
+      "name": "Camouflaged Ironclaw",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2881,
+      "spell": 439727,
+      "name": "Webbed Bismuth",
+      "minimum": 1,
+      "trivial": 90
+    },
+    {
+      "skill": 2881,
+      "spell": 439728,
+      "name": "Webbed Aqirite",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2881,
+      "spell": 439729,
+      "name": "Webbed Ironclaw",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1223099,
+      "name": "Tranquility Bloom",
+      "minimum": 1,
+      "trivial": 30
+    },
+    {
+      "skill": 2912,
+      "spell": 1223135,
+      "name": "Sanguithorn",
+      "minimum": 1,
+      "trivial": 60
+    },
+    {
+      "skill": 2912,
+      "spell": 1223137,
+      "name": "Azeroot",
+      "minimum": 1,
+      "trivial": 60
+    },
+    {
+      "skill": 2912,
+      "spell": 1223138,
+      "name": "Argentleaf",
+      "minimum": 1,
+      "trivial": 60
+    },
+    {
+      "skill": 2912,
+      "spell": 1223139,
+      "name": "Mana Lily",
+      "minimum": 1,
+      "trivial": 60
+    },
+    {
+      "skill": 2912,
+      "spell": 1223148,
+      "name": "Lush Tranquility Bloom",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1223151,
+      "name": "Lush Sanguithorn",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1223150,
+      "name": "Lush Azeroot",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1223146,
+      "name": "Lush Argentleaf",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1223149,
+      "name": "Lush Mana Lily",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224885,
+      "name": "Lightfused Azeroot",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224890,
+      "name": "Primal Azeroot",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224895,
+      "name": "Wild Azeroot",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224900,
+      "name": "Voidbound Azeroot",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224886,
+      "name": "Lightfused Sanguithorn",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224891,
+      "name": "Primal Sanguithorn",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224896,
+      "name": "Wild Sanguithorn",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224901,
+      "name": "Voidbound Sanguithorn",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224884,
+      "name": "Lightfused Mana Lily",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224889,
+      "name": "Primal Mana Lily",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224894,
+      "name": "Wild Mana Lily",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224899,
+      "name": "Voidbound Mana Lily",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224883,
+      "name": "Lightfused Tranquility Bloom",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224888,
+      "name": "Primal Tranquility Bloom",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224893,
+      "name": "Wild Tranquility Bloom",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224898,
+      "name": "Voidbound Tranquility Bloom",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224882,
+      "name": "Lightfused Argentleaf",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224887,
+      "name": "Primal Argentleaf",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224892,
+      "name": "Wild Argentleaf",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1224897,
+      "name": "Voidbound Argentleaf",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2916,
+      "spell": 1225343,
+      "name": "Refulgent Copper",
+      "minimum": 1,
+      "trivial": 40
+    },
+    {
+      "skill": 2916,
+      "spell": 1225347,
+      "name": "Umbral Tin",
+      "minimum": 1,
+      "trivial": 70
+    },
+    {
+      "skill": 2916,
+      "spell": 1225348,
+      "name": "Brilliant Silver",
+      "minimum": 1,
+      "trivial": 70
+    },
+    {
+      "skill": 2916,
+      "spell": 1225349,
+      "name": "Rich Refulgent Copper",
+      "minimum": 1,
+      "trivial": 55
+    },
+    {
+      "skill": 2916,
+      "spell": 1225350,
+      "name": "Refulgent Copper Seam",
+      "minimum": 1,
+      "trivial": 85
+    },
+    {
+      "skill": 2916,
+      "spell": 1225351,
+      "name": "Lightfused Refulgent Copper",
+      "minimum": 1,
+      "trivial": 90
+    },
+    {
+      "skill": 2916,
+      "spell": 1225352,
+      "name": "Voidbound Refulgent Copper",
+      "minimum": 1,
+      "trivial": 90
+    },
+    {
+      "skill": 2916,
+      "spell": 1225353,
+      "name": "Wild Refulgent Copper",
+      "minimum": 1,
+      "trivial": 90
+    },
+    {
+      "skill": 2916,
+      "spell": 1225354,
+      "name": "Primal Refulgent Copper",
+      "minimum": 1,
+      "trivial": 90
+    },
+    {
+      "skill": 2916,
+      "spell": 1225355,
+      "name": "Rich Brilliant Silver",
+      "minimum": 1,
+      "trivial": 85
+    },
+    {
+      "skill": 2916,
+      "spell": 1225357,
+      "name": "Brilliant Silver Seam",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2916,
+      "spell": 1225359,
+      "name": "Lightfused Brilliant Silver",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2916,
+      "spell": 1225361,
+      "name": "Primal Brilliant Silver",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2916,
+      "spell": 1225362,
+      "name": "Voidbound Brilliant Silver",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2916,
+      "spell": 1225363,
+      "name": "Wild Brilliant Silver",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2916,
+      "spell": 1225365,
+      "name": "Rich Umbral Tin",
+      "minimum": 1,
+      "trivial": 85
+    },
+    {
+      "skill": 2916,
+      "spell": 1225366,
+      "name": "Umbral Tin Seam",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2916,
+      "spell": 1225367,
+      "name": "Lightfused Umbral Tin",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2916,
+      "spell": 1225368,
+      "name": "Wild Umbral Tin",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2916,
+      "spell": 1225369,
+      "name": "Primal Umbral Tin",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2916,
+      "spell": 1225370,
+      "name": "Voidbound Umbral Tin",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2877,
+      "spell": 1250314,
+      "name": "Phantom Bloom",
+      "minimum": 1,
+      "trivial": 30
+    },
+    {
+      "skill": 2877,
+      "spell": 1250317,
+      "name": "Lush Phantom Bloom",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2881,
+      "spell": 1250351,
+      "name": "Desolate Deposit",
+      "minimum": 1,
+      "trivial": 70
+    },
+    {
+      "skill": 2881,
+      "spell": 1250356,
+      "name": "Rich Desolate Deposit",
+      "minimum": 1,
+      "trivial": 85
+    },
+    {
+      "skill": 2916,
+      "spell": 1301486,
+      "name": "Cursed Brilliant Silver",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2916,
+      "spell": 1301492,
+      "name": "Cursed Refulgent Copper",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2916,
+      "spell": 1301494,
+      "name": "Cursed Umbral Tin",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1301647,
+      "name": "Cursed Argentleaf",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1301649,
+      "name": "Cursed Azeroot",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1301651,
+      "name": "Cursed Mana Lily",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1301654,
+      "name": "Cursed Sanguithorn",
+      "minimum": 1,
+      "trivial": 100
+    },
+    {
+      "skill": 2912,
+      "spell": 1301655,
+      "name": "Cursed Tranquility Bloom",
+      "minimum": 1,
+      "trivial": 100
+    }
+  ]
+}

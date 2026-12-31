@@ -32,8 +32,7 @@ public static class QuestDifficulty
             if (matches.Length == 1) { row = matches[0]; id = Number(row?["id"]); }
         }
         var level = Number(row?["level"]) is > 0 and var observed ? observed : pin.QuestLevel;
-        var group = Bool(row?["requiresGroup"]) == true || Bool(row?["isElite"]) == true || Bool(row?["tag"]?["isElite"]) == true
-            || Number(row?["suggestedGroup"]) > 1 || pin.GroupQuest == true;
+        var group = RequiresGroup(row) || pin.GroupQuest == true;
         var groupKnown = group || Bool(row?["requiresGroup"]) is not null || pin.GroupQuest is not null;
         var ready = QuestActions.Ready(row);
         // A map marker can cover an entire quest. Only classify an untyped marker as combat
@@ -63,6 +62,18 @@ public static class QuestDifficulty
             var id = Number(row?["id"]); var title = row?["title"] is JsonValue name && name.TryGetValue<string>(out var text) ? text : "Quest";
             var assessed = Assess(new("quest:" + id, 1, title, "Quest", 0, 0, "Observed quest log", QuestId: id), character);
             return new { id, title, failed = Bool(row?["failed"]), observationId = "quests/active/" + index, level = assessed.Level, assessed.RequiresGroup, assessed.GroupKnown, assessed.ReadyToTurnIn,
+                logHeader = row?["logHeader"] is JsonValue category && category.TryGetValue<string>(out var header)
+                    && header.Length is > 0 and <= 160 && !string.IsNullOrWhiteSpace(header)
+                    && !header.Any(char.IsControl) ? header : null,
+                // Preserve the observed type. The solo difficulty band alone cannot distinguish
+                // an instance objective from a group objective in the open world.
+                tag = row?["tag"] is JsonObject tag ? new
+                {
+                    tagID = Number(tag["tagID"]),
+                    tagName = tag["tagName"] is JsonValue label && label.TryGetValue<string>(out var tagName)
+                        && tagName.Length is > 0 and <= 80 ? tagName : null
+                } : null,
+                suggestedGroup = Number(row?["suggestedGroup"]) is > 0 and var size ? (int?)size : null,
                 retail = GameProduct.Retail(character) && row?["retail"] is JsonObject facts ? new
                 {
                     campaignID = Number(facts["campaignID"]), worldQuest = Bool(facts["worldQuest"]),
@@ -78,6 +89,7 @@ public static class QuestDifficulty
                     itemId = objective["itemId"]?.DeepClone(), finished = objective["finished"]?.DeepClone(),
                     numRequired = objective["numRequired"]?.DeepClone(), numFulfilled = objective["numFulfilled"]?.DeepClone()
                 }).ToArray(),
+                fullCountersUnconfirmed = QuestActions.FullCountersUnconfirmed(row),
                 advancedSinceAssessment = QuestActions.AdvancedSinceAssessment(character,row),
                 objectiveAction = QuestActions.ObjectiveAction(row,title), observedObjectiveProgress = QuestActions.HasObservedProgress(row),
                 difficulty = assessed.Difficulty.ToString() };
@@ -86,6 +98,11 @@ public static class QuestDifficulty
     private static IEnumerable<JsonNode?> Active(CharacterState? character) =>
         character?.Sections.GetValueOrDefault("quests") is { Status: "available" or "partial", Data: { } data }
             && data["active"] is JsonArray rows ? rows : [];
+    internal static HashSet<int> ObservedGroupQuestIds(CharacterState character) => Active(character)
+        .Where(row => RequiresGroup(row) && !QuestActions.Failed(row))
+        .Select(row => Number(row?["id"])).OfType<int>().Where(id => id > 0).ToHashSet();
+    private static bool RequiresGroup(JsonNode? row) => Bool(row?["requiresGroup"]) == true
+        || Bool(row?["isElite"]) == true || Bool(row?["tag"]?["isElite"]) == true || Number(row?["suggestedGroup"]) > 1;
     private static int? Number(JsonNode? node) => node is JsonValue value && value.TryGetValue<int>(out var number) ? number : null;
     private static bool? Bool(JsonNode? node) => node is JsonValue value && value.TryGetValue<bool>(out var boolean) ? boolean : null;
 }

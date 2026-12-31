@@ -1,0 +1,331 @@
+{
+  "build": "1.60.1.71619",
+  "sourceFiles": {
+    "110506": "2424697c2790da22bd4c99fe5032caaba3f89ca7917af4c68f67b7485381a8f0",
+    "110507": "e40143ecb48dbf6d9e49135b6d266d6148dada5e493838c4e54c2e3a81192c89",
+    "110508": "d0336c0236f6531d22bba65ae63b3e7cc1c6a6b25eaaa94719d36fac2c0d5f50",
+    "111233": "b66739ba25fb73b7477dd3a8af35bdd9cd49ee208d73406191e40ad972593606",
+    "111234": "d7a38fb80e1bde8964b7f2f57e087dfddaeddaa149529a71bbcb506853077f3a",
+    "111235": "0950957beb885c1b0ce5d64285ba983890f3afd13e4e92c5af767c58171eec20",
+    "111236": "eb2c70cbf68102c3d5fc2b4aca99eb92897b2dd6e36fd0da4349677ce355ac02",
+    "111237": "55b1728f55d430adbf21d9155f57a67bbaae7a754e78629296c8222628ea41d8",
+    "111238": "c89d10bbf0c7348711b0ea34e1ec7befa1fec4dad7bcd1e5007c0acb3d7f2ceb",
+    "111304": "12c1e3d72c514056d47af65104551755ae888367bd299eaf1f21d47b9b277e90",
+    "111305": "9edf9524e045096c62e0b7ad15ef615b099855772773fda85eb4854846411508",
+    "111306": "7af39bc13f993602b97b860de1716cc16a6868570f8f0443681bd31f390c614e",
+    "111307": "928052edb63a2cd638838409ef0805a8d0c10af78e90e774a49bf852ee082c70",
+    "111308": "bbf2d0958e33db5541a55746a559b32014023d55a05cffa7407c1ae58692960d",
+    "111309": "fde4929d6a18bc41e791cde6e3666fa2f8a52b54eb41ebed9778fdf1e4fbea9c",
+    "111310": "1a23b39264c918650432a7ec41313cb03874ccd3ed2839da276eca5fc1421821",
+    "111311": "3ed2c9d5f0dd7f7710dcf20272e4724914f37d8c669363b544ad9f5aa7435d06",
+    "111312": "2d81b87e839b6c1b3d99a9aee29662f9cc356d47983d62028260bbf59609a028",
+    "214409": "1c5e1d3d48975aedf8eddb9f0d92c630c99743433467fc2330b369f9d35c3e3b",
+    "215098": "de63ecf0e6fe8f02f8bfef4579ec4f76c67e50c008bca0f793137167b5d25d2b",
+    "215099": "3c97e50a93b58ef01260c213d80917d4074242e107100e4141762dfc8e7a98bb",
+    "215100": "1ea52c32483aae5ffd2109e12b111d2eb264f0d8165f69e94471a7723469e69f",
+    "215101": "1437e062db5506c77d3af79ffcf51860ecb7d22d32e1061626c138fbfe18c7e3",
+    "215102": "ecd52a5380586a9174d0081a76d304094ca1de50f3213591eb85d317307ce2e3",
+    "215103": "a279bc8a26b7e01cb575e70a636835fbadb5475fa11bf016b48b0002d98acdbd",
+    "215104": "d5e1d8922004bce4f5f607b8cd5b194a3ede915e2f96255e00809a44781a7349",
+    "215223": "60b7994b83098a05e1d77bc7f332a3b778d31748c227c0828384320b3216796b",
+    "215224": "965b5232ff43228974d3f642a96e3fdfe1cdf9f276246a5c4f4be63bf8f673e8",
+    "215225": "019d3b6402c6060c92412e4f660d699b5314bd686a2f09c3a3abf7c8c87eb467",
+    "215226": "d7a0941e8c0d485d50ae0c95a449b90bf206f8da6006b0c31e380d3eec2a6bc5",
+    "215227": "721239226e54e9d80900e05537a9cb638e0ea1948da14142d36edd758fca12dd",
+    "215228": "1b979bf350d03a9c7e0c31b23e6126bd4d73c7f8aec59236af466df92c1a32a1",
+    "215229": "320d80c55c24ba883d9627010f09b9895828960112b64a055a6f5fcce3b1723a",
+    "247452": "51dc4d3ac9922ecac15fa1d0542ac35dab7080da151ecb2a1a89d40e8dcf6230",
+    "247453": "9b744cca23b4b22f934c46c4efdcb0cdd2a2b8962eb9a783d4b859d8132e4d8e",
+    "247454": "de1e176354f6705d90eab106831cb2ce5cfac561191b466b025711876384e364",
+    "247455": "f0dfe0b5603714cb4d958a761a99043a7fb72f09af276f104687ceec22043729",
+    "247456": "c2cc380e7a5483b5be8fcce688043fa28047cf6efb66c21c6f8b7028a5346338",
+    "247457": "d5e1d8922004bce4f5f607b8cd5b194a3ede915e2f96255e00809a44781a7349",
+    "247458": "7e9033a9b0743fa144d73080c0ec05539ffc894e70e9ccbd95b665c047d04c2c",
+    "248249": "9a82f336bd359ebdf4cd7a189ea9a74718fa5924212a9e4e543fc53a9d5c41d5",
+    "248250": "8b82f0932cfe0fbb99584c3e38935539bb2527253f8a60800b62c86faebfa281",
+    "248251": "526348226cfa95768a5ca6b6be65a4045bd2a0d14cf206b82011a3cc7ea3bf3d",
+    "248252": "82f6268849717c1462ec83ac66c5311b51395348fc0c81d2a38443b4620a4993",
+    "248253": "13e288af464ad6aaf9050e3cc36caa2adfb4b1d545f9f377408dc774f9c22824",
+    "248254": "52e132c080987d61b0bd0f6dc81a400c4d246f5500b52189adb8ee4d93fc6235",
+    "248255": "dd7cf6aaacf8d6d577a19837600bab48f763d56772d0b3c6d53c7c6974370a2e",
+    "248256": "e231d9dc5a6908c4e4ea47caec004d952a6b939e6b2d274e08b66b87382db4ff",
+    "248257": "126251c4286bac187c329aa9bdca1ff5b1c5cd7a6ec9b333185f6f978a26ac93",
+    "248258": "53c2c81aed5b540c15456c03ad02eaa4ec7087bc865e3503884792195b9f735b",
+    "7278158": "25ad5ee93cc048e44c537697e0bbe0d36434727496e6c36dca17e33d1b8d639d",
+    "7352875": "541e43cc1ff3be71b01a7f502e356b5a8da39d71388d9824ba39e98b36f9716d",
+    "7352885": "7cdf9999e377e47ad118cc91d47dff3f23529b20c2d9c4be432db62bf3bf5b2d",
+    "7352890": "dd593371976e44d6f745022d417fbb1e667854ed93a3d26ec9b2ecd3d69bf953",
+    "7352895": "56c230994d4ed04162c7752836430b8d52b5df6eb7392fca80651fe6ea64489a",
+    "7352915": "0a105dfff9d109f2adb556f710dc333368ac6e921c85858eae28222fa08af04a"
+  },
+  "materialFiles": {
+    "129446": "a88440019af846bcb8833d3f57cbef7623c9b65d870c4a6e14a117536225b6c7",
+    "129448": "fa7c60b1901eec3e820aec76ecf10a84fc20472558b9544482939a7c31c21c30",
+    "129450": "1648fd566a52619d3ae30958a2db9a15ee23036d5f84da2b73e2806e76d06dc0",
+    "129453": "bd67cf05aca92caa421ecfa4a97c5bb0e43a64ae9dab986af410f6e29e1b57a1",
+    "129455": "b42f55123f882ba12b58db016c3f12fd7153d4ab0d61166556fdcab1bf029e12",
+    "129457": "58a81132799d320041cf6be1f8e1e4728b0a1cd3dec8baef8c70fb41c70ed621",
+    "129459": "a2626ab9d55d3eb13b9583dd97653ac7b27db47a3d1c140b62a2a77e23f0c5a9",
+    "129460": "6cffb08978b2e440fc52e8a69d815e3dcc04e1086043d0897e08def2858446ba",
+    "129461": "e3a9d4d272ed951c846305697620a5f271d646d9be1d7abdd015f1d0dae8d7a3",
+    "129463": "6c7e7ecbbf189c59b3e0cbf6c89c8bcc9226602e3382e91fd2d8b4cee579f48a",
+    "129465": "fc06a4ba26d4e1400c21c43409fd04950c366038caa510087dc0b7f877b2d613",
+    "129466": "b58e3e23b0d58be536fe1dde95ea2536599b1beda6eba3d991fabd9f3fafb2b7",
+    "129467": "e09833e836eef89c8806594d4d70fc5fa80e709df2c699751450290edc7b3eeb",
+    "129470": "986b2e6fdbc6402d9d5465d904dc0bbeb662ea481346d7ed3bce2e3c2e8e1a6e",
+    "129473": "f5d24c1eb719041d4a7bc52d8b0e8f398a5f41cd7d6cb7c5914fa4699eea66ef",
+    "129474": "faa15fb695be9d1874000b80aef56762ee456b31177893fe95ff3864510c59f3",
+    "129475": "e37a74347ba332a23cf3f7d6207bad628b72ceb25c154f2e8ef2483ffc195881",
+    "129476": "4b3b262852480f134223b1e580c9b3f8b0e3e125018980974853cb6632db563c",
+    "129478": "43c35c6f8d756b232f0d17ea5a83b7c31e2517fa887334d635ade37170dfc5cc",
+    "129481": "a38ae1fcbf1d7e02f6df6b5b78bc375273b715c8186e930e75227fc8712935fd",
+    "130340": "7fba56f3b905253b991b91dfc86e01d54976d5f0f3a834102113a5b1a7de5c40",
+    "130346": "573f1be4070b2bab223b9dcd34b89dbabc379721a9f8c21570881cd67aca92df"
+  },
+  "rooms": [
+    {
+      "name": "The Hidden Wash",
+      "wmoId": 3054,
+      "wmoFileId": 110506,
+      "objectSourceId": 7352875,
+      "objectTile": [
+        33,
+        42
+      ],
+      "sourceTileIds": [
+        214409
+      ],
+      "nameSet": 2,
+      "groupCoverage": 0.986,
+      "sha256": "a4e845f33c791e91b8f47ed1330ce1dd269cd040a6a4061a7e7f0dfec362ed0a",
+      "placementId": 69459371,
+      "nameRecordIds": [
+        140653
+      ],
+      "sourceLine": 235
+    },
+    {
+      "name": "Roguefeather Den",
+      "wmoId": 706,
+      "wmoFileId": 111304,
+      "objectSourceId": 7352885,
+      "objectTile": [
+        35,
+        42
+      ],
+      "sourceTileIds": [
+        215223,
+        215224,
+        215225,
+        215226,
+        215227,
+        215228,
+        215229
+      ],
+      "nameSet": 1,
+      "groupCoverage": 0.988,
+      "sha256": "57a71366afb203484e7d0c15e059951117048919a3ae2a28d1503ae2b4920483",
+      "placementId": 66215741,
+      "nameRecordIds": [
+        19261
+      ],
+      "sourceLine": 237
+    },
+    {
+      "name": "Fungal Rock",
+      "wmoId": 1750,
+      "wmoFileId": 111233,
+      "objectSourceId": 7352915,
+      "objectTile": [
+        35,
+        44
+      ],
+      "sourceTileIds": [
+        215098,
+        215099,
+        215100,
+        215101,
+        215102,
+        215103,
+        215104
+      ],
+      "nameSet": 1,
+      "groupCoverage": 0.948,
+      "sha256": "b313e256902c3ed1a4443d4d1fdec97b66059a542ead0f23bacf984cc77d1d4b",
+      "placementId": 66215725,
+      "nameRecordIds": [
+        29373
+      ],
+      "sourceLine": 246
+    },
+    {
+      "name": "Maker's Perch · Tribunal of Ages",
+      "wmoId": 5385,
+      "wmoFileId": 248253,
+      "objectSourceId": 7352875,
+      "objectTile": [
+        33,
+        42
+      ],
+      "sourceTileIds": [
+        247454,
+        247455,
+        247456,
+        247457
+      ],
+      "nameSet": 0,
+      "groupCoverage": 0.715,
+      "sha256": "99790f265cc1710ee5cd7906e5386fc1b4fdc325c573e25c7fe2cae4a6d5b655",
+      "placementId": 69459489,
+      "nameRecordIds": [
+        45534,
+        45535
+      ],
+      "materialGroupId": 25138,
+      "tileOffsets": {
+        "25138": [
+          0,
+          -1
+        ]
+      },
+      "footprintPixels": [
+        48933,
+        49675,
+        69473
+      ],
+      "materialFileIds": [
+        129446,
+        129448,
+        129450,
+        129453,
+        129455,
+        129457,
+        129459,
+        129460,
+        129461,
+        129465,
+        129466,
+        129467,
+        129470,
+        129473,
+        129474,
+        129475,
+        129476,
+        129478,
+        129481,
+        130340,
+        130346
+      ]
+    },
+    {
+      "name": "Terrace Overlook",
+      "wmoId": 5402,
+      "wmoFileId": 248256,
+      "objectSourceId": 7352890,
+      "objectTile": [
+        33,
+        43
+      ],
+      "sourceTileIds": [
+        247458
+      ],
+      "nameSet": 1,
+      "groupCoverage": 0.69,
+      "sha256": "284464e18eea3a027c923c5f73b8be8d409c784f92aa9b5f16531cb0ce8f6fdb",
+      "placementId": 69459363,
+      "nameRecordIds": [
+        140351
+      ],
+      "materialGroupId": 25253,
+      "tileOffsets": {
+        "25253": [
+          0,
+          -1
+        ]
+      },
+      "footprintPixels": [
+        12586,
+        12767,
+        18496
+      ],
+      "materialFileIds": [
+        129446,
+        129448,
+        129450,
+        129453,
+        129455,
+        129457,
+        129459,
+        129460,
+        129463,
+        129465,
+        129466,
+        129467,
+        129470,
+        129473,
+        129474,
+        129475,
+        129476,
+        129478,
+        129481,
+        130340,
+        130346
+      ]
+    },
+    {
+      "name": "Hall of Repose",
+      "wmoId": 5315,
+      "wmoFileId": 248249,
+      "objectSourceId": 7352895,
+      "objectTile": [
+        34,
+        43
+      ],
+      "sourceTileIds": [
+        247452,
+        247453
+      ],
+      "nameSet": 0,
+      "groupCoverage": 0.665,
+      "sha256": "afb56051a18840eab8cd897e0345a433e356fb9d0fd1a74f3e0fec8a9ca15912",
+      "placementId": 67635162,
+      "nameRecordIds": [
+        44728,
+        44787
+      ],
+      "materialGroupId": 24852,
+      "tileOffsets": {
+        "24852": [
+          0,
+          -1
+        ],
+        "24853": [
+          0,
+          -1
+        ]
+      },
+      "footprintPixels": [
+        11971,
+        12137,
+        18238
+      ],
+      "materialFileIds": [
+        129446,
+        129450,
+        129453,
+        129455,
+        129457,
+        129459,
+        129463,
+        129466,
+        129470,
+        129473,
+        129474,
+        129475,
+        129476,
+        129478,
+        129481
+      ]
+    }
+  ]
+}

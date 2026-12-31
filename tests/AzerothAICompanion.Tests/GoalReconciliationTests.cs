@@ -127,6 +127,11 @@ public sealed class GoalReconciliationTests
         var preferences = new CharacterPreferences { GoalPreferences = Original(), Playstyle = new(Goals: "Experience the class storyline; become a raid healer") };
         var state = new CharacterState { CharacterId = "one" };
         var setup = new CharacterSetupContext(preferences);
+        var goalRows = StrategicToolSession.Definitions(setup).OfType<JsonObject>()
+            .Single(tool => tool["name"]!.ToString() == "strategy_propose_goals")["inputSchema"]!["properties"]!["goals"]!;
+        Assert.Equal(1, goalRows["minItems"]!.GetValue<int>());
+        Assert.Equal(GoalSuggestions.Current(preferences.GoalPreferences).Select(item => item.Id),
+            goalRows["items"]!["properties"]!["equivalentIds"]!["items"]!["enum"]!.AsArray().Select(id => id!.ToString()));
         var request = new ContextUpdate(1, "chat", "one", "session", "request", 0, 1, 1000, [], []) { CharacterSetup = setup };
         var tools = new StrategicToolSession(state, request, 1000);
         JsonObject Args(string id, string title, params string[] aliases) => new() { ["goals"] = new JsonArray(new JsonObject

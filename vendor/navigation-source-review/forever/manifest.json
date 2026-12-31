@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "edition": "Forever",
+  "purpose": "Developer source review",
+  "retrievedAt": "2026-12-26T22:34:19.560508+01:00",
+  "sources": [
+    {
+      "project": "Mapzeroth",
+      "revision": "ac3786e076f24b30cb0216fbc79935124c3a2fc2",
+      "release": "forever-2.1.0",
+      "license": "MIT",
+      "publisherTransitBuild": null,
+      "files": [
+        {
+          "path": "Mapzeroth/LICENSE",
+          "url": "https://raw.githubusercontent.com/tr0tsky0/Mapzeroth/ac3786e076f24b30cb0216fbc79935124c3a2fc2/LICENSE",
+          "bytes": 1064,
+          "sha256": "3aab6d314cb5f6b0812f3c9fa42ff512df6407307c3a26830410f404e8be38c6"
+        },
+        {
+          "path": "Mapzeroth/source/Forever/Borders.lua",
+          "url": "https://raw.githubusercontent.com/tr0tsky0/Mapzeroth/ac3786e076f24b30cb0216fbc79935124c3a2fc2/Data/Forever/Borders.lua",
+          "bytes": 22570,
+          "sha256": "6a7ca83d23d198334fd8efdf657f6ffe14c28941679e0ecbfd88e401731e9e3d"
+        },
+        {
+          "path": "Mapzeroth/source/Forever/CityPaths.lua",
+          "url": "https://raw.githubusercontent.com/tr0tsky0/Mapzeroth/ac3786e076f24b30cb0216fbc79935124c3a2fc2/Data/Forever/CityPaths.lua",
+          "bytes": 20358,
+          "sha256": "c14e641274b6e7a37729e00634e9bcf152715573239ee5c40300eb2d23cc0888"
+        },
+        {
+          "path": "Mapzeroth/source/Forever/Edges.lua",
+          "url": "https://raw.githubusercontent.com/tr0tsky0/Mapzeroth/ac3786e076f24b30cb0216fbc79935124c3a2fc2/Data/Forever/Edges.lua",
+          "bytes": 16304,
+          "sha256": "f2657c74fcecedaac831aa0e189bcf6961e016583d485f4a529eb7a98cc87b65"
+        },
+        {
+          "path": "Mapzeroth/source/Forever/Nodes_EasternKingdoms.lua",
+          "url": "https://raw.githubusercontent.com/tr0tsky0/Mapzeroth/ac3786e076f24b30cb0216fbc79935124c3a2fc2/Data/Forever/Nodes_EasternKingdoms.lua",
+          "bytes": 13021,
+          "sha256": "b0be24bea5cb4faab54013b9112122842a15e9bdb8e6d5b54125c197333a19e4"
+        },
+        {
+          "path": "Mapzeroth/source/Forever/Nodes_Kalimdor.lua",
+          "url": "https://raw.githubusercontent.com/tr0tsky0/Mapzeroth/ac3786e076f24b30cb0216fbc79935124c3a2fc2/Data/Forever/Nodes_Kalimdor.lua",
+          "bytes": 12248,
+          "sha256": "a347081052b77b7a045316ed8337b391e1ee2daed7e18d2c53d976c32c31fd65"
+        },
+        {
+          "path": "Mapzeroth/source/Forever/Nodes_ZephrasIsle.lua",
+          "url": "https://raw.githubusercontent.com/tr0tsky0/Mapzeroth/ac3786e076f24b30cb0216fbc79935124c3a2fc2/Data/Forever/Nodes_ZephrasIsle.lua",
+          "bytes": 1094,
+          "sha256": "f0af6fa53c5fd0bdbdbd5a2197a6cb1f2f60548ce7d2c7eb9ce1ff99ba111204"
+        }
+      ]
+    },
+    {
+      "project": "ShortestPathForever",
+      "revision": "7f1ae769716c79d08562c2b92cdee5d31dec1212",
+      "release": null,
+      "license": "GPL-3.0-or-later",
+      "publisherTransitBuild": "1.60.1.71619",
+      "files": [
+        {
+          "path": "ShortestPathForever/LICENSE",
+          "url": "https://raw.githubusercontent.com/cjber/shortest-path-forever/7f1ae769716c79d08562c2b92cdee5d31dec1212/LICENSE",
+          "bytes": 35149,
+          "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+        },
+        {
+          "path": "ShortestPathForever/THIRD_PARTY.md",
+          "url": "https://raw.githubusercontent.com/cjber/shortest-path-forever/7f1ae769716c79d08562c2b92cdee5d31dec1212/THIRD_PARTY.md",
+          "bytes": 34067,
+          "sha256": "506691e3179cddb6859f9d36b09c81c9a0aeb3475e19a2f7281051f73bfac084"
+        },
+        {
+          "path": "ShortestPathForever/source/Portals.lua",
+          "url": "https://raw.githubusercontent.com/cjber/shortest-path-forever/7f1ae769716c79d08562c2b92cdee5d31dec1212/Data/Portals.lua",
+          "bytes": 6818,
+          "sha256": "c91c20a6f4812af2fc8a7c4c078fe380d65a73440240ea87f3c3e6ebe805f954"
+        },
+        {
+          "path": "ShortestPathForever/source/Routes.lua",
+          "url": "https://raw.githubusercontent.com/cjber/shortest-path-forever/7f1ae769716c79d08562c2b92cdee5d31dec1212/Data/Routes.lua",
+          "bytes": 21004,
+          "sha256": "32398b3b51ba60af1ba1f6bfb7111f29c0d19212970f55faec042be1a39667c3"
+        },
+        {
+          "path": "ShortestPathForever/source/Taxi.lua",
+          "url": "https://raw.githubusercontent.com/cjber/shortest-path-forever/7f1ae769716c79d08562c2b92cdee5d31dec1212/Data/Taxi.lua",
+          "bytes": 166983,
+          "sha256": "980f8804097bb5838a8c661e178997a41044c18a4311cc10540deae84c83d9f6"
+        }
+      ]
+    }
+  ]
+}

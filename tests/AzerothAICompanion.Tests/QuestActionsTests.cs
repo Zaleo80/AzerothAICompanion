@@ -21,6 +21,46 @@ public sealed class QuestActionsTests
     }
     private static CharacterState State(JsonObject quest)=>new(){Sections=new(){["quests"]=new("available",1000,new(){["active"]=new JsonArray(quest)})}};
     [Fact]
+    public void EmptyAssessedBriefingShowsOnlyTheActionWithAGameMapHint()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var quest = Quest(2);
+                quest["objectives"]![0]!["type"] = "monster";
+                quest["objectives"]![0]!["text"] = "2/8 Forest beasts slain";
+                var marker = new MapPoi("quest:297", 1432, "Forest beasts", "Quest", .4, .6, "Game quest map API", QuestId: 297);
+                var state = State(quest) with
+                {
+                    AssessedAt = 1001, Advice = new(Quests: "No activities selected.", Professions: "Skill summary.", Itinerary: new([])),
+                    MapObservation = new("available", 1000, new() { ["mapId"] = 1432,
+                        ["points"] = System.Text.Json.JsonSerializer.SerializeToNode(new[] { marker }, Protocol.Json) }),
+                    Plan = new([new(298,"Unlocated","TurnIn",null,null,"Turn in Unlocated","",[]),
+                        new(297,"Gathering Idols","Objective",1432,marker.Id,"Complete Gathering Idols","",[])], 1000)
+                };
+                using var panel = new AdvicePanels(compact:true);
+                panel.Display(state.Advice, [], state:state);
+                var briefing = Descendants(panel).OfType<RichTextBox>().Single(box => box.Name == "QuestBriefing");
+                Assert.Contains("☐ 1.", briefing.Text);
+                Assert.Contains("Gathering Idols", briefing.Text);
+                Assert.DoesNotContain("Unlocated", briefing.Text);
+                Assert.DoesNotContain(state.Advice.Quests, briefing.Text);
+                Assert.DoesNotContain(state.Advice.Professions, briefing.Text);
+                Assert.DoesNotContain("Choose a focus", briefing.Text);
+                Assert.Single(panel.StepQuestionActions);
+                Assert.Equal(1, Assert.Single(LocalNavigationPlanner.Destinations(state, 1002)).AdviceStep);
+                panel.Display(state.Advice, [], state:state with { MapObservation = null });
+                Assert.DoesNotContain("☐ 1.", briefing.Text);
+            }
+            catch (Exception error) { failure = error; }
+        });
+        thread.SetApartmentState(ApartmentState.STA); thread.Start(); thread.Join();
+        Assert.Null(failure);
+    }
+
+    [Fact]
     public void DeferredMixedQuestTracksOnlyMatchingNewGainsAndKeepsOutstandingItems()
     {
         JsonObject Mixed(int count)
@@ -113,7 +153,9 @@ public sealed class QuestActionsTests
                 using var panel=new AdvicePanels(compact:true);
                 panel.Display(new(Professions:professions),[],state:state);
                 var text=Descendants(panel).OfType<RichTextBox>().Single(box=>box.Name=="QuestBriefing").Text;
-                Assert.Contains("1. Turn in",text);
+                Assert.Contains("☐ 1. Turn in",text);
+                Assert.Equal(new StepQuestRequirement(298, "TurnIn"),
+                    Assert.Single(Assert.Single(NextStepChecklist.Current(state, 1000)).Requirements));
                 Assert.DoesNotContain("2.",text);
                 Assert.Contains("Required items:",text);
                 Assert.Contains("4 × "+itemName,text);
@@ -128,6 +170,7 @@ public sealed class QuestActionsTests
                 panel.Display(new(),[],state:state);
                 text=Descendants(panel).OfType<RichTextBox>().Single(box=>box.Name=="QuestBriefing").Text;
                 Assert.DoesNotContain("Next steps",text);
+                Assert.Empty(NextStepChecklist.Current(state, 1000));
                 Assert.Contains("Required items:",text);
             }
             catch(Exception error){failure=error;}

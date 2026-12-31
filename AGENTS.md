@@ -5,6 +5,11 @@
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and check the existing diff before editing.
 Default to a branch in a contributor's fork and a pull request to upstream Develop.
 Use PowerShell 7 on Windows and run `./scripts/Test-Contributor.ps1` from the root.
+Keep development, verification and intermediate commits local. Push and open or
+update a pull request only when the user explicitly asks to share the batch.
+Run the local contributor checks before pushing the selected work together, then
+wait for the GitHub Actions checks for that batch. Promotion to main and release
+publication require explicit authorization for that step.
 The public companion builds independently under ADR 0129. Leave IntelligencePath and
 IntelligenceSha256 unset for normal checks. Only on explicit request, use scripts/Get-Intelligence.ps1
 for the pinned public release binary. Never request private engine source or credentials for tests.

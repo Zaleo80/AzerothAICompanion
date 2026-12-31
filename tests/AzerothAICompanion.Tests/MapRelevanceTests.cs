@@ -5,6 +5,87 @@ namespace AzerothAICompanion.Tests;
 
 public sealed class MapRelevanceTests
 {
+    [Theory]
+    [InlineData("Profession")]
+    [InlineData("Skill")]
+    [InlineData("ProfessionMastery")]
+    public void ExpansionGoalsUseTheExactRankObservation(string kind)
+    {
+        var state=RetailTests.State();
+        var criterion=new ObjectiveCriterion("skill","Reach rank 25",kind) { Target="2916",Minimum=25 };
+        var section=new ObservedSection("partial",120,new()
+        {
+            ["visibleExpansions"]=JsonNode.Parse("""[{"professionID":2916,"parentProfessionID":186,"skillLevel":25}]""")
+        });
+        state.Sections["professionSpecializations"]=section;
+        var proof=ProgressionEvidence.Check(state,criterion,"test",110,125).Proof;
+        Assert.NotNull(proof);
+        Assert.Equal(120,proof.ObservedAt);
+        Assert.Equal(RecommendationLifecycle.SectionHash(state,"professionSpecializations"),proof.ContentHash);
+        Assert.Null(ProgressionEvidence.Check(state,criterion,"test",121,125).Met);
+        Assert.Null(ProgressionEvidence.Check(state,criterion with { Target="186" },"test",110,125).Met);
+        var forever=RetailTests.State(false);
+        forever.Sections["professionSpecializations"]=section;
+        Assert.Null(ProgressionEvidence.Check(forever,criterion,"test",110,125).Met);
+        state.Sections["professions"]=new("available",120,new()
+        {
+            ["observedSkillLines"]=JsonNode.Parse("""[{"skillId":2916,"rank":10}]""")
+        });
+        Assert.Null(ProgressionEvidence.Check(state,criterion,"test",110,125).Met);
+        state.Sections["professions"]=state.Sections["professions"] with { ObservedAt=122 };
+        Assert.False(ProgressionEvidence.Check(state,criterion,"test",110,125).Met);
+    }
+
+    [Fact]
+    public void ExpansionRanksNeverBorrowAnotherRankOrTrainingLimit()
+    {
+        var state=RetailTests.State();
+        var node=Node(required:5,trivial:40) with { RequiredSkillId=2916 };
+        state.Sections["professions"]=Character(125).Sections["professions"];
+        var rank=new JsonObject { ["professionID"]=2916,["parentProfessionID"]=186,["professionName"]="Expansion Mining",
+            ["skillLevel"]=4,["maxSkillLevel"]=100 };
+        var visible=new JsonArray(rank);
+        state.Sections["professionSpecializations"]=new("partial",123,new()
+        {
+            ["professions"]=JsonNode.Parse("""[{"professionID":2571,"parentProfessionID":186,"skillLevel":90,"maxSkillLevel":100}]"""),
+            ["visibleExpansions"]=visible
+        });
+        Assert.False(MapRelevance.Includes(node,state));
+        rank["skillLevel"]=5;
+        state.Sections.Remove("professions");
+        Assert.True(MapRelevance.HasProfession(state,186));
+        Assert.True(MapRelevance.Includes(node,state));
+        Assert.Equal(MapRelevance.GatheringState.SkillUpsPossible,MapRelevance.Gathering(node,state));
+        var variants=node with { FirstTrivialRank=10 };
+        Assert.Equal(MapRelevance.GatheringState.SkillUpsPossible,MapRelevance.Gathering(variants,state));
+        rank["skillLevel"]=10;
+        Assert.False(MapRelevance.Includes(variants,state));
+        rank["maxSkillLevel"]=10;
+        Assert.Equal(MapRelevance.GatheringState.NoSkillUps,MapRelevance.Gathering(variants,state));
+        rank["skillLevel"]=5;
+        rank["maxSkillLevel"]=100;
+        Assert.False(MapRelevance.Includes(node with { Category="Herbalism" },state));
+        Assert.False(MapRelevance.Includes(node with { RequiredSkillId=186 },state));
+        Assert.False(MapRelevance.Includes(node with { RequiredSkillId=null },state));
+        Assert.False(MapRelevance.Includes(node with { GatheringNoSkillUpAt=null },state));
+        rank["maxSkillLevel"]=5;
+        Assert.Equal(MapRelevance.GatheringState.NoSkillUps,MapRelevance.Gathering(node,state));
+        rank["maxSkillLevel"]=100;
+        rank["skillLevel"]=40;
+        Assert.Equal(MapRelevance.GatheringState.NoSkillUps,MapRelevance.Gathering(node,state));
+        var duplicate=rank.DeepClone();
+        visible.Add(duplicate);
+        Assert.Equal(2,ObservedSkills.Read(state).Count());
+        duplicate["skillLevel"]=41;
+        Assert.False(MapRelevance.Includes(node,state));
+        visible.Remove(duplicate);
+        Assert.False(MapRelevance.HasProfession(RetailTests.State(false) with {Sections=new()
+            {["professionSpecializations"]=state.Sections["professionSpecializations"]}},186));
+        state.Sections["client"].Data!["build"]="71587";
+        Assert.False(MapRelevance.Includes(node,state));
+        Assert.False(MapRelevance.Includes(node,null));
+    }
+
     [Fact]
     public void QuestTipsRequireTheirCharacterAndAnActiveQuest()
     {

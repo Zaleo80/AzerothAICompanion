@@ -1,0 +1,240 @@
+{
+  "maps": [
+    {
+      "id": 1234471518,
+      "name": "Dungeon · The Shaper's Terrace — Prismatic Talus",
+      "sourceUrl": "https://wago.tools/db2/WMOAreaTable/csv?build=1.60.1.71619",
+      "imageSource": "https://wago.tools/db2/WmoMinimapTexture/csv?build=1.60.1.71619",
+      "artSha256": "bf3307fde8a52d4a5be5a7159e63aba3583e1f5559748c26d87dcde457e0b8d5",
+      "points": [],
+      "instance": {
+        "slug": "shapers-terrace",
+        "name": "The Shaper's Terrace",
+        "kind": "Dungeon",
+        "gameMapId": 3001,
+        "parentMapId": 1449,
+        "floor": 2,
+        "floorName": "Prismatic Talus",
+        "clientKey": "Forever/1.60.1/71619",
+        "sourceBuild": "1.60.1.71619"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://wago.tools/db2/Map/csv?build=1.60.1.71619",
+      "sha256": "ad019a2827a030f5c9774a8557d2c2a69f37ad6d3182e18df417cf18b6725887"
+    },
+    {
+      "url": "https://wago.tools/db2/WMOAreaTable/csv?build=1.60.1.71619",
+      "sha256": "7c7d993af2639e903e429613e260b5871a99262d7777dc0cfc8063f695fd71f2"
+    },
+    {
+      "url": "https://wago.tools/db2/WmoMinimapTexture/csv?build=1.60.1.71619",
+      "sha256": "0f4180245b26bf881b06f4f7d16e46e3c21b9d3cab979e1cc39dd568a75c928f"
+    }
+  ],
+  "rawSources": [
+    {
+      "url": "https://wago.tools/api/casc/7278158?version=1.60.1.71619",
+      "sha256": "25ad5ee93cc048e44c537697e0bbe0d36434727496e6c36dca17e33d1b8d639d"
+    },
+    {
+      "url": "https://wago.tools/api/casc/7352900?version=1.60.1.71619",
+      "sha256": "d18a402b05ab0fe83d4aeb009500a3301b3446a5245f4668ce26455be0a82f9b"
+    },
+    {
+      "url": "https://wago.tools/api/casc/111119?version=1.60.1.71619",
+      "sha256": "a81ae4114a5cecf7ebe5c0574bb1984dc423b77b8c5b3b814f2ef75dcd3b8f99"
+    },
+    {
+      "url": "https://wago.tools/api/casc/111120?version=1.60.1.71619",
+      "sha256": "1b5557e1d8eaca212f976ab164f8fdbd5b6d915ab99700d407d65907946cecc3"
+    },
+    {
+      "url": "https://wago.tools/api/casc/111121?version=1.60.1.71619",
+      "sha256": "c33e322bbc1cbdca591c3ddc64bebdfd28eaf29953016e04217b3ec29fdf4249"
+    },
+    {
+      "url": "https://wago.tools/api/casc/111122?version=1.60.1.71619",
+      "sha256": "c60a97d13164ff06515c54423e5aef8b362e31cb3630bf6ae3c2d766cf774533"
+    },
+    {
+      "url": "https://wago.tools/api/casc/111123?version=1.60.1.71619",
+      "sha256": "6459a2dd8b05de28596d7e1b1d80c1ae8e552d79345d8dde25cde6c9fc7b3fe6"
+    },
+    {
+      "url": "https://wago.tools/api/casc/111124?version=1.60.1.71619",
+      "sha256": "e56c89ccd0f0a41a66d3de45b4bfc37e125c3a186920de27b0b28007e5078ca1"
+    },
+    {
+      "url": "https://wago.tools/api/casc/111125?version=1.60.1.71619",
+      "sha256": "b2fd9597e1b76922858c0294d2477a586aaecbb1fd2a5e799381959c778cf257"
+    },
+    {
+      "url": "https://wago.tools/api/casc/111126?version=1.60.1.71619",
+      "sha256": "3d191da85b30f6cbeffbf40617c39b15be7c6157d2e44a469f18760325c97c90"
+    },
+    {
+      "url": "https://wago.tools/api/casc/111127?version=1.60.1.71619",
+      "sha256": "9d7faaf1b2ac9da44d3053386adf2d6644ebe8b7bba8249621323172ee4cc0b2"
+    },
+    {
+      "url": "https://wago.tools/api/casc/214984?version=1.60.1.71619",
+      "sha256": "cee2bc567909f58e688ccb94881e90011fa10f710eec888bfe0ac06bba7c963e"
+    },
+    {
+      "url": "https://wago.tools/api/casc/214985?version=1.60.1.71619",
+      "sha256": "e1f633abfa96d23e49d9a078a76b25bb33652d9333693d1263fed41f1b896216"
+    },
+    {
+      "url": "https://wago.tools/api/casc/214986?version=1.60.1.71619",
+      "sha256": "022d3dd66e2beca8a3a7372c1e14a1afa6a09bc9dbccfc989d39f9123b55fe4c"
+    },
+    {
+      "url": "https://wago.tools/api/casc/214987?version=1.60.1.71619",
+      "sha256": "913e61257062cfbc979a45c3fd57c1063711dc2435be334401512197dae313ea"
+    },
+    {
+      "url": "https://wago.tools/api/casc/214988?version=1.60.1.71619",
+      "sha256": "4af139f4527cae5f45e1ca611039986fe12a5e5fbdac184be7b2ee01a56c9a98"
+    },
+    {
+      "url": "https://wago.tools/api/casc/214989?version=1.60.1.71619",
+      "sha256": "a1ffa869831fd7f97664947084358e64f3b4225fde069bbb8ae7fb5ead39612b"
+    },
+    {
+      "url": "https://wago.tools/api/casc/214990?version=1.60.1.71619",
+      "sha256": "3b642f32c1632f1606b22471ffbfdab75073309ca007da7f143e8a77b90a0b3a"
+    },
+    {
+      "url": "https://wago.tools/api/casc/128486?version=1.60.1.71619",
+      "sha256": "e132e8552850a25fa32546f3edcceb2558a80f93da5f631e271d4bc97507d492"
+    },
+    {
+      "url": "https://wago.tools/api/casc/128488?version=1.60.1.71619",
+      "sha256": "03cf2c850225abdac27d0139836b87bb5e68d9cdecd2518d7bfa0ed8fc53e699"
+    },
+    {
+      "url": "https://wago.tools/api/casc/128489?version=1.60.1.71619",
+      "sha256": "a6c6c0913a11e4b6a81026e86d13823aaf987295cb654f7134f1af1f2b4c2ae1"
+    },
+    {
+      "url": "https://wago.tools/api/casc/128501?version=1.60.1.71619",
+      "sha256": "ad38033504f44380c54941bb60997327b5fb76f541dab143e82583b44875ef20"
+    },
+    {
+      "url": "https://wago.tools/api/casc/128502?version=1.60.1.71619",
+      "sha256": "e81c371d1ec4243785484508b66dc349d0fe3787eec43b6df5fa74feb8548f50"
+    },
+    {
+      "url": "https://wago.tools/api/casc/128503?version=1.60.1.71619",
+      "sha256": "c140c46b490c572df802b4f3aa6732ad6e0b3505ea3483818313df253e4f07d2"
+    },
+    {
+      "url": "https://wago.tools/api/casc/128504?version=1.60.1.71619",
+      "sha256": "1d391d51275fa799f4b7abf70ab190ac9cbf968c480dc8c024dcae59440740fa"
+    },
+    {
+      "url": "https://wago.tools/api/casc/128505?version=1.60.1.71619",
+      "sha256": "5e59b5c79933ef094579eafa1e99a86144a5cf8501bb09e467b8eb257eaa8a06"
+    },
+    {
+      "url": "https://wago.tools/api/casc/128508?version=1.60.1.71619",
+      "sha256": "1e6cd07e9a398ea5c2264d2ae1a06cba35b943c332949855cf3f8636ce6779c9"
+    },
+    {
+      "url": "https://wago.tools/api/casc/128509?version=1.60.1.71619",
+      "sha256": "65199853c56ab8a0996174aad5d06bb44378caf6d8054708959b688024ee105b"
+    },
+    {
+      "url": "https://wago.tools/api/casc/128510?version=1.60.1.71619",
+      "sha256": "4118698dca8b8cd03df527ec1ef0aef22053a47266c7bd9a9ed110e23014af1b"
+    }
+  ],
+  "reviewedOn": "2026-12-28",
+  "addOnReference": "https://www.curseforge.com/wow/addons/openmap/files/9606381",
+  "placement": [
+    111119,
+    67519823,
+    18934.966796875,
+    60.96813201904297,
+    23134.787109375,
+    0.0,
+    286.0000305175781,
+    0.0,
+    18888.009765625,
+    28.154972076416016,
+    23051.93359375,
+    19068.630859375,
+    80.56643676757812,
+    23224.671875,
+    12,
+    0,
+    1,
+    1024
+  ],
+  "groups": [
+    {
+      "groupId": 18877,
+      "silhouetteOverlap": 0.964,
+      "interior": true
+    },
+    {
+      "groupId": 18884,
+      "silhouetteOverlap": 0.917,
+      "interior": true
+    },
+    {
+      "groupId": 18878,
+      "silhouetteOverlap": 0.874,
+      "interior": true
+    },
+    {
+      "groupId": 18881,
+      "silhouetteOverlap": 0.909,
+      "interior": true
+    },
+    {
+      "groupId": 18883,
+      "silhouetteOverlap": 0.883,
+      "interior": true
+    },
+    {
+      "groupId": 18880,
+      "silhouetteOverlap": 0.928,
+      "interior": true
+    },
+    {
+      "groupId": 18882,
+      "silhouetteOverlap": 0.958,
+      "interior": true
+    },
+    {
+      "groupId": 18879,
+      "tile": "not published",
+      "interior": false
+    }
+  ],
+  "partial": false,
+  "modelSilhouetteCoverage": 0.972,
+  "interiorSilhouetteCoverage": 0.967,
+  "exteriorMaterialArtwork": {
+    "groupId": 18879,
+    "recoveredPixels": 4841,
+    "footprintPixels": 28533,
+    "textureFileIds": [
+      128486,
+      128488,
+      128489,
+      128501,
+      128502,
+      128503,
+      128504,
+      128505,
+      128508,
+      128509,
+      128510
+    ]
+  }
+}

@@ -29,9 +29,18 @@ internal static class InstanceGuideLinks
     internal static Citation? For(MapDefinition map) => Entry(map)?.Guide;
     internal static IReadOnlyList<MapDefinition> ForPoi(MapPoi pin, CharacterState? state = null)
     {
+        if (pin.JournalInstanceId is {} id)
+        {
+            if (!GameProduct.Retail(state)) return [];
+            var atlas=RetailAtlas.For(state);
+            if (atlas.SourceClient!=SqliteKnowledgeStore.ClientKey(state!) || atlas.Entrance(id) is not {} entry
+                || entry.Kind!=pin.Category) return [];
+            return atlas.Floors.Where(m=>m.Instance?.GameMapId==entry.GameMap && m.Instance.Kind==entry.Kind)
+                .OrderBy(m=>m.Instance!.Floor).ThenBy(m=>m.Id).Take(1).ToList();
+        }
         if (GameProduct.Retail(state))
             return RetailAtlas.For(state).Floors.Where(m=>pin.Category=="Boss" ? m.Id==pin.MapId :
-                pin.Category=="Dungeon" && m.Instance?.Name==pin.Name && m.Instance.ParentMapId==pin.MapId)
+                pin.Category is "Dungeon" or "Raid" && m.Instance?.Kind==pin.Category && m.Instance.Name==pin.Name && m.Instance.ParentMapId==pin.MapId)
                 .GroupBy(m=>m.Instance!.Slug).Select(g=>g.OrderBy(m=>m.Instance!.Floor).First()).ToList();
         if (!GameFiles.Forever) return [];
         if (pin.Category == "Boss") return InstanceMapCatalog.Maps.Where(m => m.Id == pin.MapId).ToList();

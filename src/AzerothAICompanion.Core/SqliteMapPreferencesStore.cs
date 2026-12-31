@@ -5,7 +5,10 @@ namespace AzerothAICompanion.Core;
 
 public sealed record MapPreferences(Dictionary<string, bool> Categories, Dictionary<string, bool> Sources,
     bool FollowPlayer = true, int? MapId = null, MapViewSettings? View = null,
-    bool AdviceMuted = false);
+    bool AdviceMuted = false, MapArtworkPreference? LocalArtwork = null);
+
+// An empty path uses a verified atlas from the configured installation.
+public sealed record MapArtworkPreference(int MapId, string Path, bool ShowIllustration = true);
 
 public sealed record MapViewSettings(int Left, int Top, int Width, int Height, string Monitor,
     int MonitorLeft, int MonitorTop, bool Maximized = false, bool FullScreen = false,

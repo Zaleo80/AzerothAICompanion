@@ -250,7 +250,7 @@ public sealed class AdviceUpdateTests
             var age = Children(view).OfType<Label>().Single(c => c.Name == "AdviceUpdateAge");
             var reload = Children(view).OfType<Button>().Single(c => c.Name == "ReloadAdvice");
             Assert.False(reload.Enabled);
-            Assert.Equal("Last update · Just now", age.Text);
+            Assert.Equal("Last update · 2m ago", age.Text);
             Assert.Equal(0, advisor.Calls);
             view.SelectCharacter(initial.CharacterId);
             Assert.True(view.Controls.OfType<AdvicePanels>().Single().Visible);
@@ -265,7 +265,7 @@ public sealed class AdviceUpdateTests
             view.SelectCharacter(initial.CharacterId);
             Assert.Equal("Last update · 1h 1m ago", age.Text);
             Assert.True(view.Controls.OfType<AdvicePanels>().Single().Visible);
-            Assert.Contains("Advice displayed since:", age.AccessibleDescription);
+            Assert.Contains("Last advice update:", age.AccessibleDescription);
 
             view.SelectCharacter(other.CharacterId);
             Assert.Equal("Last update · Never", age.Text);
@@ -330,6 +330,49 @@ public sealed class AdviceUpdateTests
     public void UpdateAgeFormatsElapsedTime(long assessedAt, long now, string expected)
         => Assert.Equal(expected, AdviceView.FormatAssessmentAge(assessedAt, now));
 
+    [Theory]
+    [InlineData("Player-1-1234", "Retail:Player-1-1234")]
+    [InlineData("Retail:Player-1-1234", "Player-1-1234")]
+    public void NewlyOnboardedCharacterTracksDisplayedLocalPlanUntilFirstAssessment(string id, string otherId)
+    {
+        RunSta(() =>
+        {
+            var clock = new Clock();
+            var state = new CharacterState { CharacterId = id, Preferences = new() { NeedsOnboarding = false },
+                Plan = new([new(1, "Delivery", "TurnIn", null, null, "Turn in Delivery", "", [])], 9000) };
+            var other = new CharacterState { CharacterId = otherId };
+            using var view = new AdviceView(() => (null, "Fixture"), states: () => [state, other], compact: true, timeProvider: clock);
+            using var form = new Form { Opacity = 0, ShowInTaskbar = false };
+            form.Controls.Add(view); form.Show(); view.SelectCharacter(id);
+            var age = Children(view).OfType<Label>().Single(label => label.Name == "AdviceUpdateAge");
+            var paper = Children(view).OfType<RichTextBox>().Single(box => box.Name == "QuestBriefing");
+            Assert.Contains("Delivery", paper.Text);
+            Assert.DoesNotContain("Confirm the destination before travelling.", paper.Text);
+            Assert.Contains("☐ 1.", paper.Text);
+            Assert.Equal("Last update · 16m ago", age.Text);
+            clock.Seconds += 60;
+            state = state with { ImportedAt = clock.Seconds, UncertainBatchId = "pending" };
+            view.SelectCharacter(otherId);
+            Assert.Equal("Last update · Never", age.Text);
+            view.SelectCharacter(id);
+            Assert.Equal("Last update · 17m ago", age.Text);
+            state = state with { UncertainBatchId = null, AssessedAt = clock.Seconds, LastAdviceBatchId = "first",
+                Advice = new(NextSteps: "1. **Visit the trainer**.", Quests: "- Visit the trainer",
+                    Professions: "Visit the trainer.\nBring two tokens.", SessionOpening: "Visit the trainer.") };
+            view.SelectCharacter(id);
+            Assert.Equal(2, paper.Text.Split("Visit the trainer").Length);
+            Assert.DoesNotContain("Quests", paper.Text);
+            Assert.Contains("Bring two tokens.", paper.Text);
+            state = state with { Advice = new(NextSteps: "[clear]"), LastAdviceBatchId = "second" };
+            view.SelectCharacter(id);
+            Assert.DoesNotContain("Delivery", paper.Text);
+            Assert.Equal("Last update · Just now", age.Text);
+            state = CharacterGuidance.Reset(state);
+            view.SelectCharacter(id);
+            Assert.Equal("Last update · Never", age.Text);
+        });
+    }
+
     [Fact]
     public void AdviceAgeStartsAtPublicationAndKeepsThePreviousResultDuringProcessingAndFailure()
     {
@@ -342,11 +385,11 @@ public sealed class AdviceUpdateTests
             form.Controls.Add(view); form.Show(); view.SelectCharacter(state.CharacterId);
             var age = Children(view).OfType<Label>().Single(label => label.Name == "AdviceUpdateAge");
             var paper = Children(view).OfType<RichTextBox>().Single(box => box.Name == "QuestBriefing");
-            Assert.Equal("Last update · Just now", age.Text);
+            Assert.Equal("Last update · 3m ago", age.Text);
             clock.Seconds += 120;
             state = state with { UncertainBatchId = "processing", UncertainWorkKind = AdviceWorkKind.Advice };
             view.SelectCharacter(state.CharacterId);
-            Assert.Contains("Old next step.", paper.Text); Assert.Equal("Last update · 2m ago", age.Text);
+            Assert.Contains("Old next step.", paper.Text); Assert.Equal("Last update · 5m ago", age.Text);
 
             // The result was captured earlier; only now can this view publish it.
             state = state with { UncertainBatchId = null, AssessedAt = clock.Seconds,
@@ -592,6 +635,55 @@ public sealed class AdviceUpdateTests
             deadline = DateTime.UtcNow.AddSeconds(5);
             while ((!reload.Enabled || !research.Enabled) && DateTime.UtcNow < deadline) { Application.DoEvents(); Thread.Sleep(10); }
             Assert.True(reload.Enabled); Assert.True(research.Enabled); Assert.True(input.CanSend);
+        });
+    }
+
+    [Fact]
+    public void OnlyTheCurrentProgressionActionShowsItsMissingApproach()
+    {
+        RunSta(() =>
+        {
+            var now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var state=AdviceTravelContinuityTests.Trip(true,(84,"Training court",.812,.66),(84,"Tower entrance",.495,.8674),
+                (2339,"Enchanting tutor",.518,.485));
+            var itinerary=new ProgressionItinerary([
+                new("prepare",1,"Prepare equipment.",[],true,[],[],"",[],RequiresDestination:false),
+                ..state.AdviceMapPins.Select((p,i)=>new ItineraryAction($"visit-{i}",i+2,$"Visit {p.Name}.",[],true,[p.Id],[],"",[]))
+            ]);
+            state=ResearchFixture.Ground(state with {AssessedAt=now, Research=[],
+                Advice=new(NextSteps:itinerary.Text,Itinerary:itinerary)},now);
+            var original=state.Advice.NextSteps;
+            var plan=LocalNavigationPlanner.Build(state,new(84,"City",new(.70943,.72592),null,now,[],""),now);
+            var check=Assert.Single(TravelStepChecks.Checks(state,plan,now));
+            Assert.Equal(4,plan.FloorChangeBeforeStep);
+            Assert.Equal((3, state.AdviceMapPins[1].Id), TravelStepChecks.MapTarget(state, plan, now));
+            Assert.Null(TravelStepChecks.MapTarget(state, plan with { Retained = true }, now));
+            Assert.Null(TravelStepChecks.MapTarget(state, plan with { RouteDestinationKey = "other" }, now));
+            var door = TravelStepChecks.ApproachLeg(plan, state.AdviceMapPins[1].Id);
+            Assert.NotNull(door);
+            Assert.Equal(2, door.AdviceStep);
+            var preview = MapApproach.Project(state.AdviceMapPins[1], door, new MapHierarchy([]), true, true);
+            Assert.NotNull(preview);
+            Assert.Equal(door.Edge.ShapePoints[^1], preview.Tail[0]);
+            Assert.Null(TravelStepChecks.ApproachLeg(plan, state.AdviceMapPins[2].Id));
+            Assert.Null(TravelStepChecks.ApproachLeg(plan with { Retained = true }, state.AdviceMapPins[1].Id));
+            Assert.Equal(3,check.Key);
+            Assert.Contains("floor",check.Value);
+            using var panels=new AdvicePanels();
+            var paper=Children(panels).OfType<RichTextBox>().Single(box=>box.Name=="QuestBriefing");
+            panels.Display(state.Advice,[],state:state,navigationPlan:plan);
+            Assert.Contains("Tower entrance",Assert.Single(paper.Lines,line=>line.Contains(check.Value)));
+            Assert.Equal(4,panels.StepQuestionActions.Count);
+            panels.Display(state.Advice,[],state:state,navigationPlan:plan with {Retained=true});
+            Assert.DoesNotContain(check.Value,paper.Text);
+            Assert.Empty(TravelStepChecks.Checks(state,plan with {DirectionsCurrent=false},now));
+            Assert.Empty(TravelStepChecks.Checks(state,plan with {RouteDestinationKey="other"},now));
+            Assert.Empty(TravelStepChecks.Checks(state with {CharacterId="other"},plan,now));
+            Assert.Empty(TravelStepChecks.Checks(state with {NavigationOptions=new(Enabled:false)},plan,now));
+            Assert.Empty(TravelStepChecks.Checks(state with {Research=[]},plan,now));
+            Assert.Empty(TravelStepChecks.Checks(state with {Sections=RetailTests.State(false).Sections},plan,now));
+            Assert.Equal(original,state.Advice.NextSteps);
+            Assert.Empty(state.NextStepChecks);
         });
     }
 

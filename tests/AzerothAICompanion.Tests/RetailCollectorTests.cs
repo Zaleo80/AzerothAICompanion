@@ -43,7 +43,7 @@ public sealed class RetailCollectorTests
     [InlineData("WOW_PROJECT_ID=2")]
     [InlineData("GetBuildInfo=function() return '12.1.6','1','date',120107 end")]
     public void OtherClientsNeverRegisterMainlineCollectors(string setup) =>
-        Runtime(setup).DoString("assert(A.collectors.legacy and not A.retailEvents and not registered.WEEKLY_REWARDS_UPDATE and not A.collectors.currencies)");
+        Runtime(setup).DoString("assert(A.collectors.legacy and not A.WorldQuestMarkers and not A.JournalEntrances and not A.RetailAreaLayers and not A.retailEvents and not registered.WEEKLY_REWARDS_UPDATE and not A.collectors.currencies)");
 
     [Fact]
     public void MainlineExportPreservesQuestScopeAndRefreshesWithoutJournalEvents()
@@ -88,6 +88,8 @@ public sealed class RetailCollectorTests
         Assert.False(sections["quests"].Data!["active"]![0]!["complete"]!.GetValue<bool>());
         var state = ContextMerger.Apply(null,new(1,"snapshot",current.CharacterId,current.SessionId,
             current.ExportId,0,1,current.ObservedAt,sections,[]));
+        Assert.Equal(1060,GameDataSnapshot.CharacterRecords(state,1060)
+            .Single(r=>r.Id=="worldQuests/offers/0").Provenance.ExpiresAt);
         var compact = CompactAdviceContext.Sections(state,sectionLimit:1);
         Assert.Equal("weeklyRewards/slots",compact["weeklyRewards"].Data!["slots"]!["observationId"]!.GetValue<string>());
         var plan = JsonSerializer.SerializeToNode(QuestDifficulty.PlanningContext(state),Protocol.Json)!;
@@ -97,6 +99,180 @@ public sealed class RetailCollectorTests
         var after = ObservationProtocol.Read(lua.Globals.Get("AzerothAICompanionExport").String);
         Assert.Equal(1006,after.Sections["campaigns"].ObservedAt);
         Assert.Equal(1005,after.Sections["weeklyRewards"].ObservedAt);
+    }
+
+    [Fact]
+    public void UnlearnedReferencesKeepObservedFactionWithoutUnlockingTravel()
+    {
+        var lua=Runtime();
+        lua.DoString("""
+            A.state={}
+            C_TaxiMap={GetTaxiNodesForMap=function()return {
+                {nodeID=2,name='Observed station',isUndiscovered=true,faction=2},
+                {nodeID=4,name='Restricted',isUndiscovered=true,faction=restricted}
+            } end}
+            local data=A.collectors.travel()
+            assert(#data.flights==2 and data.flights[1].faction=='Alliance' and data.flights[2].faction==nil)
+            exported=A.Json.encode(data)
+            """);
+        var state=RetailTests.State();
+        var atlas=RetailAtlas.For(state);
+        state.Sections["travel"]=new("partial",1000,System.Text.Json.Nodes.JsonNode.Parse(lua.Globals.Get("exported").String)!.AsObject());
+        var saved=TravelEvidence.Merge(state);
+        state.Sections.Remove("travel");
+        state=state with {TravelKnowledge=saved};
+        Assert.Empty(atlas.ObservedFlightPoints(state,[]));
+        state.Sections["character"].Data!["faction"]="Horde";
+        Assert.Empty(atlas.ObservedFlightPoints(state,[]));
+        state.Sections["character"].Data!["faction"]="Alliance";
+        var pin=Assert.Single(atlas.ObservedFlightPoints(state,[]));
+        Assert.Equal("flight:2",pin.Id);
+        Assert.Equal(84,pin.MapId);
+        Assert.True(pin.FlightUndiscovered);
+        Assert.True(MapRelevance.Includes(pin,state));
+        Assert.Empty(atlas.LearnedPoints(state,[]));
+        Assert.Empty(atlas.ObservedFlightPoints(state,[pin]));
+        var direct=state with {TravelKnowledge=null,MapObservation=new("partial",1002,
+            System.Text.Json.Nodes.JsonNode.Parse("""
+                {"mapId":84,"layers":{"flights":"available"},"points":[
+                  {"id":"flight:2","category":"Flight","mapId":84,"name":"Station","flightUndiscovered":true,"faction":"Alliance"}
+                ]}
+                """)!.AsObject())};
+        Assert.Equal("Alliance",Assert.Single(TravelEvidence.Merge(direct).Flights).Faction);
+        Assert.Equal(pin.Id,Assert.Single(atlas.ObservedFlightPoints(direct,[])).Id);
+        Assert.DoesNotContain(pin.Id,NavigationPlanner.Access(state));
+        Assert.Empty(atlas.ObservedFlightPoints(RetailTests.State(false) with {TravelKnowledge=saved},[]));
+        var learned=state with {TravelKnowledge=new(RetailAtlas.Client,[
+            new(pin.Id,pin.Name,pin.MapId,false,1001,"TaxiWindow"),..saved.Flights],[])};
+        Assert.False(Assert.Single(atlas.ObservedFlightPoints(learned,[])).FlightUndiscovered);
+        Assert.Contains(pin.Id,NavigationPlanner.Access(learned));
+        state.Sections["client"].Data!["build"]="71587";
+        Assert.Empty(atlas.ObservedFlightPoints(state,[]));
+        Assert.Empty(TravelEvidence.Merge(state).Flights);
+    }
+
+    [Fact]
+    public void RetailAreaListsShareIdentityAndRejectExpiredLockedOrInaccessibleRows()
+    {
+        var lua=Runtime();
+        lua.DoString("""
+            C_AreaPoiInfo={
+                GetAreaPOIForMap=function() return {1,2,3,4,5,6,7,8,9,10,11} end,
+                GetDelvesForMap=function() return {2,3} end,
+                GetDragonridingRacesForMap=function() return {4} end,
+                GetEventsForMap=function() return {5,6,7,8} end,
+                GetQuestHubsForMap=function() return {9} end,
+                IsAreaPOITimed=function(id) return id>=5 and id<=7 end,
+                GetAreaPOISecondsLeft=function(id) if id==7 then return restricted end return 20 end,
+                GetAreaPOIInfo=function(map,id)
+                    assert(map==42)
+                    if id==10 then error("not loaded") end
+                    return {areaPoiID=id, name="Marker "..id, isCurrentEvent=id~=6, isLocked=id==3,
+                        position={GetXY=function() if id==11 then return restricted,.5 end return .4,.5 end}}
+                end}
+            local map=A.ObserveMap(42)
+            assert(#map.data.points==5 and map.data.layers.questHubs=="available")
+            exportedMap=A.Json.encode(map)
+            C_AreaPoiInfo.GetDragonridingRacesForMap=function() error("unknown") end
+            local partial=A.ObserveMap(42)
+            assert(partial.data.layers.races=="unavailable" and partial.data.layers.delves=="available")
+            assert(#A.ObserveMap(43).data.points==0)
+            """);
+        var map=JsonSerializer.Deserialize<ObservedSection>(lua.Globals.Get("exportedMap").String,Protocol.Json)!;
+        var state=RetailTests.State() with {MapObservation=map,Telemetry=null};
+        state.Sections.Remove("zone");
+        var live=PlayerMapSnapshot.From(state,1019);
+        Assert.Equal(5,live.Points.DistinctBy(p=>p.Id).Count());
+        Assert.Equal(new[]{"Delve","Dragonriding race","Event","Landmark","Quest hub"},
+            live.Points.Select(p=>p.AreaKind).Order(StringComparer.Ordinal));
+        var timed=Assert.Single(live.Points,p=>p.AreaKind=="Event");
+        Assert.Equal(1020,timed.MarkerExpiry);
+        Assert.Equal(1020,GameDataSnapshot.CharacterRecords(state,1019).Single(r=>r.Id=="observed:area:5").Provenance.ExpiresAt);
+        Assert.All(live.Points,p=>Assert.True(p.QuestId==null && !p.NextStep && !p.RouteDestination));
+        Assert.Empty(RetailAtlas.PreferObservedPoints([timed with {Id="retail:area:5",AreaKind=null}],live.Points));
+        Assert.Equal(4,PlayerMapSnapshot.From(state,1020).Points.Count);
+        Assert.Empty(PlayerMapSnapshot.From(RetailTests.State(false) with {MapObservation=map,Telemetry=null},1019).Points);
+        state.Sections["client"].Data!["build"]="71587";
+        Assert.Empty(PlayerMapSnapshot.From(state,1019).Points);
+    }
+
+    [Fact]
+    public void JournalEntranceUsesIdentityEvenWithALocalizedTitle()
+    {
+        var lua=Runtime();
+        lua.DoString("""
+            C_EncounterJournal={GetDungeonEntrancesForMap=function(zone)
+                assert(zone==42)
+                return {
+                    {areaPoiID=6500,journalInstanceID=63,name="Localized",position={GetXY=function() return .4,.6 end}},
+                    {areaPoiID=6501,journalInstanceID=63,name="Restricted",position={GetXY=function() return restricted,.6 end}},
+                    {areaPoiID=6502,journalInstanceID=63,name="Off map",position={GetXY=function() return .4,1.2 end}}}
+            end}
+            assert(not A.JournalEntrances(41))
+            local map=A.ObserveMap(42)
+            assert(map.data.layers.entrances=="available" and #map.data.points==1)
+            exportedMap=A.Json.encode(map)
+            """);
+        var map=JsonSerializer.Deserialize<ObservedSection>(lua.Globals.Get("exportedMap").String,Protocol.Json)!;
+        var state=RetailTests.State() with {MapObservation=map,Telemetry=null};
+        state.Sections.Remove("zone");
+        var pin=Assert.Single(PlayerMapSnapshot.From(state).Points);
+        Assert.Equal("Dungeon",pin.Category);
+        Assert.Equal(63,pin.JournalInstanceId);
+        Assert.Equal("Localized",pin.Name);
+        var floor=Assert.Single(AzerothAICompanion.Bridge.InstanceGuideLinks.ForPoi(pin,state));
+        Assert.Equal(36,floor.Instance!.GameMapId);
+        Assert.Empty(AzerothAICompanion.Bridge.InstanceGuideLinks.ForPoi(pin,RetailTests.State(false)));
+        var second=pin with {Id="retail:area:7777"};
+        var community=pin with {Id="retail:INSTANCE_EXAMPLE",Source="Mapzeroth Modern"};
+        Assert.Equal(second,Assert.Single(RetailAtlas.PreferObservedPoints([pin with {X=.2},community,second],[pin])));
+        state.Sections["client"].Data!["build"]="71587";
+        Assert.Empty(PlayerMapSnapshot.From(state).Points);
+        Assert.Empty(AzerothAICompanion.Bridge.InstanceGuideLinks.ForPoi(pin,state));
+    }
+
+    [Fact]
+    public void WorldQuestMarkersAreTimedMapEvidenceOnly()
+    {
+        var lua=Runtime();
+        lua.DoString("""
+            C_QuestLog={IsWorldQuest=function(q) return q~=5 end}
+            C_TaskQuest={
+                GetQuestsOnMap=function() return {
+                    {mapID=42,questID=1,x=.3,y=.4},{mapID=42,questID=1,x=.3,y=.4},
+                    {mapID=43,questID=2,x=.3,y=.4},{mapID=42,questID=3,x=restricted,y=.4},
+                    {mapID=42,questID=4,x=.3,y=.4},{mapID=42,questID=5,x=.3,y=.4},
+                    {mapID=42,questID=6,x=1.1,y=.4}} end,
+                GetQuestInfoByQuestID=function() return 'Task' end,
+                GetQuestTimeLeftSeconds=function(q) if q~=4 then return 60 end end}
+            assert(not A.WorldQuestMarkers(43))
+            local map=A.ObserveMap(42)
+            assert(map.data.layers.worldQuests=='available' and #map.data.points==1)
+            assert(not A.collectors.worldQuests().offers[1].x)
+            exportedMap=A.Json.encode(map)
+            """);
+        var map=JsonSerializer.Deserialize<ObservedSection>(lua.Globals.Get("exportedMap").String,Protocol.Json)!;
+        var state=RetailTests.State() with {MapObservation=map,Telemetry=null};
+        state.Sections.Remove("zone");
+        var pin=Assert.Single(PlayerMapSnapshot.From(state,1059).Points);
+        Assert.Equal("worldquest:1",pin.Id);
+        var place=new AzerothAICompanion.Bridge.Place(pin.Name,42,pin.Category){Sources=[pin]};
+        var live=PlayerMapSnapshot.From(state,1059);
+        Assert.False(place.LostOffer(live,1059));
+        Assert.True(place.LostOffer(live,1060));
+        Assert.True(place.LostOffer(live with {Points=[]},1059));
+        Assert.Null(pin.QuestId);
+        Assert.False(pin.QuestStart || pin.NextStep || pin.RouteDestination);
+        Assert.Equal(1060,GameDataSnapshot.CharacterRecords(state,1059).Single(r=>r.Id=="observed:worldquest:1").Provenance.ExpiresAt);
+        Assert.Empty(PlayerMapSnapshot.From(state,1060).Points);
+        Assert.False(MapRelevance.Includes(pin,state));
+        Assert.Empty(PlayerMapSnapshot.From(RetailTests.State(false) with {MapObservation=map,Telemetry=null},1059).Points);
+        state.Sections["client"].Data!["build"]="71587";
+        Assert.Empty(PlayerMapSnapshot.From(state,1059).Points);
+        state.Sections["client"].Data!["build"]="71586";
+        map.Data!["points"]!.AsArray().Add(JsonSerializer.SerializeToNode(
+            new MapPoi("quest:1",42,"Active","Quest",.5,.6,"Game",QuestId:1),Protocol.Json));
+        Assert.Equal("quest:1",Assert.Single(PlayerMapSnapshot.From(state,1059).Points).Id);
     }
 
     [Fact]

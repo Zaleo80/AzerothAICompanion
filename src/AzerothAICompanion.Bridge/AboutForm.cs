@@ -14,7 +14,7 @@ internal sealed class AboutForm : Form
         var content = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill, Padding = new(20), FlowDirection = FlowDirection.TopDown,
-            WrapContents = false, AutoScroll = true
+            WrapContents = false, AutoScroll = true, AutoScrollMargin = new(0, 52)
         };
         Controls.Add(content);
 
@@ -63,7 +63,7 @@ internal sealed class AboutForm : Form
         Link("Blizzard Entertainment — World of Warcraft", "https://worldofwarcraft.blizzard.com/");
         Paragraph("Wowhead — direct public item tooltip metadata lookups, quest/item reference links and cited travel reference facts.");
         Link("Retail terrain · Blizzard Entertainment / Wago Tools", "https://wago.tools/db2/Map?build=12.1.7.71586");
-        Link("Optional Retail gathering and fishing · MatFinder", RetailMaterials.Source);
+        Link("Optional Retail gathering, fishing and vendors · MatFinder", RetailMaterials.Source);
         Link("Wowhead — Retail references", "https://www.wowhead.com/");
         Link("Retail flight and instance artwork © Blizzard Entertainment · Wago Tools and Wowhead", "https://wago.tools/db2/UiMapArtTile?build=12.1.7.71586");
         Paragraph("Retail reference tables · Wago Tools, build 12.1.7.71586. Mapzeroth Modern endpoints and travel links © 2026 tr0tsky, MIT license. Map availability depends on the selected game.");
@@ -91,6 +91,8 @@ internal sealed class AboutForm : Form
         Notice("Map image decoder third-party notices", "ImageCodec.THIRD-PARTY-NOTICES.txt");
         Notice("GNU GPL license", "LocalNavigation.LICENSE");
         Notice("Navigation data notices", "LocalNavigation.THIRD_PARTY.md");
+
+        content.Controls.Add(new Panel { Size = new(1, 42), Margin = Padding.Empty, TabStop = false });
 
         void WrapContent()
         {

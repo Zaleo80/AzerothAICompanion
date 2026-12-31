@@ -316,21 +316,38 @@ public sealed class CharacterPreparationTests
     }
 
     [Theory]
-    [InlineData("{\"classTraining\":\"Reviewed\",\"activityReadiness\":\"Reviewed\",\"professionOpportunities\":\"\"}")]
     [InlineData("{}")]
-    [InlineData("{\"classTraining\":\"Reviewed\",\"activityReadiness\":\"\"}")]
     [InlineData("{\"classTraining\":42,\"activityReadiness\":\"Reviewed\"}")]
+    [InlineData("{\"classTraining\":\"Reviewed\",\"activityReadiness\":null}")]
     [InlineData("{\"classTraining\":\"Reviewed\",\"activityReadiness\":\"Reviewed\",\"talentAllocation\":null}")]
     [InlineData("{\"classTraining\":\"Reviewed\",\"activityReadiness\":\"Reviewed\",\"talentAllocation\":42}")]
-    [InlineData("{\"classTraining\":\"Reviewed\",\"activityReadiness\":\"Reviewed\",\"talentAllocation\":\"\"}")]
     [InlineData("{\"classTraining\":\"Reviewed\",\"activityReadiness\":\"Reviewed\",\"dungeonQuests\":null}")]
     [InlineData("{\"classTraining\":\"Reviewed\",\"activityReadiness\":\"Reviewed\",\"dungeonQuests\":42}")]
-    [InlineData("{\"classTraining\":\"Reviewed\",\"activityReadiness\":\"Reviewed\",\"dungeonQuests\":\"\"}")]
+    [InlineData("{\"classTraining\":\"\",\"activityReadiness\":\"\",\"opportunityWindows\":[{\"target\":\"\",\"timing\":\"Now\",\"preparation\":\"Carry gear\",\"checkpoint\":\"Before leaving\"}]}")]
     public void IncompletePresentReviewIsRejectedWhileLegacyAdviceRemainsReadable(string malformed)
     {
         var answer=JsonNode.Parse(Answer)!;answer["preparationReview"]=JsonNode.Parse(malformed);
         Assert.Throws<ProtocolException>(()=>AdviceFormat.Parse(answer));
         answer.AsObject().Remove("preparationReview");Assert.Null(AdviceFormat.Parse(answer).Sections.PreparationReview);
+    }
+
+    [Fact]
+    public void EmptyPreparationFindingsKeepTheIndependentAdvice()
+    {
+        var answer = JsonNode.Parse(Answer)!;
+        var original = AdviceFormat.Parse(answer).Sections;
+        answer["preparationReview"] = JsonNode.Parse("""
+            {"conditionalTraining":[],"opportunityWindows":[],"classTraining":"","talentAllocation":"",
+             "dungeonQuests":"","flightPoints":"","professionOpportunities":"","activityReadiness":""}
+            """);
+
+        var advice = AdviceFormat.Parse(answer).Sections;
+        Assert.False(string.IsNullOrWhiteSpace(advice.NextSteps));
+        Assert.Equal(original.NextSteps, advice.NextSteps);
+        Assert.Equal("", advice.PreparationReview!.ClassTraining);
+        Assert.Equal("", advice.PreparationReview.ActivityReadiness);
+        Assert.Empty(advice.PreparationReview.ConditionalTraining);
+        Assert.Empty(advice.PreparationReview.OpportunityWindows);
     }
 
     [Fact]

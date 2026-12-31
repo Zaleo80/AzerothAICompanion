@@ -236,21 +236,39 @@ public sealed class PlayerMemoryTests
     [Fact]
     public async Task GoalAnalysisSendsOnlyCurrentIntentAndOffersNoChatEdits()
     {
-        var rpc = new ChatGptAdvisorTests.FakeRpc { Response = """{"text":"Goals analysed."}""" };
+        var rpc = new ChatGptAdvisorTests.FakeRpc { Response = """
+            {"text":"Goals analysed.","soloRole":{"role":"Damage","sourceQuote":"deal damage alone"},
+             "groupRole":{"role":"Healer","sourceQuote":"heal friends"}}
+            """ };
         var state = State();
-        var draft = state.Preferences with { Playstyle = new(Goals: "My current description") { UnifiedDescription = true } };
+        const string description = "I deal damage alone and heal friends";
+        var draft = state.Preferences with { Playstyle = new(Goals: description) { UnifiedDescription = true } };
         var update = ContextTests.Update() with { Purpose = RequestPurpose.Chat, CharacterSetup = new(draft) };
-        await new ChatGptAdvisor(rpc, "fixture", "fixture").RecommendAsync(state, update, default);
+        var answer = await new ChatGptAdvisor(rpc, "fixture", "fixture").RecommendAsync(state, update, default);
+        Assert.Equal(new SetupRole("Damage", "deal damage alone"), answer.SetupSoloRole);
+        Assert.Equal(new SetupRole("Healer", "heal friends"), answer.SetupGroupRole);
         var thread = rpc.Calls.Single(call => call.Method == "thread/start").Parameters;
         Assert.Equal("strategy_propose_goals", Assert.Single(thread["dynamicTools"]!.AsArray())!["name"]!.GetValue<string>());
         Assert.DoesNotContain("Windows manages scoped playerMemory", thread["baseInstructions"]!.GetValue<string>());
         var turn = rpc.Calls.Single(call => call.Method == "turn/start").Parameters;
         var input = JsonNode.Parse(turn["input"]![0]!["text"]!.GetValue<string>())!.AsObject();
         Assert.Equal("characterSetup", Assert.Single(input).Key);
-        Assert.Equal("My current description", input["characterSetup"]!["description"]!.GetValue<string>());
+        Assert.Equal(description, input["characterSetup"]!["description"]!.GetValue<string>());
         Assert.DoesNotContain("Solo only", input.ToJsonString());
-        Assert.Equal("text", Assert.Single(turn["outputSchema"]!["properties"]!.AsObject()).Key);
+        var fields = turn["outputSchema"]!["properties"]!.AsObject();
+        Assert.Equal(new[] { "text", "soloRole", "groupRole" }, fields.Select(pair => pair.Key));
+        foreach (var key in new[] { "soloRole", "groupRole" })
+            Assert.Equal(CharacterPreferences.Roles, fields[key]!["properties"]!["role"]!["enum"]!.Deserialize<string[]>());
     }
+
+    [Theory]
+    [InlineData("Unspecified", "Tank", "tank", "Tank")]
+    [InlineData("Damage", "Tank", "tank", "Damage")]
+    [InlineData("Unspecified", "Tank", "missing", "Unspecified")]
+    [InlineData("Unspecified", "Tank", " ", "Unspecified")]
+    [InlineData("Unspecified", "Other", "tank", "Unspecified")]
+    public void SetupRolesRequireSupportedWordingAndRespectExistingChoices(string current, string role, string quote, string expected)
+        => Assert.Equal(expected, new SetupRole(role, quote).Resolve(current, "I tank for friends"));
 
     [Fact]
     public void CompactIntentKeepsExplicitLegacyAnswersButOmitsBlankAnswersAndWizardState()

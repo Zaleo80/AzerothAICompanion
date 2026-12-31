@@ -159,6 +159,10 @@ public sealed class JourneyPresentationTests
         var partial=new NavigationPresentation(route,[path],"Follow the plotted path",[],NeedsResearch:true);
         var status=GuidanceStatus.For(state,partial,1001);
         Assert.Contains("Route shown",status);Assert.Contains("later destinations unresolved",status);
+        var optional=partial with{OnlyMissingBind=true};
+        Assert.Equal("Route shown without Hearthstone",GuidanceStatus.For(state,optional,1001));
+        Assert.Equal("Check the approach",GuidanceStatus.For(state,optional with
+            {UnresolvedOriginApproach=true,LocalRouteNotice="Check the approach"},1001));
         Assert.Contains("Research navigation",status);Assert.DoesNotContain("Destination facts incomplete",status);
         Assert.Equal("",GuidanceStatus.For(state,partial with{NeedsResearch=false,Complete=true},1001));
         Assert.Contains("Destination facts incomplete",GuidanceStatus.For(state,partial with{Paths=[]},1001));

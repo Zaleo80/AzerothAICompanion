@@ -25,7 +25,25 @@ if (($next.Split('.') | Where-Object { [int]$_ -gt 65534 })) { throw 'Version ex
 $oldVersion = "<Version>$previous</Version>"
 $oldField = '"applicationVersion": "' + $previous + '"'
 if (!$xml.Contains($oldVersion) -or !$json.Contains($oldField)) { throw 'Unexpected version fields.' }
+$collector = Join-Path $Root 'addon/AzerothAICompanion_Collector'
+$toc = Join-Path $collector 'AzerothAICompanion_Collector.toc'
+$lua = Join-Path $collector 'Bootstrap.lua'
+$tocText = [IO.File]::ReadAllText($toc)
+$luaText = [IO.File]::ReadAllText($lua)
+$tocVersion = "## Version: $previous"
+$luaVersion = 'A.collectorVersion = "' + $previous + '"'
+foreach ($field in @(
+    @{ Text = $tocText; Pattern = '(?m)^## Version:[^\r\n]*'; Expected = $tocVersion }
+    @{ Text = $luaText; Pattern = '(?m)^A\.collectorVersion\s*=[^\r\n]*'; Expected = $luaVersion }
+)) {
+    $lines = [regex]::Matches($field.Text, $field.Pattern)
+    if ($lines.Count -ne 1 -or $lines[0].Value -cne $field.Expected) {
+        throw 'Collector versions must match the host before promotion.'
+    }
+}
 # Preserve the validated archive, preparation date and original source evidence byte for byte.
 [IO.File]::WriteAllText($project, $xml.Replace($oldVersion, "<Version>$next</Version>"))
 [IO.File]::WriteAllText($manifest, $json.Replace($oldField, '"applicationVersion": "' + $next + '"'))
+[IO.File]::WriteAllText($toc, $tocText.Replace($tocVersion, "## Version: $next"))
+[IO.File]::WriteAllText($lua, $luaText.Replace($luaVersion, 'A.collectorVersion = "' + $next + '"'))
 $next

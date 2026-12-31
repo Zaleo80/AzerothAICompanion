@@ -44,6 +44,102 @@ public sealed class NavigationRepairTests
             NavigationRefresh = new(MainAdvice.DestinationKey(state), 9990, NavigationNetworks.Goals(state)) },9000);
         return state with { PendingAutomaticRefresh = AutomaticRefresh.Required(state, 9990) };
     }
+    [Theory]
+    [InlineData(0, false, 2, "Corrected")]
+    [InlineData(0, true, 2, "Original")]
+    [InlineData(20, false, 1, "Original")]
+    public async Task AdviceRepairUsesOnePacedSlotAndKeepsIndependentAdvice(int used, bool rejected, int calls, string expected)
+    {
+        var captured = State() with { PendingAutomaticRefresh = null, NavigationRefresh = null, AutomaticAttempts = Enumerable.Repeat(9990L, used).ToList() };
+        var store = new Store(captured);
+        var clock = new Clock();
+        var advisor = new Advisor(clock, n => n == 1
+            ? new Recommendation("Original", [], "first", Advice: new(NextSteps: "1. Original")) { ReviewGaps = ["Check preparation"] }
+            : rejected ? throw new ProviderRejectedException("Fixture rejected")
+            : new Recommendation("Corrected", [], "second", Advice: new(NextSteps: "1. Corrected")));
+        var receipt = await new ObservationEngine(store, advisor, clock)
+            .AskAsync(captured.CharacterId, ConversationHistory.UpdateAdviceQuestion, null, false, default);
+        Assert.True(receipt.Applied);
+        Assert.Equal(calls, advisor.Calls.Count);
+        Assert.Equal(used + calls - 1, store.State.AutomaticAttempts.Count);
+        Assert.Contains(expected, store.State.Advice.NextSteps);
+        if (calls == 2)
+        {
+            Assert.Equal(advisor.Calls[0].Update.BatchId, advisor.Calls[1].Update.BatchId);
+            Assert.Equal(advisor.Calls[0].Update.SnapshotVersion, advisor.Calls[1].Update.SnapshotVersion);
+            Assert.Equal("Check preparation", Assert.Single(advisor.Calls[1].Update.RevisionRequest!.Gaps));
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AppliedAdviceRepairCreditsTheDraftSelectedByTheEngine(bool retainOriginal)
+    {
+        var captured = State() with { PendingAutomaticRefresh = null, NavigationRefresh = null };
+        var store = new Store(captured);
+        var clock = new Clock();
+        var samples = new List<TurnMetrics>();
+        var choice = new SubscriptionModels.Choice("model", "medium", "", () => { }, samples.Add);
+        using var feedback = new SelectionFeedback();
+        var advisor = new Advisor(clock, n =>
+        {
+            feedback.Begin(choice);
+            feedback.Metrics = new("Forever", "Parsed", new(100, 0, 100), 0, 0, 0, 150, 0, 0, [],
+                new() { GroundedDestinations = n }) { Effort = "medium" };
+            var label = n == 1 ? "Original" : "Corrected";
+            var itinerary = new ProgressionItinerary([
+                new(label, 1, label, [], true, [], [], "", [], RequiresDestination: false)
+            ]);
+            return new Recommendation(label, [], label, Advice: new(NextSteps: itinerary.Text, Itinerary: itinerary))
+            {
+                ReviewGaps = n == 1 || retainOriginal ? ["Check preparation"] : []
+            };
+        });
+
+        var receipt = await new ObservationEngine(store, advisor, clock)
+            .AskAsync(captured.CharacterId, ConversationHistory.UpdateAdviceQuestion, null, false, default);
+        Assert.True(receipt.Applied);
+        Assert.Empty(samples);
+        feedback.Complete(receipt.Applied);
+
+        Assert.Contains(retainOriginal ? "Original" : "Corrected", store.State.Advice.NextSteps);
+        var sample = Assert.Single(samples);
+        Assert.Equal(retainOriginal ? 1 : 2, sample.Links!.GroundedDestinations);
+        Assert.Equal(0, sample.Links.PublishedLocations);
+        Assert.Equal(300, sample.DurationMs);
+        Assert.Equal(200, sample.Usage!.TotalTokens);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnlyConfirmedCorrectionTimeoutRetainsFirstAnswer(bool acknowledged)
+    {
+        var state = State() with { PendingAutomaticRefresh = null, NavigationRefresh = null };
+        var store = new Store(state);
+        var clock = new Clock();
+        var advisor = new Advisor(clock, n => n == 1
+            ? new Recommendation("Original", [], "first", Advice: new(NextSteps: "1. Original")) { ReviewGaps = ["Check preparation"] }
+            : acknowledged ? throw new InterruptedCorrectionTimeoutException() : throw new TimeoutException());
+        var request = new ObservationEngine(store, advisor, clock)
+            .AskAsync(state.CharacterId, ConversationHistory.UpdateAdviceQuestion, null, false, default);
+        if (acknowledged)
+        {
+            Assert.True((await request).Applied);
+            Assert.Contains("Original", store.State.Advice.NextSteps);
+            Assert.Null(store.State.UncertainBatchId);
+        }
+        else
+        {
+            await Assert.ThrowsAsync<TimeoutException>(() => request);
+            Assert.Equal(state.Advice, store.State.Advice);
+            Assert.NotNull(store.State.UncertainBatchId);
+        }
+        Assert.Equal(2, advisor.Calls.Count);
+        Assert.Single(store.State.AutomaticAttempts);
+    }
+
     private static Recommendation Answer(CharacterState state, bool complete)
     {
         var start = new NavigationNode("start", "Start", 1455, .2, .3, Source);

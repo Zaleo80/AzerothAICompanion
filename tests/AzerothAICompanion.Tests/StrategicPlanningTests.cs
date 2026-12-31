@@ -90,6 +90,7 @@ public sealed class StrategicPlanningTests
     [InlineData("duplicate")]
     [InlineData("revision")]
     [InlineData("action")]
+    [InlineData("cleared-itinerary")]
     [InlineData("unlinked")]
     [InlineData("deferred-action")]
     [InlineData("missing-reconsideration")]
@@ -103,6 +104,7 @@ public sealed class StrategicPlanningTests
         if (problem == "duplicate") review.Goals.Add(review.Goals[0]);
         if (problem == "revision") review = review with { IntentRevision = new('0', 64) };
         if (problem == "action") review.Goals[0] = review.Goals[0] with { AdviceSteps = [3] };
+        if (problem == "cleared-itinerary") answer = answer with { Advice = answer.Advice with { NextSteps = "[clear]", Itinerary = new([]) } };
         if (problem == "unlinked") review.Goals[0] = review.Goals[0] with { AdviceSteps = [] };
         if (problem == "deferred-action") review.Goals[0] = review.Goals[0] with { Disposition = "Deferred", ReconsiderWhen = "After this trip." };
         if (problem == "missing-reconsideration") review.Goals[0] = review.Goals[0] with { Disposition = "Blocked", AdviceSteps = [] };
@@ -110,6 +112,68 @@ public sealed class StrategicPlanningTests
         if (problem == "null-goals") review = review with { Goals = null! };
         Assert.Throws<ProtocolException>(() => StrategicPlanning.Bind(state,
             answer with { Advice = answer.Advice with { StrategicReview = review } }, Now));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AdviceSchemaSharesEvidenceWithoutChangingItsConstraints(bool retail)
+    {
+        var state = RetailTests.State(retail);
+        var schema = AdviceFormat.Schema(false);
+        AdviceFormat.ConstrainAssessment(schema, state, StrategicPlanning.Capture(state, Now));
+        var definitions = schema["$defs"]!;
+        var selected = definitions["selected"]!["properties"]!;
+        var strategy = schema["properties"]!["strategy"]!["properties"]!;
+        var alternatives = strategy["opportunities"]!["items"]!["properties"]!;
+        var originalSource = selected["source"]!.DeepClone();
+        var originalCriteria = selected["outcomeCriteria"]!["items"]!.DeepClone();
+        var originalLength = schema.ToJsonString().Length;
+
+        StrategicResponseFormat.ShareAdviceEvidenceSchemas(schema, state);
+
+        var fullSource = definitions["strategicSource"]!["anyOf"]![1];
+        originalSource["properties"]!["origin"]!["enum"] = new JsonArray("Research", "Model");
+        Assert.True(JsonNode.DeepEquals(originalSource, fullSource));
+        Assert.Equal(state.Sections.Where(pair => pair.Value.Status is "available" or "partial").Select(pair => pair.Key),
+            definitions["observationSource"]!["properties"]!["sourceId"]!["enum"]!.AsArray().Select(value => value!.ToString()));
+        foreach (var list in new[] { "opportunities", "milestones", "reservations", "gear", "horizons" })
+            Assert.Equal("#/$defs/strategicSource", strategy[list]!["items"]!["properties"]!["source"]!["$ref"]!.ToString());
+        Assert.Equal("#/$defs/strategicSource", selected["source"]!["$ref"]!.ToString());
+        Assert.True(JsonNode.DeepEquals(originalCriteria, definitions["strategicOutcomeCriterion"]));
+        Assert.Equal("#/$defs/strategicOutcomeCriterion", alternatives["outcomeCriteria"]!["items"]!["$ref"]!.ToString());
+        Assert.Equal("#/$defs/strategicOutcomeCriterion", selected["outcomeCriteria"]!["items"]!["$ref"]!.ToString());
+        Assert.True(schema.ToJsonString().Length < originalLength);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AdviceSchemaUsesTheObservedTalentNodeAsTheOutcomeTarget(bool retail)
+    {
+        var state = RetailTests.State(retail);
+        state.Sections["talents"] = new("available", Now, JsonNode.Parse("""
+            {"purchasableEntries":[{"nodeId":4512,"entryId":6142,"spellId":2741,"currentRank":0}]}
+            """)!.AsObject());
+        var schema = AdviceFormat.Schema(false);
+        AdviceFormat.ConstrainAssessment(schema, state, StrategicPlanning.Capture(state, Now));
+        var variants = schema["$defs"]!["selected"]!["properties"]!["outcomeCriteria"]!["items"]!["anyOf"]!.AsArray();
+        JsonNode For(string kind) => variants.Single(variant =>
+            variant!["properties"]!["kind"]!["enum"]!.AsArray().Any(value => value!.ToString() == kind))!["properties"]!;
+        var target = For("Talent")["target"]!;
+        Assert.Contains("development.choices.node", target["description"]!.ToString());
+        var pattern = target["pattern"]!.ToString();
+        Assert.Matches(pattern, "4512");
+        Assert.DoesNotMatch(pattern, "4512:6142");
+        Assert.DoesNotMatch(pattern, "0");
+        Assert.Equal("free", Assert.Single(For("Bags")["target"]!["enum"]!.AsArray())!.ToString());
+        Assert.Equal("carried", Assert.Single(For("Gold")["target"]!["enum"]!.AsArray())!.ToString());
+        Assert.Null(For("Flight")["target"]!["pattern"]);
+        Assert.Null(For("Navigation")["target"]!["pattern"]);
+        var facts = OutcomeFacts.Capture(state);
+        Assert.Equal(0L, Assert.Single(facts, pair => pair.Key.StartsWith("Talent:", StringComparison.Ordinal)).Value);
+        Assert.True(facts.ContainsKey("Talent:4512"));
+        Assert.False(facts.ContainsKey("Talent:4512:6142"));
     }
 
     [Fact]
@@ -129,7 +193,9 @@ public sealed class StrategicPlanningTests
     [InlineData(false)]
     public async Task SnapshotsAndDeltasRequireTheSameGoalReviewWithoutChangingChatOrNavigation(bool pathfinding)
     {
-        var state = State() with { NavigationOptions = new(Enabled: pathfinding) };
+        var fixture = State();
+        var state = fixture with { NavigationOptions = new(Enabled: pathfinding),
+            Preferences = fixture.Preferences with { MaximumNextSteps = 7 } };
         var rpc = new ChatGptAdvisorTests.FakeRpc { Response = Response(Answer(state)) };
         var advisor = new ChatGptAdvisor(rpc, "fixture", "fixture");
         var first = await advisor.RecommendAsync(state, ContextTests.Update(), default);
@@ -148,15 +214,30 @@ public sealed class StrategicPlanningTests
             Assert.Equal(first.Advice!.StrategicReview!.IntentRevision, intent["revision"]!.GetValue<string>());
             Assert.Equal("Relaxed, without rushing.", input["characterPreferences"]!["playstyle"]!["paceAndStory"]!.GetValue<string>());
             Assert.Null(input["currentAdvice"]!["strategicReview"]); // Never resend historical goal snapshots as current intent.
-            Assert.Equal("strategicReview", turn.Parameters["outputSchema"]!["properties"]!.AsObject().First().Key);
+            Assert.Equal("sessionReview", turn.Parameters["outputSchema"]!["properties"]!.AsObject().First().Key);
             Assert.Contains(turn.Parameters["outputSchema"]!["required"]!.AsArray(), item => item!.ToString() == "strategicReview");
             var schema=turn.Parameters["outputSchema"]!;
-            var review = schema["properties"]!["strategicReview"]!["properties"]!;
-            Assert.Equal(3, review["goals"]!["minItems"]!.GetValue<int>());
-            Assert.Equal(3, review["goals"]!["maxItems"]!.GetValue<int>());
+            var fields = schema["properties"]!;
+            Assert.Equal(7, fields["itinerary"]!["maxItems"]!.GetValue<int>());
+            Assert.Equal(0, fields["strategy"]!["properties"]!["opportunities"]!["items"]!["properties"]!["adviceStep"]!["maximum"]!.GetValue<int>());
+            Assert.Equal("#/$defs/selected", fields["itinerary"]!["items"]!["properties"]!["supportingOpportunities"]!["items"]!["$ref"]!.ToString());
+            Assert.Null(fields["stepCompletion"]);
+            var review = fields["strategicReview"]!["properties"]!;
+            var ids = intent["intentions"]!.AsArray().Select(i => i!["id"]!.ToString());
+            Assert.Equal(ids, review["goals"]!["required"]!.AsArray().Select(i => i!.ToString()));
+            Assert.Equal(ids, review["goals"]!["properties"]!.AsObject().Select(pair => pair.Key));
+            var decisions = schema["$defs"]!["goals"]!["anyOf"]!.AsArray()
+                .Select(variant => variant!["properties"]!).ToDictionary(fields => fields["disposition"]!["enum"]![0]!.ToString());
+            var goal = decisions["Advancing"];
+            Assert.Null(goal["intentionId"]);
+            Assert.Equal(7, goal["adviceSteps"]!["items"]!["maximum"]!.GetValue<int>());
             Assert.Equal(intent["revision"]!.ToString(), review["intentRevision"]!["enum"]![0]!.ToString());
-            Assert.Contains("Respected", review["goals"]!["items"]!["properties"]!["disposition"]!["enum"]!.ToJsonString());
-            Assert.Contains("conditional later actions",schema["properties"]!["strategicReview"]!["properties"]!["goals"]!["items"]!["properties"]!["adviceSteps"]!["description"]!.GetValue<string>());
+            Assert.Contains("Respected", decisions.Keys);
+            Assert.Equal(1, goal["adviceSteps"]!["minItems"]!.GetValue<int>());
+            Assert.Equal(0, decisions["Deferred"]["adviceSteps"]!["maxItems"]!.GetValue<int>());
+            Assert.Equal(1, decisions["Deferred"]["reconsiderWhen"]!["minLength"]!.GetValue<int>());
+            Assert.Equal(1, decisions["Blocked"]["reconsiderWhen"]!["minLength"]!.GetValue<int>());
+            Assert.Contains("conditional later actions", goal["adviceSteps"]!["description"]!.GetValue<string>());
             Assert.Contains("strategicReview",schema["properties"]!["strategy"]!["properties"]!["opportunities"]!["items"]!["properties"]!["objectiveIds"]!["description"]!.GetValue<string>());
             Assert.Contains("identical wording",schema["properties"]!["itinerary"]!["items"]!["properties"]!["text"]!["description"]!.GetValue<string>());
         }

@@ -6,7 +6,7 @@ namespace AzerothAICompanion.Bridge;
 /// <summary>Metadata and factual records only; no local paths, raster bytes, source execution or fetching.</summary>
 internal static class GameDataReferenceCatalog
 {
-    private sealed record SourceIdentity(string Url, string Sha256);
+    private sealed record SourceIdentity(string Url, string Sha256, string? ClientKey, string? ObservedOn);
     private sealed record AtlasSources(string ClientKey, string ObservedOn, List<SourceIdentity> Sources);
     private static readonly Lazy<AtlasSources> atlasSources = new(() =>
     {
@@ -19,7 +19,10 @@ internal static class GameDataReferenceCatalog
         if (GameProduct.Retail(state))
         {
             atlas ??= RetailAtlas.For(state);
-            foreach (var record in atlas.Records()) yield return record;
+            var matches=atlas.SourceClient==SqliteKnowledgeStore.ClientKey(state);
+            foreach (var record in atlas.Records())
+                if (matches || record.Dataset is not ("fishing" or "zoneLevels")) yield return record;
+            foreach (var record in atlas.Coverage(state)) yield return record;
             foreach (var record in RetailMaterials.Records(directory, state, atlas)) yield return record;
             yield break;
         }
@@ -37,12 +40,14 @@ internal static class GameDataReferenceCatalog
                         SourceRevision: "Forever guide reviewed 2026-12-17"), map.Id);
             var component = map.Instance is null ? PublicResourceComponent.WorldArtwork : PublicResourceComponent.InstanceAtlas;
             var set = PublicReferenceAssets.Current(component);
+            var nativeSources = InstanceMapCatalog.NativeFloorSources(map);
             var provenance = new GameDataProvenance(map.Instance is null
                 ? "Public map artwork and POIs; not a current spawn observation"
                 : "Public instance floor diagram and boss names/positions; not current encounter availability, tactics or completion",
                 SourceClient(map, set),
-                set?.Revision ?? "bundled", RetrievedAt: set?.Manifest.RetrievedAt,
-                Sources: Sources(map, set));
+                nativeSources is null ? set?.Revision ?? "bundled" : map.ArtSha256,
+                RetrievedAt: nativeSources is null ? set?.Manifest.RetrievedAt : null,
+                Sources: nativeSources ?? Sources(map, set));
             var instance = map.Instance is { } floor ? floor.Slug + " " + floor.Name : null;
             yield return new("maps", map.Id.ToString(), map.Name,
                 new { map.Id, map.Name, map.ImageSource, map.SourceUrl, map.ArtSha256, map.Instance, pointCount = map.Points.Count,
@@ -78,8 +83,8 @@ internal static class GameDataReferenceCatalog
         if (PublicReferenceAssets.Current(PublicResourceComponent.InstanceAtlas) is null)
             foreach (var source in atlasSources.Value.Sources)
                 yield return new("sources", "InstanceAtlas:bundled:" + source.Url, "Bundled atlas source snapshot",
-                    new { source.Url, source.Sha256, atlasSources.Value.ObservedOn,
-                        physicalIdentityReferenceClientKey = atlasSources.Value.ClientKey },
+                    new { source.Url, source.Sha256, ObservedOn = source.ObservedOn ?? atlasSources.Value.ObservedOn,
+                        physicalIdentityReferenceClientKey = source.ClientKey ?? atlasSources.Value.ClientKey },
                     new("Original bundled source snapshot; physical identity reference build does not establish publisher artwork build"));
         foreach (var group in InstanceMapCatalog.Maps.GroupBy(map => map.Instance!.Slug))
         {

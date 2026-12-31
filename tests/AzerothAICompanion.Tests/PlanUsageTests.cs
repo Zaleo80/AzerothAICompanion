@@ -74,13 +74,13 @@ public sealed class PlanUsageTests
         var rpc = new UsageRpc();
         using var monitor = new SubscriptionUsageMonitor(settings, rpc, new Clock());
         await monitor.RefreshAsync(default);
-        Assert.Equal(new[] { "account/read", "account/rateLimits/read" }, rpc.Calls);
+        Assert.Equal(new[] { "account/read", "modelProvider/capabilities/read", "model/list", "account/rateLimits/read" }, rpc.Calls);
         Assert.Equal(85, monitor.Current!.Usage!.MostUsed!.UsedPercent);
         Assert.Equal(1000, monitor.Current.ObservedAt);
         settings.Current = settings.Current with { Model = "another-model" };
         Assert.Null(monitor.Current.Usage);
         await monitor.RefreshAsync(default);
-        Assert.Equal(4, rpc.Calls.Count);
+        Assert.Equal(8, rpc.Calls.Count);
         Assert.Equal("another-model", monitor.Current.Model);
         Assert.NotNull(monitor.Current.Usage);
     }
@@ -116,6 +116,8 @@ public sealed class PlanUsageTests
             Calls.Add(method);
             if (method == "account/read") return Task.FromResult(JsonNode.Parse(SignedOut
                 ? """{"account":null}""" : """{"account":{"type":"chatgpt"}}""")!.AsObject());
+            if (method == "modelProvider/capabilities/read") return Task.FromResult(new JsonObject { ["webSearch"] = true });
+            if (method == "model/list") return Task.FromResult(JsonNode.Parse("""{"data":[{"model":"fixture"},{"model":"another-model"}]}""")!.AsObject());
             if (method != "account/rateLimits/read") throw new InvalidOperationException("Unexpected request: " + method);
             if (Fail) throw new ProtocolException("Fixture failure");
             return Task.FromResult(JsonNode.Parse("""{"rateLimits":{"primary":{"usedPercent":85,"windowDurationMins":300}}}""")!.AsObject());

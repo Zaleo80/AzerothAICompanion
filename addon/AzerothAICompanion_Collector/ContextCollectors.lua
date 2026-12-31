@@ -98,6 +98,28 @@ A.collectors.spells=function()
     return {known=rows,coverage="Visible learned player spell-book entries; flyouts and hidden ranks may be omitted."},"partial"
 end
 
+-- The visible recipe list can still belong to the previous book while changing professions.
+-- Use a recipe's own skill line when available. Preserve the existing positive observation
+-- boundary on clients without these optional fields.
+local function recipeField(row, key)
+    if issecretvalue and issecretvalue(row) then return nil end
+    if type(row) ~= "table" then return nil end
+    local ok, value = pcall(function() return row[key] end)
+    if not ok or (issecretvalue and issecretvalue(value)) then return nil end
+    if type(value) == "boolean" or (type(value) == "number" and value > 0 and value < 2147483648) then return value end
+    return nil
+end
+
+local function recipeOwner(api, id)
+    if type(api.GetProfessionInfoByRecipeID) ~= "function" then return nil, nil end
+    local ok, owner = pcall(api.GetProfessionInfoByRecipeID, id)
+    if not ok then return nil, nil end
+    local skill = recipeField(owner, "professionID")
+    local parent = recipeField(owner, "parentProfessionID")
+    if type(skill) == "number" then return skill, type(parent) == "number" and parent or nil end
+    return nil, nil
+end
+
 A.collectors.recipes=function()
     return cached("recipes",A.tradeSkillOpen and function()
         local api=C_TradeSkillUI or {}
@@ -120,8 +142,13 @@ A.collectors.recipes=function()
             local known=professions[key] and A.Copy(professions[key].knownById) or A.Object()
             for _,id in ipairs(api.GetFilteredRecipeIDs() or {}) do
                 local recipe=api.GetRecipeInfo(id)
-                if recipe and recipe.learned then
-                    local row={recipeId=id,observedAt=time(),name=recipe.name,difficulty=recipe.relativeDifficulty}
+                local skill, parent
+                if recipe and recipe.learned then skill, parent = recipeOwner(api, id) end
+                if recipe and recipe.learned and (not skill or skill == info.professionID or parent == info.professionID) then
+                    local row={recipeId=id,observedAt=time(),name=recipe.name,difficulty=recipe.relativeDifficulty,
+                        professionID=skill,parentProfessionID=parent}
+                    local skillUp = recipeField(recipe, "canSkillUp")
+                    if type(skillUp) == "boolean" then row.canSkillUp=skillUp end
                     if A.RetailRecipe then A.RetailRecipe(row,recipe) end
                     if api.GetRecipeSchematic then
                         local schematic=api.GetRecipeSchematic(id,false)

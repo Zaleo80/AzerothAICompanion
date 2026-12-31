@@ -211,6 +211,16 @@ public sealed class TransportPoiInteractionTests
                         image.Save(Path.Combine(output, pin.Category + "-overview.png"));
                     }
                 }
+                destination = null;
+                view.Display(new MapPoi("area:5879",84,"Boat to Boralus Harbor, Tiragarde Sound","Landmark",
+                    .2,.3,"Exported game map · Game area POI API"), RetailTests.State());
+                Application.DoEvents();
+                Assert.DoesNotContain("Fare: free", text.Text);
+                var link = text.Text.LastIndexOf("Boralus Harbor", StringComparison.Ordinal);
+                Assert.True(link > text.Text.IndexOf("Destinations from here:", StringComparison.Ordinal) && link > 0, text.Text);
+                var location = text.GetPositionFromCharIndex(link);
+                Click(text, new Point(location.X + 4, location.Y + 5));
+                Assert.Equal(1161, destination?.MapId);
             }
             catch (Exception error) { failure = error; }
         });
@@ -329,6 +339,20 @@ public sealed class TransportPoiInteractionTests
         });
         thread.SetApartmentState(ApartmentState.STA);thread.Start();thread.Join();
         try{Assert.Null(failure);}finally{Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();if(Directory.Exists(directory))Directory.Delete(directory,true);}
+    }
+
+    [Theory]
+    [InlineData("Portal to the Village", true)]
+    [InlineData("City Portal", true)]
+    [InlineData("Portal Room", false)]
+    [InlineData("Watchtower", false)]
+    public void LandmarkPortalArtworkIsSharedAcrossMaps(string name, bool portal)
+    {
+        var pin = new MapPoi("fixture", 1, name, "Landmark", .3, .4, "Fixture");
+        Assert.Equal(portal ? MapPoiSymbol.Portal : MapPoiSymbol.Tower, MapPoiIcons.SymbolFor(pin));
+        Assert.Equal(portal ? "Portal" : "Landmark", MapPoiTooltip.Format(pin, null).ReplaceLineEndings("\n").Split('\n')[1]);
+        Assert.Equal("Landmark", pin.Category);
+        Assert.Equal(MapPoiSymbol.Portal, MapPoiIcons.SymbolFor(pin with { PortalDeparture = true }));
     }
 
     [Fact]

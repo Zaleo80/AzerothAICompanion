@@ -4,6 +4,12 @@ namespace AzerothAICompanion.Bridge;
 
 internal sealed class AdvicePanels : UserControl
 {
+    private static string ActionKey(string line)
+    {
+        var plain = System.Text.RegularExpressions.Regex.Replace(line.Trim(), @"^(?:\d+[.)]|[-*•])\s+", "");
+        return System.Text.RegularExpressions.Regex.Replace(plain.Replace("**", ""), @"\s+", " ").TrimEnd(' ', '.');
+    }
+
     internal event Action<string, string>? ActivityRequested;
     internal event Action<CharacterState>? FocusRequested;
     internal event Action<CharacterState>? RecommendationChosen;
@@ -137,6 +143,67 @@ internal sealed class AdvicePanels : UserControl
         WowTheme.Apply(dialog);
         return dialog;
     }
+    private sealed record StepLocationLine(string Text, string Label, string Coordinates, MapPoi Source, MapPoi Target);
+
+    internal static IEnumerable<string> FormatStepLocations(
+        IEnumerable<(MapPoi Point, bool Approximate, AdviceLocationAvailability Availability)> points,
+        Func<int, string> mapName, CharacterState? state = null) =>
+        StepLocationLines(points, mapName, state).Select(line => line.Text);
+
+    private static IEnumerable<StepLocationLine> StepLocationLines(
+        IEnumerable<(MapPoi Point, bool Approximate, AdviceLocationAvailability Availability)> points,
+        Func<int, string> mapName, CharacterState? state)
+    {
+        foreach (var group in points.GroupBy(location =>
+            (location.Point.MapId, location.Point.X, location.Point.Y, location.Approximate,
+                location.Availability, location.Point.QuestPhase)))
+        {
+            var (mapId, x, y, approximate, availability, _) = group.Key;
+            var source = group.First().Point;
+            var label = MainAdvice.LocationLabel(availability, approximate);
+            var names = string.Join(" / ", group.Select(location => location.Point.Name).Distinct(StringComparer.OrdinalIgnoreCase));
+            var precision = approximate ? "approx. " : "";
+            var coordinates = FormattableString.Invariant($"({precision}{x * 100:0.0}, {y * 100:0.0})");
+            yield return new($"**{label}**  {names} · {mapName(mapId)} {coordinates}", label, coordinates, source, source);
+            if (state is null || !GameProduct.Retail(state) || approximate) continue;
+            var atlas = RetailAtlas.For(state);
+            foreach (var version in atlas.Versions(mapId))
+            {
+                if (atlas.ProjectAdviceLocation(state, source, version.MapId) is not { } target) continue;
+                var location = FormattableString.Invariant($"({target.X * 100:0.0}, {target.Y * 100:0.0})");
+                yield return new($"**Also on**  {mapName(version.MapId)} · {version.Label} {location}", "Also on", location,
+                    source, source with { MapId = version.MapId, X = target.X, Y = target.Y });
+                break;
+            }
+        }
+    }
+
+    private IEnumerable<InlineTextAction> LocationLinks(string text, int start, int end, int step,
+        CharacterState owner, IEnumerable<StepLocationLine> notes)
+    {
+        foreach (var note in notes)
+        {
+            while (start < end)
+            {
+                var found = text.IndexOf('\n', start, end - start);
+                var next = found < 0 ? end : found;
+                var line = text.AsSpan(start, next - start).TrimEnd('\r');
+                var offset = start + line.Length - note.Coordinates.Length;
+                start = next + 1;
+                // Resolve only the coordinate label of this step's generated location line.
+                if (!line.StartsWith(note.Label + "  ", StringComparison.Ordinal) ||
+                    !line.EndsWith(note.Coordinates, StringComparison.Ordinal)) continue;
+                yield return new(offset, note.Coordinates.Length, note.Target.Name,
+                    $"advice-location:{step}:{note.Source.Id}:{note.Source.QuestPhase}:{note.Target.MapId}",
+                    () => itemLinks.MapLinks?.OpenAdviceLocation(owner, step, note.Source, note.Target),
+                    "Show this step's location on the map.", TextLabel: true);
+                break;
+            }
+        }
+    }
+
+    internal long? DisplayedFallbackPlanRevision { get; private set; }
+
     public void Display(AdviceSections? sections, IReadOnlyList<Citation> sources, ObjectivePlan? plan = null, CharacterState? state = null,
         NavigationPresentation? navigationPlan = null)
     {
@@ -149,7 +216,7 @@ internal sealed class AdvicePanels : UserControl
         }
         var items = ItemCatalog.From(state).WithNamedLinks(string.Join("\n", sections?.NextSteps, sections?.Quests, sections?.Professions, sections?.Gear, sections?.Inventory, sections?.Navigation));
         var quests = QuestCatalog.From(state).WithNamedLinks(string.Join("\n", sections?.NextSteps, sections?.Quests, sections?.Professions, sections?.Gear, sections?.Inventory, sections?.Navigation));
-        var destinations = DestinationCatalog.From(state, includeStepReferences: true);
+        var destinations = MapCatalog.Destinations(state, includeStepReferences: true);
         sections = presentation.Advice;
         strategy = sections.StrategicReview;
         if (state is not null && strategy?.IntentSnapshot?.CharacterId != state.CharacterId) strategy = null;
@@ -162,15 +229,20 @@ internal sealed class AdvicePanels : UserControl
         string Clean(string? value) => value?.Trim() == "[clear]" ? "" : AdviceFormat.DisplayText(items.ResolveNames(value ?? ""));
         var opening = Clean(QuestActions.NeutralAdvice(sections?.NextSteps ?? "", state));
         var requirements = "";
-        if (opening.Length == 0 && plan?.Steps.Count > 0 && (state is null || !PriorityScheduling.ContextPending(state)))
+        DisplayedFallbackPlanRevision = null;
+        if (opening.Length == 0 && plan?.Steps.Count > 0 &&
+            (state is null || NextStepChecklist.UsesLocalPlan(state)))
         {
-            var fallback=plan.Steps.Take(MainAdvice.Limit(state)).ToList();
-            requirements=string.Join("\n", fallback.Where(step=>QuestActions.IsRequirementOnly(step,state))
-                .Select(step=>"- "+QuestActions.StepLabel(step,state)));
-            opening = string.Join("\n\n", fallback.Where(step=>!QuestActions.IsRequirementOnly(step,state)).Select((step, i) =>
-                $"{i + 1}. **{QuestActions.StepLabel(step, state)}**."
-                + (step.PinId is null ? " Confirm the destination before travelling." : "")));
+            if (state is null || state.AssessedAt == 0)
+                requirements=string.Join("\n", plan.Steps.Where(step=>QuestActions.IsRequirementOnly(step,state)).Take(MainAdvice.Limit(state))
+                    .Select(step=>"- "+QuestActions.StepLabel(step,state)));
+            opening = string.Join("\n\n", plan.NumberedSteps(state).Select((step, i) =>
+                $"{i + 1}. **{QuestActions.StepLabel(step, state)}**."));
+            if (opening.Length > 0 || requirements.Length > 0) DisplayedFallbackPlanRevision = plan.UpdatedAt;
         }
+        var steps = opening.Split('\n').Select(ActionKey).Where(key => key.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        string Additional(string text) => string.Join("\n", text.Split('\n').Where(line => !steps.Contains(ActionKey(line)))).Trim();
+        requirements = Additional(Clean(requirements));
         var checks=state is null || state.Preferences.IsBankAlt ? [] : NextStepChecklist.Current(state,DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         var focus = checks.FirstOrDefault(check => check.CompletedAt is null);
         if(checks.Count>0) opening=System.Text.RegularExpressions.Regex.Replace(opening,@"(?m)^[ \t]*(\d+)[.)][ \t]+([^\r\n]*)",match=>
@@ -181,15 +253,31 @@ internal sealed class AdvicePanels : UserControl
         });
         opening = System.Text.RegularExpressions.Regex.Replace(opening, @"(?m)^(?:[☐☑] )?\d+[.)][^\r\n]+",
             match => match.Value.TrimEnd() + "\u00a0" + NextStepInformation.Icon + "\u00a0\u00a0" + NextStepInformation.AiIcon);
-        if(state is not null)
+        var locationLines = new Dictionary<int, StepLocationLine[]>();
+        if (state is not null)
         {
             var itinerary = ProgressionItineraries.For(state);
-            opening=System.Text.RegularExpressions.Regex.Replace(opening,@"(?m)^(?:[☐☑] )?(\d+)[.)][^\r\n]+",match=>
+            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var locations = MainAdvice.StepLocations(state, now);
+            var travel = TravelStepChecks.Checks(state, navigationPlan, now);
+            var maps = locations.Count == 0 ? [] : MapCatalog.For(state);
+            opening = System.Text.RegularExpressions.Regex.Replace(opening, @"(?m)^(?:[☐☑] )?(\d+)[.)][^\r\n]+", match =>
             {
-                var action=itinerary.Actions.FirstOrDefault(action=>action.Number==int.Parse(match.Groups[1].Value));
-                if(action is null||checks.Any(check=>check.Number==action.Number&&check.CompletedAt is not null))return match.Value;
-                if (requests.Any(step => step.Id == action.Id)) return match.Value + "\u00a0\u00a0Cancel";
+                var number = int.Parse(match.Groups[1].Value);
+                var action = itinerary.Actions.FirstOrDefault(action => action.Number == number);
                 var notes = new List<string>();
+                if (locations.TryGetValue(number, out var points))
+                {
+                    var lines = StepLocationLines(points,
+                        mapId => maps.FirstOrDefault(candidate => candidate.Id == mapId)?.Name ?? "Unknown area", state).ToArray();
+                    locationLines[number] = lines;
+                    notes.AddRange(lines.Select(line => line.Text));
+                }
+                if (action is null) return match.Value + (notes.Count > 0 ? "\n\n" + string.Join("\n", notes) : "");
+                if (checks.Any(check => check.Number == number && check.CompletedAt is not null)) return match.Value;
+                var checkTravel = travel.TryGetValue(number, out var instruction) ? "  " + instruction : "";
+                if (requests.Any(step => step.Id == action.Id))
+                    return match.Value + "\u00a0\u00a0Cancel" + checkTravel + (notes.Count > 0 ? "\n\n" + string.Join("\n", notes) : "");
                 if (focus?.Number == action.Number)
                 {
                     if (!PriorityScheduling.ContextPending(state))
@@ -209,9 +297,13 @@ internal sealed class AdvicePanels : UserControl
                             notes.Add("**Your goal**  " + Clean(goal));
                     }
                 }
+                if (action.Requirements.Any(requirement => requirement.Phase == "TurnIn") &&
+                    !string.IsNullOrWhiteSpace(action.Condition) &&
+                    !Clean(action.Text).Contains(Clean(action.Condition), StringComparison.OrdinalIgnoreCase))
+                    notes.Insert(0, "**Before turning in**  " + Clean(action.Condition));
                 notes.AddRange(action.Opportunities.Where(opportunity=>opportunity.RequiredSkillId==0||MapRelevance.HasProfession(state,opportunity.RequiredSkillId))
                     .Select(opportunity=>"Optional: "+Clean(opportunity.Text+" "+opportunity.Condition)));
-                return match.Value+(notes.Count>0?"\n\n"+string.Join("\n",notes):"");
+                return match.Value+checkTravel+(notes.Count>0?"\n\n"+string.Join("\n",notes):"");
             });
         }
         var paragraphs = new List<string> { "# Your next adventure" };
@@ -221,13 +313,19 @@ internal sealed class AdvicePanels : UserControl
                 : focus is not null && checks.Count > 1 ? $"Next steps · {focus.Number} of {checks.Count}" : "Next steps";
             paragraphs.Add("## " + heading + "\n\n" + opening);
         }
+        if (sections?.Itinerary?.DeferredTravel is { Count: > 0 } deferred)
+            paragraphs.Add("## Later, once the destination is verified\n\n"
+                + string.Join("\n", deferred.Select(text => "- " + Clean(text))));
         foreach (var (heading, detail) in new[] {
             ("Quests", QuestActions.NeutralAdvice(sections?.Quests ?? "", state)),
             ("Professions", sections?.Professions), ("Gear", sections?.Gear), ("Inventory", sections?.Inventory) })
         {
-            var text = Clean(detail);
+            // Quest and profession notes explain selected actions and cannot stand in for a plan.
+            if ((opening.Length == 0 || DisplayedFallbackPlanRevision.HasValue)
+                && state is { AssessedAt: > 0 } && heading is "Quests" or "Professions") continue;
+            var text = Additional(Clean(detail));
             if(heading=="Quests" && requirements.Length>0)
-                text="Required items:\n"+Clean(requirements)+(text.Length>0 ? "\n\n"+text : "");
+                text="Required items:\n"+requirements+(text.Length>0 ? "\n\n"+text : "");
             if (text.Length > 0) paragraphs.Add("## " + heading + "\n\n" + text);
         }
         if (state?.Preferences.IsBankAlt == true)
@@ -254,25 +352,33 @@ internal sealed class AdvicePanels : UserControl
         var markdown = ReferenceBrackets.Format(string.Join("\n\n", paragraphs), items, quests, destinations);
         var rows = new List<(AdventureChoice Choice, string Text)>();
         var intro = "";
+        var askFocus = false;
         if (state is { Preferences.LlmRequestsEnabled: true, Preferences.NeedsOnboarding: false }
             && state.CharacterId != ObservationEngine.GeneralChat && opening.Length > 0
             && (checks.Count == 0 || focus is not null) && requests.Count == 0
             && !intentionsChanged && !PriorityScheduling.ContextPending(state)
             && sections is not null)
         {
-            if (sections.SessionOpening.Length > 0) intro = "\n\n" + sections.SessionOpening;
+            if (Additional(sections.SessionOpening) is { Length: > 0 } benefit) intro = "\n\n" + ReferenceBrackets.Format(benefit, items, quests, destinations);
         }
         if (state is { Preferences.LlmRequestsEnabled: true, Preferences.NeedsOnboarding: false,
                 UncertainBatchId: null } && state.CharacterId != ObservationEngine.GeneralChat
             && !dismissedMenus.Contains(state.CharacterId)
-            && !PriorityScheduling.ContextPending(state) && SessionMenu.IsOpening(state))
+            && !PriorityScheduling.ContextPending(state) && !state.Preferences.IsBankAlt)
         {
-            foreach (var choice in SessionMenu.Options(state))
-                rows.Add((choice, rows.Count == 0 ? choice.Label + " (Recommended)" : choice.Label));
+            askFocus = opening.Length == 0 && state.AssessedAt > 0 && state.Strategy.PendingPresentation is null
+                && !PriorityScheduling.IsUnloadedSnapshot(state) && SessionActivity.Current(state) is null
+                && requests.Count == 0 && !intentionsChanged;
+            if (!askFocus && SessionMenu.IsOpening(state))
+            {
+                foreach (var choice in SessionMenu.Options(state))
+                    rows.Add((choice, rows.Count == 0 ? choice.Label + " (Recommended)" : choice.Label));
+            }
         }
         const string dismiss = "Dismiss";
         var prompt = SessionMenu.Prompt + "   " + dismiss;
         if (rows.Count > 0) intro += "\n\n" + prompt + "\n" + string.Join("\n", rows.Select(r => r.Text)) + "\nOther";
+        if (askFocus) intro += "\n\n" + prompt + "\nChoose a focus";
         markdown = markdown.Insert(paragraphs[0].Length, intro);
         MarkdownView.Set(briefing, markdown, questDialog: true);
         var activities = new List<InlineTextAction>();
@@ -316,10 +422,13 @@ internal sealed class AdvicePanels : UserControl
         if (rows.Count > 0 && state is not null && briefing.Text.IndexOf("\nOther\n", offset, StringComparison.Ordinal) is >= 0 and var other)
             activities.Add(new(other + 1, 5, "Other", SessionActivity.Request(state, ""),
                 () => FocusRequested?.Invoke(state), "Describe another focus for this session.", MapPoiSymbol.Pin));
+        if (askFocus && state is not null && briefing.Text.IndexOf("\nChoose a focus", StringComparison.Ordinal) is >= 0 and var choose)
+            activities.Add(new(choose + 1, "Choose a focus".Length, "Choose a focus", SessionActivity.Request(state, ""),
+                () => FocusRequested?.Invoke(state), "Describe your focus for this session.", MapPoiSymbol.Pin));
         ActivityActions = activities;
         var menuLinks = new List<InlineTextAction>(activities);
         var promptIndex = briefing.Text.IndexOf(prompt, StringComparison.Ordinal);
-        if (rows.Count > 0 && state is not null && promptIndex >= 0)
+        if ((rows.Count > 0 || askFocus) && state is not null && promptIndex >= 0)
             menuLinks.Add(new(promptIndex + prompt.Length - dismiss.Length, dismiss.Length, dismiss,
                 "dismiss-session-menu:" + state.CharacterId, () =>
                 {
@@ -331,10 +440,18 @@ internal sealed class AdvicePanels : UserControl
         var questions = new List<InlineTextAction>();
         var cancellations = new List<InlineTextAction>();
         // Resolve ranges after Markdown and reference brackets have produced the final native text.
-        foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(briefing.Text,
-            @"(?m)^(?:[☐☑] )?(\d+)[.)][^\r\n]+" + NextStepInformation.Icon))
+        var displayed = briefing.Text;
+        var headings = System.Text.RegularExpressions.Regex.Matches(displayed,
+            @"(?m)^(?:[☐☑] )?(\d+)[.)][^\r\n]+" + NextStepInformation.Icon);
+        for (var index = 0; index < headings.Count; index++)
         {
+            var match = headings[index];
             var number = int.Parse(match.Groups[1].Value);
+            if (state is not null && itemLinks.MapLinks is not null && locationLines.TryGetValue(number, out var lines))
+            {
+                var end = index + 1 < headings.Count ? headings[index + 1].Index : displayed.Length;
+                menuLinks.AddRange(LocationLinks(displayed, match.Index + match.Length, end, number, state, lines));
+            }
             var original = originalActions.FirstOrDefault(action => action.Number == number).Text
                 ?? match.Value[(match.Groups[1].Index - match.Index + match.Groups[1].Length + 1)..].Trim().TrimEnd(NextStepInformation.Icon[0]).Trim();
             information.Add(NextStepInformation.Resolve(match.Index + match.Length - NextStepInformation.Icon.Length,

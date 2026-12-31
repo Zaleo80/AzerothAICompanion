@@ -60,6 +60,16 @@ public sealed class JourneyReplayTests
     }
 
     [Fact]
+    public void ItinerarySchemaConstrainsActionAndPrerequisiteIds()
+    {
+        var fields = AdviceFormat.Schema()["properties"]!["itinerary"]!["items"]!["properties"]!;
+        var pattern = fields["id"]!["pattern"]!.GetValue<string>();
+        Assert.Equal(pattern, fields["dependsOn"]!["items"]!["pattern"]!.GetValue<string>());
+        Assert.Matches(pattern, "prepare:next-step");
+        Assert.DoesNotMatch(pattern, " prepare:next-step");
+    }
+
+    [Fact]
     public void StructuredContractsRejectContradictionsAndNavigationOnlyUpdatesPreserveIntent()
     {
         var state=JourneyAcceptanceTests.State();var actions=state.Advice.Itinerary!.Actions;

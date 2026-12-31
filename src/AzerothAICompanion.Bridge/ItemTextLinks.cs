@@ -3,7 +3,7 @@ using AzerothAICompanion.Core;
 namespace AzerothAICompanion.Bridge;
 
 internal sealed record ExternalTextLink(int Start, int Length, string Title, Uri Url, bool Search = false, bool Heading = false, bool TextLabel = false);
-internal sealed record InlineTextAction(int Start, int Length, string Title, string Key, Action Invoke, string? Description = null, MapPoiSymbol? RowIcon = null);
+internal sealed record InlineTextAction(int Start, int Length, string Title, string Key, Action Invoke, string? Description = null, MapPoiSymbol? RowIcon = null, bool TextLabel = false);
 
 /// <summary>Native sourced-reference links and read-only tooltips. Hover is entirely local.</summary>
 internal sealed class ItemTextLinks : IDisposable
@@ -86,7 +86,7 @@ internal sealed class ItemTextLinks : IDisposable
         geometryDirty = true;
         var stamp = MapLinks?.Revision + "/" + catalog.Fingerprint + "/" + quests.Fingerprint + "/" + destinations.Fingerprint
             + "/" + System.Text.Json.JsonSerializer.Serialize(links)
-            + "/" + System.Text.Json.JsonSerializer.Serialize(actions.Select(action => new { action.Start, action.Length, action.Title, action.Key, action.Description, action.RowIcon }));
+            + "/" + System.Text.Json.JsonSerializer.Serialize(actions.Select(action => new { action.Start, action.Length, action.Title, action.Key, action.Description, action.RowIcon, action.TextLabel }));
         if (renderedText == box.Text && fingerprint == stamp) return;
         ClearHover();
         var start = box.SelectionStart; var length = box.SelectionLength;
@@ -209,6 +209,17 @@ internal sealed class ItemTextLinks : IDisposable
             if (action.RowIcon.HasValue)
             {
                 StyleChoice(SessionChoiceIndent);
+                continue;
+            }
+            if (action.TextLabel && box.SelectionFont is { } currentFont)
+            {
+                using (currentFont)
+                using (var labelFont = new Font(currentFont, currentFont.Style | FontStyle.Underline))
+                {
+                    box.SelectionFont = labelFont;
+                    box.SelectionColor = Color.FromArgb(92, 48, 12);
+                    lineHeights[(action.Start, action.Length)] = labelFont.GetHeight(96f);
+                }
                 continue;
             }
             var isDismiss = action.Key.StartsWith("dismiss-session-menu:", StringComparison.Ordinal);

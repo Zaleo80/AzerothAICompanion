@@ -61,7 +61,7 @@ public sealed class GameResearchTests
         var rpc = new ChatGptAdvisorTests.FakeRpc
         {
             WebSearch=true, SearchResultUrl=url,
-            Response=new ChatGptAdvisorTests.FakeRpc().Response.Replace("https://example.com",url)
+            Response=new ChatGptAdvisorTests.FakeRpc { WebSearch = true }.Response.Replace("https://example.com",url)
         };
         var error = await Assert.ThrowsAsync<RecommendationRejectedException>(() =>
             new ChatGptAdvisor(rpc,"fixture","fixture").RecommendAsync(state,Snapshot(state),default));

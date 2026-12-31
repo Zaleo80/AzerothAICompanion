@@ -5,7 +5,9 @@
 The Product Owner requested that Next steps and Navigation measure Last update from the moment
 completed content is displayed, rather than from the start of processing or its research timestamp.
 Both papers record publication time locally per character and completed result in the current view.
-The first rendering of saved content establishes its display time. Polling, imports, pending work,
+When the view restores advice from before it opened, use the saved assessment time or the local
+plan update time for a fallback. Saved navigation still starts aging on first display.
+Polling, imports, pending work,
 failed requests, retained-content labels and tab/character switches do not restart that timer.
 A new completed assessment restarts its timer even when its text matches the previous assessment.
 Empty navigation has no completed displayed update. Research, assessment and observation timestamps

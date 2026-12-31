@@ -115,6 +115,178 @@ internal sealed class DesktopVisualLocationCapture : IVisualLocationCapture
         return games;
     }
 
+    // Probe only fixed-size markers before reading a folded stripe or moved original.
+    internal static Bitmap? ReadPlaced(int width,int height,Func<int,int,bool> visible,Func<Rectangle,Bitmap> copy)
+    {
+        bool Clear(Rectangle area)
+        {
+            if(area.Left<0 || area.Top<0 || area.Right>width || area.Bottom>height)return false;
+            for(int y=0;y<area.Height;y+=area.Height<=3?1:16)
+            {
+                int row=area.Y+y;
+                for(int x=0;x<area.Width;x+=area.Width<=3?1:32)if(!visible(area.X+x,row))return false;
+                if(!visible(area.Right-1,row))return false;
+            }
+            return visible(area.Left,area.Bottom-1) && visible(area.Right-1,area.Bottom-1);
+        }
+        Bitmap? Folded(int x,int y,bool vertical,int run,int count)
+        {
+            var area=new Rectangle(x,y,vertical?count:run,vertical?run:count);
+            if(!Clear(area))return null;
+            using var source=copy(area);
+            var line=new Bitmap(1920,1);
+            for(int i=0;i<1920;i++)
+                line.SetPixel(i,0,vertical?source.GetPixel(i/run,i%run):source.GetPixel(i%run,i/run));
+            line.SetPixel(0,0,Color.Magenta);
+            if(VisualRow.Matches(new VisualPixels(line),0))return line;
+            line.Dispose();
+            return null;
+        }
+        if(width<16 || height<6)return null;
+        static bool Lit(Color c,int bits) =>
+            ((bits&1)!=0?c.R>160:c.R<90) && ((bits&2)!=0?c.G>160:c.G<90) && ((bits&4)!=0?c.B>160:c.B<90);
+        static bool Prefix(Bitmap b,int[] pattern)
+        {
+            for(int i=0;i<pattern.Length;i++)
+                if(!Lit(b.GetPixel(i,0),pattern[i]))return false;
+            return true;
+        }
+        if(Enumerable.Range(0,16).All(x=>visible(x,0)))
+        {
+            using var probe=copy(new Rectangle(0,0,16,1));
+            if(Prefix(probe,[1,2,4,6,5,3]))
+            {
+                int n=0;
+                for(int i=15;i>=6;i--)
+                {
+                    var c=probe.GetPixel(i,0);
+                    n=n*8+(c.R>127?1:0)+(c.G>127?2:0)+(c.B>127?4:0);
+                }
+                var block=new Rectangle(n%32768,n/32768,260,56);
+                return Clear(block)?copy(block):null;
+            }
+        }
+        Bitmap? Edge(bool vertical,bool far)
+        {
+            int length=vertical?height:width;
+            if(length<640)return null;
+            int edge=far?(vertical?width:height)-3:0;
+            int size=Math.Min(262,length-640+6);
+            var area=vertical?new Rectangle(edge,0,3,size):new Rectangle(0,edge,size,3);
+            // Split partially covered probes so an occluded corner does not hide an inset stripe.
+            Bitmap? Search(Rectangle band)
+            {
+                if(!Clear(band))
+                {
+                    int span=vertical?band.Height:band.Width;
+                    if(span<=16)return null;
+                    int half=span/2;
+                    var first=band;
+                    if(vertical){first.Height=half+5;band.Y+=half;band.Height-=half;}
+                    else{first.Width=half+5;band.X+=half;band.Width-=half;}
+                    return Search(first)??Search(band);
+                }
+                using var strip=copy(band);
+                for(int count=1;count<=3;count++)
+                {
+                    int cross=far?3-count:0;
+                    int[] colors=[count==1?5:count==2?2:7,6,3,4,1,2];
+                    for(int i=0;i+6<=(vertical?band.Height:band.Width);i++)
+                    {
+                        bool match=true;
+                        for(int k=0;k<6;k++)
+                        {
+                            var color=vertical?strip.GetPixel(cross,i+k):strip.GetPixel(i+k,cross);
+                            if(!Lit(color,colors[k])){match=false;break;}
+                        }
+                        if(!match)continue;
+                        int start=(vertical?band.Y:band.X)+i;
+                        int x=vertical?edge+cross:start,y=vertical?start:edge+cross;
+                        if(count>1)return Folded(x,y,vertical,1920/count,count);
+                        if(VisualRow.Depth(length-start)==0)continue;
+                        var line=vertical?new Rectangle(x,y,1,length-start):new Rectangle(x,y,length-start,1);
+                        if(!Clear(line))continue;
+                        var result=copy(line);
+                        if(vertical)result.RotateFlip(RotateFlipType.Rotate270FlipNone);
+                        return result;
+                    }
+                }
+                return null;
+            }
+            return Search(area);
+        }
+        return Edge(false,false)??Edge(true,false)??Edge(false,true)??Edge(true,true);
+    }
+
+    private int rowHint = -1;
+    private int columnHint = -1;
+    private long nextDiscovery;
+
+    internal Bitmap? ReadRow(int width, int height, Func<int,int,bool> visible, Func<Rectangle,Bitmap> copy)
+    {
+        if (width <= 0 || height <= 0) return null;
+        Bitmap? TryColumn(int x)
+        {
+            if (VisualRow.Depth(height) == 0 || (x != 0 && x != width - 1)) return null;
+            bool Clear(int y) => visible(x,y);
+            if (!Clear(0) || !Clear(height-1)) return null;
+            for (int y=1; y<VisualRow.MarkerWidth; y++) if (!Clear(y)) return null;
+            using var marker = copy(new Rectangle(x,0,1,VisualRow.MarkerWidth));
+            marker.RotateFlip(RotateFlipType.Rotate270FlipNone);
+            if (!VisualRow.Matches(new VisualPixels(marker),0)) return null;
+            for (int y=64; y<height; y+=64) if (!Clear(y)) return null;
+            var column = copy(new Rectangle(x,0,1,height));
+            column.RotateFlip(RotateFlipType.Rotate270FlipNone);
+            if (VisualRow.Matches(new VisualPixels(column),0))
+            {
+                columnHint = x;
+                return column;
+            }
+            column.Dispose();
+            return null;
+        }
+        Bitmap? TryRow(int y)
+        {
+            if (y < 0 || y >= height || !visible(width - 1,y)) return null;
+            for (int x = 0; x < width; x += 64)
+                if (!visible(x,y)) return null;
+            var row = copy(new Rectangle(0,y,width,1));
+            if (VisualRow.Matches(new VisualPixels(row),0)) return row;
+            row.Dispose();
+            return null;
+        }
+        if (columnHint >= 0 && TryColumn(columnHint) is { } vertical) return vertical;
+        if (VisualRow.Depth(width) > 0 && TryRow(rowHint) is { } cached) return cached;
+        if (columnHint < 0 && rowHint < 0 && Environment.TickCount64 < nextDiscovery) return null;
+        columnHint = rowHint = -1;
+        nextDiscovery = Environment.TickCount64 + 500;
+        if ((TryColumn(0) ?? TryColumn(width-1)) is { } edge) return edge;
+        if (VisualRow.Depth(width) == 0) return null;
+        // Search only the marker columns. Split partially covered bands so an
+        // unrelated window at the top does not hide a stripe further down.
+        Bitmap? Search(int top, int size)
+        {
+            bool Clear(int y) => visible(0,y) && visible(VisualRow.MarkerWidth - 1,y);
+            bool first = Clear(top), middle = Clear(top + size / 2), last = Clear(top + size - 1);
+            if (size == 1 && (!first || !middle || !last)) return null;
+            if (!first && !middle && !last) return null;
+            if (!first || !middle || !last)
+                return Search(top,size / 2) ?? Search(top + size / 2,size - size / 2);
+            using var band = copy(new Rectangle(0,top,VisualRow.MarkerWidth,size));
+            var pixels = new VisualPixels(band);
+            for (int y = 0; y < size; y++)
+                if (VisualRow.Matches(pixels,y) && TryRow(top + y) is { } found)
+                {
+                    rowHint = top + y;
+                    return found;
+                }
+            return null;
+        }
+        for (int top = 0; top < height; top += 256)
+            if (Search(top,Math.Min(256,height - top)) is { } found) return found;
+        return null;
+    }
+
     private (Bitmap? Image, string Status) ReadVisible(string gameDirectory)
     {
         if (string.IsNullOrWhiteSpace(gameDirectory)) return (null, "Choose the game folder first.");
@@ -127,18 +299,26 @@ internal sealed class DesktopVisualLocationCapture : IVisualLocationCapture
             var origin = new NativePoint();
             if (!ClientToScreen(window, ref origin)) return (null, "Game region unavailable.");
             if(rect.Right<150 || rect.Bottom<20)return(null,"Game region too small.");
-            var region=VisibleRegion(rect.Right,rect.Bottom,GetDpiForWindow(window),(x,y)=>
-                GetAncestor(WindowFromPoint(new(){X=origin.X+x,Y=origin.Y+y}),2)==window);
+            bool Visible(int x,int y) => GetAncestor(WindowFromPoint(new(){X=origin.X+x,Y=origin.Y+y}),2)==window;
+            Bitmap Copy(Rectangle area)
+            {
+                var image = new Bitmap(area.Width,area.Height);
+                try
+                {
+                    using var graphics = Graphics.FromImage(image);
+                    graphics.CopyFromScreen(origin.X+area.X,origin.Y+area.Y,0,0,image.Size,CopyPixelOperation.SourceCopy);
+                    return image;
+                }
+                catch { image.Dispose(); throw; }
+            }
+            if (ReadPlaced(rect.Right,rect.Bottom,Visible,Copy) is { } placed)
+                return (placed,"Reading the positioned visual display locally.");
+            if (ReadRow(rect.Right,rect.Bottom,Visible,Copy) is { } row)
+                return (row,"Reading the visible single-pixel stripe locally.");
+            var region=VisibleRegion(rect.Right,rect.Bottom,GetDpiForWindow(window),Visible);
             if(region is null)return(null,"The top-left game region is covered; saved position is used.");
             var width=region.Value.Size.Width;var height=region.Value.Size.Height;
-            var bitmap = new Bitmap(width, height);
-            try
-            {
-                using var graphics = Graphics.FromImage(bitmap);
-                graphics.CopyFromScreen(origin.X, origin.Y, 0, 0, bitmap.Size, CopyPixelOperation.SourceCopy);
-                return (bitmap, "Reading the visible location strip locally.");
-            }
-            catch { bitmap.Dispose(); throw; }
+            return (Copy(new Rectangle(0,0,width,height)), "Reading the visible location strip locally.");
         }
         return (null, "No visible game window found for this installation.");
     }
@@ -272,7 +452,7 @@ internal sealed class VisualLocationReceiver : BackgroundService
             try { settings.FollowVisibleGame(current, capture.VisibleGames()); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException
                 or System.ComponentModel.Win32Exception or InvalidOperationException)
-            { /* Retain the configured connection if Windows cannot identify the active client. */ }
+            { settings.Visible = null; }
             current = settings.Current;
         }
         if (captureDirectory != current.GameDirectory)
@@ -318,7 +498,14 @@ internal sealed class VisualLocationReceiver : BackgroundService
             using var frame = result.Image;
             if (frame is null) { Status = result.Status; return; }
             var pixels = new VisualPixels(frame);
-            var packet = VisualStripCodec.Find(pixels,ref locationGrid);
+            var row = VisualRow.Decode(pixels);
+            if (pixels.Height == 1 && row is null)
+            {
+                Status = "Stripe could not be decoded. Use /ai legacy for the original display.";
+                capture.ObserveDecodedFrame(false);
+                return;
+            }
+            var packet = row is null ? VisualStripCodec.Find(pixels,ref locationGrid) : row.Location;
             var decodedFrame=packet is not null;
             VisualGrid? contextGrid=null;
             if (packet?.Fresh(clock.GetUtcNow().ToUnixTimeSeconds())==true) ObserveRate(packet.CharacterHash,packet.UpdatesPerSecond,characters,locationObservedAt:packet.ObservedAt);
@@ -335,7 +522,7 @@ internal sealed class VisualLocationReceiver : BackgroundService
                 : "No new valid strip packet. Check /ai visual on; saved location is used after 3 seconds.";
             if (current.EnableVisualContextImport)
             {
-                var noticePage = VisualContextStripCodec.Find(pixels, VisualContextChannel.Event,ref eventGrid);
+                var noticePage = row is null ? VisualContextStripCodec.Find(pixels, VisualContextChannel.Event,ref eventGrid) : row.Event;
                 if (noticePage is not null)
                 {
                     decodedFrame=true;
@@ -352,7 +539,7 @@ internal sealed class VisualLocationReceiver : BackgroundService
                     }
                     catch (Exception error) when (error is ProtocolException or System.Text.Json.JsonException) { }
                 }
-                var changedPage = VisualContextStripCodec.Find(pixels, VisualContextChannel.Changes,ref changesGrid);
+                var changedPage = row is null ? VisualContextStripCodec.Find(pixels, VisualContextChannel.Changes,ref changesGrid) : row.Changes;
                 if (changedPage is not null && !Allowed(changedPage.CharacterHash)) changedPage = null;
                 decodedFrame|=changedPage is not null;
                 if(changedPage is not null)contextGrid=changesGrid;
@@ -368,7 +555,7 @@ internal sealed class VisualLocationReceiver : BackgroundService
                         contextReceived?.Invoke(changedExport);
                     }
                 }
-                var page = VisualContextStripCodec.Find(pixels,VisualContextChannel.Recovery,ref recoveryGrid);
+                var page = row is null ? VisualContextStripCodec.Find(pixels,VisualContextChannel.Recovery,ref recoveryGrid) : row.Recovery;
                 if (page is not null && !Allowed(page.CharacterHash)) page = null;
                 decodedFrame|=page is not null;
                 if(page is not null)contextGrid=recoveryGrid;
@@ -403,7 +590,8 @@ internal sealed class VisualLocationReceiver : BackgroundService
             Status += $" Display: {updatesPerSecond} updates/sec (automatic).";
             // Location cells are twice the context cell size. A valid context page can
             // fit even when the extended position row is cut off at the capture edge.
-            if (packet is not null && locationGrid is { Binary:true } location)
+            if (row is not null) Status += " Single-pixel stripe.";
+            else if (packet is not null && locationGrid is { Binary:true } location)
                 capture.ObserveStripWidth((int)Math.Ceiling(location.Left + VisualBinaryStrip.CorpseColumns*location.Cell + 2));
             else if (packet is null && decodedFrame && contextGrid is { Binary:true } measured)
                 capture.ObserveStripWidth((int)Math.Ceiling(measured.Left + 2*VisualBinaryStrip.CorpseColumns*measured.Cell + 2));

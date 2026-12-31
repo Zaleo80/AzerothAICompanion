@@ -1,0 +1,145 @@
+{
+  "publisherVersion": "1.7.3",
+  "publisherClientBuild": null,
+  "verifiedClientKey": "Forever/1.60.1/71619",
+  "maps": [
+    {
+      "id": 1161915876,
+      "name": "Raid · The Barrow Deeps",
+      "imageSource": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/9e8f3b382160c4a702b3152ed41575167cf05c3f/ForeverDungeonRoutes/maps/barrowdeeps.blp",
+      "artSha256": "e5fd4b9da1c0eaad10436f88cfc9a38048c4e020012960d4d8a5df2383c2b0b0",
+      "points": [],
+      "sourceUrl": "https://github.com/Checkov23/ForeverDungeonRoutes/tree/9e8f3b382160c4a702b3152ed41575167cf05c3f",
+      "instance": {
+        "slug": "barrow-deeps",
+        "name": "The Barrow Deeps",
+        "kind": "Raid",
+        "gameMapId": 3052,
+        "parentMapId": 1452,
+        "floor": 1,
+        "floorName": "The Barrow Deeps",
+        "clientKey": "Forever/1.60.1/71619"
+      }
+    },
+    {
+      "id": 1003677811,
+      "name": "Raid · Hyjal Summit — Hyjal Summit",
+      "imageSource": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/9e8f3b382160c4a702b3152ed41575167cf05c3f/ForeverDungeonRoutes/maps/hyjalsummit.blp",
+      "artSha256": "baa2386761d134a2a21a9c202156201e6c04c61e87cb5758eda9fa60155d05f1",
+      "points": [],
+      "sourceUrl": "https://github.com/Checkov23/ForeverDungeonRoutes/tree/9e8f3b382160c4a702b3152ed41575167cf05c3f",
+      "instance": {
+        "slug": "hyjal-summit",
+        "name": "Hyjal Summit",
+        "kind": "Raid",
+        "gameMapId": 2981,
+        "parentMapId": 2482,
+        "floor": 1,
+        "floorName": "Hyjal Summit",
+        "clientKey": "Forever/1.60.1/71619"
+      }
+    },
+    {
+      "id": 1494511309,
+      "name": "Raid · Hyjal Summit — The Undergrove",
+      "imageSource": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/9e8f3b382160c4a702b3152ed41575167cf05c3f/ForeverDungeonRoutes/maps/hyjalsummit_undergrove.blp",
+      "artSha256": "276eb72fe3d09d3838e9bba9816054ef1124af3b6b5050f27ecc07af2973a1cd",
+      "points": [],
+      "sourceUrl": "https://github.com/Checkov23/ForeverDungeonRoutes/tree/9e8f3b382160c4a702b3152ed41575167cf05c3f",
+      "instance": {
+        "slug": "hyjal-summit",
+        "name": "Hyjal Summit",
+        "kind": "Raid",
+        "gameMapId": 2981,
+        "parentMapId": 2482,
+        "floor": 2,
+        "floorName": "The Undergrove",
+        "clientKey": "Forever/1.60.1/71619"
+      }
+    },
+    {
+      "id": 1076952626,
+      "name": "Raid · Hyjal Summit — The Rootspire",
+      "imageSource": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/9e8f3b382160c4a702b3152ed41575167cf05c3f/ForeverDungeonRoutes/maps/hyjalsummit_rootspire.blp",
+      "artSha256": "4e04a80a140ec6f4f1860c26dcc307fb6b995488de4feb722d602e727cb4517f",
+      "points": [],
+      "sourceUrl": "https://github.com/Checkov23/ForeverDungeonRoutes/tree/9e8f3b382160c4a702b3152ed41575167cf05c3f",
+      "instance": {
+        "slug": "hyjal-summit",
+        "name": "Hyjal Summit",
+        "kind": "Raid",
+        "gameMapId": 2981,
+        "parentMapId": 2482,
+        "floor": 3,
+        "floorName": "The Rootspire",
+        "clientKey": "Forever/1.60.1/71619"
+      }
+    },
+    {
+      "id": 1222379902,
+      "name": "Raid · Hyjal Summit — Dreambound Pinnacle",
+      "imageSource": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/9e8f3b382160c4a702b3152ed41575167cf05c3f/ForeverDungeonRoutes/maps/hyjalsummit_pinnacle.blp",
+      "artSha256": "86d5a1ea391f0d0b1016433d214bea4286f2511c142c40530efe1babadef1f60",
+      "points": [],
+      "sourceUrl": "https://github.com/Checkov23/ForeverDungeonRoutes/tree/9e8f3b382160c4a702b3152ed41575167cf05c3f",
+      "instance": {
+        "slug": "hyjal-summit",
+        "name": "Hyjal Summit",
+        "kind": "Raid",
+        "gameMapId": 2981,
+        "parentMapId": 2482,
+        "floor": 4,
+        "floorName": "Dreambound Pinnacle",
+        "clientKey": "Forever/1.60.1/71619"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://codeload.github.com/Checkov23/ForeverDungeonRoutes/zip/9e8f3b382160c4a702b3152ed41575167cf05c3f",
+      "sha256": "d63c510742335da4079432325e7da2e834c63bb6533e022d6549c79b9b460df1",
+      "retrievedAt": 1798303237
+    },
+    {
+      "url": "https://wago.tools/db2/Map/csv?build=1.60.1.71619",
+      "sha256": "ad019a2827a030f5c9774a8557d2c2a69f37ad6d3182e18df417cf18b6725887",
+      "retrievedAt": 1798302332
+    },
+    {
+      "url": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/9e8f3b382160c4a702b3152ed41575167cf05c3f/ForeverDungeonRoutes/maps/CREDITS.txt",
+      "sha256": "67c47e1b5b701f87287e58c0fe100a4c3495dd5d716db9b3677de3d59c5f8a96"
+    },
+    {
+      "url": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/9e8f3b382160c4a702b3152ed41575167cf05c3f/LICENSE",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    },
+    {
+      "url": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/9e8f3b382160c4a702b3152ed41575167cf05c3f/ForeverDungeonRoutes/Data/Dungeons.lua",
+      "sha256": "fe0c108b348d07bc21c93c39b646050344a6a741e3ad52822f6a65fe100b9217"
+    },
+    {
+      "url": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/9e8f3b382160c4a702b3152ed41575167cf05c3f/ForeverDungeonRoutes/Data/Pictures.lua",
+      "sha256": "9bca43b679afd367b742b2c4e3865598fa2918f6b1c9ff008681351f6d6553d9"
+    },
+    {
+      "url": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/9e8f3b382160c4a702b3152ed41575167cf05c3f/ForeverDungeonRoutes/maps/barrowdeeps.blp",
+      "sha256": "532eaec1c080caaaaedf10d1b3a67f69bfda6df91b811151b8b35b5152cda468"
+    },
+    {
+      "url": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/9e8f3b382160c4a702b3152ed41575167cf05c3f/ForeverDungeonRoutes/maps/hyjalsummit.blp",
+      "sha256": "885f6ab7240673fe56ed590774bbc0b0e321c77f2d55bf61377a833c3c0aa612"
+    },
+    {
+      "url": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/9e8f3b382160c4a702b3152ed41575167cf05c3f/ForeverDungeonRoutes/maps/hyjalsummit_undergrove.blp",
+      "sha256": "4e550e1862ba3d91f81cede83c18b089d033140672ed1d3aa8ae87db0f211730"
+    },
+    {
+      "url": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/9e8f3b382160c4a702b3152ed41575167cf05c3f/ForeverDungeonRoutes/maps/hyjalsummit_rootspire.blp",
+      "sha256": "132650a8e0b1539bb6b0d92550566091c0707859d04c20713ea5478cd8fa04b4"
+    },
+    {
+      "url": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/9e8f3b382160c4a702b3152ed41575167cf05c3f/ForeverDungeonRoutes/maps/hyjalsummit_pinnacle.blp",
+      "sha256": "de34165727155e45f89f57a605f281f002b29a363b84383559389a0e682e8b63"
+    }
+  ]
+}

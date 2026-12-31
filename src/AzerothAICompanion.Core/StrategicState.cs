@@ -40,12 +40,22 @@ public sealed record StrategicOpportunity(string Id, string Domain, string Descr
     public int AdviceStep { get; init; }
     public List<ExpectedOutcomeCriterion> OutcomeCriteria { get; init; } = [];
 }
-public sealed record ExpectedOutcomeCriterion(string Id, string Kind, string Target, long Amount, string Description);
+public sealed record ExpectedOutcomeCriterion(string Id, string Kind, string Target, long Amount, string Description)
+{
+    internal static readonly string[] NumericTargetKinds = ["Equipment", "Talent", "Recipe"];
+    internal static readonly string[] IdentityTargetKinds = ["Flight", "Navigation"];
+    internal const string FreeBagSlots = "free";
+    internal const string CarriedGold = "carried";
+}
 public sealed record OutcomeCriterionProof(string CriterionId, string SourceId, string ContentHash, long ObservedAt);
 public sealed record OpportunityDecision(string OpportunityId, bool Eligible, long Score, string Reason);
 public sealed record StrategicPlanStep(string Id, int Number, List<string> ObjectiveIds, List<string> OpportunityIds,
     List<string> DependsOn, List<string> DestinationKeys, string ExpectedOutcome, List<StepQuestRequirement> SuccessCriteria,
-    long? CostCopper, Dictionary<int, long> RequiredItems, string Rationale);
+    long? CostCopper, Dictionary<int, long> RequiredItems, string Rationale)
+{
+    public List<PlanBenefit> RelatedBenefits { get; init; } = [];
+}
+public sealed record PlanBenefit(string Domain, string GoalId);
 public sealed record StrategicHorizon(string Horizon, string ObjectiveId, string MilestoneId, string Description,
     string Condition, StrategyProvenance Source);
 public sealed record StrategicPlan(string Id, long Version, string ContextRevision, string ClientKey, string SessionId,

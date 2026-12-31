@@ -1,0 +1,76 @@
+{
+  "clientKey": "Forever/1.60.1/71619",
+  "charts": [
+    {
+      "worldMapId": 1415,
+      "mapId": 1463,
+      "artId": 2145,
+      "sha256": "197ce6158be142ccded90a2165b53c99149ebc047895271782bbe1c1644fc0c9",
+      "name": "Eastern Kingdoms",
+      "source": {
+        "url": "casc://wowf/1.60.1.71619/file/8033753",
+        "fileId": 8033753,
+        "sha256": "d00dc0048a5a05384832ac61a2b9e5570b7f0664ec3c249081b7e9820100fcf8",
+        "retrievedAt": 1798306140
+      }
+    },
+    {
+      "worldMapId": 1414,
+      "mapId": 1464,
+      "artId": 1279,
+      "sha256": "a99536dabb326e14b32cc723269911be24432ba2ce3bcb49a7714242d5bd2d93",
+      "name": "Kalimdor",
+      "source": {
+        "url": "casc://wowf/1.60.1.71619/file/7961420",
+        "fileId": 7961420,
+        "sha256": "7913cdbbf3ee73e152cc327d98c5faf19dface17e978043ae7d2eacd16e0ca40",
+        "retrievedAt": 1798306140
+      }
+    },
+    {
+      "worldMapId": 2521,
+      "mapId": 2665,
+      "artId": 2190,
+      "sha256": "183dfd4c0bbd16c26e7945e57023a316b4f0f087434d95bb1f09955f19f5e92f",
+      "name": "Zephras Isle",
+      "source": {
+        "url": "casc://wowf/1.60.1.71619/file/8128990",
+        "fileId": 8128990,
+        "sha256": "8abd32f4e26a999bd604a08ad787c7b313593f9b690ded481b77c01f4748ead7",
+        "retrievedAt": 1798306140
+      }
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://wago.tools/db2/UiMap/csv?build=1.60.1.71619",
+      "sha256": "1f4aac70eaac015b1d2d0ea0faf6e3d7fb2cf7afdf45e5bb6772d9b80a72346b",
+      "retrievedAt": 1798305933
+    },
+    {
+      "url": "https://wago.tools/db2/UiMapArt/csv?build=1.60.1.71619",
+      "sha256": "4e41d771db74b6d6135ad695243ca054760cd8c163f6d7496582152908175fb8",
+      "retrievedAt": 1798306123
+    },
+    {
+      "url": "https://wago.tools/db2/UiMapArtStyleLayer/csv?build=1.60.1.71619",
+      "sha256": "a8322f8c5c119f6c018ba47f750b42a8ad7f00f0881f4cec8ad36a35285af499",
+      "retrievedAt": 1798306124
+    },
+    {
+      "url": "https://wago.tools/db2/UiMapArtTile/csv?build=1.60.1.71619",
+      "sha256": "5e72ffb01f2a54e44d80c40c5cb7ef6724e7c5d0e4cadc84a341227f4e683c74",
+      "retrievedAt": 1798305933
+    },
+    {
+      "url": "https://wago.tools/db2/UiMapAssignment/csv?build=1.60.1.71619",
+      "sha256": "79267e8be8034e47daab14350411b3acc0b1f64e86efc9d821a217497254ca0a",
+      "retrievedAt": 1798306124
+    },
+    {
+      "url": "https://wago.tools/db2/UiMapXMapArt/csv?build=1.60.1.71619",
+      "sha256": "81092d619701f0b31a3537129ec5667b38630b5291e211034971a1dde05678dc",
+      "retrievedAt": 1798305933
+    }
+  ]
+}

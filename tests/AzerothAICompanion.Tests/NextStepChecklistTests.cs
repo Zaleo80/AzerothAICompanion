@@ -5,6 +5,25 @@ namespace AzerothAICompanion.Tests;
 public sealed class NextStepChecklistTests
 {
     [Fact]
+    public void LocalPlanReplacementRecordsRemovedTurnInAndOnlyCarriesUnchangedPhases()
+    {
+        ObjectiveStep Step(int id, string phase) => new(id, "Quest " + id, phase, null, null, "Action " + id, "", []);
+        var state = new CharacterState { CharacterId = "fixture",
+            Plan = new([Step(1, "TurnIn"), Step(2, "Objective"), Step(3, "TurnIn")], 100) };
+        var checks = NextStepChecklist.Current(state, 101);
+        state = NextStepChecklist.Set(state, checks[1].Key, true, 102);
+        state = NextStepChecklist.Set(state, checks[2].Key, true, 103);
+        state = state with { History = [new("fixture", new(1, "quest_turned_in", "1", 104))] };
+        var updated = state with { Plan = new([Step(3, "TurnIn"), Step(2, "TurnIn")], 105) };
+        var saved = NextStepChecklist.Refresh(NextStepChecklist.ReplaceLocalPlan(state, updated, 105), 105);
+        Assert.Equal("Observed", saved.NextStepChecks.Single(c => c.Key == checks[0].Key).CompletionSource);
+        var current = NextStepChecklist.Current(saved, 106);
+        Assert.Equal("Manual", current[0].CompletionSource);
+        Assert.Null(current[1].CompletedAt);
+        Assert.Throws<ProtocolException>(() => NextStepChecklist.Set(saved, checks[0].Key, true, 106));
+    }
+
+    [Fact]
     public void RetainedChecksRebindAllQuestInteractionsAndConditionalPickupWithoutConjunctionVeto()
     {
         var state=State() with {Advice=new(NextSteps:"1. Search for [Fixture Quest](https://example.com/guide); watch your breath and nearby enemies.\n"
@@ -68,9 +87,10 @@ public sealed class NextStepChecklistTests
     private static CharacterState State()=>new(){CharacterId="one",SessionId="fixture",AssessedAt=100,
         Advice=new(NextSteps:"1. Finish Fixture Quest.\n2. Speak to the trainer.")};
     [Fact]
-    public async Task PreferencesDefaultToFiveAndChecklistAndLimitPersistPerCharacterWithoutProviderWork()
+    public async Task PreferencesDefaultToSevenAndChecklistAndLimitPersistPerCharacterWithoutProviderWork()
     {
-        Assert.Equal(5,JsonSerializer.Deserialize<CharacterPreferences>("{}",Protocol.Json)!.MaximumNextSteps);
+        Assert.Equal(7,JsonSerializer.Deserialize<CharacterPreferences>("{}",Protocol.Json)!.MaximumNextSteps);
+        Assert.Equal(5,JsonSerializer.Deserialize<CharacterPreferences>("{\"maximumNextSteps\":5}",Protocol.Json)!.MaximumNextSteps);
         Assert.Throws<ProtocolException>(()=>new CharacterPreferences(MaximumNextSteps:11).Validate());
         Assert.Throws<ProtocolException>(()=>new CharacterPreferences(MaximumNextSteps:0).Validate());
         var eight=string.Join("\n",Enumerable.Range(1,8).Select(number=>$"{number}. Visit destination {number}."));
@@ -89,7 +109,7 @@ public sealed class NextStepChecklistTests
             var saved=(await new SqliteCharacterStore(directory).LoadAsync("one",default))!;
             Assert.Equal(8,MainAdvice.Limit(saved));Assert.Equal("Manual",saved.NextStepChecks[0].CompletionSource);
             Assert.Empty(saved.History);Assert.Empty(saved.PendingEvents);Assert.Empty(saved.AutomaticAttempts);
-            var other=(await store.LoadAsync("two",default))!;Assert.Empty(other.NextStepChecks);Assert.Equal(5,MainAdvice.Limit(other));
+            var other=(await store.LoadAsync("two",default))!;Assert.Empty(other.NextStepChecks);Assert.Equal(7,MainAdvice.Limit(other));
             saved=await engine.SetNextStepCompleteAsync("one",check.Key,false,default);Assert.Null(saved.NextStepChecks[0].CompletedAt);
         }
         finally{Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();if(Directory.Exists(directory))Directory.Delete(directory,true);}

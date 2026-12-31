@@ -35,7 +35,8 @@ public sealed class DestinationCatalog
         Fingerprint = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(Destinations, Protocol.Json)));
     }
 
-    public static DestinationCatalog From(CharacterState? state, long? now = null, bool includeStepReferences = false)
+    public static DestinationCatalog From(CharacterState? state, long? now = null, bool includeStepReferences = false,
+        Func<int, string?>? mapName = null)
     {
         if (state is null || SqliteKnowledgeStore.ClientKey(state) is not { } key) return Empty;
         var time = now ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -53,7 +54,8 @@ public sealed class DestinationCatalog
             if (map is > 0)
             {
                 location = string.Join("/", map.Value.ToString(CultureInfo.InvariantCulture), x.ToString("R", CultureInfo.InvariantCulture), y.ToString("R", CultureInfo.InvariantCulture));
-                details.Add(new($"Reference location: map {map}, {x * 100:F1}, {y * 100:F1}"));
+                var area = mapName?.Invoke(map.Value) ?? "Unknown area";
+                details.Add(new($"{area} · {x * 100:F1}, {y * 100:F1}"));
             }
             else if (kind != "Reference page") details.Add(new("Location not established."));
             references.Add(new(name, uri!, details, provenance + " · " + uri!.Host, researched, expires, location));

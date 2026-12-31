@@ -5,10 +5,10 @@ namespace AzerothAICompanion.Tests;
 public sealed class MainAdviceTests
 {
     [Fact]
-    public void FiveMainActionsAreAcceptedAndExtraOrNonconsecutiveActionsAreRejected()
+    public void SevenMainActionsAreAcceptedAndExtraOrNonconsecutiveActionsAreRejected()
     {
-        MainAdvice.Validate(string.Join("\n",Enumerable.Range(1,5).Select(i=>$"{i}. Visit stop {i}.")));
-        Assert.Throws<ProtocolException>(()=>MainAdvice.Validate(string.Join("\n",Enumerable.Range(1,6).Select(i=>$"{i}. Visit stop {i}."))));
+        MainAdvice.Validate(string.Join("\n",Enumerable.Range(1,7).Select(i=>$"{i}. Visit stop {i}.")));
+        Assert.Throws<ProtocolException>(()=>MainAdvice.Validate(string.Join("\n",Enumerable.Range(1,8).Select(i=>$"{i}. Visit stop {i}."))));
         Assert.Throws<ProtocolException>(()=>MainAdvice.Validate("1. First.\n3. Skipped action."));
     }
 

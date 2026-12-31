@@ -1,0 +1,1057 @@
+{
+  "maps": [
+    {
+      "id": 1567432963,
+      "name": "Dungeon · Upper Blackrock Spire — Dragonspire Hall",
+      "sourceUrl": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/4f3fa40ef2b2aac262409d5bf4839d44c4e90afe/ForeverDungeonRoutes/Data/Minimaps.lua",
+      "imageSource": "https://wago.tools/db2/WmoMinimapTexture/csv?build=1.60.1.71619",
+      "artSha256": "a62166721275fb079b3541c7fb23a7b7f81abdc2b7bf4227466b111e48197938",
+      "points": [],
+      "instance": {
+        "slug": "upper-blackrock-spire",
+        "name": "Upper Blackrock Spire",
+        "kind": "Dungeon",
+        "gameMapId": 229,
+        "parentMapId": 1427,
+        "floor": 2,
+        "floorName": "Dragonspire Hall",
+        "clientKey": "Forever/1.60.1/71619",
+        "sourceBuild": "1.60.1.71619"
+      }
+    },
+    {
+      "id": 1262652285,
+      "name": "Dungeon · Upper Blackrock Spire — Hall of Binding",
+      "sourceUrl": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/4f3fa40ef2b2aac262409d5bf4839d44c4e90afe/ForeverDungeonRoutes/Data/Minimaps.lua",
+      "imageSource": "https://wago.tools/db2/WmoMinimapTexture/csv?build=1.60.1.71619",
+      "artSha256": "5722b884863db74a176f25205f42ee373081ee7ac9f433da6eff1092ad1003dd",
+      "points": [],
+      "instance": {
+        "slug": "upper-blackrock-spire",
+        "name": "Upper Blackrock Spire",
+        "kind": "Dungeon",
+        "gameMapId": 229,
+        "parentMapId": 1427,
+        "floor": 3,
+        "floorName": "Hall of Binding",
+        "clientKey": "Forever/1.60.1/71619",
+        "sourceBuild": "1.60.1.71619"
+      }
+    },
+    {
+      "id": 1189025634,
+      "name": "Dungeon · Upper Blackrock Spire — Blackrock Stadium",
+      "sourceUrl": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/4f3fa40ef2b2aac262409d5bf4839d44c4e90afe/ForeverDungeonRoutes/Data/Minimaps.lua",
+      "imageSource": "https://wago.tools/db2/WmoMinimapTexture/csv?build=1.60.1.71619",
+      "artSha256": "e5ddc63b21242fbb15495f59bc05373e797e69614be4a7ee1db33e457b7bc0a3",
+      "points": [],
+      "instance": {
+        "slug": "upper-blackrock-spire",
+        "name": "Upper Blackrock Spire",
+        "kind": "Dungeon",
+        "gameMapId": 229,
+        "parentMapId": 1427,
+        "floor": 4,
+        "floorName": "Blackrock Stadium",
+        "clientKey": "Forever/1.60.1/71619",
+        "sourceBuild": "1.60.1.71619"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/Checkov23/ForeverDungeonRoutes/blob/4f3fa40ef2b2aac262409d5bf4839d44c4e90afe/ForeverDungeonRoutes/Data/Minimaps.lua",
+      "sha256": "7f3f362ce39b832c537a0c7ec74290832ef02a81dc01797e0098e05ae4d898b2"
+    },
+    {
+      "url": "https://wago.tools/db2/Map/csv?build=1.60.1.71619",
+      "sha256": "ad019a2827a030f5c9774a8557d2c2a69f37ad6d3182e18df417cf18b6725887"
+    },
+    {
+      "url": "https://wago.tools/db2/WMOAreaTable/csv?build=1.60.1.71619",
+      "sha256": "7c7d993af2639e903e429613e260b5871a99262d7777dc0cfc8063f695fd71f2"
+    },
+    {
+      "url": "https://wago.tools/db2/WmoMinimapTexture/csv?build=1.60.1.71619",
+      "sha256": "0f4180245b26bf881b06f4f7d16e46e3c21b9d3cab979e1cc39dd568a75c928f"
+    },
+    {
+      "url": "https://codeload.github.com/Checkov23/ForeverDungeonRoutes/zip/4f3fa40ef2b2aac262409d5bf4839d44c4e90afe",
+      "sha256": "709ed333145f6035d6290917fc5e6bf7399f873a47481ba0f34d01df8e7d1d5e"
+    }
+  ],
+  "partial": false,
+  "rooms": {
+    "1567432963": [],
+    "1262652285": [
+      "The Rookery"
+    ],
+    "1189025634": [
+      "Hall of Blackhand",
+      "Spire Throne",
+      "The Furnace"
+    ]
+  },
+  "reviewedOn": "2026-12-26",
+  "sharedWing": {
+    "neighborSlug": "blackrock-spire",
+    "overviewMapId": 1682105274,
+    "overviewArtSha256": "a3cefcf5487314d9d6c0861671ad06e4a57edb1788dcf18bbc757acb9586b96d"
+  },
+  "placement": [
+    7952332,
+    4294967295,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    -125.9205093383789,
+    -96.79513549804688,
+    -334.3977966308594,
+    591.5855102539062,
+    263.0889587402344,
+    226.82846069335938,
+    8,
+    0,
+    0,
+    1024
+  ],
+  "groups": {
+    "1002295": [
+      {
+        "groupNumber": 10,
+        "fileId": 7953610,
+        "groupId": 84050,
+        "area": [
+          {
+            "AreaName_lang": "Dragonspire Hall",
+            "ID": "143322",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84050",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "04afcf1efdd3d84d3894f91fd88974c2ef3a450d1a4edf193bbdd1267b64d303"
+      },
+      {
+        "groupNumber": 14,
+        "fileId": 7953614,
+        "groupId": 84054,
+        "area": [
+          {
+            "AreaName_lang": "Dragonspire Hall",
+            "ID": "143326",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84054",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "21f5a0a95e7f3a2ab8840784aeeb378947839b9cf56b8748b0227715e04aab93"
+      },
+      {
+        "groupNumber": 15,
+        "fileId": 7953615,
+        "groupId": 84055,
+        "area": [
+          {
+            "AreaName_lang": "Dragonspire Hall",
+            "ID": "143327",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84055",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "cfea56aa2e1505a18f67731b19538309fe0e5a5e0b1a74cc3f4036b4705cee20"
+      },
+      {
+        "groupNumber": 22,
+        "fileId": 7953622,
+        "groupId": 84062,
+        "area": [
+          {
+            "AreaName_lang": "Dragonspire Hall",
+            "ID": "143334",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84062",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "cd30cd78210fc45c4e522471d978d7314ed2fa17e5b64acf134f4b9b371c1335"
+      },
+      {
+        "groupNumber": 33,
+        "fileId": 7953633,
+        "groupId": 84073,
+        "area": [
+          {
+            "AreaName_lang": "Dragonspire Hall",
+            "ID": "143345",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84073",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "81b7dbd4d41b5ef9d14bdc7551d80f8774cecd61df3294369e2e29a9b0ffdd8f"
+      }
+    ],
+    "1002296": [
+      {
+        "groupNumber": 16,
+        "fileId": 7953616,
+        "groupId": 84056,
+        "area": [
+          {
+            "AreaName_lang": "Hall of Binding",
+            "ID": "143328",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84056",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "e32f518ea7e2bb3ed6c84b6d88686af8fc97cf1a15a4b73e359dc3b11968c74e"
+      },
+      {
+        "groupNumber": 20,
+        "fileId": 7953620,
+        "groupId": 84060,
+        "area": [
+          {
+            "AreaName_lang": "The Rookery",
+            "ID": "143332",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84060",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "d7d61ce4d3b1d6c5fcbfea0aff4abd5a6d343a8e091e364901368079df193532"
+      },
+      {
+        "groupNumber": 21,
+        "fileId": 7953621,
+        "groupId": 84061,
+        "area": [
+          {
+            "AreaName_lang": "The Rookery",
+            "ID": "143333",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84061",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "8433a16ade3b4e8bb8b51951f63bb528bb705d9a64e4df705a099420986e5d76"
+      }
+    ],
+    "1002297": [
+      {
+        "groupNumber": 17,
+        "fileId": 7953617,
+        "groupId": 84057,
+        "area": [
+          {
+            "AreaName_lang": "Hall of Blackhand",
+            "ID": "143329",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84057",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "03ae9c2a70bed4b87ae55efff170a33b5873fddfdf8776e64d5fb4e0f6e8d55e"
+      },
+      {
+        "groupNumber": 18,
+        "fileId": 7953618,
+        "groupId": 84058,
+        "area": [
+          {
+            "AreaName_lang": "Hall of Blackhand",
+            "ID": "143330",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84058",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "8e5b7453a5e9a5c709aec6259ccc173c90efea407a026fa8be150e318e765b66"
+      },
+      {
+        "groupNumber": 19,
+        "fileId": 7953619,
+        "groupId": 84059,
+        "area": [
+          {
+            "AreaName_lang": "Hall of Blackhand",
+            "ID": "143331",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84059",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "b977c7fa0d9151fa4971f373fb3bd6a3b5a85afbd4543e1a3afc3297ceb3fb9b"
+      },
+      {
+        "groupNumber": 23,
+        "fileId": 7953623,
+        "groupId": 84063,
+        "area": [
+          {
+            "AreaName_lang": "Blackrock Stadium",
+            "ID": "143335",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84063",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "797a70cd64a6c9130856218dc29a9ee9efc83741c9960b09a156d241b61eba06"
+      },
+      {
+        "groupNumber": 24,
+        "fileId": 7953624,
+        "groupId": 84064,
+        "area": [
+          {
+            "AreaName_lang": "Blackrock Stadium",
+            "ID": "143336",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84064",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "220cf6c500daf29214f1c9d7daabb2fae66a8929cdf51bea1322def38566bf9b"
+      },
+      {
+        "groupNumber": 25,
+        "fileId": 7953625,
+        "groupId": 84065,
+        "area": [
+          {
+            "AreaName_lang": "Blackrock Stadium",
+            "ID": "143337",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84065",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "210491bbdea3b1876e7d7458ee80d824e0f3ab55dbbb7a3a1dc8943432dd6c67"
+      },
+      {
+        "groupNumber": 26,
+        "fileId": 7953626,
+        "groupId": 84066,
+        "area": [
+          {
+            "AreaName_lang": "Blackrock Stadium",
+            "ID": "143338",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84066",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "ffc0385ed84161f53dea7a20017c466822500115e68bac986818c7c37b02cee5"
+      },
+      {
+        "groupNumber": 27,
+        "fileId": 7953627,
+        "groupId": 84067,
+        "area": [
+          {
+            "AreaName_lang": "Blackrock Stadium",
+            "ID": "143339",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84067",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "25720b289938853b3f23ca462b746260aa8a268802caedf82712eed05ac68e8a"
+      },
+      {
+        "groupNumber": 28,
+        "fileId": 7953628,
+        "groupId": 84068,
+        "area": [
+          {
+            "AreaName_lang": "Blackrock Stadium",
+            "ID": "143340",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84068",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "e2df2b85231a101863dbc9525d53a4407a0d1b589fa874df95336044de856861"
+      },
+      {
+        "groupNumber": 29,
+        "fileId": 7953629,
+        "groupId": 84069,
+        "area": [
+          {
+            "AreaName_lang": "Blackrock Stadium",
+            "ID": "143341",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84069",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "923158c2887040d96add7781b3e3f0cfc5ebef0ca59c7f3c4aed3f8eb6871245"
+      },
+      {
+        "groupNumber": 30,
+        "fileId": 7953630,
+        "groupId": 84070,
+        "area": [
+          {
+            "AreaName_lang": "Blackrock Stadium",
+            "ID": "143342",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84070",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "b48296159e117f8badadef8d17520f86e22dc970d8a616689cc08693f4f7029e"
+      },
+      {
+        "groupNumber": 31,
+        "fileId": 7953631,
+        "groupId": 84071,
+        "area": [
+          {
+            "AreaName_lang": "Blackrock Stadium",
+            "ID": "143343",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84071",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "82f8987589bce24e56320dd51b50174e9e7bf1ef9af401f65a6e27c7b9842c8e"
+      },
+      {
+        "groupNumber": 35,
+        "fileId": 7953635,
+        "groupId": 84075,
+        "area": [
+          {
+            "AreaName_lang": "The Furnace",
+            "ID": "143347",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84075",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "2f91f205e1de523195353a6f86f28d6321fac317339a9a3e0c02b7dadbc4fe77"
+      },
+      {
+        "groupNumber": 51,
+        "fileId": 7953651,
+        "groupId": 84091,
+        "area": [
+          {
+            "AreaName_lang": "",
+            "ID": "143363",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84091",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "9b49f51f29847f921571c79e6f0baf158a5577d1e3d479e37ee868dbf90192c6"
+      },
+      {
+        "groupNumber": 56,
+        "fileId": 7953656,
+        "groupId": 84096,
+        "area": [
+          {
+            "AreaName_lang": "Spire Throne",
+            "ID": "143368",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84096",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "52819d46ccbfdb1f0d21748e69e13766282a5c2593338074e4cc509c46a175bf"
+      },
+      {
+        "groupNumber": 57,
+        "fileId": 7953657,
+        "groupId": 84097,
+        "area": [
+          {
+            "AreaName_lang": "Spire Throne",
+            "ID": "143369",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84097",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "c12f4db4703fb02172276fb76c40d7a2ea6fac3497fe75693f5112ffd6ebe0a2"
+      },
+      {
+        "groupNumber": 58,
+        "fileId": 7953658,
+        "groupId": 84098,
+        "area": [
+          {
+            "AreaName_lang": "Spire Throne",
+            "ID": "143370",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84098",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "a731568468a429af16d228dd7513b4c719ffcc0ac0cc826586fa31f21f218e67"
+      },
+      {
+        "groupNumber": 60,
+        "fileId": 7953660,
+        "groupId": 84100,
+        "area": [
+          {
+            "AreaName_lang": "The Furnace",
+            "ID": "143372",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84100",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "9535f816a698fbbfa3340889967eaf90261cc9d5f77bf9fb8f430dade9418629"
+      },
+      {
+        "groupNumber": 63,
+        "fileId": 7953663,
+        "groupId": 84103,
+        "area": [
+          {
+            "AreaName_lang": "The Furnace",
+            "ID": "143375",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84103",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "9cba38ddf794d23ece5794572795d0a9d2f37313236be48300d9a3949df440c9"
+      },
+      {
+        "groupNumber": 64,
+        "fileId": 7953664,
+        "groupId": 84104,
+        "area": [
+          {
+            "AreaName_lang": "Blackrock Stadium",
+            "ID": "143376",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84104",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "757194d71678d1e3a9e5e2fad57590f26973f41974bdbf8566e45c5095338b83"
+      },
+      {
+        "groupNumber": 65,
+        "fileId": 7953665,
+        "groupId": 84105,
+        "area": [
+          {
+            "AreaName_lang": "",
+            "ID": "143377",
+            "WMOID": "21069",
+            "NameSetID": "0",
+            "WMOGroupID": "84105",
+            "SoundProviderPref": "0",
+            "SoundProviderPrefUnderwater": "0",
+            "AmbienceID": "0",
+            "UwAmbience": "0",
+            "ZoneMusic": "0",
+            "UwZoneMusic": "0",
+            "IntroSound": "0",
+            "UwIntroSound": "0",
+            "AreaTableID": "0",
+            "Flags": "0"
+          }
+        ],
+        "sha256": "f5215b63219e11122282f3d1ba5b5ae00d3ff4355ab700da73ce599a0a520aed"
+      }
+    ]
+  },
+  "tiles": {
+    "build": "1.60.1.71619",
+    "floors": {
+      "1002295": [
+        8113868,
+        8113960,
+        8113965,
+        8113883,
+        8113887,
+        8113916
+      ],
+      "1002296": [
+        8113907,
+        8113911,
+        8113891
+      ],
+      "1002297": [
+        8113899,
+        8113903,
+        8113895,
+        8114117,
+        8114121,
+        8113940,
+        8114125,
+        8114097,
+        8113936,
+        8113945,
+        8113991,
+        8114105,
+        8114088,
+        8114092,
+        8114129,
+        8113920,
+        8113932,
+        8113949,
+        8113928,
+        8113925,
+        8113952,
+        8114062
+      ]
+    },
+    "files": [
+      {
+        "id": 8113868,
+        "url": "https://wago.tools/api/casc/8113868?version=1.60.1.71619",
+        "sha256": "2d43dfa45820399134117b915d79185c7250a11a3ba6bb7998d26c65d67532e8"
+      },
+      {
+        "id": 8113960,
+        "url": "https://wago.tools/api/casc/8113960?version=1.60.1.71619",
+        "sha256": "e708790e04aac1c579e9737062758c3cbad80f10a08c216d408b382e3a2e8c30"
+      },
+      {
+        "id": 8113965,
+        "url": "https://wago.tools/api/casc/8113965?version=1.60.1.71619",
+        "sha256": "7d83d735b8acbbe5a229e25315b09ad92a7ae9e9fdc923a5fa912e96fd9c597f"
+      },
+      {
+        "id": 8113883,
+        "url": "https://wago.tools/api/casc/8113883?version=1.60.1.71619",
+        "sha256": "a6f4ce3dac745a7e582cd6c8a4190f0721813fbe4610919bea9ba96599e79155"
+      },
+      {
+        "id": 8113887,
+        "url": "https://wago.tools/api/casc/8113887?version=1.60.1.71619",
+        "sha256": "9d7b4dddd37ba8af3df2720be4393b90408adc026b08ff4d3e573935f207f654"
+      },
+      {
+        "id": 8113916,
+        "url": "https://wago.tools/api/casc/8113916?version=1.60.1.71619",
+        "sha256": "1f894e4b8971c704043f29866ec60f2fc19f17aa1b0c5c2239b03966f17eeaca"
+      },
+      {
+        "id": 8113907,
+        "url": "https://wago.tools/api/casc/8113907?version=1.60.1.71619",
+        "sha256": "a8331824ee3fed61a29d626ea1596b081d3f625b3d8ccea3f3e2ce2d02ef72ff"
+      },
+      {
+        "id": 8113911,
+        "url": "https://wago.tools/api/casc/8113911?version=1.60.1.71619",
+        "sha256": "89b4f79504b45fe3a71323f4709647b05c8856e5bf422bf0c7ec591b1f027812"
+      },
+      {
+        "id": 8113891,
+        "url": "https://wago.tools/api/casc/8113891?version=1.60.1.71619",
+        "sha256": "151fd44cf9839cb57b01306c16b7186ad958d48ed097e8cfa16345ee4e2723ad"
+      },
+      {
+        "id": 8113899,
+        "url": "https://wago.tools/api/casc/8113899?version=1.60.1.71619",
+        "sha256": "6a0fb5b23cb501da83621da0442dab3b59c284185dd581b5669fa4ab71add934"
+      },
+      {
+        "id": 8113903,
+        "url": "https://wago.tools/api/casc/8113903?version=1.60.1.71619",
+        "sha256": "011be36d445afc764c6145bada3c75e2d4ff706b8b5e0bec5ff659c6af24b066"
+      },
+      {
+        "id": 8113895,
+        "url": "https://wago.tools/api/casc/8113895?version=1.60.1.71619",
+        "sha256": "c455400b9f0fe2e04eacba12591168a4718e256fc8876aa3fb616e265f65bd0d"
+      },
+      {
+        "id": 8114117,
+        "url": "https://wago.tools/api/casc/8114117?version=1.60.1.71619",
+        "sha256": "38093921cbc8569dc5dbdcaedbed359806c210868bab7e3416424a939e904515"
+      },
+      {
+        "id": 8114121,
+        "url": "https://wago.tools/api/casc/8114121?version=1.60.1.71619",
+        "sha256": "56fb87220de6a1a7f5f60a18b3942d6f3b58bb6d5e1925f58c26588daa43560f"
+      },
+      {
+        "id": 8113940,
+        "url": "https://wago.tools/api/casc/8113940?version=1.60.1.71619",
+        "sha256": "baf33bca23f77b205f92889af615ebf0aeb031cee87ffb558c94d7e22a315ae1"
+      },
+      {
+        "id": 8114125,
+        "url": "https://wago.tools/api/casc/8114125?version=1.60.1.71619",
+        "sha256": "2c041df28c8b54a52c607efe932579decca33aecd087aeef33ab1da3b5c3a998"
+      },
+      {
+        "id": 8114097,
+        "url": "https://wago.tools/api/casc/8114097?version=1.60.1.71619",
+        "sha256": "44f4393169528f9e33ddc6910657f3a855ef4f57f18fbca350a094db6570af43"
+      },
+      {
+        "id": 8113936,
+        "url": "https://wago.tools/api/casc/8113936?version=1.60.1.71619",
+        "sha256": "e4c3db74375d178987631f841a2e4ea9e3a5e073d6b6918e9b8cfce28950ec46"
+      },
+      {
+        "id": 8113945,
+        "url": "https://wago.tools/api/casc/8113945?version=1.60.1.71619",
+        "sha256": "11b61efca7879a2b420be1d8545e9864fac0bac303f9177d4a980c8f3d2c44f8"
+      },
+      {
+        "id": 8113991,
+        "url": "https://wago.tools/api/casc/8113991?version=1.60.1.71619",
+        "sha256": "b11d3cf5fa6f88bb325d21a7eaf076bf2611cc4c8269edaf0324ed2da2e6a94a"
+      },
+      {
+        "id": 8114105,
+        "url": "https://wago.tools/api/casc/8114105?version=1.60.1.71619",
+        "sha256": "06ea287109ce62471839ef45628f4ac154f821212f14252555293e96e6135f6a"
+      },
+      {
+        "id": 8114088,
+        "url": "https://wago.tools/api/casc/8114088?version=1.60.1.71619",
+        "sha256": "c4f714e069c0585ba2e9af1da71f6545069e938f875a9b7cf4b503c1147a1219"
+      },
+      {
+        "id": 8114092,
+        "url": "https://wago.tools/api/casc/8114092?version=1.60.1.71619",
+        "sha256": "57992a34ff5ac75a42e05319024cf74317dabb030a875e38cddf8c76d68f68cf"
+      },
+      {
+        "id": 8114129,
+        "url": "https://wago.tools/api/casc/8114129?version=1.60.1.71619",
+        "sha256": "b30ec05865a748b4c62bafb2a0ac6e780eaf65ca79455ba059173bd726608980"
+      },
+      {
+        "id": 8113920,
+        "url": "https://wago.tools/api/casc/8113920?version=1.60.1.71619",
+        "sha256": "9245e5eead4a67217575283623fa6d919715ed34a7733aa14342c6bfaee16242"
+      },
+      {
+        "id": 8113932,
+        "url": "https://wago.tools/api/casc/8113932?version=1.60.1.71619",
+        "sha256": "c5c92251683af47849dc1d5cde6ffcb9bcfc7cb2e7e40615539368269ec42e36"
+      },
+      {
+        "id": 8113949,
+        "url": "https://wago.tools/api/casc/8113949?version=1.60.1.71619",
+        "sha256": "bd5b0b8993381f8b62c01260287ca11cf9c3ad9440c94ba6345c3aa3690df596"
+      },
+      {
+        "id": 8113928,
+        "url": "https://wago.tools/api/casc/8113928?version=1.60.1.71619",
+        "sha256": "351f0e2798f1d531947d88e58e63cbe076a3afd6aea18d392fafd1e27c1114f9"
+      },
+      {
+        "id": 8113925,
+        "url": "https://wago.tools/api/casc/8113925?version=1.60.1.71619",
+        "sha256": "ea2b9d350a2777e4aa1fc566c3bd744ec38faeb0efbe3df3e47cd5556fc096aa"
+      },
+      {
+        "id": 8113952,
+        "url": "https://wago.tools/api/casc/8113952?version=1.60.1.71619",
+        "sha256": "8d583e6c3175cc6f99fd77cc4b22024d5b1fd3b122ad1d3dc58ccafcfd43df71"
+      },
+      {
+        "id": 8114062,
+        "url": "https://wago.tools/api/casc/8114062?version=1.60.1.71619",
+        "sha256": "f68d64510a7f15b6be8e6780c9c7dd1a835cde9a8647906524f2b87b60548d10"
+      }
+    ]
+  },
+  "rawAssets": {
+    "780175.wdt": "b3e849b6755fa267a4f796a211e327f069be24ff24a3b5778e376e3aabaca9b9",
+    "7952332.wmo": "b8b0214c49808b1daf386d9eab38c16de946bc7109d6e0195e0eba3272d3bfa0"
+  }
+}

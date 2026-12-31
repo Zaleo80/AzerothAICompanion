@@ -35,6 +35,32 @@ public sealed class MajorEventStatusTests
     }
 
     [Theory]
+    [InlineData(4, 1)]
+    [InlineData(10, 2)]
+    public async Task LocalQuestStepsUseObservedPhasesAndManualLookahead(int count, int left)
+    {
+        var state = Checklist(count) with { Advice = new(), AssessedAt = 0,
+            Plan = new(Enumerable.Range(1, count).Select(id => new ObjectiveStep(id, "Delivery " + id,
+                "TurnIn", null, null, "Deliver " + id, "", [])).ToList(), 900) };
+        var progress = new HistoricalEvent(state.SessionId, new(1, "quest_turned_in", "1", 950), 950);
+        state = state with { History = [progress, new(state.SessionId, new(2, "quest_objectives_completed", "2", 951))] };
+        var checks = NextStepChecklist.Current(state, 1000);
+        Assert.Equal(count, checks.Count);
+        Assert.Equal("Observed", checks[0].CompletionSource);
+        Assert.Null(checks[1].CompletedAt);
+        var store = new Store(state);
+        var clock = new Clock();
+        var engine = new ObservationEngine(store, new Provider(), clock);
+        foreach (var check in checks.Skip(1).Take(count - left - 1))
+            await engine.SetNextStepCompleteAsync(state.CharacterId, check.Key, true, default);
+        Assert.Equal(2, store.State.History.Count);
+        Assert.Equal(ChecklistPlanning.Question, AutomaticRefresh.Required(store.State, clock.Seconds)?.Question);
+        var ready = await engine.PrepareAutomaticRefreshAsync(state.CharacterId, default);
+        Assert.True(ObservationEngine.AutomaticReady(ready, clock.Seconds + PriorityScheduling.QuestQuietSeconds));
+        Assert.Equal(left, NextStepChecklist.Current(ready, 1015).Count(check => check.CompletedAt is null));
+    }
+
+    [Theory]
     [InlineData(7,5)]
     [InlineData(3,2)]
     [InlineData(10,8)]
@@ -215,16 +241,29 @@ public sealed class MajorEventStatusTests
         var revised=original.Replace("https://example.com/first-source","https://example.com/another-source",StringComparison.Ordinal);
         var provider=new Provider{Reply=new("Updated citation.",[],"fake",Advice:Advice(revised))};
         var engine=new ObservationEngine(store,provider,clock);
+        Assert.Equal(MainAdvice.DestinationKey(state),MainAdvice.DestinationKey(state with { Advice=Advice(revised) }));
         Assert.Equal(NavigationMapScope.CrossMap,NavigationScope.For(state,clock.Seconds));
         await engine.AskAsync(state.CharacterId,"Update advice",null,false,default);
-        Assert.Equal(revised,store.State.Advice.NextSteps);
+        // The future client has no applicable frame for map 9999. Neither structured
+        // stop is publishable, so the prior journey must survive both updates.
+        Assert.Equal(structured ? original : revised,store.State.Advice.NextSteps);
         Assert.Equal(MainAdvice.DestinationKey(state),MainAdvice.DestinationKey(store.State));
         Assert.Null(store.State.NavigationRefresh);
         Assert.Null((await engine.PrepareAutomaticRefreshAsync(state.CharacterId,default)).PendingAutomaticRefresh);
         Assert.False(ObservationEngine.AutomaticReady(store.State,1100));Assert.Single(provider.Calls);
 
-        provider.Reply=new("Changed destination.",[],"fake",Advice:Advice(revised.Replace("Fixture item","Different item",StringComparison.Ordinal)));
+        var changed=Advice(revised.Replace("Fixture item","Different item",StringComparison.Ordinal));
+        Assert.NotEqual(MainAdvice.DestinationKey(state),MainAdvice.DestinationKey(state with { Advice=changed }));
+        provider.Reply=new("Changed destination.",[],"fake",Advice:changed);
         clock.Seconds=1100;await engine.AskAsync(state.CharacterId,"Update advice",null,false,default);
+        if(structured)
+        {
+            Assert.Equal(original,store.State.Advice.NextSteps);
+            Assert.Null(store.State.NavigationRefresh);
+            Assert.Null((await engine.PrepareAutomaticRefreshAsync(state.CharacterId,default)).PendingAutomaticRefresh);
+            Assert.Equal(2,provider.Calls.Count);
+            return;
+        }
         Assert.NotEqual(MainAdvice.DestinationKey(state),MainAdvice.DestinationKey(store.State));
         Assert.NotNull(store.State.NavigationRefresh);
         Assert.Equal(NavigationRequests.Question,(await engine.PrepareAutomaticRefreshAsync(state.CharacterId,default)).PendingAutomaticRefresh!.Question);

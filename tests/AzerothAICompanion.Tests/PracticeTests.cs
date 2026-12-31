@@ -42,12 +42,68 @@ public sealed class PracticeTests
         Assert.Equal("collect",Assert.Single(second.Dependencies));
     }
 
+    [Theory]
+    [InlineData(true, "Mastery", "Quests", true)]
+    [InlineData(false, "Gear", "Professions", false)]
+    public void IndependentActionsKeepOrderAndOwnConditionsWithoutAnUnaccountedDependency(
+        bool retail, string firstDomain, string nextDomain, bool requiresQuestPhase)
+    {
+        var state = RetailTests.State(retail);
+        var preparation = new ItineraryAction("first", 1, "Work on the first activity.", [], false,
+            [], [], "", []);
+        var followUp = new ItineraryAction("next", 2, "Work on the next activity.",
+            requiresQuestPhase ? [new(42, "TurnIn")] : [], true,
+            [], ["first"], "Only when available.", []);
+        var primary = new StrategicOpportunity("primary", firstDomain, preparation.Text, [], [], [], [], [],
+            "Make progress", 30, 0, 1, 0, [], [], [],
+            new("Model", "fixture", SqliteKnowledgeStore.ClientKey(state)!, 1000, 1200, new('A', 64)))
+            { AdviceStep = 1 };
+        var next = primary with { Id = "follow-up", Domain = nextDomain, AdviceStep = 2,
+            SuccessCriteria = followUp.Requirements };
+        JsonObject Pair(string decision) => new()
+            { ["primary"] = firstDomain, ["other"] = nextDomain, ["decision"] = decision };
+        var sequence = new JsonArray(Pair("Sequence"));
+        Recommendation Reconcile(ItineraryAction earlier, StrategicOpportunity first, StrategicOpportunity second,
+            JsonArray? review)
+        {
+            var trip = new ProgressionItinerary([earlier, followUp]);
+            return ReplyEvidence.Reconcile(state, new("Plan", [], "fake", Advice: new(NextSteps: trip.Text, Itinerary: trip))
+            {
+                StrategyResponse = new([first, second], [], [], [], [], [])
+            }, null, 1001, (_, _) => { }, orderedPairs: review);
+        }
+
+        var projected = Reconcile(preparation, primary, next, sequence).Advice!.Itinerary!;
+        Assert.Equal(new[] { "first", "next" }, projected.Actions.Select(action => action.Id));
+        Assert.Equal(followUp.Text, projected.Actions[1].Text);
+        Assert.Equal(followUp.Condition, projected.Actions[1].Condition);
+        Assert.Equal(followUp.Requirements, projected.Actions[1].Requirements);
+        Assert.Empty(projected.Actions[1].DependsOn);
+        Assert.Equal("first", Assert.Single(followUp.DependsOn));
+        foreach (var guarded in new[]
+        {
+            Reconcile(preparation, primary, next, null),
+            Reconcile(preparation, primary, next, new JsonArray(Pair("Prerequisite"))),
+            Reconcile(preparation, primary, next, new JsonArray(Pair("Sequence"), Pair("Prerequisite"))),
+            Reconcile(preparation, primary, next with { Dependencies = ["primary"] }, sequence),
+            Reconcile(preparation, primary, next with { RequiredItems = new() { [17] = 1 } }, sequence),
+            Reconcile(preparation with { Requirements = [new(42, "Objective")] }, primary, next, sequence),
+            Reconcile(preparation, primary with { OutcomeCriteria = [new("opened", "Navigation", "gate", 1, "Access opened")] },
+                next, sequence)
+        })
+            Assert.Equal("first", Assert.Single(guarded.Advice!.Itinerary!.Actions[1].DependsOn));
+    }
+
     [Fact]
     public void ResearchDeadlineIsBoundedAndLargeThreadRebuildsBeforeAnotherToolBurst()
     {
         var advisor=new ChatGptAdvisor(new ChatGptAdvisorTests.FakeRpc(),"fixture","fixture");
         Assert.True(ChatGptAdvisor.RefreshThread(74368,475000));
-        Assert.Equal(TimeSpan.FromMinutes(3),advisor.IdleLimit(true,2,123684,475000));
+        Assert.Equal(TimeSpan.FromMinutes(10), advisor.TurnLimit);
+        Assert.Equal(TimeSpan.FromMinutes(15), advisor.TurnLimit + advisor.AdviceWritingGrace);
+        Assert.Equal(TimeSpan.FromMinutes(5),advisor.IdleLimit(true,2,123684,475000));
+        Assert.Equal(TimeSpan.FromMinutes(5),advisor.IdleLimit(true,1,78526,258400));
+        Assert.Equal(TimeSpan.FromMinutes(2),advisor.IdleLimit(true,1,14999,100000));
         Assert.Equal(TimeSpan.FromMinutes(2),advisor.IdleLimit(true,0,123684,475000));
         Assert.Equal(TimeSpan.FromMinutes(2),advisor.IdleLimit(false,2,123684,475000));
         Assert.Equal(TimeSpan.FromMinutes(2),advisor.IdleLimit(true,2,0,0));
@@ -87,6 +143,26 @@ public sealed class PracticeTests
         Assert.False(ChatGptAdvisor.RoutineAdvice(state,update with {Events=[..update.Events,new(3,"level_changed","2",1000)]}));
     }
 
+    [Fact]
+    public void AdviceContextKeepsCurrentLifecycleMarkersAndIndividualGameplayClues()
+    {
+        GameplayEvent[] events =
+        [
+            new(1, "session_started", "reload", 1000),
+            new(2, "session_started", "launch", 1001),
+            new(3, "quest_accepted", "42", 1002),
+            new(4, "session_started", "reload", 1003),
+            new(5, "quest_accepted", "42", 1004),
+            new(6, "level_changed", "level", 1005),
+            new(7, "bag_gear_changed", "1", 1006),
+            new(8, "level_changed", "level", 1007),
+            new(9, "session_ended", "logout_or_reload", 1008)
+        ];
+
+        Assert.Equal([2L, 3L, 4L, 5L, 6L, 8L, 9L], CompactAdviceContext.Events(events).Select(e => e.Sequence));
+        Assert.Equal(9, events.Length);
+    }
+
     private sealed class Store(CharacterState state) : ICharacterStore
     {
         public CharacterState State {get;private set;}=state;
@@ -95,7 +171,7 @@ public sealed class PracticeTests
     }
 
     [Fact]
-    public async Task AppendVerifiedSelectedPinsPreserveChecksAndLeaveOtherStopsUnresolved()
+    public async Task AppendVerifiedSelectedPinsPreserveChecksAndDeferTheUnresolvedReturn()
     {
         var update=ContextTests.Update();
         var state=ContextMerger.Apply(null,update);
@@ -118,12 +194,13 @@ public sealed class PracticeTests
         var engine=new ObservationEngine(store,new ChatGptAdvisor(rpc,"fixture","fixture",clock:clock),clock);
         var result=await engine.AskAsync(state.CharacterId,"Review",null,false,default);
         Assert.True(result.Applied);
-        Assert.Equal(trip.Text,store.State.Advice.NextSteps);
+        Assert.Equal("1. Inspect the clue.",store.State.Advice.NextSteps);
         Assert.Contains(old,store.State.AdviceMapPins);
         Assert.Single(store.State.Research);
         Assert.Equal("clue",store.State.Research.Single().Location.ItineraryKey);
-        Assert.Empty(store.State.Advice.Itinerary!.Actions[1].DestinationKeys);
-        Assert.Equal("TurnIn",Assert.Single(store.State.Advice.Itinerary.Actions[1].Requirements).Phase);
+        Assert.Equal("one",Assert.Single(store.State.Advice.Itinerary!.Actions).Id);
+        Assert.Equal("Return to the contact. After inspection",Assert.Single(store.State.Advice.Itinerary.DeferredTravel!));
+        Assert.Equal("Inspect the clue.",Assert.Single(NextStepChecklist.Current(store.State,1001)).Text);
         Assert.Null(store.State.NavigationRefresh);
         Assert.Single(rpc.Calls,c=>c.Method=="turn/start");
     }

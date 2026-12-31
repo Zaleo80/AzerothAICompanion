@@ -33,9 +33,64 @@ public static class CompactAdviceContext
         .Select(check => new { check.Number, check.CreatedAt, check.CompletedAt, check.CompletionSource,
             check.ManualOnly, check.Requirements });
 
+    internal static IEnumerable<GameplayEvent> Events(IReadOnlyList<GameplayEvent> events)
+    {
+        // Historical lifecycle echoes carry no new gameplay evidence for the provider.
+        // Keep the latest marker for each kind and key. The captured batch remains intact.
+        var latest = events.Where(e => PriorityScheduling.IsCharacterLifecycle(e.Kind))
+            .GroupBy(e => (e.Kind, e.Key))
+            .ToDictionary(group => group.Key, group => group.MaxBy(e => (e.ObservedAt, e.Sequence)));
+        return events.Where(e => e.Kind != "bag_gear_changed" &&
+            (!PriorityScheduling.IsCharacterLifecycle(e.Kind) || ReferenceEquals(e, latest[(e.Kind, e.Key)])));
+    }
+
     public static Dictionary<string, ObservedSection> Sections(CharacterState state,
         IReadOnlyDictionary<string, ObservedSection>? changed = null, int sectionLimit = 768, int scalarLimit = 300) => TravelNavigation.ProviderSections(state, changed)
-        .ToDictionary(pair => pair.Key, pair => Project(pair.Key, pair.Value, sectionLimit, scalarLimit));
+        .ToDictionary(pair => pair.Key, pair => pair.Key == "recipes"
+            ? RecipeSummary(state, pair.Value) : Project(pair.Key, pair.Value, sectionLimit, scalarLimit));
+
+    private static ObservedSection RecipeSummary(CharacterState state, ObservedSection section)
+    {
+        var rows = CraftPlanning.RecipeRows(state, section).ToArray();
+        // A book switch can expose the same learned recipe in two filtered lists.
+        // Preserve the observations. Only direct skill-line evidence resolves a conflicting book.
+        static bool Verified(string book, JsonObject recipe) =>
+            recipe["professionID"]?.ToString() == book || recipe["parentProfessionID"]?.ToString() == book;
+        var evidence = rows.GroupBy(row => row.Recipe["recipeId"]!.ToString()).Select(group =>
+        {
+            var latest = group.OrderByDescending(row => row.At).ThenByDescending(row => Verified(row.Book,row.Recipe)).First();
+            var conflict = group.Any(row => row.Book != latest.Book &&
+                (!Verified(latest.Book,latest.Recipe) || Verified(row.Book,row.Recipe)));
+            return (latest, conflict);
+        }).ToArray();
+        var ambiguous = evidence.Where(item => item.conflict)
+            .Select(item => item.latest.Recipe["recipeId"]!.ToString()).ToHashSet();
+        var available = StrategicResources.Capture(state, Math.Max(section.ObservedAt,
+            state.Sections.GetValueOrDefault("inventory")?.ObservedAt ?? 0)).AvailableItems;
+        var samples = evidence.Select(item => item.latest).OrderByDescending(row => row.At)
+            .Select(row => new { row, inputs = CraftPlanning.CarriedInputs(row.Recipe, available) })
+            .Where(item => item.inputs is not null).GroupBy(item => item.row.Book)
+            .SelectMany(group => group.Take(6)).Take(16).Select(item => new
+            {
+                book = ambiguous.Contains(item.row.Recipe["recipeId"]!.ToString()) ? null : item.row.Book,
+                id = item.row.Recipe["recipeId"], name = item.row.Recipe["name"]?.ToString() is { Length: <= 120 } name ? name : null,
+                outputItemId = item.row.Recipe["outputItemId"],
+                canSkillUpAtObservation = item.row.Recipe["canSkillUp"],
+                difficultyAtObservation = item.row.Recipe["difficulty"], observedAt = item.row.At,
+                requiredItemsForOne = item.inputs
+            }).ToArray();
+        var books = rows.GroupBy(row => row.Book).Take(32).Select(book => new
+        {
+            name = book.First().Name, learnedCount = book.Count(), lastObservedAt = book.Max(row => row.At),
+            observationId = $"recipes/professions/{book.Key}/knownById"
+        }).ToArray();
+        return section with { Data = JsonSerializer.SerializeToNode(new
+        {
+            books, independentCarriedInputMatches = samples, detailAvailable = books.Length > 0,
+            conflictingBookRecipeIds = ambiguous.Take(64).ToArray(),
+            coverage = "Positive learned recipes only. Closed books retain evidence. Omitted recipes are unknown. Trainer offers are separate."
+        }, Protocol.Json)!.AsObject() };
+    }
 
     // Both Chat and assessments need non-equippable identities. Keep links, tooltips and individual
     // slots in the immutable observation tools. Partial gear stats need not hide a full bag scan.
@@ -194,7 +249,7 @@ public static class CompactAdviceContext
         return required - current;
     }
 
-    private static JsonArray PointCurrencies(ObservedSection? section,bool nested)
+    internal static JsonArray PointCurrencies(ObservedSection? section,bool nested)
     {
         if(section is not {Status:"available" or "partial",Data:{} data})return [];
         var configurations=nested?(data["trees"] as JsonArray??[]).Take(32)
@@ -220,6 +275,36 @@ public static class CompactAdviceContext
                 ["treeIds"]=new JsonArray(group.Select(row=>row.Tree).Distinct().Select(id=>(JsonNode?)JsonValue.Create(id)).ToArray()),
                 ["hasStagedChanges"]=group.Any(row=>row.Staged==true)?true:group.All(row=>row.Staged==false)?false:null };
         }).ToArray());
+    }
+
+    public static object Development(CharacterState state)
+    {
+        var talents = state.Sections.GetValueOrDefault("talents");
+        var balances = PointCurrencies(talents,false);
+        var ready = balances.Any(b => b?["quantity"]?.GetValue<int>() > 0
+            && b?["hasStagedChanges"]?.GetValue<bool>() == false);
+        // The observed tooltip may describe the current rank, not a future effect.
+        static string? Text(JsonNode? n, int limit) => n is JsonValue value &&
+            value.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text) && text.Length <= limit ? text : null;
+        var choices = ready ? talents?.Data?["purchasableEntries"] as JsonArray : null;
+        return new
+        {
+            allocated = (ready ? talents?.Data?["allocatedNodes"] as JsonArray : null)?
+                .OfType<JsonObject>().Take(64).Select(e => new { tree = e["treeId"], node = e["nodeId"],
+                    spell = e["spellId"], rank = e["currentRank"], max = e["maximumRanks"] }),
+            talentsObservedAt = talents?.ObservedAt,
+            balances,
+            choices = (choices ?? []).OfType<JsonObject>()
+                .Where(e => e["canPurchase"]?.ToString() == "true").Take(64)
+                .Select(e => new { tree = e["treeId"], node = e["nodeId"], entry = e["entryId"],
+                    spell = e["spellId"], rank = e["currentRank"], max = e["maximumRanks"],
+                    name = Text(e["nameOverride"], 128) ?? Text(e["spellName"], 128),
+                    observedSpellText = Text(e["spellDescription"], 384),
+                    costs = (e["costs"] as JsonArray)?.OfType<JsonObject>().Take(8)
+                        .Select(c => new { currencyId = c["ID"], amount = c["amount"] }) }),
+            skills = ObservedSkills.Read(state).Where(s => s.Cap > 0 && s.Rank <= s.Cap)
+                .Take(64).Select(s => new { s.Id, s.Name, s.Rank, s.Cap, s.At })
+        };
     }
 
     public static JsonObject Objectives(CharacterState state, long now)
@@ -314,7 +399,8 @@ public static class CompactAdviceContext
                 candidates = FlightCandidates(state,snapshot,coverage),
                 policy = "Other nodes remain unknown, not unlearned. For original proof use observations by exact id flightAccess/<node id> only for relevant nodes. Avoid listing the full network. Review each candidate in flightPoints with a pickup step or concrete deferral. Candidates cover current/accepted journey areas, not every possible transit area; query public flights for further relevant areas and original locations/eligibility."
             },
-            policy = "Query relevant learned access and current fares; Windows solves routes locally. Unknown fares are not free." };
+            unquotedLearnedFlightEstimateCopper = FlightFareEstimate.Unquoted,
+            policy = "Confirm both flight points are learned. Use observed fares first. The range is only a planning estimate per learned flight with no known fare. Keep actual fares unknown and do not claim confirmed affordability." };
     }
 
     private static object[] FlightCandidates(CharacterState state,GameDataSnapshot? snapshot,FlightCoverage? coverage)

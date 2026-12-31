@@ -24,7 +24,7 @@ public static class JourneyPlanning
               "adviceSteps":{"type":"array","maxItems":10,"items":{"type":"integer"}},"condition":{"type":"string"},
               "reason":{"type":"string"},"sourceUrls":{"type":"array","maxItems":5,"items":{"type":"string"}}},
             "required":["stage","disposition","adviceSteps","condition","reason","sourceUrls"]}},
-          "quests":{"type":"array","maxItems":128,"items":{"type":"object","additionalProperties":false,
+          "quests":{"type":"array","maxItems":128,"description":"Cover each captured active quest ID exactly once. Primary and Opportunity require actual itinerary numbers. Deferred and Abandon require empty adviceSteps.","items":{"type":"object","additionalProperties":false,
             "properties":{"questId":{"type":"integer"},"role":{"type":"string","enum":["Primary","Opportunity","Deferred","Abandon"]},
               "reason":{"type":"string"},"adviceSteps":{"type":"array","maxItems":10,"items":{"type":"integer"}}},
             "required":["questId","role","reason","adviceSteps"]}}},
@@ -60,19 +60,30 @@ public static class JourneyPlanning
         return review;
     }
 
+    internal static HashSet<int> ActiveQuestIds(CharacterState captured)
+    {
+        var section = captured.Sections.GetValueOrDefault("quests");
+        return section is { Status: "available" or "partial" }
+            ? (section.Data?["active"] as JsonArray)?.OfType<JsonObject>()
+                .Select(row => row["id"] is JsonValue value && value.TryGetValue<int>(out var id) ? id : 0)
+                .Where(id => id > 0).ToHashSet() ?? [] : [];
+    }
+
     public static void Validate(CharacterState captured, Recommendation answer)
     {
-        if (answer.Advice?.JourneyReview is not { } review) return;
+        if (ValidateDraft(captured, answer).Length > 0)
+            throw new ProtocolException("An opportunistic quest needs an inline opportunity at its selected journey step.");
+    }
+
+    internal static string[] ValidateDraft(CharacterState captured, Recommendation answer)
+    {
+        if (answer.Advice?.JourneyReview is not { } review) return [];
         // Validate intent against this request's captured log, never a later import or another character.
         Read(JsonSerializer.SerializeToNode(review, Protocol.Json), answer.Advice.NextSteps);
         var cited=answer.Sources.Select(source=>source.Url).ToHashSet(StringComparer.Ordinal);
         if(review.Horizon.SelectMany(stage=>stage.SourceUrls).Any(url=>!cited.Contains(url)))
             throw new ProtocolException("Journey horizon references an uncited source.");
-        var section = captured.Sections.GetValueOrDefault("quests");
-        var active = section is { Status: "available" or "partial" }
-            ? (section.Data?["active"] as JsonArray)?.OfType<JsonObject>()
-                .Select(row => row["id"] is JsonValue value && value.TryGetValue<int>(out var id) ? id : 0)
-                .Where(id => id > 0).ToHashSet() ?? [] : [];
+        var active = ActiveQuestIds(captured);
         if (!active.SetEquals(review.Quests.Select(quest => quest.QuestId)))
             throw new ProtocolException("Journey review must cover exactly the captured known active quests.");
         foreach (var (role, selection) in new[] { ("Primary", answer.PlannedQuestIds),
@@ -80,9 +91,23 @@ public static class JourneyPlanning
             if (selection is not null && !selection.Where(active.Contains).ToHashSet()
                 .SetEquals(review.Quests.Where(quest => quest.Role == role).Select(quest => quest.QuestId)))
                 throw new ProtocolException("Journey review disagrees with the selected quest roles.");
-        foreach (var quest in review.Quests.Where(quest => quest.Role == "Opportunity"))
-            if (quest.AdviceSteps.Any(step => answer.Advice.Itinerary?.Actions
-                .FirstOrDefault(action => action.Number == step)?.Opportunities.Count is not > 0))
-                throw new ProtocolException("An opportunistic quest needs an inline opportunity at its selected journey step.");
+        return review.Quests.Where(quest => quest.Role == "Opportunity")
+            .SelectMany(quest => quest.AdviceSteps.Where(step => !SupportsOpportunity(quest.QuestId, step))
+                .Select(step => $"Quest {quest.QuestId} has no accounted quest work in draft step {step}. "
+                    + "If this step only checks readiness, retain it as preparation and review the quest as Deferred "
+                    + "with empty adviceSteps. Otherwise bind the actual supported objective or turn-in."))
+            .ToArray();
+
+        bool SupportsOpportunity(int questId, int step)
+        {
+            var action = answer.Advice.Itinerary?.Actions.FirstOrDefault(action => action.Number == step);
+            if (action is null) return false;
+            if (action.Opportunities.Count > 0) return true;
+            // A compact activity can itself bundle multiple quest objectives at a shared stop.
+            // The exact quest phase must be explicit in the action and its accounted activity.
+            return answer.StrategyResponse?.Opportunities.Where(member => member.AdviceStep == step)
+                .Any(member => member.SuccessCriteria.Any(requirement =>
+                    requirement.QuestId == questId && action.Requirements.Contains(requirement))) == true;
+        }
     }
 }

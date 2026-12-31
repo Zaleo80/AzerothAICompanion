@@ -3,7 +3,7 @@ namespace AzerothAICompanion.Core;
 /// <summary>Reviewable interpretation of a player's description, never an observation or automatic preference.</summary>
 public static class GoalSuggestions
 {
-    public const int ReviewVersion = 1;
+    public const int ReviewVersion = 2; // Includes independent solo and group role analysis.
 
     public static List<GoalSuggestion> Current(GoalPreferenceProfile profile)
     {

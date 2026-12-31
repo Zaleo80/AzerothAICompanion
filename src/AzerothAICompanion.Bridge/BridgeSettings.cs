@@ -5,6 +5,9 @@ internal sealed record BridgeSettings
 {
     public string SavedVariablesPath { get; init; } = "";
     public string GameDirectory { get; init; } = "";
+    public bool? InstallationSetupCompleted { get; init; }
+    // Older settings have no completion flag. A finished character profile is evidence of prior setup.
+    internal bool NeedsInstallationSetup(bool hasProfiles) => !(InstallationSetupCompleted ?? hasProfiles);
     public Dictionary<string, string> GameFolders { get; init; } = new();
     public Dictionary<string, string> AccountFiles { get; init; } = new();
     internal BridgeSettings WithGame(string path, string export)
@@ -31,8 +34,11 @@ internal sealed record BridgeSettings
         return GameProduct.Valid(export.CharacterId, client, export.Sections.GetValueOrDefault("character")?.Data);
     }
     internal static bool MatchesId(string id, string? product) => product == (GameProduct.RetailId(id) ? "Retail" : "Forever");
-    public string Model { get; init; } = "gpt-6.1-terra";
-    public string NavigationModel { get; init; } = "gpt-6.2-sol";
+    public int ModelSelectionVersion => 1;
+    public string Model { get; init; } = SubscriptionModels.Automatic;
+    public string AdviceEffort { get; init; } = SubscriptionModels.Automatic;
+    public string NavigationEffort { get; init; } = SubscriptionModels.Automatic;
+    public string NavigationModel { get; init; } = SubscriptionModels.Automatic;
     public string CodexExecutable { get; init; } = "";
     public string AuthenticationDirectory { get; init; } = "";
     [System.Text.Json.Serialization.JsonIgnore]
@@ -54,11 +60,12 @@ internal sealed record BridgeSettings
         using var document = JsonDocument.Parse(json);
         var retiredProvider = document.RootElement.TryGetProperty("authentication", out var authentication)
             && authentication.GetString() != "chatgpt";
-        if (retiredProvider)
+        var oldDefaults = !document.RootElement.TryGetProperty("modelSelectionVersion", out _)
+            && settings is { Model: "gpt-6.1-terra", NavigationModel: "gpt-6.2-sol" };
+        if (retiredProvider || oldDefaults)
         {
-            // Retired providers' models cannot carry over to subscription requests.
-            // Apply defaults once; subsequent explicit ChatGPT model choices survive restarts.
-            settings = settings with { Model = "gpt-6.1-terra", NavigationModel = "gpt-6.2-sol" };
+            // Replace the former bundled pair once, without reinterpreting later manual selections.
+            settings = settings with { Model = SubscriptionModels.Automatic, NavigationModel = SubscriptionModels.Automatic };
             settings.Save(path);
         }
         else if (document.RootElement.EnumerateObject().Any(property => property.Name is

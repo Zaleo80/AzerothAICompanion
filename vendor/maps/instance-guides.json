@@ -13,6 +13,16 @@
     },
     {
       "guide": {
+        "url": "https://foreverjournal.pro/raid/barrow-deeps",
+        "title": "Raid guide and boss overview"
+      },
+      "entranceNames": [
+        "The Barrow Deeps"
+      ],
+      "slug": "barrow-deeps"
+    },
+    {
+      "guide": {
         "url": "https://undying.app/dungeons/blackfathom-deeps",
         "title": "Dungeon guide and boss tactics"
       },
@@ -435,6 +445,16 @@
         "Zul'Gurub"
       ],
       "slug": "zulgurub"
+    },
+    {
+      "guide": {
+        "url": "https://foreverjournal.pro/raid/hyjal-summit",
+        "title": "Raid guide and boss overview"
+      },
+      "entranceNames": [
+        "Hyjal Summit"
+      ],
+      "slug": "hyjal-summit"
     }
   ],
   "sources": [
@@ -625,6 +645,21 @@
     {
       "sha256": "a4fa6474f5bba3dc815f0e78943b3a907840b8f44bba605d4ff0680048994908",
       "url": "https://wago.tools/db2/Map/csv?build=1.60.1.71139"
+    },
+    {
+      "sha256": "e1d96966e3ce1c7705f67999b8afc5ed613a1c97295d7f226f7abf4cd35d299b",
+      "url": "https://foreverjournal.pro/raids",
+      "observedOn": "2026-12-26"
+    },
+    {
+      "sha256": "37dbbf5370bb1f31f171d0d703dbed452b4ce8b9dc31248adf9a3824656ab794",
+      "url": "https://foreverjournal.pro/raid/barrow-deeps",
+      "observedOn": "2026-12-26"
+    },
+    {
+      "sha256": "9fac4a424e344d713d7c05bece6667e017b7d3dc6a4b56f64aea4ffff6f4e00e",
+      "url": "https://foreverjournal.pro/raid/hyjal-summit",
+      "observedOn": "2026-12-26"
     }
   ],
   "clientKey": "Forever/1.60.1/71139"

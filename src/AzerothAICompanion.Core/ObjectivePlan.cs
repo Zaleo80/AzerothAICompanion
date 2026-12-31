@@ -7,6 +7,27 @@ public sealed record ObjectiveStep(int QuestId,string Title,string Phase,int? Ma
 public sealed record ObjectivePlan(List<ObjectiveStep> Steps,long UpdatedAt)
 {
     public static ObjectivePlan Empty => new([],0);
+
+    public IEnumerable<ObjectiveStep> NumberedSteps(CharacterState? state) =>
+        state is { AssessedAt: > 0 } && NextStepChecklist.UsesLocalPlan(state)
+            ? ObservedSteps(state).Take(MainAdvice.Limit(state))
+            : Steps.Where(step => !QuestActions.IsRequirementOnly(step, state)).Take(MainAdvice.Limit(state));
+
+    // Keep the existing objective order and player limits. An empty assessment
+    // may expose local work only when its matching game marker is still usable.
+    internal IEnumerable<ObjectiveStep> ObservedSteps(CharacterState state)
+    {
+        var markers = QuestMapLocations.UniqueMarkers(state);
+        foreach (var step in Steps)
+        {
+            if (step.Phase is not ("Objective" or "TurnIn")
+                || !markers.TryGetValue(new(step.QuestId, step.Phase), out var marker)
+                || ObjectivePlanner.IsOpportunistic(state, step.QuestId)
+                || ObjectivePlanner.IsSuggestedForAbandonment(state, step.QuestId)
+                || QuestActions.IsRequirementOnly(step, state)) continue;
+            yield return step with { MapId = marker.MapId, PinId = marker.Id };
+        }
+    }
 }
 
 /// <summary>Deterministic local objective selection. Never manufactures destinations or walkable paths.</summary>
@@ -90,7 +111,12 @@ public static class ObjectivePlanner
             .ThenBy(area=>area.Min(p=>p.QuestId))
             .SelectMany((area,index)=>area.Select(p=>(Pin:p,Index:index)))
             .ToDictionary(item=>item.Pin,item=>item.Index);
-        var sorted=candidates.OrderBy(c=>
+        // Resolve eligibility before applying the limit, including on the first plan
+        // after an empty assessment. An unlocated hand-in must not take the last slot.
+        var localMarkers = state.AssessedAt > 0 && NextStepChecklist.CanUseLocalPlan(state)
+            ? QuestMapLocations.UniqueMarkers(state) : null;
+        var sorted=candidates.OrderByDescending(c => localMarkers?.ContainsKey(new(c.Step.QuestId, c.Step.Phase)) == true)
+            .ThenBy(c=>
             {
                 var index=state.PreferredObjectiveOrder.IndexOf(c.Step.QuestId);
                 return index>=0 ? index : int.MaxValue;
@@ -99,7 +125,20 @@ public static class ObjectivePlanner
             .ThenByDescending(c=>c.Suitable)
             .ThenByDescending(c=>c.Step.QuestId==focus?.QuestId && c.Step.Phase==focus.Phase)
             .ThenBy(c=>c.Step.QuestId).ToList();
-        var steps=sorted.Select(c=>c.Step).Take(MainAdvice.Limit(state)).ToList();
+        // Item-only facts appear separately and do not consume numbered action slots.
+        var limit = MainAdvice.Limit(state);
+        var actions = 0;
+        var requirements = 0;
+        var steps = new List<ObjectiveStep>();
+        foreach (var candidate in sorted)
+        {
+            if (QuestActions.IsRequirementOnly(candidate.Step, state))
+            {
+                if (++requirements > limit) continue;
+            }
+            else if (++actions > limit) continue;
+            steps.Add(candidate.Step);
+        }
         if(System.Text.Json.JsonSerializer.Serialize(steps,Protocol.Json)==System.Text.Json.JsonSerializer.Serialize(state.Plan.Steps,Protocol.Json)) return state;
         return state with {Plan=new(steps,now)};
     }

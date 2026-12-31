@@ -46,8 +46,9 @@ internal sealed partial class MapCanvas
     private Rectangle routeBounds;
 
     // One paint can contain several connected chunks of the same route.
-    internal sealed class RouteTrail(int phase, Rectangle viewport)
+    internal sealed class RouteTrail(int phase, Rectangle viewport, bool later = false)
     {
+        internal bool Later => later;
         internal PointF? End;
         internal double Next;
         internal int Index;
@@ -69,10 +70,12 @@ internal sealed partial class MapCanvas
     {
         var radius = (trail is null ? 3.5f : 4.5f) * scale;
         var spacing = (trail is null ? 15d : 19d) * scale;
-        using var paint = new SolidBrush(trail is null ? Color.FromArgb(239, 48, 42) : Color.FromArgb(200, 36, 31));
-        using var outline = new Pen(Color.FromArgb(99, 24, 17), 1.5f * scale);
-        using var highlight = new SolidBrush(Color.FromArgb(255, 113, 89));
-        using var accent = new SolidBrush(Color.FromArgb(255, 59, 50));
+        var later = trail?.Later == true;
+        using var paint = new SolidBrush(later ? Color.FromArgb(244, 151, 19)
+            : trail is null ? Color.FromArgb(239, 48, 42) : Color.FromArgb(200, 36, 31));
+        using var outline = new Pen(later ? Color.FromArgb(100, 54, 6) : Color.FromArgb(99, 24, 17), 1.5f * scale);
+        using var highlight = new SolidBrush(later ? Color.FromArgb(255, 242, 165) : Color.FromArgb(255, 113, 89));
+        using var accent = new SolidBrush(later ? Color.FromArgb(255, 211, 50) : Color.FromArgb(255, 59, 50));
         // Carry the spacing across vertices so dense solver geometry does not bunch up dots.
         var next = 0d;
         if (trail is not null)

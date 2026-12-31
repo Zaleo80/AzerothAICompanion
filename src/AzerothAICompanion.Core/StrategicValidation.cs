@@ -9,6 +9,11 @@ public static class StrategicValidation
     private static bool Ids(List<string>? ids, int max = 64) => ids is not null && ids.Count <= max && ids.All(Id)
         && ids.Distinct(StringComparer.Ordinal).Count() == ids.Count;
 
+    internal static bool ValidCosts(StrategicOpportunity? opportunity) =>
+        opportunity is not null && opportunity.CostCopper is not (< 0 or > 1_000_000_000_000)
+        && opportunity.RequiredItems is { Count: <= 64 }
+        && opportunity.RequiredItems.All(pair => pair.Key > 0 && pair.Value is > 0 and <= 1_000_000_000);
+
     public static void Source(StrategyProvenance source)
     {
         if (source is null || source.Origin is not ("Player" or "Observation" or "Research" or "Model") || !Id(source.SourceId)
@@ -30,10 +35,9 @@ public static class StrategicValidation
             || opportunity.Contributions.Select(contribution => contribution.GoalId).Distinct(StringComparer.Ordinal).Count() != opportunity.Contributions.Count
             || opportunity.ConstraintTags is null || opportunity.ConstraintTags.Count > 64 || opportunity.ConstraintTags.Any(tag => !Text(tag, 1000, false))
             || !Text(opportunity.ExpectedOutcome, 2000, false) || opportunity.DurationSeconds is { } duration && (!double.IsFinite(duration) || duration is < 0 or > 604800)
-            || opportunity.CostCopper is < 0 or > 1_000_000_000_000 || !double.IsFinite(opportunity.Confidence) || opportunity.Confidence is < 0 or > 1
+            || !ValidCosts(opportunity) || !double.IsFinite(opportunity.Confidence) || opportunity.Confidence is < 0 or > 1
             || opportunity.Urgency is < 0 or > 3 || opportunity.SuccessCriteria is null || opportunity.SuccessCriteria.Count > 32
             || opportunity.SuccessCriteria.Any(requirement => requirement is null || requirement.QuestId <= 0 || requirement.Phase is not ("Pickup" or "Objective" or "TurnIn"))
-            || opportunity.RequiredItems is null || opportunity.RequiredItems.Count > 64 || opportunity.RequiredItems.Any(pair => pair.Key <= 0 || pair.Value is <= 0 or > 1_000_000_000)
             || opportunity.AdviceStep is < 0 or > 10)
             throw new ProtocolException("Invalid strategic opportunity.");
         Criteria(opportunity.OutcomeCriteria);
@@ -43,13 +47,20 @@ public static class StrategicValidation
     private static void Criteria(List<ExpectedOutcomeCriterion> criteria)
     {
         if (criteria is null || criteria.Count > 32 || criteria.Any(criterion => criterion is null || !Id(criterion.Id)
-            || criterion.Kind is not ("Equipment" or "Bags" or "Talent" or "Recipe" or "Flight" or "Gold" or "Navigation")
             || !Id(criterion.Target) || criterion.Amount is < 1 or > 1_000_000_000_000 || !Text(criterion.Description, 2000, false)
-            || criterion.Kind == "Bags" && criterion.Target != "free" || criterion.Kind == "Gold" && criterion.Target != "carried"
-            || criterion.Kind is "Equipment" or "Talent" or "Recipe" && (!int.TryParse(criterion.Target, out var id) || id <= 0)))
+            || !ValidOutcomeTarget(criterion)))
             throw new ProtocolException("Invalid expected outcome criteria.");
         Unique(criteria.Select(criterion => criterion.Id));
     }
+
+    private static bool ValidOutcomeTarget(ExpectedOutcomeCriterion criterion) => criterion.Kind switch
+    {
+        "Bags" => criterion.Target == ExpectedOutcomeCriterion.FreeBagSlots,
+        "Gold" => criterion.Target == ExpectedOutcomeCriterion.CarriedGold,
+        var kind when ExpectedOutcomeCriterion.NumericTargetKinds.Contains(kind) =>
+            int.TryParse(criterion.Target, out var id) && id > 0,
+        var kind => ExpectedOutcomeCriterion.IdentityTargetKinds.Contains(kind)
+    };
 
     public static void State(CharacterState state)
     {
@@ -78,6 +89,9 @@ public static class StrategicValidation
                     || !Ids(step.DependsOn) || step.DependsOn.Any(id => !earlier.Contains(id)) || !earlier.Add(step.Id) || !Ids(step.DestinationKeys, 32)
                     || !Text(step.ExpectedOutcome, 4000, false) || step.CostCopper is < 0 or > 1_000_000_000_000 || step.RequiredItems is null || step.RequiredItems.Count > 64
                     || step.RequiredItems.Any(pair => pair.Key <= 0 || pair.Value <= 0) || step.SuccessCriteria is null || step.SuccessCriteria.Count > 32
+                    || step.RelatedBenefits is null || step.RelatedBenefits.Count >= StrategicOpportunities.Domains.Length
+                    || step.RelatedBenefits.Any(b => b is null || !Id(b.GoalId) || !StrategicOpportunities.Domains.Contains(b.Domain))
+                    || step.RelatedBenefits.Select(b => b.Domain).Distinct().Count() != step.RelatedBenefits.Count
                     || !Text(step.Rationale, 4000, false)) throw new ProtocolException("Invalid strategic plan step or prerequisites.");
             }
         }
@@ -155,7 +169,12 @@ public static class StrategicValidation
     { var list = ids.ToList(); if (list.Distinct(StringComparer.Ordinal).Count() != list.Count) throw new ProtocolException("Duplicate strategic identifiers."); }
 
     public static StrategicResponse BindSources(CharacterState captured, StrategicResponse response, List<Citation> citations,
-        bool searched, string requestId, long now)
+        bool searched, string requestId, long now) =>
+        BindSources(captured, response, citations, searched, requestId, now, out _);
+
+    internal static StrategicResponse BindSources(CharacterState captured, StrategicResponse response, List<Citation> citations,
+        bool searched, string requestId, long now, out List<OpportunityDecision> ranking,
+        bool omitUnverifiedAlternatives = false, IReadOnlyList<StrategicOpportunity>? retainedResearch = null)
     {
         if (response is null || response.Opportunities is null || response.Opportunities.Count > 128 || response.Milestones is null || response.Milestones.Count > 128
             || response.Reservations is null || response.Reservations.Count > 128 || response.Gear is null || response.Gear.Count > 128
@@ -175,17 +194,32 @@ public static class StrategicValidation
             // These new facts receive a host-owned hash below. An empty model placeholder is not
             // evidence and need not reject an otherwise valid researched/reasoned fact. Observation
             // and reused-source hashes remain exact and are never repaired or renewed here.
+            var placeholderHash = new string('0', 64);
             if (proposed is { Origin: "Research" or "Model", ContentHash: "" })
-                proposed = proposed with { ContentHash = new string('0', 64) };
+                proposed = proposed with { ContentHash = placeholderHash };
+            // New proposals use host-owned lifetimes. An equal timestamp on a
+            // placeholder is not reused evidence. Research still needs observed citations below.
+            if (proposed is { Origin: "Research" or "Model" } && proposed.ContentHash == placeholderHash &&
+                proposed.ExpiresAt == proposed.ObservedAt)
+                proposed = proposed with { ExpiresAt = 0 };
             Source(proposed);
             var hash = Hash(value);
+            if (value is StrategicOpportunity { AdviceStep: > 0 } selected &&
+                retainedResearch?.FirstOrDefault(old => old.Id == selected.Id && old.AdviceStep == selected.AdviceStep
+                    && old.Source.Origin == "Research" && old.Source.SourceId == requestId
+                    && proposed.SourceId == requestId && proposed.ContentHash == hash && old.Source.ContentHash == hash
+                    && StrategicSources.Current(old.Source, captured, now)) is { } retained)
+                return retained.Source;
             var old = oldSources.FirstOrDefault(source => source.SourceId == proposed.SourceId && source.ContentHash == proposed.ContentHash
                 && (proposed.Origin == "Observation" || source.ContentHash == hash));
             if (old is not null && StrategicSources.Current(old, captured, now)) return old;
             if (proposed.Origin == "Research")
             {
                 if (!searched || proposed.Citations is not { Count: > 0 } || proposed.Citations.Any(citation => citations.All(consulted => consulted.Url != citation.Url)))
-                    throw new ProtocolException("Strategic research needs observed search and consulted citations.");
+                    throw new ProtocolException("Strategic research needs observed search and consulted citations.")
+                    {
+                        UnverifiedResearchStep = (value as StrategicOpportunity)?.AdviceStep
+                    };
                 return proposed with { SourceId = requestId, ClientKey = SqliteKnowledgeStore.ClientKey(captured) ?? "", ObservedAt = now,
                     ExpiresAt = now + 7 * 86400, SearchObserved = true, ContentHash = hash };
             }
@@ -201,13 +235,65 @@ public static class StrategicValidation
             return proposed with { SourceId = requestId, ClientKey = SqliteKnowledgeStore.ClientKey(captured) ?? "", ObservedAt = now,
                 ExpiresAt = now + 86400, SearchObserved = false, Citations = [], ContentHash = hash };
         }
+        List<MapPoi>? pins = null;
+        var restored = new Dictionary<string,StrategicOpportunity>(StringComparer.Ordinal);
+        StrategicOpportunity RestoreCachedStop(StrategicOpportunity proposed)
+        {
+            if (searched || proposed.AdviceStep <= 0 || proposed.Source is not { Origin:"Research", Citations:{ Count:>0 } } source
+                || proposed.DestinationKeys is not { Count:>0 } keys
+                || source.Citations.Any(c => !citations.Any(current => current.Url == c.Url))) return proposed;
+            bool SameResearch(StrategicOpportunity o) => o.Source.SourceId == source.SourceId
+                && o.Source.Origin == "Research" && o.Source.ClientKey == source.ClientKey
+                && o.Source.Citations is {} links && links.SequenceEqual(source.Citations)
+                && StrategicSources.Current(o.Source,captured,now) && Hash(o) == o.Source.ContentHash;
+            var old = captured.Strategy.Opportunities.FirstOrDefault(o => o.Id == proposed.Id && SameResearch(o));
+            if (old is null || old.DestinationKeys.Count != keys.Count
+                || !captured.Strategy.Opportunities.Any(o => o.Source.ContentHash == source.ContentHash && SameResearch(o)
+                    && o.DestinationKeys.SequenceEqual(old.DestinationKeys) && o.SuccessCriteria.SequenceEqual(old.SuccessCriteria)))
+                return proposed;
+            pins ??= ResearchMapPins.Evidence(captured,now);
+            MapPoi? Unique(string key)
+            {
+                var matches = pins.Where(p => p.Id == key || p.ItineraryKey == key).Take(2).ToList();
+                return matches.Count == 1 ? matches[0] : null;
+            }
+            for (int i=0; i<keys.Count; i++)
+                if (Unique(keys[i]) is not {} point || Unique(old.DestinationKeys[i]) != point
+                    || !source.Citations.Any(c => c.Url == point.SourceUrl)) return proposed;
+            // Discard the new summary, forecast and key spelling. Reuse only the original
+            // content, with its original evidence and expiry, on an exact match.
+            var original = proposed with { Description = old.Description, ExpectedOutcome = old.ExpectedOutcome, DestinationKeys = old.DestinationKeys };
+            if (Hash(original with { ObjectiveIds = old.ObjectiveIds }) != old.Source.ContentHash) return proposed;
+            restored[proposed.Id] = proposed;
+            if (Hash(original) == old.Source.ContentHash) return old with { AdviceStep = proposed.AdviceStep };
+            // Linking new goals is a planning decision. Keep the separately
+            // verified destination and never extend its research lifetime.
+            return original with { Source = source with { Origin = "Model" } };
+        }
+        var candidates = response.Opportunities.Select(RestoreCachedStop).ToList();
+        // A repeated alternative has no selected spend. Only discard a shadow
+        // when the selected accounting was independently matched above.
+        candidates.RemoveAll(o => o.AdviceStep == 0 && restored.TryGetValue(o.Id,out var chosen)
+            && o.Source.SourceId == chosen.Source.SourceId && o.Source.ContentHash == chosen.Source.ContentHash
+            && Hash(o with { RequiredItems = chosen.RequiredItems }) == Hash(chosen));
+        var dependencies = candidates.SelectMany(o => o.Dependencies).ToHashSet(StringComparer.Ordinal);
+        candidates.RemoveAll(o => o.AdviceStep == 0 && !dependencies.Contains(o.Id) && o.Source.Origin == "Research"
+            && restored.Values.Any(selected => selected.Source.SourceId == o.Source.SourceId
+                && Hash(o with { Id = selected.Id }) == Hash(selected)));
         var bound = response with
         {
-            Opportunities = response.Opportunities.Select(opportunity => opportunity with { Source = Bind(opportunity, opportunity.Source) }).ToList(),
+            Opportunities = BindOpportunities(candidates, opportunity => Bind(opportunity, opportunity.Source),
+                omitUnverifiedAlternatives),
             Milestones = response.Milestones.Select(milestone => milestone with { Source = Bind(milestone, milestone.Source), Status = "Proposed", CreatedAt = now, UpdatedAt = now }).ToList(),
             Reservations = response.Reservations.Select(reservation => reservation with { Source = Bind(reservation, reservation.Source), Accepted = false, AcceptedAt = 0, CreatedAt = now }).ToList(),
             Gear = response.Gear.Select(gear => gear with { Source = Bind(gear, gear.Source) }).ToList(),
-            Horizons = response.Horizons.Select(horizon => horizon with { Source = Bind(horizon, horizon.Source) }).ToList(),
+            // Optional forecasts cannot borrow an activity's proof. In a cached
+            // turn omit unsupported forecasts before binding the remaining ones.
+            Horizons = response.Horizons.Where(horizon => searched || horizon.Source.Origin != "Research"
+                || captured.Strategy.Plan?.Horizons.Any(old => old.Source.Origin == "Research"
+                    && old.Source.SourceId == horizon.Source.SourceId && old.Source.ContentHash == horizon.Source.ContentHash
+                    && Hash(horizon) == old.Source.ContentHash && StrategicSources.Current(old.Source,captured,now)) == true)
+                .Select(horizon => horizon with { Source = Bind(horizon, horizon.Source) }).ToList(),
             Proposals = response.Proposals.Select(proposal => proposal with { Status = "Proposed", CreatedAt = now }).ToList()
         };
         var candidate = captured with { Strategy = captured.Strategy with { Opportunities = bound.Opportunities,
@@ -237,7 +323,49 @@ public static class StrategicValidation
         foreach (var opportunity in bound.Opportunities)
             if (opportunity.Contributions.Any(value => planning.Goals.All(goal => goal.Id != value.GoalId || goal.Rejected)))
                 throw new ProtocolException("An opportunity references an unknown or excluded weighted goal.");
-        _ = StrategicOpportunities.Rank(candidate, bound.Opportunities, now);
+        ranking = StrategicOpportunities.Rank(candidate, bound.Opportunities, now);
         return bound;
+    }
+
+    private static List<StrategicOpportunity> BindOpportunities(List<StrategicOpportunity> candidates,
+        Func<StrategicOpportunity, StrategyProvenance> bind, bool omitUnverifiedAlternatives)
+    {
+        if (!omitUnverifiedAlternatives || !candidates.Any(candidate => candidate.AdviceStep > 0))
+            return candidates.Select(candidate => candidate with { Source = bind(candidate) }).ToList();
+
+        // Validate identity before omitting an optional proposition. A duplicate
+        // must never disappear simply because one copy lacks verified evidence.
+        Unique(candidates.Select(candidate => candidate.Id));
+        var byId = candidates.ToDictionary(candidate => candidate.Id, StringComparer.Ordinal);
+        var required = new HashSet<string>(StringComparer.Ordinal);
+        var remaining = new Queue<string>(candidates.Where(candidate => candidate.AdviceStep > 0)
+            .Select(candidate => candidate.Id));
+        while (remaining.TryDequeue(out var id))
+            if (required.Add(id) && byId.TryGetValue(id, out var candidate))
+                foreach (var dependency in candidate.Dependencies) remaining.Enqueue(dependency);
+
+        var kept = new List<StrategicOpportunity>();
+        var omitted = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var candidate in candidates)
+        {
+            try { kept.Add(candidate with { Source = bind(candidate) }); }
+            catch (ProtocolException error) when (error.UnverifiedResearchStep == 0 && !required.Contains(candidate.Id))
+            {
+                omitted.Add(candidate.Id);
+            }
+        }
+
+        // Remove optional descendants too. The dependency closure above ensures
+        // every selected action and its prerequisites still undergo normal validation.
+        if (omitted.Count == 0) return kept;
+        var dependents = kept.SelectMany(candidate => candidate.Dependencies
+                .Select(dependency => (Dependency: dependency, candidate.Id)))
+            .ToLookup(link => link.Dependency, link => link.Id, StringComparer.Ordinal);
+        foreach (var id in omitted) remaining.Enqueue(id);
+        while (remaining.TryDequeue(out var id))
+            foreach (var dependent in dependents[id])
+                if (omitted.Add(dependent)) remaining.Enqueue(dependent);
+        kept.RemoveAll(candidate => omitted.Contains(candidate.Id));
+        return kept;
     }
 }

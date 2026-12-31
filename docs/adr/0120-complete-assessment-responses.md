@@ -13,7 +13,10 @@ are no session wishes. Validate identity, scope, coverage, provenance and
 resources locally before publication.
 
 Keep rejected assessments in Debug, with the previous plan and pending events
-intact. Omit rejection and retry notices for known advice and navigation failures. Preserve
+intact. The Product Owner subsequently requested “Advice update failed.” in the
+existing status line under the map for a known failed advice batch. Active work
+takes precedence. Keep rejection details in Debug, omit navigation rejection
+and retry notices, and keep the advice panel free of status messages. Preserve
 uncertain-request recovery, pacing, failed-batch suppression and manual actions.
 No new inference trigger, game input or automatic retry is introduced.
 

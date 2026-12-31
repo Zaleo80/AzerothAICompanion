@@ -10,6 +10,141 @@ public sealed class LocalRoutingTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public void NarrowOneWayCrossingNeedsCellEvidenceEvenWhenMissingFromEntranceTables(bool connected)
+    {
+        var stream=new MemoryStream();
+        using(var zip=new ZipArchive(stream,ZipArchiveMode.Create,true))
+        for(int tile=0;tile<2;tile++)
+        {
+            using var writer=new BinaryWriter(zip.CreateEntry($"0/{tile}.bin").Open());
+            writer.Write(1);writer.Write(4);writer.Write(0);
+            writer.Write(new byte[]{1,0,1,0});
+            writer.Write(new byte[]{1,0,tile==0&&connected?(byte)1:(byte)0,0});
+            writer.Write(new byte[4+4*sizeof(float)]);
+            writer.Write(0);writer.Write(0);
+        }
+        stream.Position=0;
+        using var terrain=new LocalTerrain(stream,new(1,LocalTerrain.Client,"fixture",LocalTerrain.Source,
+            [new(1,0,0,0,3200d/3,1600d/3)],[new(0,0,0,2,1,2,1)]));
+        var start=new TerrainPoint(0,400d/3,400d/3);
+        var end=start with{X=start.X+800};
+        Assert.Throws<OperationCanceledException>(()=>terrain.Find(start,end,new(true)));
+        var walk=terrain.Find(start,end);
+        if(connected)Assert.Equal(800,walk!.Yards,6);
+        else Assert.Null(walk);
+        Assert.Null(terrain.Find(end,start));
+    }
+
+    [Fact]
+    public void FartherPierCanServeAStopBehindDisconnectedDocks()
+    {
+        const long now=2000000000;
+        const string url="https://example.com/port";
+        const int size=64,count=size*size;
+        const double cell=1600d/3/size;
+        TerrainPoint At(int x)=>new(0,(x+.5)*cell,cell/2);
+        var stream=new MemoryStream();
+        using(var zip=new ZipArchive(stream,ZipArchiveMode.Create,true))
+        using(var writer=new BinaryWriter(zip.CreateEntry("0/0.bin").Open()))
+        {
+            var surfaces=new byte[count];
+            var moves=new byte[count];
+            surfaces[9*size]=1;
+            surfaces[50*size]=1;
+            for(var x=10;x<=26;x++)
+            {
+                surfaces[x*size]=1;
+                if(x<26)moves[x*size]=1;
+            }
+            writer.Write(1);writer.Write(count);writer.Write(0);
+            writer.Write(surfaces);writer.Write(moves);writer.Write(new byte[count]);
+            writer.Write(new byte[count*sizeof(float)]);
+            writer.Write(0);writer.Write(0);
+        }
+        stream.Position=0;
+        using var terrain=new LocalTerrain(stream,new(1,LocalTerrain.Client,"fixture",LocalTerrain.Source,
+            [new(1,0,0,0,1600d/3,1600d/3)],[new(0,0,0,1,1,size,1)]));
+        var nodes=new List<LocalTravelNode>{new("arrival","Landing",At(50),Mode:"Boat")};
+        var edges=new List<LocalTravelEdge>();
+        // Both groups have enough neighbours to exclude a reverse candidate
+        // from the initial four closest points. Only the second group connects.
+        for(var i=0;i<9;i++)
+        {
+            var id="pier:"+i;
+            nodes.Add(new(id,id,At(i<4?9:26),Mode:"Boat"));
+            edges.Add(new("boat:"+i,id,"arrival","Boat",60,0,"Any",[]));
+        }
+        using var scope=PublicNavigationData.Use(new(terrain,new(LocalTerrain.Client,nodes,edges),
+            new(LocalTerrain.Client,now,[],[],[]),new(1,LocalTerrain.Client,"fixture",url,now,[],new(url,"",now),[])));
+        var state=ContextMerger.Apply(null,ContextTests.Update()) with
+            {Advice=new(NextSteps:"1. Visit the port."),AssessedAt=now};
+        var end=terrain.OnMap(At(50))!.Value.Point;
+        state=state with {NavigationNetwork=new(LocalTerrain.Client,now,now+3600,
+            [new("port","Port",1,end.X,end.Y,url)],[],[new(1,"port")],[new("Fixture",url)],
+            AdviceFingerprint:NavigationNetworks.Fingerprint(state.Advice.NextSteps))};
+        var plan=LocalNavigationPlanner.Build(state,new(1,"Origin",terrain.OnMap(At(10))!.Value.Point,null,now,[],""),now);
+        var ride=Assert.Single(plan.Route.Legs,l=>l.Edge.Mode=="Boat");
+        Assert.Equal(terrain.OnMap(At(26))!.Value.Point,ride.From.Position);
+        Assert.Equal(1,plan.Route.CompletedStops);
+        Assert.Empty(state.AutomaticAttempts);
+    }
+
+    [Fact]
+    public void CityStreetHintProducesOnlyAnApproachForTheReviewedBuild()
+    {
+        using var baseline=PublicNavigationData.Use(null);
+        const long now=2000000000;
+        const string url="https://example.com/fixture";
+        var state=ContextMerger.Apply(null,ContextTests.Update()) with
+            {Advice=new(NextSteps:"1. Visit the contact."),AssessedAt=now};
+        var terrain=LocalTerrain.Bundled;
+        var start=new MapPoint(.37026,.26647);
+        var end=new MapPoint(.40526,.26647);
+        var from=terrain.World(1453,start)!;
+        var goal=terrain.World(1453,end)!;
+        Assert.Null(RouteSources.StreetApproach(state,terrain,from,goal,[],default));
+        state.Sections["client"].Data!["build"]="71619";
+        state=state with {NavigationNetwork=new(SqliteKnowledgeStore.ClientKey(state)!,now,now+3600,
+            [new("contact","Contact",1453,end.X,end.Y,url)],[],[new(1,"contact")],[new("Fixture",url)],
+            AdviceFingerprint:NavigationNetworks.Fingerprint(state.Advice.NextSteps))};
+        var plan=LocalNavigationPlanner.Build(state,new(1453,"City",start,null,now,[],""),now);
+        Assert.Contains(plan.Sources,c=>c.Url==ForeverApproaches.Source);
+        Assert.True(plan.UnresolvedApproach);
+        Assert.False(plan.Complete);
+        Assert.Equal(0,plan.Route.CompletedStops);
+        Assert.Contains(plan.Paths,p=>p.RouteDestination && p.X==end.X && p.Y==end.Y);
+        var leg=Assert.Single(plan.Route.Legs);
+        var last=terrain.World(leg.To.MapId,leg.To.Position)!;
+        Assert.InRange(Math.Sqrt(Math.Pow(last.X-goal.X,2)+Math.Pow(last.Y-goal.Y,2)),1,80);
+        Assert.Contains(plan.Paths,p=>p.Geometry=="Path");
+        Assert.Empty(state.AutomaticAttempts);
+    }
+
+    [Fact]
+    public void AssessmentBoundaryUsesOnlyMatchingCitedPinsWithoutChangingResearch()
+    {
+        const long now=2000000000;
+        const string url="https://example.com/fixture";
+        var state=ContextMerger.Apply(null,ContextTests.Update());
+        var pin=new MapPoi("target",1453,"Contact","Custom",.45,.52,"Fixture",url,NextStep:true);
+        var receipt=new Receipt(1,state.CharacterId,state.SessionId,"batch",state.Version,now,"Answer",
+            [new("Source",url)],true,MapPins:[pin],Purpose:RequestPurpose.Assessment);
+        var entry=new ResearchKnowledge(SqliteKnowledgeStore.ClientKey(state)!,now+1,now+1+604800,pin,
+            OwnerCharacterId:state.CharacterId);
+        state=state with {AssessedAt=now,AssessedVersion=state.Version,AssessedSections=state.Sections,
+            LastAdviceBatchId="batch",Receipts=new(){["batch"]=new("",receipt)},Research=[entry],AdviceMapPins=[pin]};
+        Assert.Single(ResearchMapPins.ForLocalPlan(state,now));
+        Assert.Equal(now+1,state.Research.Single().ResearchedAt);
+        Assert.Empty(ResearchMapPins.ForLocalPlan(state,now-1));
+        Assert.Empty(ResearchMapPins.ForLocalPlan(state,entry.ExpiresAt));
+        Assert.Empty(ResearchMapPins.ForLocalPlan(state with {Research=[entry with {ClientKey="other"}]},now));
+        Assert.Empty(ResearchMapPins.ForLocalPlan(state with {AdviceMapPins=[pin with {X=.46}]},now));
+        Assert.Empty(ResearchMapPins.ForLocalPlan(state with {Receipts=new(){["batch"]=new("",receipt with {Sources=[]})}},now));
+        Assert.Single(ResearchMapPins.ForLocalPlan(state,now+1));
+    }
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public void NearbyStartSkipsDisconnectedCellsAndLeavesTheInitialGapOpen(bool isolated)
     {
         const int size=64,count=size*size;
@@ -22,6 +157,7 @@ public sealed class LocalRoutingTests
             var surfaces=new byte[count];var moves=new byte[count];
             if(isolated)surfaces[size]=1;
             surfaces[9*size]=1; // Closer, but disconnected from the one-way path.
+            surfaces[17*size]=1; // Equally disconnected at the far end.
             for(var x=10;x<=16;x++)
             {
                 surfaces[x*size]=1;
@@ -44,6 +180,15 @@ public sealed class LocalRoutingTests
         Assert.Null(terrain.FindOriginApproach(At(0),At(16),default));
         Assert.Null(terrain.FindOriginApproach(At(1) with{Z=80},At(16),default));
         Assert.Null(terrain.FindQuestAreaApproach(At(16),At(1),default));
+        // No incoming path to the exact cell. Stop at the nearest reachable
+        // neighbour in the forward direction and never reverse the lane.
+        Assert.Null(terrain.Find(At(10),At(18)));
+        var approach=terrain.FindDestinationApproach(At(10),At(18),default);
+        Assert.NotNull(approach);
+        Assert.Equal(At(16).X,approach.Points[^1].X,8);
+        Assert.Null(terrain.FindDestinationApproach(At(16),At(10),default));
+        Assert.Null(terrain.FindDestinationApproach(At(10),At(22),default));
+        Assert.Null(terrain.FindDestinationApproach(At(10),At(18) with{Z=80},default));
     }
 
     private static LocalTerrain ReleaseTerrain()
@@ -95,6 +240,33 @@ public sealed class LocalRoutingTests
         Assert.NotEqual(origin with {Z=null},path.Points[0] with {Z=null});
     }
     [Fact]
+    public void CloseStackedStopsUseTheShortDirectedWalkWithoutDetouringThroughALaterContact()
+    {
+        using var scope=PublicNavigationData.Use(null);
+        const long now=2000000000;const string url="https://example.com/fixture";
+        var state=ContextMerger.Apply(null,ContextTests.Update()) with{
+            Advice=new(NextSteps:"1. Visit the first contact.\n2. Visit the second contact."),AssessedAt=now};
+        state=state with{NavigationNetwork=new(LocalTerrain.Client,now,now+3600,
+            [new("first","First contact",2521,.430247,.432337,url),new("later","Second contact",2521,.464584,.388652,url)],
+            [],[new(1,"first"),new(2,"later")],[new("Fixture",url)],
+            AdviceFingerprint:NavigationNetworks.Fingerprint(state.Advice.NextSteps))};
+        var snapshot=new PlayerMapSnapshot(2521,"Island",new(.432254,.437187),null,now,[],"");
+        var plan=LocalNavigationPlanner.Build(state,snapshot,now);
+        Assert.Equal(2,plan.Route.RequestedStops);
+        Assert.True(plan.UnresolvedOriginApproach);
+        Assert.True(plan.UnresolvedApproach);
+        Assert.True(plan.Route.Conditional);
+        Assert.False(plan.Complete);
+        Assert.Equal(0,plan.Route.CompletedStops);
+        var leg=Assert.Single(plan.Route.Legs,l=>l.Edge.HasGroundGeometry);
+        Assert.InRange(leg.Edge.Seconds,1,5);
+        Assert.DoesNotContain("Second contact",plan.Text);
+        Assert.Contains("both ends",plan.LocalRouteNotice);
+        Assert.Empty(state.NextStepChecks);
+        Assert.Empty(state.AutomaticAttempts);
+    }
+
+    [Fact]
     public void TwoUncertainFloorsKeepOnlyTheDirectedMiddleWithoutAServiceDetour()
     {
         using var scope=PublicNavigationData.Use(null);
@@ -111,6 +283,8 @@ public sealed class LocalRoutingTests
         var walk=Assert.Single(plan.Route.Legs,l=>l.Edge.HasGroundGeometry);
         Assert.InRange(walk.Edge.Seconds,1,55);
         Assert.Contains("Both floors",plan.LocalRouteNotice);
+        Assert.Contains("1. Contact",plan.Text);
+        Assert.Contains("final approach",plan.Text);
         Assert.Empty(state.AutomaticAttempts);
     }
 
@@ -133,6 +307,8 @@ public sealed class LocalRoutingTests
         Assert.False(plan.Complete);Assert.Null(plan.NextStop);
         var walks=plan.Route.Legs.Where(l=>l.Edge.HasGroundGeometry).ToList();
         Assert.Equal(2,walks.Count);
+        Assert.Contains("2. Shop",plan.Text);
+        Assert.Contains("final approach",plan.Text);
         Assert.All(walks,l=>Assert.InRange(l.Edge.Seconds,1,110));
         Assert.Contains(plan.Paths,p=>p.RouteEdgeId==walks[0].Edge.Id);
         Assert.DoesNotContain(plan.Paths,p=>p.RouteEdgeId==walks[1].Edge.Id);
@@ -173,6 +349,29 @@ public sealed class LocalRoutingTests
         Assert.True(before.Yards+after.Yards<900);
         Assert.All(before.Points.Concat(after.Points),p=>Assert.True(terrain.OnMap(p,1453)!.Value.Point.Y<.65));
         Assert.Null(terrain.SplitDetour(after,default));
+    }
+    [Fact]
+    public void LearnedFlightCanEndWithAnUnresolvedDestinationApproach()
+    {
+        var now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();const string url="https://example.com/destination";
+        var state=ContextMerger.Apply(null,ContextTests.Update()) with{Advice=new(NextSteps:"1. Visit Destination."),AssessedAt=now};
+        state=state with{NavigationNetwork=new(LocalTerrain.Client,now,now+3600,
+            [new("goal","Destination",1453,.486,.491,url)],[],[new(1,"goal")],[new("Source",url)],
+            AdviceFingerprint:NavigationNetworks.Fingerprint(state.Advice.NextSteps))};
+        state.Sections["character"]=new("available",now,new(){["faction"]="Alliance",["classToken"]="PALADIN",["moneyCopper"]=10000});
+        state.Sections["travel"]=new("partial",now,new(){["flights"]=JsonSerializer.SerializeToNode(new[]{
+            new FlightObservation("flight:2","City",1453,false,now,"TaxiWindow"),
+            new FlightObservation("flight:12","Darkshire",1431,false,now,"TaxiWindow")},Protocol.Json)});
+        var snapshot=new PlayerMapSnapshot(1431,"Area",new(.7404,.4492),null,now,[],"");
+        var plan=LocalNavigationPlanner.Build(state,snapshot,now);
+        var flight=Assert.Single(plan.Route.Legs,leg=>leg.Edge.Mode=="Flight");
+        Assert.Equal("flight:12",flight.From.AccessToken);
+        Assert.Equal("flight:2",flight.To.AccessToken);
+        Assert.True(plan.UnresolvedApproach);
+        Assert.Equal(0,plan.Route.CompletedStops);
+        Assert.True(plan.Route.HasUnknownFare);
+        Assert.Contains(plan.Route.Legs.SkipWhile(l=>l!=flight),l=>l.Edge.HasGroundGeometry);
+        Assert.Null(plan.Hearthstone);
     }
     [Fact]
     public void NativeLakeshireToDarkshireFlightNeedsLearnedAccessButNoFareQuote()
@@ -256,6 +455,7 @@ public sealed class LocalRoutingTests
     {
         using var terrain=Grid(true);var a=new TerrainPoint(0,400d/3,400d/3);var b=new TerrainPoint(0,400,400);
         Assert.Null(terrain.Find(a,b));Assert.NotNull(terrain.Find(a with{Z=10},b));
+        Assert.Null(terrain.Find(a with{Z=5},b));
     }
     [Theory]
     [InlineData(0)]
@@ -311,6 +511,58 @@ public sealed class LocalRoutingTests
         Assert.Equal(before,JsonSerializer.Serialize(state,Protocol.Json));
     }
     [Fact]
+    public void DistantStackedDestinationKeepsItsMarkerAndEndsTheWalkNearby()
+    {
+        using var baseline=PublicNavigationData.Use(null);
+        const long now=2000000000;
+        const string url="https://example.com/fixture";
+        var origin=new PlayerMapSnapshot(1431,"Area",new(.7404,.4492),null,now,[],"");
+        using var terrain=ReleaseTerrain();
+        var client=terrain.ReferenceMetadata.ClientKey;
+        using var scope=PublicNavigationData.Use(new(terrain,LocalNavigationPlanner.Travel,
+            new(client,now,[],[],[]),new(1,client,"fixture",url,now,[],new(url,"",now),[])));
+        var from=terrain.World(1431,origin.Position!)!;
+        var to=terrain.World(1453,new(.486,.492))!;
+        Assert.True(terrain.HasAmbiguousFloor(from));
+        Assert.True(terrain.HasAmbiguousFloor(to));
+        Assert.Null(terrain.Find(from,to));
+        Assert.Null(terrain.FindDestinationApproach(from,to with{Map=1},default));
+        Assert.Null(terrain.FindDestinationApproach(from,to with{Z=500},default));
+        Assert.Throws<OperationCanceledException>(()=>terrain.FindDestinationApproach(from,to,new(true)));
+
+        var state=ContextMerger.Apply(null,ContextTests.Update()) with{Advice=new(NextSteps:"1. Visit Destination."),AssessedAt=now};
+        state=state with{NavigationNetwork=new(LocalTerrain.Client,now,now+3600,
+            [new("goal","Destination",1453,.486,.492,url)],[],[new(1,"goal")],[new("Source",url)],
+            AdviceFingerprint:NavigationNetworks.Fingerprint(state.Advice.NextSteps))};
+        var before=JsonSerializer.Serialize(state,Protocol.Json);
+        var plan=LocalNavigationPlanner.Build(state,origin,now);
+        Assert.True(plan.UnresolvedOriginApproach,plan.Route.Status);
+        Assert.True(plan.UnresolvedApproach);
+        Assert.False(plan.Complete);
+        Assert.True(plan.Route.Conditional);
+        Assert.Equal(0,plan.Route.CompletedStops);
+        Assert.Contains("Walking option",GuidanceStatus.For(state,plan,now));
+        var leg=Assert.Single(plan.Route.Legs);
+        Assert.Equal("Walk",leg.Edge.Mode);
+        Assert.Contains(plan.Paths,p=>p.Geometry=="Path");
+        Assert.Equal(1453,Assert.Single(plan.Paths,p=>p.RouteDestination).MapId);
+        double Distance(NavigationNode n,TerrainPoint p)
+        {
+            var point=terrain.World(n.MapId,n.Position)!;
+            return Math.Sqrt(Math.Pow(point.X-p.X,2)+Math.Pow(point.Y-p.Y,2));
+        }
+        Assert.InRange(Distance(leg.From,from),0.01,80);
+        Assert.InRange(Distance(leg.To,to),0.01,10);
+        var progress=new LocalRouteProgress();
+        progress.Reset(plan);
+        var atEnd=progress.Apply(state,new(leg.To.MapId,"Area",leg.To.Position,null,now+1,[],""),now+1,true);
+        Assert.False(atEnd.TravelProgress!.AtAction);
+        Assert.Null(atEnd.NextStop);
+        Assert.Empty(state.AutomaticAttempts);
+        Assert.Equal(before,JsonSerializer.Serialize(state,Protocol.Json));
+    }
+
+    [Fact]
     public void AmbiguousOriginRetainsDestinationEvidenceWithoutResearchOrCompletion()
     {
         using var scope=PublicNavigationData.Use(null);
@@ -321,7 +573,11 @@ public sealed class LocalRoutingTests
             AdviceFingerprint:NavigationNetworks.Fingerprint(state.Advice.NextSteps))};
         var before=JsonSerializer.Serialize(state,Protocol.Json);
         var plan=LocalNavigationPlanner.Build(state,new(1455,"Ironforge",new(.459,.582),null,now,[],""),now);
-        Assert.Empty(plan.Route.Legs);Assert.Empty(plan.Paths);Assert.False(plan.Complete);Assert.False(plan.NeedsResearch);
+        Assert.Empty(plan.Route.Legs);
+        var marker=Assert.Single(plan.Paths);
+        Assert.True(marker.RouteDestination);
+        Assert.Equal(1426,marker.MapId);
+        Assert.False(plan.Complete);Assert.False(plan.NeedsResearch);
         Assert.Contains("overlapping floors",plan.Route.Status);Assert.Contains("floor is uncertain",plan.LocalRouteNotice);
         Assert.Single(LocalNavigationPlanner.Destinations(state,now));Assert.Empty(state.NextStepChecks);Assert.Empty(state.AutomaticAttempts);
         Assert.Equal(before,JsonSerializer.Serialize(state,Protocol.Json));

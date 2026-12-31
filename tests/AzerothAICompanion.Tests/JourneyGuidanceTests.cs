@@ -170,7 +170,7 @@ public sealed class JourneyGuidanceTests
     public async Task SourcedEntranceAndSeparateQuestPhasesSurviveAssessmentWithoutInventingProgress(bool search, bool cited)
     {
         var answer = JsonNode.Parse(Answer())!;
-        if (!cited) answer["sources"] = new JsonArray();
+        if (!cited || !search) answer["sources"] = new JsonArray();
         var store = new Store(State());
         var rpc = new ChatGptAdvisorTests.FakeRpc { Response = answer.ToJsonString(), WebSearch = search };
         var engine = new ObservationEngine(store,new ChatGptAdvisor(rpc,"fixture","fixture"),new Clock());

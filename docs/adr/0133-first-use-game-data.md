@@ -30,3 +30,23 @@ can test their hashes and readers offline but cannot prove public availability.
 For the release build use a public commit containing the reviewed data. The
 test and portable smoke harnesses use the explicitly supplied vendor fixtures
 without copying game data into the shipped application.
+
+### Local field builds
+
+The public GitHub repository remains the source for first-use downloads.
+A field build from an exported or modified tree must not pair local hashes
+with a moving branch. Resolve the public commit before the build and compare
+the selected game's files against that commit during field preparation.
+Seed only unpublished differences in the field cache by digest. A connection
+failure cannot establish that a file is unpublished. Keep the same runtime
+verification, group activation and manual recovery as a public release.
+Normal release builds use the release commit and require clean vendor inputs.
+
+### Compatibility across releases
+
+Keep published release commits, tags, protected release branches and their
+LFS objects available for older executables. Before making a release public,
+check both editions against its pushed commit using anonymous GitHub downloads.
+Do not substitute the current branch for unavailable historical data. Retain
+different digests of the same file side by side so switching versions can
+reuse each verified set independently.

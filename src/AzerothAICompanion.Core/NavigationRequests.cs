@@ -10,6 +10,12 @@ public sealed record NavigationCoverageReport(int? ObservedStartMapId, bool Matc
 
 public static class NavigationRequests
 {
+    public static bool HasChatDestination(string? question)
+    {
+        var parts = question?.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries);
+        return parts is { Length: 2 } && parts[0].ToLowerInvariant() is "/nav" or "/navigation"
+            && !string.IsNullOrWhiteSpace(parts[1]);
+    }
     public const string Question = "Research navigation facts for the configured current next steps. "
         + "Reuse supplied sourced destinations and transports. Research only missing destinations or transport facts; "
         + "never research or return walking paths or road geometry. Windows solves paths and directions locally. "
@@ -43,8 +49,16 @@ public static class NavigationRequests
         {
         context.CharacterId, contextVersion = context.Version,
         sections = Sections(context, scope.QuestIds),
+        activeMount = RidingAccess.Current(context,now) is {} mount ? new
+        {
+            mount.MapId, mount.GroundSpeed, mount.SwimSpeed, canFlyHere=mount.AirSpeed>0,
+            equipmentItemId=int.TryParse(context.Sections["travel"].Data?["riding"]?["equipmentItemId"]?.ToString(),
+                out var item) && item>0 ? item : (int?)null,
+            scope="Departure only. Speeds do not establish access to a different area."
+        } : null,
         inventorySpace = CompactAdviceContext.InventorySummary(context, scope.QuestIds),
         nextSteps = RequestedSteps.Text(context),
+        acceptedPlanLinks = PlanLinks.Context(context, now),
         spendingReserve = new { Copper = reserve?.ReservedCopper, reserve?.ResearchedAt, reserve?.ExpiresAt },
         PlayerNotes = playerContext.PlayerNotes, characterPreferences = CompactAdviceContext.Preferences(playerContext.Preferences with
             { GoalPreferences = profile with
@@ -58,6 +72,15 @@ public static class NavigationRequests
         suggestedAbandonQuestIds = context.SuggestedAbandonQuestIds.Where(scope.QuestIds.Contains).ToList(),
         destinations = scope.Destinations,
         travelPlanning = scope.Travel(context),
+        transferEvidence = "Distinguish a building entrance from an interior service. If a Hearthstone shortcut is relevant, "
+            + "verify the observed bind and landing separately. Never guess an inn from a city name. "
+            + "When reusing a supplied destination as a manual stop, copy its exact id, name, mapId, x, y and sourceUrl, "
+            + "keep accessToken empty and preserve its quest phase. Keep objective areas approximate and separate "
+            + "from service endpoints. Cite every new endpoint and transfer. "
+            + "Check travel abilities for this character, edition, build, region and direction. Only include a personal portal "
+            + "with its known spell and matching ready token to a sourced fixed destination. Do not model a group summon, "
+            + "temporary gateway or someone else's portal as solo travel. Riding, flight, swimming and water walking are "
+            + "distinct. Equipment alone is not proof of an effect. Do not change the advice to simplify routing.",
         cachedNavigation = PublicGraph(RouteSources.Available(context) && scope.Graph is { } nativeGraph ? nativeGraph with {Edges=nativeGraph.Edges.Where(edge=>edge.Mode is not ("Walk" or "Mount")).ToList()} : scope.Graph),
         cachedNavigationCoverage = RouteSources.Available(context) || scope.Graph is null ? null : Coverage(context, now, reference: scope.Graph),
         researchScope = RouteSources.Available(context) ? LocalNavigationPlanner.ResearchScope(context,now) : null,
@@ -69,7 +92,7 @@ public static class NavigationRequests
         }, Protocol.Json);
     }
 
-    private static Dictionary<string, ObservedSection> Sections(CharacterState state, IReadOnlySet<int> questIds)
+    internal static Dictionary<string, ObservedSection> Sections(CharacterState state, IReadOnlySet<int> questIds)
     {
         var result = state.Sections.Where(pair => pair.Key is "client" or "character" or "zone" or "party")
             .ToDictionary(pair => pair.Key, pair => pair.Value);
@@ -179,5 +202,15 @@ public static class NavigationRequests
         if (response is not JsonObject answer) return response;
         foreach (var field in new[] { "questAdvice", "professionAdvice", "gearAdvice", "inventoryAdvice" }) answer[field] = "";
         return answer;
+    }
+
+    internal static void RestoreSummary(JsonObject answer, NavigationNetwork? network, List<string> restored)
+    {
+        if (network is null || network.Stops.Count == 0 || !NavigationNetworks.Valid(network) ||
+            answer["text"] is not JsonValue field || !field.TryGetValue<string>(out var text) ||
+            !string.IsNullOrWhiteSpace(text)) return;
+        // A validated stop is independent of route continuity, arrival and completion.
+        answer["text"] = $"Sourced navigation stops: {network.Stops.Count}.";
+        restored.Add("navigation.text");
     }
 }

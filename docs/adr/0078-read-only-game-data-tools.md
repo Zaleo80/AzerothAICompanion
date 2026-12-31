@@ -61,6 +61,24 @@ boundaries remain. It replaces ADR 0077's preselected fishing samples in request
 on-demand catalogue reads. It changes no automatic AI trigger, startup polling, addon/deployment
 behavior, consent or Chat/progression separation.
 
+## Assessment travel comparisons, 2026-12-30
+
+The Product Owner requested that the advisor consult the local journey comparison
+during an authorized assessment. Extend the existing lookup group with
+`compare_travel` for progression advice with pathfinding enabled. Bind a new
+set of opaque stop identifiers on every turn, including deltas. Only currently
+offered, verified destinations and unambiguous supported quest markers qualify.
+The origin, terrain, eligibility, fares and budget belong to the host. A tool call
+cannot supply or override them. No coordinates or path geometry are returned.
+
+Reuse the native solver for the proposed order, independently of any pending
+replacement for an older itinerary. Keep the speculative result out of route
+presentation, stop completion, citations, research triggers and persistence of
+the plan. Keep existing diagnostics and request limits. Permit at most three
+distinct comparisons of up to ten stops each per turn with a forty-second limit
+per comparison. Replayed results still count against the lookup byte budget.
+See [travel comparisons](../advice-travel.md) for output semantics.
+
 ## Validation
 
 Use fake RPC/provider/HTTP inputs and temporary data to cover real catalogue wiring, bosses and

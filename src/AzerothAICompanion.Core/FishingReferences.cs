@@ -13,12 +13,19 @@ public static class FishingReferences
     public const string SourceUrl="https://thesaltybobber.com/data/catch-tables.json";
     public const string GuideUrl="https://thesaltybobber.com/forever/where-to-fish/";
     public static FishingReferenceCatalogue? Current=>PublicReferenceAssets.Current(PublicResourceComponent.FishingCatalogue)?.Manifest.Fishing;
+    internal static FishingReferenceCatalogue? For(CharacterState? state)
+    {
+        if (!GameProduct.Retail(state)) return Current;
+        var atlas=RetailAtlas.For(state);
+        return atlas.SourceClient==SqliteKnowledgeStore.ClientKey(state!) ? atlas.Fishing : null;
+    }
     public static FishingReferenceCatalogue Parse(byte[] bytes,IReadOnlyList<MapDefinition>? maps=null)
     {
         if(bytes.Length>2*1024*1024)throw new InvalidDataException("Oversized fishing catalogue.");
         using var document=JsonDocument.Parse(bytes,new JsonDocumentOptions{MaxDepth=16});
         var root=document.RootElement;var spots=new List<FishingSpot>();var zones=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var zoneRows=root.GetProperty("zones");if(zoneRows.GetArrayLength() is 0 or >200)throw new InvalidDataException("Invalid fishing zone count.");
+        var maxZones=Math.Clamp(maps?.Count ?? 0,200,500);
+        var zoneRows=root.GetProperty("zones");if(zoneRows.GetArrayLength()==0 || zoneRows.GetArrayLength()>maxZones)throw new InvalidDataException("Invalid fishing zone count.");
         foreach(var zone in zoneRows.EnumerateArray())
         {
             var name=zone.GetProperty("zone").GetString()??"";
@@ -57,14 +64,26 @@ public static class FishingReferences
                 ||spot.Catches.Sum(item=>(long)item.Count)!=spot.Total)
                 throw new InvalidDataException("Invalid fishing catch samples.");
     }
+    internal static IEnumerable<GameDataRecord> Records(FishingReferenceCatalogue fish,GameDataProvenance provenance)
+    {
+        foreach (var spot in fish.Spots)
+            yield return new("fishing",spot.Zone+"/"+spot.Name,spot.Zone+" · "+spot.Name,
+                new { fish.PublishedDate, spot.Zone, spot.Name, spot.MapId, spot.Total, spot.WaterKind, spot.Catches,
+                    limitations = "Partial community catch samples, not probabilities. No coordinates, visible pools, skill thresholds or pool-type evidence. Missing records do not establish absence." },
+                provenance,spot.MapId,Category:spot.WaterKind);
+    }
+
     public static object? PlanningContext(CharacterState state)
     {
-        var set=PublicReferenceAssets.Current(PublicResourceComponent.FishingCatalogue);if(set?.Manifest.Fishing is not {} catalogue)return null;
+        if (For(state) is not {} catalogue) return null;
+        var retail=GameProduct.Retail(state);
+        var retrieved=retail ? RetailAtlas.For(state).Sources.Single(s=>s.Url==RetailAtlas.FishingUrl).RetrievedAt
+            : PublicReferenceAssets.Current(PublicResourceComponent.FishingCatalogue)?.Manifest.RetrievedAt;
         var maps=ResearchMapPins.PlanIdentity(state).Select(pin=>pin.MapId).Append(PlayerMapSnapshot.From(state).MapId??0).ToHashSet();
         var spots=catalogue.Spots.Where(spot=>spot.MapId is {} map&&maps.Contains(map)).Take(12)
             .Select(spot=>spot with{Catches=spot.Catches.OrderByDescending(item=>item.Count).Take(20).ToList()}).ToList();
-        return new { source=SourceUrl,publishedDate=catalogue.PublishedDate,referenceRetrievedAt=set.Manifest.RetrievedAt,
-            publisherClient="Forever",publisherBuild=(string?)null,requiresCurrentBuildVerification=true,
+        return new { source=retail?RetailAtlas.FishingUrl:SourceUrl,publishedDate=catalogue.PublishedDate,referenceRetrievedAt=retrieved,
+            publisherClient=retail?"Retail":"Forever",publisherBuild=(string?)null,requiresCurrentBuildVerification=true,
             meaning="Partial community catch samples; shares describe the sample, not catch probabilities. No coordinates, visible pools, skill thresholds or pool-type evidence. Missing records do not establish absence. Verify current applicability through authorized research before treating as current gameplay facts.",spots };
     }
 }

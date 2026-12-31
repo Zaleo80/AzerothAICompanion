@@ -52,7 +52,7 @@ public static class SessionMenu
     {
         var profile = GameplayProgression.Planning(state);
         bool Allowed(string domain) => StrategicOpportunities.Domains.Contains(domain) &&
-            !profile.HardConstraints.Any(rule => rule.Trim().TrimEnd('.').Equals("Avoid " + domain, StringComparison.OrdinalIgnoreCase));
+            !AdviceCoverage.Excluded(profile, domain);
         if (state.Advice.SessionChoices is { Count: > 0 } saved)
         {
             bool Applicable(AdventureChoice choice) => !choice.Label.Equals("Other", StringComparison.OrdinalIgnoreCase)

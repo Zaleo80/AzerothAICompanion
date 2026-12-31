@@ -4,6 +4,103 @@ namespace AzerothAICompanion.Tests;
 public sealed class CollectorMvpTests
 {
     private static string Root => TestRepository.Root;
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StripeDefaultsOnlyApplyToNewCharacters(bool retail)
+    {
+        var lua=AddonTests.Runtime();
+        lua.Globals["retail"]=retail;
+        lua.DoString("""
+            SlashCmdList={}
+            function CreateFrame()
+                rootFrame={RegisterEvent=function()end,SetScript=function(self,key,fn)self[key]=fn end}
+                return rootFrame
+            end
+            function UnitGUID() return "fixture" end
+            function time() return 1000 end
+            WOW_PROJECT_MAINLINE=1
+            WOW_PROJECT_ID=retail and 1 or 2
+            function GetBuildInfo() return nil,nil,nil,120107 end
+            """);
+        lua.Call(lua.Globals.Get("module"),File.ReadAllText(Path.Combine(Root,"addon/AzerothAICompanion_Collector/CollectorCore.lua")));
+        lua.DoString("""
+            rootFrame.OnEvent(rootFrame,"PLAYER_LOGIN")
+            assert(A.state.stripeEdge=="left" and A.state.stripeSize==2 and A.state.stripeOffset==0)
+            A.state.stripeEdge=nil
+            A.state.stripePosition=1
+            A.state.stripeSize=3
+            rootFrame.OnEvent(rootFrame,"PLAYER_LOGIN")
+            assert(A.state.stripeEdge==nil and A.state.stripePosition==1 and A.state.stripeSize==3)
+            """);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AiCommandOpensOptionsExplainsCommandsAndReloadsTheInterface(bool retail)
+    {
+        var lua=AddonTests.Runtime();
+        lua.Globals["retail"]=retail;
+        lua.DoString("""
+            SlashCmdList={}
+            function CreateFrame() return {RegisterEvent=function()end,SetScript=function()end,Hide=function()end} end
+            if retail then
+                Settings={RegisterCanvasLayoutCategory=function() return {GetID=function() return 41 end} end,
+                    RegisterAddOnCategory=function() end,OpenToCategory=function(id) opened=id end}
+            else
+                InterfaceOptions_AddCategory=function(panel) registered=panel end
+                InterfaceOptionsFrame_OpenToCategory=function(panel)
+                    assert(panel==registered)
+                    opened=41
+                end
+            end
+            """);
+        lua.Call(lua.Globals.Get("module"),File.ReadAllText(Path.Combine(Root,"addon/AzerothAICompanion_Collector/CollectorCore.lua")));
+        lua.DoString("""
+            assert(SLASH_AZEROTHAICOMPANION1=="/ai")
+            local ai=SlashCmdList.AZEROTHAICOMPANION
+            local messages={}
+            A.Print=function(message) messages[#messages+1]=message end
+            ai(" ")
+            assert(opened==41 and #messages==0)
+            opened=nil
+            ai("help")
+            local help=table.concat(messages," ")
+            assert(not opened and help:find("/ai update reloads",1,true) and help:find("/ai refresh collects",1,true))
+            A.state={collectContext=false}
+            A.ExportObservation=function() error("Unexpected export") end
+            local reloads=0
+            local function reload() reloads=reloads+1 end
+            if retail then C_UI={Reload=reload} else ReloadUI=reload end
+            ai(" Update ")
+            ai("update extra")
+            assert(messages[#messages]=="Usage: /ai update")
+            assert(reloads==1 and not A.state.collectContext)
+            A.StripeCommand=function(action) last=action end
+            for _,command in ipairs({"stripe","compact","legacy","top","bottom","left","right","unlock","lock","reset"}) do
+                ai(" "..command.." ")
+                assert(last==command)
+            end
+            ai("fps:4")
+            ai("visual on")
+            assert(A.state.visualUpdatesPerSecond==4 and A.state.visualLocationEnabled)
+            A.state.collectorEvents={}
+            A.diagnostics={}
+            A.VisualUpdatesPerSecond=function() return 4 end
+            ai("status")
+            assert(messages[#messages]:find("Local export disabled",1,true))
+            local exports=0
+            A.ExportObservation=function() exports=exports+1 end
+            ai("refresh")
+            ai("stop")
+            assert(not A.state.collectContext)
+            ai("export")
+            SlashCmdList.AZEROTHAICOMPANIONLEGACY("update")
+            assert(exports==3 and A.state.collectContext and reloads==1)
+            """);
+    }
+
     [Fact]
     public void BindChangeAndObservedHearthstoneUseAreMajorButCountdownTicksAndRepeatedSameBindAreNot()
     {

@@ -32,6 +32,24 @@ public sealed class CodexNotifications
         });
     }
 
+    internal const string OutputProgress = "outputProgress";
+
+    internal void PublishTurnEvent(JsonObject message)
+    {
+        var method = message["method"]?.GetValue<string>();
+        if (method is "item/completed" or "turn/completed" or "thread/tokenUsage/updated")
+            Publish(message);
+        else if (method == "item/agentMessage/delta" && message["params"] is JsonObject fields
+            && fields["delta"] is JsonValue delta && delta.TryGetValue<string>(out var text) && text.Length > 0
+            && fields["threadId"] is JsonValue thread && thread.TryGetValue<string>(out var threadId) && threadId.Length > 0
+            && fields["turnId"] is JsonValue turn && turn.TryGetValue<string>(out var turnId) && turnId.Length > 0)
+        {
+            // Only the owning turn needs a heartbeat. Never queue unfinished text.
+            Publish(new() { ["method"] = OutputProgress, ["params"] = new JsonObject
+                { ["threadId"] = threadId, ["turnId"] = turnId } });
+        }
+    }
+
     public void Publish(JsonObject notification)
     {
         var threadId = notification["params"]?["threadId"]?.GetValue<string>();

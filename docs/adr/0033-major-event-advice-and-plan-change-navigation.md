@@ -2,7 +2,7 @@
 
 ## Decision
 
-ADR 0034 subsequently adds login/reload/logout snapshot triggers and corrects missed-page recovery.
+ADR 0034 subsequently adds login, UI reload and logout snapshot triggers and corrects missed-page recovery.
 ADR 0074 subsequently removes login, group-roster and standalone dungeon-completion triggers;
 dungeon quest changes retain the ordinary quest triggers.
 

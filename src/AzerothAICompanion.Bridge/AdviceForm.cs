@@ -49,6 +49,7 @@ internal sealed class AdviceView : UserControl
             - /keep <message>   Save the original text as a note and send it
             - /update or /advice   Update advice
             - /nav or /navigation   Research navigation
+            - /nav destination   Ask for a route in Chat
             - /recover or /recovery   Review recovery
             - /clear, /cls or /new   Clear this chat and keep notes
             - /create <name>   Open and switch to a new tab
@@ -61,8 +62,10 @@ internal sealed class AdviceView : UserControl
             """;
     private readonly System.Windows.Forms.Timer refresh = new() { Interval = 1000 };
     private readonly CancellationTokenSource lifetime = new();
+    private readonly System.Windows.Forms.Timer chatTyping = new() { Interval = 30 };
     private bool resourcesDisposed;
     private readonly ComboBox characters = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 240 };
+    private readonly long openedAt;
     private Receipt? displayed;
     private sealed record DisplayedUpdate(string Revision, long AvailableAt);
     private readonly Dictionary<string, DisplayedUpdate> displayedAdviceUpdates = [];
@@ -71,6 +74,7 @@ internal sealed class AdviceView : UserControl
         int ImageCount = 0, ChatObjectiveContext? Objective = null, bool NoteRequested = false, bool Local = false);
     private CharacterState? chatCharacterContext;
     internal event Action<ChatJourney>? ChatRouteRequested;
+    internal Func<MapStopHelp, Task>? AskForStop { get; }
     private sealed record PendingChatNote(string CharacterId, ChatMessage Message, HashSet<string> ExistingNoteIds);
     private sealed class ChatSession
     {
@@ -161,6 +165,7 @@ internal sealed class AdviceView : UserControl
     {
         (string Character, string? Batch)? soundBaseline = null;
         clock = timeProvider ?? TimeProvider.System;
+        openedAt = clock.GetUtcNow().ToUnixTimeSeconds();
         this.readModel = readModel;
         Dock = DockStyle.Fill;
         chatItems = new(advice);
@@ -193,6 +198,13 @@ internal sealed class AdviceView : UserControl
         var chatNotice = new Label { Name = "ChatStatus", Dock = DockStyle.Bottom, Visible = false,
             AutoEllipsis = true, UseMnemonic = false, TextAlign = ContentAlignment.MiddleLeft };
         general.Controls.Add(chatNotice);
+        void ShowWait(ChatSession session, bool typingOnly = false)
+        {
+            var now = clock.GetUtcNow().ToUnixTimeMilliseconds();
+            chatNotice.Text = typingOnly ? session.Wait.Frame(now) : session.Wait.Text(now);
+            chatTyping.Enabled = session.Wait.IsTyping;
+        }
+
         split.Panel1.Controls.Add(general); split.Panel2.Controls.Add(panels); content.Controls.Add(split);
         var composerPanel = new ChatSurface { Dock = DockStyle.Bottom, Height = 32 };
         var composer = new ChatComposerTextBox { Name = "ChatInput", AccessibleName = "Message to AzerothAICompanion", Dock = DockStyle.Fill, Multiline = true, AcceptsReturn = true, ScrollBars = ScrollBars.None,
@@ -360,25 +372,36 @@ internal sealed class AdviceView : UserControl
             attachments.AddImage(image); CurrentChat().Error = null; RefreshAdvice();
         };
         composer.PasteFailed += message => { CurrentChat().Error = message; RefreshAdvice(); };
-        async Task SubmitAsync(string? question = null)
+        if (sendChatRequest is not null)
+            AskForStop = stop => SubmitAsync(stop: stop);
+        async Task SubmitAsync(string? question = null, MapStopHelp? stop = null)
         {
-            if (states?.Invoke().FirstOrDefault(state => state.CharacterId == selected)?.Preferences.LlmRequestsEnabled == false)
-            { RefreshAdvice(); return; }
+            var active = states?.Invoke().FirstOrDefault(state => state.CharacterId == selected);
+            if (active?.Preferences.LlmRequestsEnabled == false) { RefreshAdvice(); return; }
+            ChatObjectiveContext? find = null;
+            if (stop is not null)
+            {
+                if (changingWindow || CurrentChat().Busy || active is null || active.ActiveChatWindow != activeWindow) return;
+                find = stop.Resolve(active, clock.GetUtcNow().ToUnixTimeSeconds());
+                if (find is null) return;
+            }
             var chat = question is null;
+            // A find request owns just the selected objective. Leave the entire composer draft in place.
+            var fromComposer = chat && find is null;
+            var text = stop?.Question(active!) ?? question ?? composer.Text;
             var sendingKind = NavigationRequests.IsNavigationOnly(question) ? AdviceWorkKind.Navigation : AdviceWorkKind.Advice;
             var handler = chat ? sendChat ?? send : send;
             if ((handler is null && (!chat || sendChatImages is null && sendChatRequest is null)) || (chat ? CurrentChat().Busy
                 : reviewingRecovery || Busy(sendingKind))
-                || string.IsNullOrWhiteSpace(question ?? composer.Text) && (!chat || attachments.Snapshot().Length == 0)) return;
+                || string.IsNullOrWhiteSpace(text) && (!chat || attachments.Snapshot().Length == 0)) return;
             var requestCharacter = selected;
             var requestWindow = activeWindow;
-            var text = question ?? composer.Text;
-            var images = chat ? attachments.Snapshot() : [];
-            var requestObjective = chat ? objective : null;
+            var images = fromComposer ? attachments.Snapshot() : [];
+            var requestObjective = chat ? find ?? objective : null;
             var originalChannel = composer.Channel;
-            var saveNote = chat && composer.KeepNote && !string.IsNullOrWhiteSpace(text);
+            var saveNote = fromComposer && composer.KeepNote && !string.IsNullOrWhiteSpace(text);
             var session = CurrentChat();
-            if (chat) { session.Sending = true; session.Wait.Start(clock.GetUtcNow().ToUnixTimeSeconds()); }
+            if (chat) { session.Sending = true; session.Wait.Start(clock.GetUtcNow().ToUnixTimeMilliseconds()); }
             else { sendingCharacter = requestCharacter; reviewingRecovery = true; }
             characters.Enabled = false;
             if (chat) session.Error = null;
@@ -408,10 +431,13 @@ internal sealed class AdviceView : UserControl
                     session.Note = saveNote ? new(requestCharacter, message,
                         states?.Invoke().FirstOrDefault(state => state.CharacterId == requestCharacter)?.PlayerNotes.Select(note => note.Id).ToHashSet()
                             ?? []) : null;
-                    InputHistory().Remember(new(text, originalChannel));
+                    if (fromComposer) InputHistory().Remember(new(text, originalChannel));
                     messages.Add(message); RenderMessages();
-                    composer.Channel = null; composer.Clear(); UpdateChannel();
-                    SetObjective(null);
+                    if (fromComposer)
+                    {
+                        composer.Channel = null; composer.Clear(); UpdateChannel();
+                        SetObjective(null);
+                    }
                 }
                 var replyId = chat && sendChatRequest is not null
                     ? await sendChatRequest(requestCharacter, text, saveNote, images, requestObjective)
@@ -420,12 +446,12 @@ internal sealed class AdviceView : UserControl
                     : await handler!(requestCharacter, text, saveNote);
                 if (chat)
                 {
-                    if (selected == requestCharacter && activeWindow == requestWindow)
+                    if (fromComposer && selected == requestCharacter && activeWindow == requestWindow)
                     {
                         attachments.ClearImages();
                         SizeComposer();
                     }
-                    else if (drafts.TryGetValue((requestCharacter, requestWindow), out var draft))
+                    else if (fromComposer && drafts.TryGetValue((requestCharacter, requestWindow), out var draft))
                         drafts[(requestCharacter, requestWindow)] = draft with { Images = [] };
                     if ((selected != requestCharacter || activeWindow != requestWindow) &&
                         readReply?.Invoke(replyId) is { } completed)
@@ -443,15 +469,18 @@ internal sealed class AdviceView : UserControl
                 if (chat)
                 {
                     session.Error = error.Message;
+                    if (!fromComposer) return;
                     if (activeWindow != requestWindow)
                     {
                         var key = (requestCharacter, requestWindow);
                         var draft = drafts.GetValueOrDefault(key);
                         if (string.IsNullOrEmpty(draft.Text) && draft.Channel is null)
-                            drafts[key] = (text, originalChannel, draft.Objective ?? requestObjective, draft.Images ?? images);
+                            drafts[key] = ("", null, draft.Objective ?? requestObjective, draft.Images ?? images);
                         return;
                     }
-                    if (composer.TextLength == 0 && composer.Channel is null) { composer.Channel = originalChannel; composer.Text = text; if (objective is null) SetObjective(requestObjective); }
+                    // Submitted text and channel are already available through Up in this tab.
+                    if (composer.TextLength == 0 && composer.Channel is null && objective is null)
+                        SetObjective(requestObjective);
                 }
                 else lastError = error is RecommendationRejectedException ? null : error.Message;
             }
@@ -612,6 +641,11 @@ internal sealed class AdviceView : UserControl
                 await ChangeWindowAsync(new(action, activeWindow, composer.Text[command.Length..]), true);
                 return;
             }
+            if (NavigationRequests.HasChatDestination(composer.Text))
+            {
+                if (composer.CanSend) await SubmitAsync();
+                return;
+            }
             if (composer.Text.TrimEnd().Length != command.Length)
             {
                 LocalMessage("Use /help for commands or /say to send literal text.");
@@ -701,7 +735,7 @@ internal sealed class AdviceView : UserControl
                 {
                     var updatedItems = ItemCatalog.From(active);
                     var updatedQuests = QuestCatalog.From(active);
-                    var updatedDestinations = DestinationCatalog.From(active);
+                    var updatedDestinations = MapCatalog.Destinations(active);
                     var itemsChanged = itemCatalog.Fingerprint != updatedItems.Fingerprint || questCatalog.Fingerprint != updatedQuests.Fingerprint
                         || destinationCatalog.Fingerprint != updatedDestinations.Fingerprint;
                     itemCatalog = updatedItems;
@@ -748,7 +782,9 @@ internal sealed class AdviceView : UserControl
                     panels.Display(active.Advice, last?.Sources ?? [], active.Plan, displayedState,
                         navigationPlan: navigationCharacter == active.CharacterId ? navigationPlan : null);
                     if (active.AssessedAt > 0)
-                        RecordDisplayed(displayedAdviceUpdates, selected, active.LastAdviceBatchId ?? active.AssessedAt.ToString());
+                        RecordDisplayed(displayedAdviceUpdates, selected, active.LastAdviceBatchId ?? active.AssessedAt.ToString(), active.AssessedAt);
+                    else if (panels.DisplayedFallbackPlanRevision is { } revision)
+                        RecordDisplayed(displayedAdviceUpdates, selected, $"local-plan:{revision}", revision);
                     // Track published batches even while muted. Restoring a character establishes a silent baseline.
                     var previous = soundBaseline;
                     soundBaseline = (selected, active.LastAdviceBatchId);
@@ -838,7 +874,12 @@ internal sealed class AdviceView : UserControl
             panels.SetUpdating(activelyUpdating && Running(AdviceWorkKind.Advice));
             if (navigationSpinner is not null) navigationSpinner.Updating = activelyUpdating && Running(AdviceWorkKind.Navigation);
             var workText = AdviceWorkStatus.Text(kind);
-            chatNotice.Text = chatError ?? (chatting ? currentChat.Wait.Text(clock.GetUtcNow().ToUnixTimeSeconds()) : chatRecovery ? "Chat paused · ChatGPT → Recovery…" : "");
+            if (chatting && chatError is null) ShowWait(currentChat);
+            else
+            {
+                chatTyping.Stop();
+                chatNotice.Text = chatError ?? (chatRecovery ? "Chat paused · ChatGPT → Recovery…" : "");
+            }
             chatNotice.Height = chatNotice.Font.Height * (chatError is null ? 1 : 2) + LogicalToDeviceUnits(4);
             chatNotice.ForeColor = chatError is null && !chatRecovery ? ChatSurface.Muted : WowTheme.Warning;
             chatNotice.Visible = chatNotice.Text.Length > 0;
@@ -866,9 +907,17 @@ internal sealed class AdviceView : UserControl
                 && selected == navigationCharacter;
             if (updateAction is not null) updateAction.Enabled = update.Enabled;
             if (researchAction is not null) researchAction.Enabled = canResearch && selected!=ObservationEngine.GeneralChat;
-            UpdateAge(updateAge, displayedAdviceUpdates.GetValueOrDefault(selected)?.AvailableAt ?? 0, "Advice displayed since");
+            var showingAdvice = known is null || activeState is { AssessedAt: > 0 } || panels.DisplayedFallbackPlanRevision.HasValue;
+            UpdateAge(updateAge, showingAdvice ? displayedAdviceUpdates.GetValueOrDefault(selected)?.AvailableAt ?? 0 : 0,
+                "Last advice update");
             UpdateNavigationAge();
         }
+        chatTyping.Tick += (_, _) =>
+        {
+            var session = CurrentChat();
+            if (session.Busy && session.Error is null && session.Wait.IsTyping) ShowWait(session, typingOnly: true);
+            else chatTyping.Stop();
+        };
         refresh.Tick += (_, _) => RefreshAdvice();
         Load += (_, _) => RefreshAdvice();
         refreshNow = RefreshAdvice;
@@ -877,12 +926,14 @@ internal sealed class AdviceView : UserControl
         RefreshAdvice();
     }
 
-    private void RecordDisplayed(Dictionary<string, DisplayedUpdate> updates, string characterId, string revision)
+    private void RecordDisplayed(Dictionary<string, DisplayedUpdate> updates, string characterId, string revision,
+        long completedAt = 0)
     {
-        // Request/evidence timestamps are provenance. The paper's age starts only after rendering
-        // the completed result, and survives polling, tab switches and retained-content labels.
-        if (!updates.TryGetValue(characterId, out var previous) || previous.Revision != revision)
-            updates[characterId] = new(revision, clock.GetUtcNow().ToUnixTimeSeconds());
+        if (updates.TryGetValue(characterId, out var previous) && previous.Revision == revision) return;
+
+        // Restored advice predates this view. New results start aging when first rendered.
+        var restored = previous is null && completedAt > 0 && completedAt < openedAt;
+        updates[characterId] = new(revision, restored ? completedAt : clock.GetUtcNow().ToUnixTimeSeconds());
     }
 
     private void UpdateNavigationAge() => UpdateAge(navigationAge,
@@ -925,7 +976,7 @@ internal sealed class AdviceView : UserControl
         context.Text = $"Character: {label} • Assessed context: {receipt.SnapshotVersion}\nGenerated {DateTimeOffset.FromUnixTimeSeconds(receipt.GeneratedAt).ToLocalTime():g}. In-game changes may be newer.";
         panels.Display(receipt.Advice, receipt.Sources);
         if (receipt.Applied && receipt.Purpose != RequestPurpose.Chat && receipt.Advice is not null)
-            RecordDisplayed(displayedAdviceUpdates, receipt.CharacterId, receipt.BatchId);
+            RecordDisplayed(displayedAdviceUpdates, receipt.CharacterId, receipt.BatchId, receipt.GeneratedAt);
         if (receipt.Purpose == RequestPurpose.Assessment) return;
         messages.Add(new(false, receipt.Text, Journey: receipt.ChatJourney));
         RenderMessages();
@@ -1021,7 +1072,7 @@ internal sealed class AdviceView : UserControl
         if (disposing && !resourcesDisposed)
         {
             resourcesDisposed = true;
-            lifetime.Cancel(); lifetime.Dispose(); refresh.Dispose(); reloadTip.Dispose();
+            lifetime.Cancel(); lifetime.Dispose(); refresh.Dispose(); chatTyping.Dispose(); reloadTip.Dispose();
             navigationPage?.Dispose();
             if(navigationAge.Parent is null) navigationAge.Dispose();
         }

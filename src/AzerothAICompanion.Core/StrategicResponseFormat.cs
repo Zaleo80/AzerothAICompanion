@@ -9,6 +9,25 @@ public static class StrategicResponseFormat
 
     public static JsonNode Schema() => TypeSchema(typeof(StrategicResponse));
 
+    internal static void ConstrainPreferences(JsonNode fields, CharacterState? captured = null)
+    {
+        fields["id"]!["minLength"] = 1;
+        fields["reason"]!["minLength"] = 1;
+        fields["evidenceIds"]!["minItems"] = 1;
+        fields["evidenceIds"]!["maxItems"] = 64;
+        fields["evidenceIds"]!["items"]!["maxLength"] = 100;
+        var weights = fields["weights"]!;
+        weights["description"] = $"Include every non-rejected goal once. Total {GoalPreferences.Total}. Preserve exact locks, relative balance and inactive weights. Propose only with current evidence.";
+        // Tool definitions can outlive a snapshot. Bind only the per-turn response to current IDs.
+        if (captured is null) return;
+        var profile = GoalPreferences.Effective(captured);
+        fields["profileVersion"]!["enum"] = new JsonArray(profile.Version);
+        var ids = profile.Goals.Where(g => !g.Rejected).Select(g => g.Id).ToArray();
+        weights["minItems"] = ids.Length;
+        weights["maxItems"] = ids.Length;
+        if (ids.Length > 0) weights["items"]!["properties"]!["goalId"]!["enum"] = JsonSerializer.SerializeToNode(ids);
+    }
+
     private static JsonNode TypeSchema(Type type)
     {
         if (Nullable.GetUnderlyingType(type) is { } nullable)
@@ -41,7 +60,29 @@ public static class StrategicResponseFormat
                 schema = new JsonObject { ["anyOf"] = new JsonArray(schema, new JsonObject { ["type"] = "null" }) };
             properties[name] = schema; required.Add(name);
         }
-        return new JsonObject { ["type"] = "object", ["additionalProperties"] = false, ["properties"] = properties, ["required"] = required };
+        var row = new JsonObject { ["type"] = "object", ["additionalProperties"] = false, ["properties"] = properties, ["required"] = required };
+        if (type != typeof(ExpectedOutcomeCriterion)) return row;
+
+        JsonObject For(string[] kinds, string? exactTarget = null, string? pattern = null)
+        {
+            var variant = row.DeepClone().AsObject();
+            var fields = variant["properties"]!;
+            fields["kind"]!["enum"] = JsonSerializer.SerializeToNode(kinds);
+            var target = fields["target"]!;
+            if (exactTarget is not null) target["enum"] = new JsonArray(exactTarget);
+            if (pattern is not null) target["pattern"] = pattern;
+            return variant;
+        }
+
+        return new JsonObject
+        {
+            ["description"] = "Optional observable results only. Omit a criterion when its exact target is unknown.",
+            ["anyOf"] = new JsonArray(
+                For(ExpectedOutcomeCriterion.NumericTargetKinds, pattern: "^[1-9][0-9]{0,9}$"),
+                For(["Bags"], ExpectedOutcomeCriterion.FreeBagSlots),
+                For(["Gold"], ExpectedOutcomeCriterion.CarriedGold),
+                For(ExpectedOutcomeCriterion.IdentityTargetKinds))
+        };
     }
 
     private static void Constrain(Type owner, string name, JsonNode schema)
@@ -56,7 +97,6 @@ public static class StrategicResponseFormat
             (nameof(GearRetention), "classification") => ["EquipNow", "KeepSecondaryRole", "KeepUpcomingContent", "TemporaryUpgrade", "SellDisenchant", "NeedsEvaluation"],
             (nameof(StrategicHorizon), "horizon") => ["Immediate", "Session", "Upcoming", "LongTerm"],
             (nameof(StepQuestRequirement), "phase") => ["Pickup", "Objective", "TurnIn"],
-            (nameof(ExpectedOutcomeCriterion), "kind") => ["Equipment", "Bags", "Talent", "Recipe", "Flight", "Gold", "Navigation"],
             (nameof(DevelopmentRequirement), "kind") => ["Level", "Quest", "Equipment", "Item", "Gold", "Talent", "Recipe", "Flight", "Profession", "Spell"],
             _ => null
         };
@@ -89,21 +129,103 @@ public static class StrategicResponseFormat
         { target["maxItems"] = name == "destinationKeys" ? 32 : 64; target["items"]!["maxLength"] = 100; }
         if (name is "successCriteria" or "outcomeCriteria" or "requirementCriteria" or "citations" or "horizons" or "proposals") target["maxItems"] = 32;
         if (name is "contributions" or "constraintTags") target["maxItems"] = 64;
-        if (name == "constraintTags") target["items"]!["maxLength"] = 1000;
+        if (owner == typeof(ExpectedOutcomeCriterion) && name == "target")
+        {
+            target["minLength"] = 1;
+            target["description"] = "For Talent use only the captured node ID (development.choices.node or development.allocated.node) as a decimal string. Keep entry ID, tree ID and spell ID out of target. For Equipment use item ID and for Recipe use recipe ID. Use the exact reported flight ID for Flight or destination key for Navigation.";
+        }
+        if (owner == typeof(ExpectedOutcomeCriterion) && name == "amount")
+            target["description"] = "Expected observed value. For Talent use the resulting rank, not the number of points spent.";
+        if (name == "constraintTags")
+        {
+            target["items"]!["maxLength"] = 1000;
+            target["description"] = "Only violated hard constraints or mandatory objectives. Use [] for compatible work. Goal benefits belong in contributions.";
+        }
     }
 
-    public static StrategicResponse? Read(JsonNode? node)
+    internal static void BindObjectiveReferences(JsonObject schema, CharacterState captured)
+    {
+        var objectives = captured.Objectives.Items.Select(objective => objective.Id).Order(StringComparer.Ordinal).ToArray();
+        var definitions = schema["$defs"]!;
+        var fields = schema["properties"]!["strategy"]!["properties"]!;
+        var alternatives = fields["opportunities"]!["items"]!["properties"]!["objectiveIds"]!;
+        if (objectives.Length == 0)
+            alternatives["maxItems"] = 0;
+        else
+            alternatives["items"]!["enum"] = JsonSerializer.SerializeToNode(objectives);
+
+        definitions["optionalObjectiveReference"] = new JsonObject
+        {
+            ["type"] = "string",
+            ["enum"] = JsonSerializer.SerializeToNode(objectives.Prepend("")),
+            ["description"] = "Use an exact objective ID from this character. Use an empty string when the record has no associated objective."
+        };
+        foreach (var name in new[] { "milestones", "reservations", "gear", "horizons" })
+            fields[name]!["items"]!["properties"]!["objectiveId"] = new JsonObject { ["$ref"] = "#/$defs/optionalObjectiveReference" };
+        fields["proposals"]!["items"]!["properties"]!["parentObjectiveId"] = new JsonObject { ["$ref"] = "#/$defs/optionalObjectiveReference" };
+    }
+
+    internal static void ShareAdviceEvidenceSchemas(JsonObject schema, CharacterState captured)
+    {
+        var sectionIds = captured.Sections.Where(pair => pair.Value.Status is "available" or "partial")
+            .Select(pair => (JsonNode?)JsonValue.Create(pair.Key)).ToArray();
+        var definitions = schema["$defs"]!.AsObject();
+        var fullSource = TypeSchema(typeof(StrategyProvenance));
+        JsonNode source = fullSource;
+        if (sectionIds.Length > 0)
+        {
+            definitions["observationSource"] = new JsonObject
+            {
+                ["type"] = "object", ["additionalProperties"] = false,
+                ["description"] = "Use only for a direct observation from the named captured section. Windows supplies its provenance. Use Model for an inferred action or recommendation.",
+                ["properties"] = new JsonObject
+                {
+                    ["origin"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("Observation") },
+                    ["sourceId"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray(sectionIds) }
+                },
+                ["required"] = new JsonArray("origin", "sourceId")
+            };
+            fullSource["properties"]!["origin"]!["enum"] = new JsonArray("Research", "Model");
+            source = new JsonObject { ["anyOf"] = new JsonArray(
+                new JsonObject { ["$ref"] = "#/$defs/observationSource" }, fullSource) };
+        }
+        definitions["strategicSource"] = source;
+        definitions["strategicOutcomeCriterion"] = TypeSchema(typeof(ExpectedOutcomeCriterion));
+        Bind(schema["properties"]!["strategy"]);
+        Bind(definitions["selected"]);
+
+        static void Bind(JsonNode? node)
+        {
+            if (node is JsonArray array)
+            {
+                foreach (var item in array) Bind(item);
+            }
+            if (node is not JsonObject obj) return;
+            foreach (var (key, value) in obj.ToList())
+            {
+                if (key == "source" && value?["properties"]?["contentHash"] is not null)
+                    obj[key] = new JsonObject { ["$ref"] = "#/$defs/strategicSource" };
+                else if (key == "outcomeCriteria" && value?["items"] is not null)
+                    value["items"] = new JsonObject { ["$ref"] = "#/$defs/strategicOutcomeCriterion" };
+                else Bind(value);
+            }
+        }
+    }
+
+    public static StrategicResponse? Read(JsonNode? node) => Read(node, null);
+
+    internal static StrategicResponse? Read(JsonNode? node, CharacterState? captured)
     {
         if (node is null) return null;
-        var copy = node.DeepClone(); Normalize(copy);
+        var copy = node.DeepClone(); Normalize(copy, captured);
         try { return copy.Deserialize<StrategicResponse>(new JsonSerializerOptions(Protocol.Json)
             { UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow }) ?? throw new ProtocolException("Missing strategic response."); }
         catch (JsonException) { throw new ProtocolException("Invalid structured strategic response."); }
     }
 
-    private static void Normalize(JsonNode? node)
+    private static void Normalize(JsonNode? node, CharacterState? captured)
     {
-        if (node is JsonArray array) { foreach (var item in array) Normalize(item); return; }
+        if (node is JsonArray array) { foreach (var item in array) Normalize(item, captured); return; }
         if (node is not JsonObject obj) return;
         foreach (var (key, value) in obj.ToList())
         {
@@ -120,7 +242,17 @@ public static class StrategicResponseFormat
                 }
                 obj[key] = result;
             }
-            else Normalize(value);
+            else if (key == "source" && captured is not null && value is JsonObject { Count: 2 } reference
+                && reference["origin"]?.ToString() == "Observation"
+                && reference["sourceId"] is JsonValue id && id.TryGetValue<string>(out var sectionId))
+            {
+                if (!captured.Sections.TryGetValue(sectionId, out var section) || section.Status is not ("available" or "partial"))
+                    throw new ProtocolException("Strategic observation reference is not available in the captured section.");
+                obj[key] = JsonSerializer.SerializeToNode(new StrategyProvenance("Observation", sectionId,
+                    SqliteKnowledgeStore.ClientKey(captured) ?? "", section.ObservedAt, 0,
+                    RecommendationLifecycle.SectionHash(captured, sectionId), []), Protocol.Json);
+            }
+            else Normalize(value, captured);
         }
     }
 }

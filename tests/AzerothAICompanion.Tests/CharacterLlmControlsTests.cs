@@ -115,6 +115,19 @@ public sealed class CharacterLlmControlsTests
     }
 
     [Fact]
+    public async Task WebSearchCheckUsesGeneralChatWithoutRequestingAnAssessment()
+    {
+        var advisor = new Advisor();
+        var engine = new ObservationEngine(new Store(State()), advisor, new Clock());
+        var reply = await AzerothAICompanion.Bridge.Program.CheckWebSearchAsync(engine, default);
+        var call = Assert.Single(advisor.Calls);
+        Assert.Equal(ObservationEngine.GeneralChat, call.State.CharacterId);
+        Assert.Empty(call.State.Sections);
+        Assert.Equal(RequestPurpose.Chat, call.Update.Purpose);
+        Assert.False(reply.WebResearchPerformed);
+    }
+
+    [Fact]
     public async Task OptOutCancelsBothActiveLanesAndPreservesUncertaintyEventsAndOtherCharacters()
     {
         var original = State(); var store = new Store(original, State("main")); var advisor = new Advisor { Hold = true };

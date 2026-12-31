@@ -32,14 +32,14 @@ internal sealed class DesktopContext : ApplicationContext
     internal Form? Window => window;
     public DesktopContext(BridgeWorker worker, RuntimeSettings settings, string configPath, VisualLocationReceiver? visualLocation = null,
         SingleInstanceActivation? activation = null, SubscriptionUsageMonitor? subscriptionUsage = null, ILogger<DesktopContext>? logger = null,
-        bool firstRun = false, ICodexRpc? accountRpc = null)
+        bool showInstallationGuide = false, ICodexRpc? accountRpc = null)
     {
         this.worker = worker; this.settings = settings; this.configPath = configPath; this.visualLocation = visualLocation;
         this.subscriptionUsage = subscriptionUsage;
         this.accountRpc = accountRpc;
         this.logger = logger;
         ShowWindow();
-        if (firstRun) window!.BeginInvoke(new Action(GuideInstallation));
+        if (showInstallationGuide) window!.BeginInvoke(new Action(GuideInstallation));
         activation?.Listen(ShowWindow, () => window?.Close());
     }
     private async void Configure()
@@ -49,8 +49,18 @@ internal sealed class DesktopContext : ApplicationContext
         if (subscriptionUsage is not null)
             dialog.AccountSignedIn += () => _ = subscriptionUsage.RefreshAsync(CancellationToken.None);
         if (await dialog.ShowInsideAsync(window) != DialogResult.OK) return;
-        try { SaveConnection(dialog.Settings); }
+        var choices = dialog.Settings;
+        try { SaveConnection(settings.Current with { Model = choices.Model, NavigationModel = choices.NavigationModel,
+            AdviceEffort = choices.AdviceEffort, NavigationEffort = choices.NavigationEffort }); }
         catch (Exception error) { _ = EmbeddedDialogs.NotifyAsync(window, error.Message, "AzerothAICompanion"); return; }
+    }
+    private async void ConfigureWow()
+    {
+        if (worker.Busy) { await EmbeddedDialogs.NotifyAsync(window, "Wait for the current AI request before changing game settings."); return; }
+        using var dialog = new WowSettingsDialog(settings.Current);
+        if (await dialog.ShowInsideAsync(window) != DialogResult.OK) return;
+        try { SaveConnection(dialog.Settings); }
+        catch (Exception error) { await EmbeddedDialogs.NotifyAsync(window, error.Message, "WoW settings"); return; }
         if (dialog.StartGuide) GuideInstallation();
     }
     private void SaveConnection(BridgeSettings value)
@@ -61,9 +71,18 @@ internal sealed class DesktopContext : ApplicationContext
     private async void GuideInstallation()
     {
         if (window is not { IsDisposed: false }) return;
-        using var guide = new InstallationWizard(settings.Current, SaveConnection, () => worker.ImportedCharacter);
-        if (await guide.ShowInsideAsync(window) == DialogResult.OK && guide.CharacterId is { } id && !window.IsDisposed)
-            window.SelectCharacter(id);
+        using var guide = new InstallationWizard(settings.Current, SaveConnection, () => worker.ImportedCharacter, sharedRpc: accountRpc);
+        if (await guide.ShowInsideAsync(window) != DialogResult.OK || guide.CharacterId is not { } id || window.IsDisposed) return;
+        try
+        {
+            if (settings.Current.InstallationSetupCompleted != true)
+                SaveConnection(settings.Current with { InstallationSetupCompleted = true });
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            await EmbeddedDialogs.NotifyAsync(window, error.Message, "Installation setup");
+        }
+        if (!window.IsDisposed) window.SelectCharacter(id);
     }
     private void ShowWindow()
     {
@@ -94,7 +113,9 @@ internal sealed class DesktopContext : ApplicationContext
                 }, compact: true,
                 sendChat: (id, text, keep) => SendAsync(id, text, keep, true), readWorkBusy: () => worker.WorkBusy,
                 readWorkKind: () => worker.WorkKind, readWorkCharacter: () => worker.WorkCharacterId,
-                changeWindow: worker.ChangeChatWindowAsync, isRunning: worker.IsRunning, readModel: () => settings.Current.Model, readAutomaticAdvice: () => settings.Current.AutomaticAdvice,
+                changeWindow: worker.ChangeChatWindowAsync, isRunning: worker.IsRunning, readModel: () =>
+                    subscriptionUsage?.Current is { Preference: not null } active ? active.Model : "ChatGPT",
+                readAutomaticAdvice: () => settings.Current.AutomaticAdvice,
                 sendChatImages: (id, text, keep, images) => SendAsync(id, text, keep, true, images),
                 sendChatRequest: (id, text, keep, images, objective) => SendAsync(id, text, keep, true, images, objective));
             conversation.NewAdviceSound += PlayAdviceSound;
@@ -121,8 +142,14 @@ internal sealed class DesktopContext : ApplicationContext
                     CancellationToken.None, chat: true, setup: setup)),
                 startupPublicResources:startupPublicResources,saveMemoryReview:worker.SaveMemoryReviewAsync, saveObjective:worker.SaveObjectiveAsync, saveStrategy:worker.SaveStrategyAsync,
                 readWorkProgress: worker.ProgressFor, readActiveWork: id => worker.WorkBusy && worker.WorkCharacterId == id ? worker.WorkKind : AdviceWorkKind.None,
-                readAutomaticAdvice: () => settings.Current.AutomaticAdvice);
-            // Only a deliberate change in the character selector can switch remembered installations.
+                readAutomaticAdvice: () => settings.Current.AutomaticAdvice,
+                foreverArtworkDirectory: () =>
+                {
+                    var current = settings.Current;
+                    return BundledAssets.IsForever(current.GameDirectory) ? current.GameDirectory
+                        : current.GameFolders.GetValueOrDefault("Forever");
+                });
+            window.OpenWowSettings = ConfigureWow;
             window.SelectInstallation = id =>
             {
                 if (!GameProduct.IsPlayer(id)) return;
