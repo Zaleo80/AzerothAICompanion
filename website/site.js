@@ -36,6 +36,15 @@ shots.forEach((card, i) => {
   dots.append(dot);
 });
 display(0);
+for (const link of document.querySelectorAll('.route-example')) {
+  const index = shots.findIndex(card => card.querySelector('img').src === link.href);
+  if (index < 0) continue;
+  link.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    show(index);
+  });
+}
 document.querySelector('.gallery .prev').onclick = () => display(first-1);
 document.querySelector('.gallery .next').onclick = () => display(first+1);
 modal.querySelector('.prev').onclick = () => show(selected-1);

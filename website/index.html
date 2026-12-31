@@ -14,8 +14,8 @@
 <meta property="og:image" content="https://azerothaicompanion.com/assets/journey.png">
 <link rel="icon" href="assets/favicon.ico">
 <link rel="preload" href="assets/title.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=journey-4">
-<script src="site.js?v=journey-2" defer></script>
+<link rel="stylesheet" href="style.css?v=routes-1">
+<script src="site.js?v=routes-1" defer></script>
 </head>
 <body id="overview">
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -76,7 +76,7 @@
 <p><strong class="play-promise">The more you play, the better your companion gets.</strong>Get advice tailored to your goals and progress across <a href="#playstyle">19 areas of play</a> and follow your route on a second screen.</p>
 <div class="actions"><a class="btn primary" href="#download"><svg><use href="#windows"/></svg>Download</a>
 <a class="btn" href="#screenshots"><svg><use href="#gallery"/></svg>View screenshots</a></div>
-<div class="meta">v0.10.0 <i></i> Windows x64 <i></i> Portable <i></i> Works with ChatGPT Free or Go</div>
+<div class="meta"><a href="#releases">New in 0.10.0</a> <i></i> Windows x64 <i></i> Portable <i></i> Works with ChatGPT Free or Go</div>
 <div class="links join"><a href="community.html#players">Test the WoW:Retail beta features</a> · <a href="community.html#developers">Build the Windows UI</a></div>
 </div></div></section>
 <section class="screens" id="screenshots" aria-label="Screenshots">
@@ -86,9 +86,11 @@
 <div class="gallery">
 <button class="round prev" aria-label="Previous screenshots"><svg><use href="#arrow"/></svg></button>
 <div class="shots">
+<button class="shot"><span class="frame"><img src="assets/azshara-route.png" alt="Red dots lead to step 1 by the Ruins of Eldarath. Amber dots lead to step 2 at the harbor." loading="lazy"></span><strong>Azshara · Retail beta</strong><span class="description">Follow the red trail to the first stop. The amber trail previews the next leg to the harbor.</span></button>
+<button class="shot"><span class="frame"><img src="assets/barrens-route.png" alt="Two quest icons at Ratchet share the number 2. A blue line points from the offset icon to its location." loading="lazy"></span><strong>The Barrens · Forever</strong><span class="description">See both contacts at Ratchet. A blue line connects the offset marker to its location.</span></button>
 <button class="shot"><span class="frame"><img src="assets/stormwind-focus.png" alt="Pick a goal for this session based on your playstyle and progress." loading="lazy"></span><strong>Choose your focus</strong><span class="description">Pick a goal for this session based on your playstyle and progress.</span></button>
-<button class="shot"><span class="frame"><img src="assets/context-chat.png" alt="A question about questing gets a spell rotation based on the equipped weapon and available abilities." loading="lazy"></span><strong>Ask your companion</strong><span class="description">Just ask. Your companion uses your in-game context to tailor the answer.</span></button>
-<button class="shot"><span class="frame"><img src="assets/westfall-trail.png" alt="Follow the red trail across Westfall from Sentinel Hill." loading="lazy"></span><strong>Walking routes</strong><span class="description">Follow a marked path to your destination on the map.</span></button>
+<button class="shot" hidden><span class="frame"><img src="assets/context-chat.png" alt="A question about questing gets a spell rotation based on the equipped weapon and available abilities." loading="lazy"></span><strong>Ask your companion</strong><span class="description">Just ask. Your companion uses your in-game context to tailor the answer.</span></button>
+<button class="shot" hidden><span class="frame"><img src="assets/westfall-trail.png" alt="Follow the red trail across Westfall from Sentinel Hill." loading="lazy"></span><strong>Walking routes</strong><span class="description">Follow a marked path to your destination on the map.</span></button>
 <button class="shot" hidden><span class="frame"><img src="assets/deadmines-lookup.png" alt="Search for “Deadmines” to find the entrance or view a dungeon floor." loading="lazy"></span><strong>Map search</strong><span class="description">Find places, dungeon entrances and individual floors by name.</span></button>
 <button class="shot" hidden><span class="frame"><img src="assets/unexplored-zones.png" alt="Map of the area around Grom&rsquo;gol Base Camp with quest markers and points of interest." loading="lazy"></span><strong>Explore new zones</strong><span class="description">Browse maps of unexplored zones before you visit.</span></button>
 <button class="shot" hidden><span class="frame"><img src="assets/singing-blue-shards.png" alt="The Singing Blue Shards map marker shows quest progress and a link to the quest on Wowhead." loading="lazy"></span><strong>Explore quest resources</strong><span class="description">Open external quest guides directly from map markers.</span></button>
@@ -144,7 +146,7 @@
 <h2>Get AzerothAICompanion</h2>
 <p><a class="btn primary" href="https://github.com/Zaleo80/AzerothAICompanion/releases/latest/download/AzerothAICompanion.exe"><svg><use href="#windows"/></svg>Download for Windows</a></p>
 <p class="links"><a href="trust.html">What data does the companion use?</a></p>
-<p>The current version fully supports only <strong>WoW:Forever</strong>. Support for <strong>WoW:Retail is still in beta</strong>. We’ll release version 1 only if Retail support is stable and adds real value for players.</p>
+<p>Version 0.10.0 includes <strong>WoW:Retail beta support</strong> alongside full support for <strong>WoW:Forever</strong>. We’ll release version 1 only if Retail support is stable and adds real value for players.</p>
 <p>We especially need patient Retail testers. Try a quest or route and <a href="https://github.com/Zaleo80/AzerothAICompanion/discussions">share your feedback on GitHub</a>. Tell us what helped and where the advice or map went wrong. Please omit character names and personal details.</p>
 <p><strong>You need an OpenAI ChatGPT account to use AzerothAICompanion. A Free or Go account works, though less capable models may give less accurate advice.</strong> If you play regularly, you'll probably reach the Free plan's usage limit within 30 days.</p>
 <p>The portable app includes the Collector add-on and needs no separate .NET installation. On first use, it downloads maps for the game you select. You can use those maps offline afterwards.</p>
@@ -166,11 +168,53 @@
 </div>
 <p class="links"><a href="trust.html">Trust &amp; Transparency</a> · <a href="https://github.com/Zaleo80/AzerothAICompanion">GitHub ↗</a> · <a href="#releases">Release notes</a></p></section>
 <section id="releases" class="notes wrap"><h2>Release notes</h2>
-<details open><summary>Version 0.10.0 <small>Maps and travel</small></summary>
-<ul><li>Follow your current route and spot later visits in amber. Nearby services are easier to select on crowded maps.</li>
-<li>If a stop has no clear approach, select it and ask Chat for directions without losing your draft.</li>
-<li>Explore more terrain and interiors in Forever and browse Retail maps by area and version. <strong>WoW:Retail support remains in beta.</strong></li></ul>
-<p><a href="https://github.com/Zaleo80/AzerothAICompanion/releases/latest">Release files and checksums ↗</a> · <a href="community.html#players">Help test a route</a></p></details>
+<details open class="release-current" id="v0-10-0">
+<summary>Version 0.10.0 <small>WoW:Retail beta</small></summary>
+<p><strong>Version 0.10.0 includes beta support for live WoW:Retail.</strong> WoW:Forever remains fully supported. Set up both games in one companion and switch between characters without mixing their maps, goals or progress.</p>
+<h3>Read the route at a glance</h3>
+<p>Start at the blue player arrow. Follow the red dots to step 1, then follow the golden yellow dots to step 2. When two contacts are close together, the map moves their icons apart. A thin blue line points back to the original location.</p>
+<ul class="route-key" aria-label="Map legend">
+<li>Current step</li><li>Later step</li><li>Marker link</li>
+</ul>
+<div class="route-pair">
+<a href="assets/azshara-route.png" class="route-example" aria-haspopup="dialog">
+<span class="frame"><img src="assets/azshara-route.png" width="780" height="480" loading="lazy" alt="The red trail runs north to the Ruins of Eldarath. The amber trail continues east to two separated markers at the harbor."></span>
+<strong>Azshara</strong><span>WoW:Retail (beta) · Enlarge ↗</span>
+</a>
+<a href="assets/barrens-route.png" class="route-example" aria-haspopup="dialog">
+<span class="frame"><img src="assets/barrens-route.png" width="780" height="480" loading="lazy" alt="A red path to the Crossroads turns amber toward Ratchet. A blue line connects an offset quest icon to its stop."></span>
+<strong>The Barrens</strong><span>WoW:Forever · Enlarge ↗</span>
+</a>
+</div>
+<p class="example-note">Captured in the companion with example stops. Both markers numbered 2 belong to the same step.</p>
+<h3>More places to explore</h3>
+<ul>
+<li><strong>Retail maps.</strong> Browse worlds, regions, cities and floors. Switch between versions of the same location, including campaign phases and scenarios. Search results use map names and descriptions to help you choose.</li>
+<li><strong>Forever maps.</strong> See more terrain on standard zone maps, plus cave interiors, battlegrounds, dungeon floors and raid maps. Explore places such as the Barrow Deeps and Lower Blackrock Spire.</li>
+<li><strong>From advice to the map.</strong> Select coordinates in a step to open the corresponding quest location and phase. Approximate locations are marked. Where only a regional overview is available, the companion keeps precise pins off it.</li>
+</ul>
+<h3>Travel between stops</h3>
+<ul>
+<li>The planner compares walking, riding, personal flight and transport connections using your character’s available abilities, travel speed, learned routes and known fares.</li>
+<li>New street and building data helps plan walks in Stormwind and Dornogal on Retail. If the last stretch is uncertain, you can still see the part of the route the planner could verify.</li>
+<li>At an unresolved stop, ask Chat for directions from the map. Your draft stays in the composer and your current checklist stays in place.</li>
+</ul>
+<h3>Quest chains and character goals</h3>
+<ul>
+<li>The companion weighs your whole quest log against your goals before choosing a route. It considers follow-ups, group requirements and whether an older quest still unlocks something you want.</li>
+<li>One stop can cover several tasks. The plan accounts for shared travel, time, gold and supplies, and keeps future quest rewards separate from items already in your bags.</li>
+<li>Gear comparisons consider individual equipment slots and both hands. Talent advice checks available points and ranks. Profession advice distinguishes learned recipes from trainer offers.</li>
+<li>On Retail, the gathering, fishing and vendor catalogue supports MatFinder and GatherMate2 imports. Select a matching entry to open its map.</li>
+</ul>
+<h3>Setup, ChatGPT and updates</h3>
+<ul>
+<li><strong>WoW → Settings</strong> manages each game’s folder, saved context and Collector. <strong>Character → Add new character</strong> checks for a missing Collector and guides you through setup.</li>
+<li>Move the Collector stripe to any screen edge and adjust its size and offset. Type <code>/ai</code> for settings, <code>/ai help</code> for commands or <code>/ai update</code> to refresh saved observations.</li>
+<li>Choose the ChatGPT model and reasoning effort separately for Advice / Chat and Navigation, or leave them on Auto. The companion checks citations against completed searches and reuses relevant findings across related steps.</li>
+<li>The Windows app and Collector share version 0.10.0. Maps and reference data download separately for each game. Resume skipped downloads under <strong>Help → About → External updates</strong>.</li>
+</ul>
+<p class="links"><a href="https://github.com/Zaleo80/AzerothAICompanion/releases/tag/v0.10.0">Release files and checksums ↗</a> · <a href="https://github.com/Zaleo80/AzerothAICompanion/compare/v0.9.7...v0.10.0">Full changes on GitHub ↗</a> · <a href="community.html#players">Help test a route</a></p>
+</details>
 <details><summary>Version 1 <small>Release criteria</small></summary><p>We’ll release version 1 only if Retail support is stable and adds real value for players.</p></details>
 <details><summary>Version 0.9.0 <small>Preview</small></summary><ul><li>The first unfinished step now shows a practical tip, quest counters and a look ahead when useful.</li><li>Choose <b>Why this plan</b> to see how the route fits your goals.</li><li>New advice lights up the panel and plays a sound you can mute per character.</li></ul></details>
 <details><summary>Version 0.8.6</summary><p>Travel planning now considers useful flight points you could learn along the way and skips ones you already know or cannot use.</p></details>
