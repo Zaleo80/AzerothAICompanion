@@ -21,6 +21,8 @@ Your companion remembers your goals and uses your progress to suggest what to do
 
 **[Download for Windows x64](https://github.com/Zaleo80/AzerothAICompanion/releases/latest/download/AzerothAICompanion.exe)** · [Release files and checksums](https://github.com/Zaleo80/AzerothAICompanion/releases/latest)
 
+The Windows app includes the Collector. No separate download is needed. Visit the [official Collector page on CurseForge](https://www.curseforge.com/wow/addons/azerothaicompanion-collector) to check available versions or use the CurseForge app to manage updates.
+
 Version **0.10.1** moves overlapping pins away from routes and place names where space permits. Red arrows point to the source locations. Type `/ai` in the standalone Collector for Windows setup instructions. The starter guide covers ChatGPT sign-in, Collector installation and your first character.
 
 **You need an OpenAI ChatGPT account to use AzerothAICompanion. A Free or Go account works, though less capable models may give less accurate advice.** If you play regularly, you'll probably reach the Free plan's usage limit within 30 days.
