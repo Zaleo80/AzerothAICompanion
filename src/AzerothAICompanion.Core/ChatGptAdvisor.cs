@@ -194,7 +194,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 description = setupDraft.Playstyle?.Describe(),
                 goals = GoalSuggestions.Current(setupDraft.GoalPreferences).Select(item => new
                 {
-                    item.Id, item.Title, item.Description, item.Kind, item.Timing, item.Status,
+                    item.Id, item.Title, item.Description, item.Kind, item.GoalType, item.Timing, item.Status,
                     item.Origin, item.SourceQuote, item.Complementary, item.ParentId,
                     balance = setupDraft.GoalPreferences.Goals.Where(goal => goal.Id == item.Id)
                         .Select(goal => new { goal.Locked, goal.Weight, goal.ObjectiveId }).FirstOrDefault()

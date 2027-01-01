@@ -51,7 +51,16 @@ internal sealed class GameplayProfileForm : Form
         var balancePage = Page("Goals & balance"); balancePage.Controls.Add(balance);
         var goalPage = Page("Edit goal selection"); goalPage.Controls.Add(selection);
         var set = new Button { Name = "ApplyGoalSelection", Text = "Apply selection to balance draft", AutoSize = true, Dock = DockStyle.Bottom };
-        set.Click += (_, _) => { try { balance.LoadProfile(GoalSuggestions.Select(balance.Profile, selection.Read(), state.Preferences.Playstyle?.Goals ?? "")); status.Text = "Balance draft updated. Save profile to apply it."; } catch (Exception error) { status.Text = error.Message; } };
+        set.Click += (_, _) =>
+        {
+            try
+            {
+                var rows = selection.Read().Concat(balance.Profile.Suggestions.Where(s => s.Kind == "Avoidance")).ToList();
+                balance.LoadProfile(GoalSuggestions.Select(balance.Profile, rows, state.Preferences.Playstyle?.Goals ?? ""));
+                status.Text = "Balance draft updated. Save profile to apply it.";
+            }
+            catch (Exception error) { status.Text = error.Message; }
+        };
         goalPage.Controls.Add(set);
         Page("Progression").Controls.Add(progression);
         Page("Development review").Controls.Add(equipmentReview);
@@ -167,7 +176,7 @@ internal sealed class GameplayProfileForm : Form
             var profile = Profile; balance.LoadProfile(profile); companion.SelectedItem = profile.Companion; adaptation.SelectedItem = profile.Adaptation;
             constraints.Text = string.Join(Environment.NewLine, profile.HardConstraints);
             selection.LoadSuggestions(profile.Goals.Select(goal => new GoalSuggestion(goal.Id, goal.Title, goal.OriginalText, "Goal", profile.Scope, goal.Origin,
-                goal.OriginalText, "Current goal", false, goal.Rejected ? "Rejected" : "Selected") { Timing = goal.Timing }));
+                goal.OriginalText, "Current goal", false, goal.Rejected ? "Rejected" : "Selected") { Timing = goal.Timing, GoalType = goal.GoalType }));
             equipmentReview.Text = DevelopmentReview.Describe(state);
             exploration.Text = WorldProgress.Describe(state);
             production.Text = CompletionReview.Production(state, Now);
@@ -182,10 +191,12 @@ internal sealed class GameplayProfileForm : Form
                 + "\r\n\r\nCurrent planning priorities\r\n"
                 + string.Join("\r\n", GameplayProgression.Balance(state).Select(row =>
                     active.Goals.First(g => g.Id == row.Id).Title + "  —  " + row.State
+                    + (active.Goals.First(g => g.Id == row.Id).GoalType is { } type ? " · " + type : "")
+                    + (row.RecordedOccurrences is int count ? $" · {count} recorded occurrences" : "")
                     + (row.State == "Active" ? $" ({row.PlanningWeight / 100m:0.##}%)" : "")))
-                + "\r\n\r\nSaved importance and locks stay unchanged. Set when to pursue a goal in Edit goal selection. "
+                + "\r\n\r\nAutomatic adaptation can adjust unlocked goals after repeated play. Locked weights stay fixed. Set when to pursue a goal in Edit goal selection. "
                 + "Both applies throughout the journey. Levelling pauses at the cap. ReachCap completes there. EndGame starts there. "
-                + "Use Objectives for completion criteria, recurring goals and maintenance.";
+                + "Use Objectives for completion criteria, recurring goals and maintenance.\r\n" + ProgressionOverview.Trends(state, Now);
             focus.DataSource = GoalPreferences.Effective(state).Goals.Where(goal => !goal.Rejected).ToList();
             foreach (var field in typeof(DevelopmentProfile).GetProperties()) development[field.Name].Text = field.GetValue(state.Strategy.Development)?.ToString() ?? "";
             recommendations.DataSource = state.Strategy.Recommendations.OrderBy(record => RecommendationLifecycle.Terminal(record.Status)).ThenByDescending(record => record.CreatedAt)

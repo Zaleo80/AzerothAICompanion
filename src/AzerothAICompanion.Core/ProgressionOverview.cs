@@ -14,6 +14,33 @@ public static class ProgressionOverview
     private static JsonObject? Data(CharacterState state, string name) =>
         state.Sections.GetValueOrDefault(name) is { Status: "available" or "partial", Data: { } data } ? data : null;
 
+    internal static string Trends(CharacterState state, long now)
+    {
+        var text = new StringBuilder();
+        var pattern = PlayTrends.Read(state, now);
+        var avoided = ActivityPreferences.Resolve(state, now, preview: true);
+        if (avoided.Count > 0)
+        {
+            text.AppendLine().AppendLine("Prefer to avoid");
+            foreach (var item in avoided)
+            {
+                var suggestion = item.Days > 0 && GoalPreferences.Effective(state).Adaptation == PreferenceAdaptation.Suggest;
+                var subject = item.Examples is { Length: > 0 } ? string.Join(" / ", item.Examples) : item.Element;
+                text.AppendLine($"  {subject} · {item.Source}" + (item.Days > 0 ? $" · {item.Days} days" : "")
+                    + (suggestion ? " · suggestion only" : " · optional tips only"));
+            }
+        }
+        if (pattern.Goals.Count > 0 || pattern.TypicalMinutes != null)
+        {
+            text.AppendLine().AppendLine(GoalPreferences.Effective(state).Adaptation == PreferenceAdaptation.Suggest
+                ? "Suggested goals from recent play (inactive)" : "Learned goals from recent play (secondary priorities)");
+            foreach (var goal in pattern.Goals)
+                text.AppendLine($"  {goal.Title} · {goal.GoalType} · {goal.Days} days · relevance {goal.Relevance}/100 · {string.Join(", ", goal.Sources)}");
+            if (pattern.TypicalMinutes is int minutes)
+                text.AppendLine($"  Median login to logout or reload · {minutes} min");
+        }
+        return text.ToString();
+    }
     public static string Describe(CharacterState state, long now)
     {
         var mode = GameplayProgression.Context(state);
@@ -31,7 +58,10 @@ public static class ProgressionOverview
             .AppendLine().AppendLine("Planning priorities");
         foreach (var progress in GameplayProgression.Balance(state))
             text.AppendLine($"  {goals[progress.Id].Title} · {progress.State}" +
+                (goals[progress.Id].GoalType is { } type ? $" · {type}" : "") +
+                (progress.RecordedOccurrences is int count ? $" · {count} recorded occurrences" : "") +
                 (progress.PlanningWeight > 0 ? $" · {progress.PlanningWeight / 100m:0.##}%" : ""));
+        text.Append(Trends(state, now));
         text.AppendLine().AppendLine("Character and world")
             .AppendLine($"  Gear · {gear.Count} tracked targets, {gear.Count(g => g.Status == "Below target")} below target")
             .AppendLine($"  Flight points · {flights.Learned.Count}/{flights.Eligible.Count} eligible learned · {flights.Unknown.Count} unknown · {flights.UnresolvedEligibility} unresolved")

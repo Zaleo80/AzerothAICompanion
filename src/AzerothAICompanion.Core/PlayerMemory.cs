@@ -6,11 +6,17 @@ using System.Text.Json.Nodes;
 namespace AzerothAICompanion.Core;
 
 public sealed record PlayerMemoryChange(string Action, string Scope, string Topic, string Text,
-    string SourceQuote, string ProfileField, List<string> Replaces, long ExpiresAt = 0);
+    string SourceQuote, string ProfileField, List<string> Replaces, long ExpiresAt = 0)
+{
+    public string ActivityPreference { get; init; } = "";
+}
 public sealed record PlayerMemoryUpdate(List<PlayerMemoryChange> Changes, string Clarification = "", bool Invalid = false);
 public sealed record PlayerMemoryEntry(string Id, string Topic, string Text, string Scope, long CreatedAt,
     string SourceRequestId, string SourceText, string SourceQuote, string SessionId, long ExpiresAt,
-    string ProfileField, long ProfileSavedAt, List<string> Replaces, string Status = "active");
+    string ProfileField, long ProfileSavedAt, List<string> Replaces, string Status = "active")
+{
+    public string ActivityPreference { get; init; } = "";
+}
 public sealed record CharacterSetupContext(CharacterPreferences Draft);
 
 /// <summary>Player intentions have explicit scope and provenance, independently of observations and plans.</summary>
@@ -80,7 +86,7 @@ public static class PlayerMemory
         return new
         {
         Current = Current(state, now).Select(entry => new
-            { entry.Id, entry.Topic, entry.Text, entry.Scope, entry.CreatedAt, entry.ExpiresAt, entry.ProfileField }).ToList(),
+            { entry.Id, entry.Topic, entry.Text, entry.Scope, entry.CreatedAt, entry.ExpiresAt, entry.ProfileField, entry.ActivityPreference }).ToList(),
         References = state.PlayerNotes.Select(note => new { Id = "note:" + note.Id, note.Text }).Concat(
             state.Preferences.Playstyle is { } profile ? ProfileFields.Select(field => new { Id = ProfileId(state, field), Text = Field(profile, field) }) : [])
             .Concat(Current(state, now).Select(entry => new { entry.Id, entry.Text }))
@@ -106,7 +112,9 @@ public static class PlayerMemory
         && !answer.Text.Contains(update.Clarification, StringComparison.Ordinal)
         ? answer.Text + "\n\n" + update.Clarification : answer.Text;
 
-    public static JsonObject Schema() => JsonNode.Parse("""
+    public static JsonObject Schema()
+    {
+        var schema = JsonNode.Parse("""
         {"type":"object","additionalProperties":false,"properties":{
           "changes":{"type":"array","maxItems":8,"items":{"type":"object","additionalProperties":false,
             "properties":{"action":{"type":"string","enum":["remember","retire"]},
@@ -118,6 +126,15 @@ public static class PlayerMemory
             "required":["action","scope","topic","text","sourceQuote","profileField","replaces","expiresAt"]}},
           "clarification":{"type":"string","maxLength":2000}},"required":["changes","clarification"]}
         """)!.AsObject();
+        var item = schema["properties"]!["changes"]!["items"]!;
+        item["properties"]!["activityPreference"] = new JsonObject
+        {
+            ["type"] = "string", ["enum"] = JsonSerializer.SerializeToNode(ActivityPreferences.Choices),
+            ["description"] = "Use Avoid or Prefer for explicitly lower or higher enjoyment of any game element. Put the specific element and conditions in topic. Preserve its narrow meaning. Use Neutral to withdraw it. Reuse the same topic or preference element for corrections. Use remember, a literal quote, no profileField, and durable or session scope. Use empty string for other memory, prohibitions, retirements and questions."
+        };
+        item["required"]!.AsArray().Add("activityPreference");
+        return schema;
+    }
 
     public static (CharacterState State, string Notice) Apply(CharacterState current, CharacterState captured,
         PlayerMemoryUpdate? update, string question, string requestId, long now)
@@ -139,6 +156,9 @@ public static class PlayerMemory
                 || !question.Contains(change.SourceQuote, StringComparison.Ordinal) || change.Replaces is null || change.Replaces.Count > 16
                 || change.Replaces.Any(id => !references.Contains(id) || !touched.Add(id))
                 || change.Topic is null || change.Topic.Length > 100 || change.Text is null || change.Text.Length > 4000
+                || !ActivityPreferences.Choices.Contains(change.ActivityPreference)
+                || change.ActivityPreference.Length > 0 && (change.Action != "remember" || change.Scope == "goal"
+                    || change.ProfileField != "" || change.Topic.Any(char.IsControl) || !touched.Add("activity:" + change.Topic.Trim().ToUpperInvariant()))
                 || change.ProfileField is null || change.ProfileField.Length > 0 && !ProfileFields.Contains(change.ProfileField)
                 || change.ExpiresAt < 0 || change.Scope != "session" && change.ExpiresAt != 0
                 || change.Action == "remember" && (string.IsNullOrWhiteSpace(change.Text) || string.IsNullOrWhiteSpace(change.Topic))
@@ -155,6 +175,9 @@ public static class PlayerMemory
         {
             var change = update.Changes[index];
             var replaces = change.Replaces.ToList();
+            if (change.ActivityPreference.Length > 0)
+                replaces.AddRange(Current(current, now).Where(e => e.Scope == change.Scope && e.ActivityPreference.Length > 0
+                    && e.Topic.Trim().Equals(change.Topic.Trim(), StringComparison.OrdinalIgnoreCase)).Select(e => e.Id));
             if (change.ProfileField.Length > 0)
             {
                 replaces.Add(ProfileId(current, change.ProfileField));
@@ -164,7 +187,8 @@ public static class PlayerMemory
             var expires = change.Scope == "session" ? Math.Min(change.ExpiresAt > 0 ? change.ExpiresAt : now + MaximumSessionSeconds, now + MaximumSessionSeconds) : 0;
             entries.Add(new("memory:" + requestId + ":" + index, change.Topic, change.Text,
                 change.Action == "retire" ? "retired" : change.Scope, now, requestId, question, change.SourceQuote,
-                current.SessionId, expires, change.ProfileField, current.Preferences.Playstyle?.SavedAt ?? 0, replaces.Distinct().ToList()));
+                current.SessionId, expires, change.ProfileField, current.Preferences.Playstyle?.SavedAt ?? 0, replaces.Distinct().ToList())
+                { ActivityPreference = change.ActivityPreference });
             notices.Add(change.Action == "retire" ? "Retired the previous intention."
                 : (change.Scope == "session" ? "For this session: " : change.Scope == "goal" ? "Goal saved: " : "Remembered: ")
                     + (change.Text.Length <= 240 ? change.Text : change.Text[..237] + "..."));
@@ -180,8 +204,12 @@ public static class PlayerMemory
     public static CharacterState ProfileSaved(CharacterState state, CharacterPreferences preferences, long now)
     {
         var changed = preferences.Playstyle != state.Preferences.Playstyle;
-        var saved = state with { Preferences = preferences, PlayerMemory = changed ? state.PlayerMemory.Select(entry =>
-            entry.ProfileField.Length > 0 && entry.Status == "active" ? entry with { Status = "superseded" } : entry).ToList() : state.PlayerMemory };
+        var edited = GoalSuggestions.Avoided(state.Preferences.GoalPreferences).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        edited.SymmetricExceptWith(GoalSuggestions.Avoided(preferences.GoalPreferences));
+        var saved = state with { Preferences = preferences, PlayerMemory = changed || edited.Count > 0 ? state.PlayerMemory.Select(entry =>
+            entry.Status == "active" && (changed && entry.ProfileField.Length > 0
+                || entry.Scope == "durable" && entry.ActivityPreference.Length > 0 && edited.Contains(entry.Topic.Trim()))
+                ? entry with { Status = "superseded" } : entry).ToList() : state.PlayerMemory };
         return PlayerObjectives.RefreshGoalDescriptions(state, saved, now);
     }
 }

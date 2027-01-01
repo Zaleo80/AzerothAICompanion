@@ -8,15 +8,21 @@ public static class GoalSuggestions
     public static List<GoalSuggestion> Current(GoalPreferenceProfile profile)
     {
         var result = profile.Suggestions.Select(item => profile.Goals.FirstOrDefault(goal => goal.Id == item.Id) is { } current
-            ? item with { Timing = current.Timing, Status = current.Rejected ? "Rejected" : item.Status } : item).ToList();
+            ? item with { Timing = current.Timing, GoalType = current.GoalType, Status = current.Rejected ? "Rejected" : item.Status } : item).ToList();
         foreach (var goal in profile.Goals.Where(goal => !result.Any(item => item.Id == goal.Id)))
             result.Add(new(goal.Id, goal.Title, goal.OriginalText, "Goal", "character", goal.Origin,
-                goal.OriginalText, "", goal.Origin == "Suggested", goal.Rejected ? "Rejected" : "Selected", goal.ParentId) { Timing = goal.Timing });
+                goal.OriginalText, "", goal.Origin == "Suggested", goal.Rejected ? "Rejected" : "Selected", goal.ParentId) { Timing = goal.Timing, GoalType = goal.GoalType });
         return result;
     }
 
+    internal static readonly string[] Kinds = ["Goal", "Objective", "MandatoryObjective", "Constraint", "Session", "Avoidance"];
+
     private static string Category(GoalSuggestion value) => value.Scope == "session" || value.Kind == "Session" ? "Session"
-        : value.Kind == "Constraint" ? "Constraint" : "Weighted";
+        : value.Kind is "Constraint" or "Avoidance" ? value.Kind : "Weighted";
+
+    internal static string[] Avoided(GoalPreferenceProfile profile) => profile.Suggestions
+        .Where(s => s.Kind == "Avoidance" && s.Status == "Selected")
+        .Select(s => s.Title).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
 
     /// <summary>Validate the model's explicit identity partition, never guess equivalence from words.</summary>
     public static void ValidateClaims(GoalPreferenceProfile profile, IReadOnlyList<GoalSuggestion> proposals, bool complete)
@@ -31,10 +37,12 @@ public static class GoalSuggestions
             {
                 if (!known.TryGetValue(id, out var old) || !claimed.Add(id))
                     throw new ProtocolException("A goal identity was unknown or assigned to more than one intention.");
-                if (Category(old) != Category(item))
+                if (Category(old) != Category(item) || old.Kind == "Avoidance" && !old.Title.Equals(item.Title, StringComparison.OrdinalIgnoreCase))
                     throw new ProtocolException("Goal reconciliation cannot turn an exclusion or temporary wish into a lasting weighted goal.");
             }
             var members = ids.Select(id => known[id]).ToList();
+            if (members.Select(m => m.GoalType).Append(item.GoalType).OfType<string>().Distinct().Skip(1).Any())
+                throw new ProtocolException("Keep different goal types separate. Change a goal's type in Your goals.");
             if (members.Any(value => value.Status == "Rejected") && members.Any(value => value.Status != "Rejected"))
                 throw new ProtocolException("A removed goal cannot be merged into an included goal. Review the exclusion separately.");
             var weighted = profile.Goals.Where(goal => ids.Contains(goal.Id)).ToList();
@@ -67,13 +75,14 @@ public static class GoalSuggestions
             var id = primary?.Id ?? (ids.Contains(item.Id) ? item.Id : ids.FirstOrDefault()) ?? item.Id;
             foreach (var old in ids) remap.Add(old, id);
             var sources = members.SelectMany(old => old.ReconciledFrom.Concat(new[] { new GoalSuggestionSource(old.Id,
-                old.Title, old.Description, old.Kind, old.Scope, old.Origin, old.SourceQuote, old.Reason, old.Complementary, old.Status, old.ParentId) }))
+                old.Title, old.Description, old.Kind, old.Scope, old.Origin, old.SourceQuote, old.Reason, old.Complementary, old.Status, old.ParentId) { GoalType = old.GoalType } }))
                 .Concat(new[] { new GoalSuggestionSource(item.Id, item.Title, item.Description, item.Kind, item.Scope,
-                    item.Origin, item.SourceQuote, item.Reason, item.Complementary, item.Status, item.ParentId) })
+                    item.Origin, item.SourceQuote, item.Reason, item.Complementary, item.Status, item.ParentId) { GoalType = item.GoalType } })
                 .DistinctBy(source => source.Id, StringComparer.Ordinal).ToList();
             var explicitSource = members.FirstOrDefault(old => old.Origin == "Player")
                 ?? members.FirstOrDefault(old => old.Origin == "ExplicitStatement");
             var selected = item with { Id = id, Timing = primary is { Timing: not "Both" } ? primary.Timing : item.Timing, EquivalentIds = [], ReconciledFrom = sources,
+                GoalType = members.Select(m => m.GoalType).OfType<string>().FirstOrDefault() ?? item.GoalType,
                 Scope = Category(item) == "Session" ? "session" : "character",
                 Status = members.Count > 0 && members.All(old => old.Status == "Rejected") ? "Rejected" : "Selected",
                 Origin = explicitSource?.Origin ?? item.Origin, Complementary = explicitSource is null && item.Complementary,
@@ -85,7 +94,8 @@ public static class GoalSuggestions
             goals.Add(new(id, selected.Title, weights.Where(goal => !goal.Rejected).Sum(goal => goal.Weight),
                 Locked: weights.Count > 0 && weights.All(goal => goal.Locked), Rejected: selected.Status == "Rejected",
                 ObjectiveId: primary?.ObjectiveId ?? "", ParentId: primary?.ParentId ?? selected.ParentId,
-                OriginalText: primary?.OriginalText is { Length: > 0 } wording ? wording : selected.SourceQuote, Origin: selected.Origin) { Timing = selected.Timing });
+                OriginalText: primary?.OriginalText is { Length: > 0 } wording ? wording : selected.SourceQuote, Origin: selected.Origin)
+                { Timing = selected.Timing, GoalType = selected.GoalType });
         }
         // Repoint hierarchy and temporary focus without reviving or duplicating a retired identity.
         goals = goals.Select(goal => goal with { ParentId = remap.GetValueOrDefault(goal.ParentId, goal.ParentId) }).ToList();
@@ -114,7 +124,10 @@ public static class GoalSuggestions
             || string.IsNullOrWhiteSpace(value.Id) || value.Id.Length > 100 || string.IsNullOrWhiteSpace(value.Title) || value.Title.Length > 200
             || !GameplayProgression.Timings.Contains(value.Timing) || value.Description is null || value.Description.Length > 4000 || value.SourceQuote is null || value.SourceQuote.Length > 4000
             || value.Reason is null || value.Reason.Length > 2000 || value.ParentId is null || value.ParentId.Length > 100
-            || value.Kind is not ("Goal" or "Objective" or "MandatoryObjective" or "Constraint" or "Session")
+            || !Kinds.Contains(value.Kind)
+            || value.GoalType != null && (Category(value) != "Weighted" || !GoalTypes.Values.Contains(value.GoalType))
+            || value.Kind == "Avoidance" && (value.Complementary || value.Scope != "character"
+                || value.Timing != "Both" || value.Title.Any(char.IsControl))
             || value.Scope is not ("player" or "character" or "session") || value.Origin is not ("Player" or "ExplicitStatement" or "Suggested")
             || value.Status is not ("Proposed" or "Selected" or "Rejected")
             || value.EquivalentIds is null || value.EquivalentIds.Count > 128 || value.EquivalentIds.Any(id => string.IsNullOrWhiteSpace(id) || id.Length > 100)
@@ -132,7 +145,7 @@ public static class GoalSuggestions
             {
                 if (source is null) throw new ProtocolException("Invalid retained goal source.");
                 Validate([new(source.Id, source.Title, source.Description, source.Kind, source.Scope, source.Origin,
-                    source.SourceQuote, source.Reason, source.Complementary, source.Status, source.ParentId)]);
+                    source.SourceQuote, source.Reason, source.Complementary, source.Status, source.ParentId) { GoalType = source.GoalType }]);
             }
         }
     }
@@ -147,11 +160,12 @@ public static class GoalSuggestions
         Validate(suggestions);
         var selected = suggestions.Where(value => value.Status == "Selected" && value.Scope != "session" && value.Kind is "Goal" or "Objective" or "MandatoryObjective").ToList();
         var goals = selected.Select(value => profile.Goals.FirstOrDefault(goal => goal.Id == value.Id) is { } old
-            ? old with { Timing = value.Timing, Title = value.Title, Rejected = false, OriginalText = old.OriginalText.Length > 0 ? old.OriginalText : value.SourceQuote, Origin = value.Origin }
-            : new WeightedGoal(value.Id, value.Title, 0, OriginalText: value.SourceQuote, Origin: value.Origin) { Timing = value.Timing }).ToList();
+            ? old with { Timing = value.Timing, GoalType = value.GoalType ?? old.GoalType, Title = value.Title, Rejected = false, OriginalText = old.OriginalText.Length > 0 ? old.OriginalText : value.SourceQuote, Origin = value.Origin }
+            : new WeightedGoal(value.Id, value.Title, 0, OriginalText: value.SourceQuote, Origin: value.Origin) { Timing = value.Timing, GoalType = value.GoalType }).ToList();
         // Keep explicit exclusions visible; zero weight remains a different choice.
         goals.AddRange(suggestions.Where(value => value.Status == "Rejected" && value.Kind is "Goal" or "Objective" or "MandatoryObjective")
-            .Select(value => new WeightedGoal(value.Id, value.Title, 0, Rejected: true, OriginalText: value.SourceQuote, Origin: value.Origin) { Timing = value.Timing }));
+            .Select(value => new WeightedGoal(value.Id, value.Title, 0, Rejected: true, OriginalText: value.SourceQuote, Origin: value.Origin)
+                { Timing = value.Timing, GoalType = value.GoalType }));
         var result = profile with { Goals = GoalPreferences.Normalize(goals), Suggestions = suggestions.ToList(),
             HardConstraints = suggestions.Where(value => value.Status == "Selected" && value.Kind == "Constraint" && value.Scope != "session")
                 .Select(value => value.Description.Length > 0 ? value.Description : value.Title).Concat(profile.HardConstraints.Where(text => !profile.Suggestions

@@ -21,7 +21,13 @@ public sealed record GameplayContext(string? Mode, int? MaximumLevel)
         _ => "Cap unverified. Do not infer completion or phase."
     };
 }
-public sealed record GoalProgress(string Id, string State, int PlanningWeight);
+public sealed record GoalProgress(string Id, string State, int PlanningWeight)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? RecordedOccurrences { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? LastOccurrenceAt { get; init; }
+}
 
 /// <summary>Derived per assessment. Never write the normalized balance back into a profile.</summary>
 public static class GameplayProgression
@@ -78,13 +84,17 @@ public static class GameplayProgression
             var linked = state.Objectives.Items.FirstOrDefault(o =>
                 PlayerObjectives.SourceReference(o) == "weighted:" + goal.Id || o.Id == goal.ObjectiveId);
             var status = goal.Rejected ? "Excluded" : Status(goal.Timing, context);
-            if (!goal.Rejected && linked is not null && linked.Status != ObjectiveStatus.Proposed)
+            if (!goal.Rejected && linked is not null && linked.Status != ObjectiveStatus.Proposed && !GoalTypes.Continues(goal, linked))
             {
                 if (linked.Status is ObjectiveStatus.Paused or ObjectiveStatus.Completed or ObjectiveStatus.Abandoned)
                     status = ObjectiveState(state, linked);
                 else if (status == "Active") status = Status(linked.Definition.Timing, context);
             }
-            return new GoalProgress(goal.Id, status, status == "Active" ? goal.Weight : 0);
+            var progress = new GoalProgress(goal.Id, status, status == "Active" ? goal.Weight : 0);
+            if (goal.GoalType != "Habit" || linked == null) return progress;
+            var completed = linked.Cycles.Select(c => c.CompletedAt)
+                .Append(linked.Status == ObjectiveStatus.Completed ? linked.CompletedAt : 0).Where(t => t > 0).ToArray();
+            return progress with { RecordedOccurrences = completed.Length, LastOccurrenceAt = completed.Length == 0 ? null : completed.Max() };
         }).ToList();
         var sum = rows.Sum(row => row.PlanningWeight);
         if (sum == 0) return rows;

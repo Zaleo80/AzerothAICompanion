@@ -283,9 +283,12 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
                 LastPendingAt = major.Count > 0 ? now : state.LastPendingAt
             };
             state = WorldProgress.Observe(state, export.ExportId, now);
+            state = PlayTrends.Observe(beforeImport, state, fresh, now);
             state = CraftPlanning.Observe(state, export.ExportId, now);
             state = PlayerObjectives.Observe(state, fresh, export.ExportId, now);
             state = StrategicOrchestrator.Observe(state, fresh, now);
+            var playedAt = major.Where(h => h.Event.ObservedAt <= now).Select(h => h.Event.ObservedAt).DefaultIfEmpty().Max();
+            if (playedAt > 0) state = TrendBalance.Apply(state, now, playedAt);
             state = RefreshPlan(state with { TravelKnowledge = TravelEvidence.Merge(state) });
             state = SessionScheduling.Observe(state,fresh);
             await SaveStateAsync(state, token);
@@ -413,11 +416,11 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
                 if (draft.Version != shared.Preferences.Version) throw new ProtocolException("The shared profile changed during setup. Reopen setup before saving it.");
                 var global = GoalPreferences.Record(shared.Preferences, draft with { Focus = null, MutedUntil = 0, MutedSessionId = "",
                     SelectedSessionId = "", SelectedSessionAt = 0, SelectedSessionUntil = 0,
-                    Suggestions = draft.Suggestions.Where(value => value.Scope != "session" && value.Kind != "Session").ToList() });
+                    Suggestions = draft.Suggestions.Where(value => value.Scope != "session" && value.Kind is not ("Session" or "Avoidance")).ToList() });
                 state = state with { SharedStrategy = shared with { Version = shared.Version + 1, Preferences = global }, ExpectedSharedStrategyVersion = shared.Version };
                 preferences = preferences with { GoalPreferences = state.Preferences.GoalPreferences with { Goals = [],
                     CompanionOverride = false, AdaptationOverride = false, StructuredSelectionConfirmed = false,
-                    Suggestions = draft.Suggestions.Where(value => value.Scope == "session" || value.Kind == "Session").ToList(),
+                    Suggestions = draft.Suggestions.Where(value => value.Scope == "session" || value.Kind is "Session" or "Avoidance").ToList(),
                     SelectedSessionId = draft.SelectedSessionId, SelectedSessionAt = draft.SelectedSessionAt, SelectedSessionUntil = draft.SelectedSessionUntil } };
             }
             preferences = preferences with { GoalPreferences = GoalPreferences.Record(state.Preferences.GoalPreferences, preferences.GoalPreferences) };
@@ -788,9 +791,13 @@ public sealed class ObservationEngine(ICharacterStore store, IAdvisor advisor, T
             }
             else if (!automatic && !chat && question.StartsWith(AdventureChoice.Prefix, StringComparison.Ordinal))
             {
-                var choice = SessionMenu.Options(captured).Skip(1).FirstOrDefault(c => c.Request(captured) == question)
+                var options = SessionMenu.Options(captured);
+                var choice = options.Skip(1).FirstOrDefault(c => c.Request(captured) == question)
                     ?? throw new ProviderRejectedException("Your options changed. Choose from the latest advice.");
                 selection = new(choice.Label, captured.CharacterId, Now);
+                if (choice.Domain is { } domain)
+                    captured = PlayTrends.Observe(captured, captured, [], Now, domain,
+                        captured.Advice.SessionChoices is { Count: > 1 } ? options[0].Domain : null, options[0].Label, choice.Label);
                 question = ConversationHistory.UpdateAdviceQuestion;
             }
             var explicitUpdate = !automatic && !chat && question == ConversationHistory.UpdateAdviceQuestion;

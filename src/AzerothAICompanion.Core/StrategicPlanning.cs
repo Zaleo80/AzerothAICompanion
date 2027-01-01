@@ -59,10 +59,12 @@ public static class StrategicPlanning
         var effective = PlayerMemory.Project(state, now);
         var current = PlayerMemory.Current(state, now);
         var managed = state.Objectives.Items.Where(objective => objective.Status != ObjectiveStatus.Proposed).ToList();
-        var sourceIds = managed.Select(PlayerObjectives.SourceReference).Where(id => id.Length > 0).ToHashSet(StringComparer.Ordinal);
-        var active = GameplayProgression.Planning(state).Goals.Select(goal => "weighted:" + goal.Id).ToHashSet();
+        var goals = GameplayProgression.Planning(state).Goals.ToDictionary(goal => "weighted:" + goal.Id);
+        var sourceIds = managed.Where(item => !goals.TryGetValue(PlayerObjectives.SourceReference(item), out var goal)
+                || !GoalTypes.Continues(goal, item))
+            .Select(PlayerObjectives.SourceReference).Where(id => id.Length > 0).ToHashSet(StringComparer.Ordinal);
         var intentions = StatedIntentions(state, now).Where(intention => !sourceIds.Contains(intention.Id)
-            && (!intention.Id.StartsWith("weighted:", StringComparison.Ordinal) || active.Contains(intention.Id))).ToList();
+            && (!intention.Id.StartsWith("weighted:", StringComparison.Ordinal) || goals.ContainsKey(intention.Id))).ToList();
         intentions.AddRange(managed.Where(objective => objective.Status is ObjectiveStatus.Accepted or ObjectiveStatus.Active or ObjectiveStatus.Blocked
                 && PlayerObjectives.InScope(objective, state, now) && GameplayProgression.Applicable(state, objective)).Select(objective => new PlanningIntention(objective.Id,
                 objective.Definition.Title + (objective.Definition.Description.Length > 0 ? "\n" + objective.Definition.Description : ""),

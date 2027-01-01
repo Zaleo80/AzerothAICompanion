@@ -174,6 +174,9 @@ public static class StrategicOpportunities
             .ToHashSet(StringComparer.Ordinal);
         var goals = profile.Goals.Where(goal => !goal.Rejected).ToDictionary(goal => goal.Id, StringComparer.Ordinal);
         var candidates = opportunities.ToDictionary(opportunity => opportunity.Id, StringComparer.Ordinal);
+        var avoided = ActivityPreferences.Resolve(state, now).Select(p => p.Domain).ToHashSet();
+        var learned = PlayTrends.Active(state, now)?.Goals.Where(g => g.Examples is not { Length: > 0 })
+            .ToDictionary(g => g.Domain, g => g.Relevance);
         var decisions = new Dictionary<string, OpportunityDecision>(StringComparer.Ordinal);
         var visiting = new HashSet<string>();
         OpportunityDecision Decide(StrategicOpportunity opportunity)
@@ -208,7 +211,10 @@ public static class StrategicOpportunities
             return decisions[opportunity.Id] = new(opportunity.Id, reason is null, score, reason ?? "Eligible under current goals, constraints and reserved resources.");
         }
         foreach (var opportunity in opportunities) Decide(opportunity);
-        return decisions.Values.OrderByDescending(decision => decision.Eligible).ThenByDescending(decision => decision.Score)
+        return decisions.Values.OrderByDescending(decision => decision.Eligible)
+            .ThenBy(decision => avoided.Contains(candidates[decision.OpportunityId].Domain))
+            .ThenByDescending(decision => decision.Score)
+            .ThenByDescending(decision => decision.Eligible ? learned?.GetValueOrDefault(candidates[decision.OpportunityId].Domain) ?? 0 : 0)
             .ThenBy(decision => decision.OpportunityId, StringComparer.Ordinal).ToList();
     }
 

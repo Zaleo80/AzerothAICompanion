@@ -40,6 +40,11 @@ public sealed class StrategicToolSession
             ["inputSchema"]!["properties"]!["goals"]!;
         goals["minItems"] = 1;
         var goalSchema = goals["items"]!;
+        goalSchema["properties"]!["kind"]!["enum"] = JsonSerializer.SerializeToNode(GoalSuggestions.Kinds);
+        goalSchema["properties"]!["kind"]!["description"] =
+            "For lower enjoyment use Avoidance with a short free-text title retaining the precise activity and conditions, timing Both, complementary false and a literal sourceQuote. Preserve existing avoidance titles. " +
+            "Only use Constraint for explicit hard limits. Never infer avoidance from omission. Only use a whole domain title if the preference covers it entirely. Examples of whole domains: " +
+            string.Join(", ", StrategicOpportunities.Domains);
         goalSchema["properties"]!["id"]!["minLength"] = 1;
         goalSchema["properties"]!["title"]!["minLength"] = 1;
         if (setup is not null)
@@ -55,6 +60,13 @@ public sealed class StrategicToolSession
         StrategicResponseFormat.ConstrainPreferences(preferences);
         goalSchema["properties"]!["timing"] = new JsonObject { ["type"] = "string",
             ["enum"] = JsonSerializer.SerializeToNode(GameplayProgression.Timings) };
+        goalSchema["properties"]!["goalType"] = new JsonObject
+        {
+            ["anyOf"] = new JsonArray(new JsonObject { ["type"] = "string", ["enum"] = JsonSerializer.SerializeToNode(GoalTypes.Values) },
+                new JsonObject { ["type"] = "null" }),
+            ["description"] = GoalTypes.Guidance + " Classify each weighted goal by intended outcome. Keep existing types. Use the description to specify the finish condition, recurring behaviour or lasting direction without inventing a metric or cadence. Use null for non-goals."
+        };
+        goalSchema["required"]!.AsArray().Add("goalType");
         goalSchema["required"]!.AsArray().Add("equivalentIds");
         definitions.Add(new JsonObject { ["type"] = "function", ["name"] = "strategy_propose_development",
             ["description"] = "Stage bounded sourced milestone, future capability, gear-retention and resource-reservation proposals. No active-plan replacement or acceptance. Final citations and search are validated on successful completion.",
@@ -108,7 +120,7 @@ public sealed class StrategicToolSession
             {
                 string[] allowed = ["id", "title", "description", "kind", "scope", "sourceQuote", "reason", "complementary"];
                 if (row.Count < allowed.Length || allowed.Any(key => !row.ContainsKey(key))
-                    || row.Any(pair => !allowed.Contains(pair.Key) && pair.Key is not ("equivalentIds" or "timing"))
+                    || row.Any(pair => !allowed.Contains(pair.Key) && pair.Key is not ("equivalentIds" or "timing" or "goalType"))
                     || !row.ContainsKey("equivalentIds")) throw new ArgumentException();
                 var suggestion = row.Deserialize<GoalSuggestion>(Protocol.Json) ?? throw new ArgumentException();
                 if (suggestion.Scope != "character") throw new ArgumentException("Onboarding goals belong to the selected character.");
@@ -178,6 +190,7 @@ public sealed class StrategicToolSession
     {
         var profile = GoalPreferences.Effective(captured);
         return new { profile.Version, profile.Scope, profile.Companion, profile.Adaptation, profile.HardConstraints,
+            PreferToAvoid = ActivityPreferences.Resolve(captured, now),
             totalGoals = profile.Goals.Count, goals = profile.Goals.Skip(offset).Take(limit).ToList() };
     }
 }

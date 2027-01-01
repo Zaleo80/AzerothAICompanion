@@ -295,7 +295,7 @@ internal sealed class CharacterOnboardingWizard : Form
         page = index;
         string[] descriptions = ["What do you enjoy doing on this character? What would you like to achieve eventually?",
             "Your description becomes an editable set of goals for this character.",
-            "Keep what fits. Remove anything you don't want, or add your own goals.",
+            "Achievement · reach a measurable result once. Habit · repeat an activity. Aspiration · keep working toward an ideal. You can also describe what you prefer to avoid.",
             "Adjust relative focus. The strongest goal can be at most twice as important as the weakest.",
             "Choose how actively your companion helps and learns.",
             "Check your goals and limits. Done saves these preferences for this character."];
@@ -322,11 +322,13 @@ internal sealed class CharacterOnboardingWizard : Form
             .AppendLine("Preferred group role: " + value.GroupRole).AppendLine();
         text.AppendLine("Your goals");
         foreach (var goal in value.GoalPreferences.Goals.Where(goal => !goal.Rejected).OrderByDescending(goal => goal.Weight))
-            text.AppendLine(goal.Title + (goal.Timing switch
+            text.AppendLine((goal.GoalType == null ? "" : goal.GoalType + " · ") + goal.Title + (goal.Timing switch
             {
                 "Levelling" => " — while levelling", "EndGame" => " — at maximum level",
                 "ReachCap" => " — finish at maximum level", _ => ""
             }) + (goal.Locked ? " (locked)" : ""));
+        if (GoalSuggestions.Avoided(value.GoalPreferences) is { Length: > 0 } avoided)
+            text.AppendLine().AppendLine("Prefer to avoid (optional tips only)").AppendLine(string.Join(", ", avoided));
         if (value.GoalPreferences.HardConstraints.Count > 0)
             text.AppendLine().AppendLine("Your limits").AppendLine(string.Join("\r\n", value.GoalPreferences.HardConstraints));
         if (!value.IsBankAlt) text.AppendLine().AppendLine("Companion behaviour: " + companion.GetItemText(companion.SelectedItem));

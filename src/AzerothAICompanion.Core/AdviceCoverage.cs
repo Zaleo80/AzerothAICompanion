@@ -756,6 +756,7 @@ internal static class AdviceCoverage
             answer["itinerary"] is not JsonArray actions || !checks.ContainsKey("continuation")) return [];
         var profile = GameplayProgression.Planning(state);
         var selected = SelectedDomains(actions);
+        var avoided = ActivityPreferences.Resolve(state, checkpointAt ?? state.ImportedAt).Select(p => p.Domain).ToHashSet();
         if (selected.Any(domain => Excluded(profile, domain)))
             throw new ProtocolException("A selected activity is excluded.");
         reviewExclusions = selected.Where(domain => review[domain] is JsonValue value &&
@@ -780,6 +781,8 @@ internal static class AdviceCoverage
             if (Excluded(profile, domain) || review[domain] is JsonValue skip && skip.ToString() == "Excluded")
                 continue;
             if (review[domain] is not JsonObject row) continue; // Structural validation belongs to Expand.
+            // A useful optional tip need not become a scheduled stop or trigger a correction.
+            if (avoided.Contains(domain) && !selected.Contains(domain)) continue;
             var decision = row["decision"]?.ToString();
             var question = decision == "PublicGap" || decision == "Inconclusive" &&
                 (!searched || row["decisionSource"]?.ToString() != "-1");

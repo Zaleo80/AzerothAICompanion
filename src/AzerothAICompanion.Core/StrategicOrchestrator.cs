@@ -230,7 +230,7 @@ public static class StrategicOrchestrator
         else if (command.Action == "UseSharedBalance")
             state = state with { Preferences = state.Preferences with { GoalPreferences = GoalPreferences.Record(state.Preferences.GoalPreferences,
                 state.Preferences.GoalPreferences with { Goals = [], StructuredSelectionConfirmed = false,
-                    Suggestions = state.Preferences.GoalPreferences.Suggestions.Where(value => value.Scope == "session" || value.Kind == "Session").ToList() }) } };
+                    Suggestions = state.Preferences.GoalPreferences.Suggestions.Where(value => value.Scope == "session" || value.Kind is "Session" or "Avoidance").ToList() }) } };
         else if (command.Action == "Profile" && command.Profile is { } profile)
             state = state with { Preferences = state.Preferences with { GoalPreferences = GoalPreferences.Record(state.Preferences.GoalPreferences,
                 profile with { Scope = "character" }) } };

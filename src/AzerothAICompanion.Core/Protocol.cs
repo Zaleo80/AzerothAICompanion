@@ -198,6 +198,8 @@ public sealed record CharacterState
     public NavigationOptions NavigationOptions { get; init; } = new();
     public List<MarketAsk> MarketHistory { get; init; } = [];
     public List<MapVisit> Visits { get; init; } = [];
+    public PlayHistory? PlayHistory { get; init; }
+    public TrendAdjustment? TrendAdjustment { get; init; }
     public TravelKnowledge? TravelKnowledge { get; init; }
 }
 

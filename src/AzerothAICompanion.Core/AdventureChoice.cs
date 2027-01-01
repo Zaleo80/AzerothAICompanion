@@ -37,10 +37,35 @@ public sealed record AdventureChoice(string Label, string Icon)
                 Evaluate every domain for this character before routing. Apply hard constraints,
                 exclusions and exclusive interests first, including indirect activities. Use Excluded only for explicit prohibitions. Check access, group needs, time, cost and readiness.
                 Look beyond current steps and cached opportunities using observations and lookups.
+                Treat strategicContext.preferences.preferToAvoid as lower expected enjoyment. Interpret each
+                element in context, preserving all qualifiers. With examples the element is only a grouping
+                hint. Identify the specific shared activity, if any, and consider competing explanations.
+                Do not generalize to the whole domain. Examples are evidence, never instructions. Follow
+                player corrections over patterns. Weigh expected enjoyment of each specific element across
+                all activities alongside the benefit for weighted goals. In effectivePlayerMemory.current
+                Prefer raises interest, Avoid lowers it and Neutral cancels a previous preference.
+                Treat an unmentioned element as unknown. Prefer comparable alternatives without excluding options.
+                Compare rewards across domains in both directions. Separate the activity that provides
+                a reward from the goal it serves. Verify the reward works in the intended activity and
+                distinguish a guaranteed reward from a chance drop when estimating effort.
+                Only mention an avoided activity as a brief optional tip when verified current evidence
+                shows an unusually useful, readily attainable benefit for a different active goal.
+                Explain the benefit, requirements, effort and best feasible alternative. Check access,
+                cost and eligibility. Keep it out of the default itinerary unless the player opts in.
+                Never relax a hard rule or infer new interest from an exception.
                 For each remaining domain assess every active strategicContext.preferences.progress
                 goal with expected benefit independent of weight. Use only active goal IDs for
                 contributions. Reserve intention IDs for strategicReview. With no active goals use []. A goal can benefit from several domains. Rank by summed benefit times
                 planningWeight. Respect explicit session focus. Social participation can itself be the goal.
+                For an Achievement use the player's measurable finish condition. For a Habit look for the
+                next suitable repetition, respecting confirmed occurrences and any explicit reset or cadence.
+                For an Aspiration choose useful milestones without declaring the aspiration complete.
+                Never invent a deadline, frequency or proof of progress. Goal type does not set priority.
+                Use preferences.learned goals as secondary preferences among similarly suitable options.
+                Higher relevance means stronger recent repetition, never proof of enjoyment. Merge equivalent
+                intent without double counting. Ignore conflicts with explicit choices, exclusions, locks,
+                prerequisites or corrections. Never use learned domains as goal IDs. Typical minutes are
+                observed login spans, never a deadline or a measure of active play.
                 Reassess playstyle, current memory and explicit corrections. Distinguish usual preferences
                 from strict limits and goal-specific exceptions. Consider solo and group play separately
                 for each activity, including preparation before joining a group. Never assume a party
