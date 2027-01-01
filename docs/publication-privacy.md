@@ -16,6 +16,10 @@ typical local paths, PDB names, email addresses, GitHub domains, the GitHub
 origin owner and GitHub no-reply author identifiers when available, and
 private terms in UTF-8 and UTF-16LE. The worker check also matches private
 terms inside longer strings because native strings can be stored back to back.
+For the exact SHA-256 of the published 0.10.1 worker, five reviewed .NET runtime
+identifiers allow matches strictly inside their UTF-8 spans. Each occurrence
+is checked separately. Changed bytes, full identifiers, overlapping boundaries
+and both UTF-16LE views retain the full check.
 Include account handles in the private list on builders without a Git origin.
 To check a standalone worker, run the following in PowerShell 7.
 
