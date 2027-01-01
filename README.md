@@ -29,7 +29,7 @@ The Windows app includes the Collector. No separate download is needed. Visit th
 
 Version **0.10.1** moves overlapping pins away from routes and place names where space permits. Red arrows point to the source locations. Type `/ai` in the standalone Collector for Windows setup instructions. The starter guide covers ChatGPT sign-in, Collector installation and your first character.
 
-**You need an OpenAI ChatGPT account to use AzerothAICompanion. A Free or Go account works, though less capable models may give less accurate advice.** If you play regularly, you'll probably reach the Free plan's usage limit within 30 days.
+**AzerothAICompanion works with your existing ChatGPT account, including Free and Go.** With ChatGPT Plus or Pro, more capable models can help the companion plan further ahead and suggest a better order for quests, travel and other goals. Usage limits vary by plan.
 
 ## Inside the companion
 

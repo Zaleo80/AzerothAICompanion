@@ -107,7 +107,7 @@ function Publish-CollectorPackage([string]$Tag, [string]$Edition, [string]$Direc
         releaseType = $target.Channel
         gameVersions = @([int]$match[0].id)
         changelogType = 'text'
-        changelog = "Standalone Collector for WoW $Edition $($target.GameVersion). Updated the exported Collector version to match AzerothAICompanion $Tag. Use /ai for setup instructions."
+        changelog = "Standalone Collector for WoW $Edition $($target.GameVersion). Updated the exported Collector version to match AzerothAICompanion $Tag. Use /ai for setup instructions.`n`nAzerothAICompanion works with your existing ChatGPT account, including Free and Go. With ChatGPT Plus or Pro, more capable models can help the companion plan further ahead and suggest a better order for quests, travel and other goals. Usage limits vary by plan."
     }
     $form = @{ metadata = ($metadata | ConvertTo-Json -Compress); file = $file }
     $result = Invoke-RestMethod @options -Method Post -Uri "$api/projects/$project/upload-file" -Form $form
