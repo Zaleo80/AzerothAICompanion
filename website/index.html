@@ -14,9 +14,9 @@
 <meta property="og:image" content="https://azerothaicompanion.com/assets/journey.png">
 <link rel="icon" href="assets/favicon.ico">
 <link rel="preload" href="assets/title.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=collector-101">
+<link rel="stylesheet" href="style.css?v=westfall-video">
 <script src="wow-api.js?v=3" defer></script>
-<script src="site.js?v=routes-1" defer></script>
+<script src="site.js?v=westfall-video" defer></script>
 </head>
 <body id="overview">
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -76,7 +76,7 @@
 <h1 id="headline">Your journey.<br>Your goals.<br><span>Your AI companion.</span></h1>
 <p><strong class="play-promise">The more you play, the better your companion gets.</strong>Get advice tailored to your goals and progress across <a href="#playstyle">19 areas of play</a> and follow your route on a second screen.</p>
 <div class="actions"><a class="btn primary" href="#download"><svg><use href="#windows"/></svg>Download</a>
-<a class="btn" href="#screenshots"><svg><use href="#gallery"/></svg>View screenshots</a></div>
+<a class="btn" href="#walkthrough"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z"/></svg>Watch demo · 1:19</a></div>
 <div class="meta"><a href="#releases">New in 0.10.1</a> <i></i> Windows x64 <i></i> Portable <i></i> Works with ChatGPT Free or Go</div>
 <div class="links"><a href="trust.html#collector-checks">Collector API checks with Ketho and LuaLS</a></div>
 <div class="api-checks" role="group" aria-label="Collector API checks">
@@ -85,11 +85,19 @@
 </div>
 <div class="links join"><a href="community.html#players">Test the WoW:Retail beta features</a> · <a href="community.html#developers">Build the Windows UI</a></div>
 </div></div></section>
-<section class="screens" id="screenshots" aria-label="Screenshots">
+<section class="screens" aria-label="Video and screenshots">
 <div class="rule"><b><svg><use href="#spark"/></svg></b></div>
 <div class="wrap">
 <h2>Inside the companion</h2>
-<div class="gallery">
+<div class="walkthrough" id="walkthrough">
+<a class="frame" href="https://youtu.be/wcpQIImhqv4" aria-label="Play the Westfall walkthrough on YouTube, 1 minute 19 seconds">
+<img src="assets/westfall-video.jpg" width="960" height="540" loading="lazy" alt="WoW on the left and the companion’s advice and Westfall route on the right">
+<span>▶ Play video · 1:19</span></a>
+<div><h3>Twenty minutes in Westfall</h3>
+<p>“What can I do nearby?” Watch a paladin ask ChatGPT, review a three-step plan and follow the red dots from Sentinel Hill through Moonbrook to The Deadmines.</p>
+<p class="links"><a href="https://youtu.be/wcpQIImhqv4">Watch on YouTube ↗</a> · English captions</p></div>
+</div>
+<div class="gallery" id="screenshots">
 <button class="round prev" aria-label="Previous screenshots"><svg><use href="#arrow"/></svg></button>
 <div class="shots">
 <button class="shot"><span class="frame"><img src="assets/azshara-route.png" alt="Red dots lead to step 1 by the Ruins of Eldarath. Amber dots lead to step 2 at the harbor." loading="lazy"></span><strong>Azshara · Retail beta</strong><span class="description">Follow the red trail to the first stop. The amber trail previews the next leg to the harbor.</span></button>

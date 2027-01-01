@@ -9,6 +9,10 @@
 
 AzerothAICompanion is a Windows companion for World of Warcraft. Tell it how you like to play, then use the advice and map together to decide what to do next.
 
+**[Watch the 79-second walkthrough on YouTube](https://youtu.be/wcpQIImhqv4)** · See how a paladin with twenty minutes to play gets a three-step plan and follows the route from Sentinel Hill to The Deadmines.
+
+[![World of Warcraft on the left and AzerothAICompanion showing advice and a route through Westfall on the right](website/assets/westfall-video.jpg)](https://youtu.be/wcpQIImhqv4)
+
 **The current version fully supports only WoW:Forever.** Support for **WoW:Retail is still in beta**. We’ll release version 1 only if Retail support is stable and adds real value for players.
 
 **We especially need patient Retail testers.** If you can try a route or follow a quest recommendation, [tell us how it went on GitHub](https://github.com/Zaleo80/AzerothAICompanion/discussions). What helped? Where did the advice or map lead you astray? Please leave out character names and personal details.
