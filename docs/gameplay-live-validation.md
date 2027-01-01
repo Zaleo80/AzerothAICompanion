@@ -2,6 +2,8 @@
 
 1 January 2027 · [Per-combination results](gameplay-live-validation.csv) · [Original register](gameplay-gap-audit.csv) · [Earlier automated checks](gameplay-verification.md)
 
+## Initial run
+
 **Decision — keep the new model in validation.** Both onboarding drafts and both Chat
 answers succeeded. Only two of four full advice requests produced an applicable plan.
 The failures occurred in different validators after several minutes of model work.
@@ -141,3 +143,100 @@ separately. This session did not rerun the full suite.
 Fresh collector observations on both clients, automatic triggers, map rendering,
 actual access, quest completion and real travel times remain unverified. No
 automatic retry was made for either rejected plan.
+
+## Follow-up after the contract changes
+
+The [advice contract update](adr/0155-advice-catalog-selection.md) was tested
+with the same exports, saved preferences, synthetic cases, model selection
+and in-memory harness. The signed-in checks used a local .NET 10 Core build
+with the already cached, hash-verified worker. No software was installed.
+An initial integration error addressed the wrong branch of the session menu
+schema and stopped four local preparations before a provider turn. The menu
+binding was corrected before the four advice turns below. No automatic retry
+or additional inference trigger was added.
+
+Both onboarding descriptions were preserved. The seven weights matched the
+first trial, with a separate absolute duel constraint. Both runs now returned
+seven suggestions. The 31 and 46 second draft times are recorded for context.
+There was no change to the onboarding time allowance or analysis depth.
+
+Chat succeeded on both builds with observed research. Forever took 32 seconds
+and returned four sources. The proposed Copper Rod matched the learned recipe,
+hammer and one required bar out of six carried. The categorical pet battle
+statement still went beyond the local hold. Retail took 39 seconds and returned
+five sources. It computed seven remaining rescues and distinguished a collection
+from a usable battle team.
+
+### Full advice
+
+Model diagnostic durations exclude local startup. Each paired sample uses one
+previous and one new request. Timing includes generated output and tool work.
+Counts in the last three columns refer to the new requests.
+
+| Edition and profile | Input bytes before → after | Seconds before → after | Result | Searches | Lookups | Sources |
+| --- | ---: | ---: | --- | ---: | ---: | ---: |
+| Forever saved | 127,199 → 111,014 | 515 → 579 | Applied | 66 | 43 | 38 |
+| Retail saved | 89,933 → 81,204 | 309 → 379 | Applied | 43 | 43 | 22 |
+| Forever new | 120,149 → 104,148 | 373 → 421 | Applied | 33 | 29 | 27 |
+| Retail new | 91,399 → 82,578 | 265 → 282 | Applied | 28 | 29 | 18 |
+
+**Forever saved.** The previous mismatch disappeared. Healing Light expanded to
+Talents / Talents / ChooseTalent. All nine activities across seven steps had
+an element, an activity and positive goal links. The four dungeon quests,
+six bars for the conditional belt craft, and remaining six panthers and four
+tigers agreed with the export. Group recruitment and later access still require
+confirmation. No travel or combat was performed.
+
+**Retail saved.** All five steps now had an element and goal links. Two had
+activity IDs. The other three used the bare element for a carried item swap
+and two checks in the game UI. The itinerary included the leading flight
+discovery goal. Both named flight points are criteria for
+[Midnight Flight Master](https://www.wowhead.com/achievement%3D61859/midnight-flight-master).
+The advice asked the player to inspect the achievement first. Reachability
+in the current phase and personal credit remain unverified.
+
+**Forever new.** The hunt and the conditional hand-in now have distinct
+CompleteQuest and TurnInQuest activity IDs. Both link to the achievement goal.
+The model kept one quest, deferred the tiger hunt and supplied three pins.
+It avoided duels and an out-of-window event. The two destination sites are near
+one another. The approach from Darkshire still lacks a measured duration.
+Both action durations remained unknown.
+
+**Retail new.** Replaying the original 160-code-point answer unchanged passed
+review expansion. In the new turn, the gear comparison matched the item slot and
+stat deltas. The local quest action matched the remaining count and the carried
+flask described by [The Hour of Need](https://warcraft.wiki.gg/wiki/The_Hour_of_Need).
+The two-step plan supported the objective. It did not include a separate hand-in.
+The session wish appeared in the journey review and the enduring achievement
+goal in the scores. No active event visit or duel was proposed.
+
+### Interpretation
+
+All eight signed-in requests completed, including four applicable advice plans
+with observed research. The five stored profiles also reproduced all 193 checks
+in the [78-row register](gameplay-live-validation.csv) without changes. Neither
+export contained the new collector payload. The conditional availability of the
+18 probe routes therefore remains unverified in a live client.
+
+The four initial advice payloads shrank from 428,680 to 378,944 UTF-8 bytes
+in total (11.6%). The shared work enum added roughly 2.0–2.4 kB per schema.
+The estimated first text context including the contract decreased in all four
+cases. Inputs still exceeded the soft target. Summed diagnostic time increased
+from 1,462 to 1,662 seconds (13.7%). This sum compares individual requests
+and differs from wall time because editions ran in parallel. Search operations
+rose from 133 to 170, lookups stayed at 144, and generated output grew from
+58,394 to 64,960 tokens. All four requests took longer. One run per condition
+cannot separate the effects of the changes, model variance and service load.
+There is no demonstrated latency improvement. These cold assessments also do
+not measure an incremental in-game update on an existing conversation.
+
+### Automated verification of the follow-up
+
+The source-only contributor run with .NET SDK 10.0.405 built without warnings
+or errors. All 3,664 tests passed in 13 minutes 38 seconds with none skipped.
+The result file contained exactly one passing theory case for each of the 78
+fixture IDs, all 12 collector probe tests, and the two projection cases covering
+six Forever and twelve Retail paths. The collector release simulations, API
+profiles, 31 storage checks and synthetic Intelligence protocol checks passed.
+This run did not include worker packaging or resolve the earlier native worker
+publication check.

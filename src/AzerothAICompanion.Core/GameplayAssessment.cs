@@ -44,6 +44,7 @@ internal static class GameplayAssessment
             .ToHashSet(StringComparer.Ordinal);
         var client = SqliteKnowledgeStore.ClientKey(state);
         GameplayEvidence.Project(state, now, payload, relevant);
+        BindWork(schema, client, now);
 
         // Keep gear-first ordering when a carried-item question requires it.
         foreach (var group in rows.GroupBy(pair => pair.Key is "Inventory" or "Maintenance" ? "support" :
@@ -78,7 +79,8 @@ internal static class GameplayAssessment
             as leads only. Look beyond them when useful. Verify edition, access, requirements,
             time windows and sources. Planned features cannot be selected. Keep private gaps
             unknown, separate useful preparation from blocked actions, and count each reward once.
-            Use exact elementId on work and choices. Never select unavailable or onHold work
+            For work and session choices select the most specific gameplay entry matching
+            the action. Reuse its workId and gameplay entry for the same work. Never select unavailable or onHold work
             under a broader key. Preserve its intent. Use Research and gameplayCheck for
             researchElements. Verify the specific content ID, phase, access and any active
             regional window. Public leads are lookup hints only. Signals apply only to the
@@ -91,11 +93,79 @@ internal static class GameplayAssessment
         fields["sessionReview"] = grouped;
     }
 
+    // One catalog selection determines all three identities. Share its enum between
+    // selected, supporting and alternative work. No extra inference or fuzzy matching.
+    private static void BindWork(JsonObject schema, string? client, long now)
+    {
+        var choices = new JsonArray();
+        foreach (var element in GameplayCatalog.Elements)
+        {
+            if (GameplayCoverage.Restricted(client, element.Id, now)) continue;
+            foreach (var action in GameplayCatalog.Activities.Where(a => a.ElementId == element.Id))
+                choices.Add($"{element.Id}/{action.Id}");
+            choices.Add(element.Id);
+        }
+        schema["$defs"]!["gameplayWork"] = new JsonObject
+        {
+            ["type"] = "string", ["enum"] = choices,
+            ["description"] = "Choose Element/Activity for the actual work. Use the bare element only if no listed activity fits. The catalog supplies the corresponding review key. A listed action still requires evidence and eligibility."
+        };
+        Replace(schema["$defs"]!["selected"]!);
+        Replace(schema["properties"]!["strategy"]!["properties"]!["opportunities"]!["items"]!);
+        Replace(schema["properties"]!["sessionChoices"]!["anyOf"]![0]!["items"]!);
+
+        static void Replace(JsonNode item)
+        {
+            var fields = item["properties"]!.AsObject();
+            var index = fields.IndexOf("domain");
+            fields.Remove("domain");
+            fields.Remove("elementId");
+            fields.Remove("activityId");
+            fields.Insert(index, "gameplay", new JsonObject { ["$ref"] = "#/$defs/gameplayWork" });
+            item["required"] = JsonSerializer.SerializeToNode(fields.Select(p => p.Key));
+        }
+    }
+
+    private static void UnpackWork(JsonObject answer, JsonObject schema)
+    {
+        if (schema["$defs"]?["gameplayWork"]?["enum"] is not JsonArray allowed) return;
+        var choices = allowed.Select(n => n!.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
+        void Expand(JsonNode? node, string path)
+        {
+            // Previously captured responses have separate fields and retain their original validation.
+            if (node is not JsonObject row || !row.Remove("gameplay", out var value)) return;
+            if (value is not JsonValue id || !id.TryGetValue<string>(out var name) || !choices.Contains(name)
+                || row.ContainsKey("domain") || row.ContainsKey("elementId") || row.ContainsKey("activityId"))
+                throw new ProtocolException($"Invalid or conflicting {path}.gameplay.");
+            var ids = name.Split('/');
+            var element = GameplayCatalog.Elements.Single(e => e.Id == ids[0]);
+            row["domain"] = element.ReviewKey;
+            row["elementId"] = element.Id;
+            row["activityId"] = ids.Length == 2 ? ids[1] : null;
+        }
+        if (answer["sessionChoices"] is JsonArray menu)
+            for (var i = 0; i < menu.Count; i++)
+                Expand(menu[i], $"sessionChoices[{i}]");
+        if (answer["strategy"]?["opportunities"] is JsonArray alternatives)
+            for (var i = 0; i < alternatives.Count; i++)
+                Expand(alternatives[i], $"strategy.opportunities[{i}]");
+        if (answer["itinerary"] is not JsonArray steps) return;
+        for (var i = 0; i < steps.Count; i++)
+        {
+            if (steps[i] is not JsonObject step) continue;
+            Expand(step["selectedOpportunity"], $"itinerary[{i}].selectedOpportunity");
+            if (step["supportingOpportunities"] is JsonArray support)
+                for (var j = 0; j < support.Count; j++)
+                    Expand(support[j], $"itinerary[{i}].supportingOpportunities[{j}]");
+        }
+    }
+
     private static readonly string[] ElementDecisions = ["Ready", "Preparation", "Covered", "Tradeoff",
         "Irrelevant", "MissingObservation", "PublicGap", "Inconclusive", "Excluded", "Unavailable", "Planned", "OnHold"];
 
     internal static void Unpack(JsonObject answer, JsonObject schema)
     {
+        UnpackWork(answer, schema);
         if (answer["sessionReview"] is not JsonObject input) return;
         // Flat historical responses still pass through the original review and accounting checks.
         if (!input.ContainsKey("version") && input.All(p => p.Value is null or JsonArray)) return;

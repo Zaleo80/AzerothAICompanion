@@ -1690,6 +1690,31 @@ public sealed class AssessmentContractTests
         Assert.NotNull(turn["outputSchema"]!["$defs"]!["selected"]!["properties"]!["gameplayCheck"]);
     }
 
+    [Theory]
+    [InlineData(true, "candidate")]
+    [InlineData(false, "basis")]
+    public void DomainLimitsCountUnicodeScalarsAndIdentifyTheInvalidField(bool retail, string field)
+    {
+        var state = RetailTests.State(retail);
+        var schema = AdviceFormat.Schema(false);
+        AdviceFormat.ConstrainAssessment(schema, state, StrategicPlanning.Capture(state, 1000));
+        GameplayAssessment.Bind(schema, state, 1000, new());
+        var answer = Reply(state, 1000);
+        answer["sessionReview"] = GameplayAssessmentTests.Review(schema)["sessionReview"]!.DeepClone();
+        var boundary = new string('a', 159) + "\U0001D7E3";
+        Assert.Equal(161, boundary.Length);
+        answer["sessionReview"]!["G01"]!["Talents"]![field] = boundary;
+        GameplayAssessment.Unpack(answer, schema);
+        AssessmentContract.Expand(answer.DeepClone().AsObject(), schema);
+        foreach (var invalid in new[] { boundary + "b", "   " })
+        {
+            var broken = answer.DeepClone().AsObject();
+            broken["sessionReview"]!["Talents"]![field] = invalid;
+            var error = Assert.Throws<ProtocolException>(() => AssessmentContract.Expand(broken, schema));
+            Assert.Contains($"sessionReview.Talents.{field}", error.Message);
+        }
+    }
+
     private static JsonObject Reply(CharacterState state, long now)
     {
         var intent = StrategicPlanning.Capture(state, now);

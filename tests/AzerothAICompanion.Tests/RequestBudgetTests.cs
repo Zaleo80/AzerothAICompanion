@@ -6,6 +6,49 @@ namespace AzerothAICompanion.Tests;
 public class RequestBudgetTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LargeAdviceTablesPreserveEvidenceOrderAndMissingFields(bool delta)
+    {
+        var state = RetailTests.State(delta);
+        var plan = EngineFixture.Reference(EngineFixture.Spec("advice") with { Delta = delta });
+        var rows = new JsonArray();
+        for (var i = 0; i < 80; i++)
+            rows.Add(new JsonObject
+            {
+                ["observationId"] = $"quests/active/{i}", ["observedAt"] = 1000 + i,
+                ["readyToTurnIn"] = false, ["failed"] = null, ["objectives"] = new JsonArray(i, i + 1)
+            });
+        var sparse = rows.DeepClone();
+        sparse[3]!.AsObject().Remove("failed");
+        var events = delta ? "events" : "observedEvents";
+        var root = new JsonObject
+        {
+            ["question"] = new string('x', 31000),
+            ["questPlanning"] = new JsonObject { ["quests"] = rows },
+            [events] = rows.DeepClone(),
+            ["development"] = new JsonObject { ["choices"] = sparse, ["allocated"] = rows.DeepClone() }
+        };
+        var input = root.ToJsonString();
+        var result = RequestContextBudget.For("advice").Project(input, state, delta ? state.Sections : null, plan);
+        Assert.True(result.Length < input.Length - 8000);
+        var packed = JsonNode.Parse(result)!;
+        Assert.True(JsonNode.DeepEquals(sparse, packed["development"]!["choices"]));
+        foreach (var table in new[] { packed[events]!, packed["development"]!["allocated"]!, packed["questPlanning"]!["quests"]! })
+        {
+            var columns = table["columns"]!.AsArray();
+            var restored = new JsonArray();
+            foreach (var values in table["rows"]!.AsArray())
+            {
+                var row = new JsonObject();
+                for (var j = 0; j < columns.Count; j++) row[columns[j]!.ToString()] = values![j]?.DeepClone();
+                restored.Add(row);
+            }
+            Assert.True(JsonNode.DeepEquals(rows, restored));
+        }
+    }
+
+    [Theory]
     [InlineData("chat", 0)]
     [InlineData("chat", 80)]
     [InlineData("advice", 0)]

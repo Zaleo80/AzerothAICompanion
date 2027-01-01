@@ -69,6 +69,18 @@ internal readonly record struct RequestContextBudget(int TargetTokens, long Wind
             }
         }
 
+        if (plan.Task == "advice" && Encoding.UTF8.GetByteCount(input) > For("advice").TargetTokens * EstimatedBytesPerToken)
+        {
+            // Apply after the coverage and destination checks have consumed the named fields.
+            // The raw observations and paths used to validate gameplayCheck never change.
+            Pack(root, changed is null ? "observedEvents" : "events");
+            Pack(root["questPlanning"] as JsonObject, "quests");
+            foreach (var name in new[] { "allocated", "choices", "skills" })
+                Pack(root["development"] as JsonObject, name);
+            if (root["sections"]?["equipmentSets"]?["data"]?["sets"] is JsonArray sets)
+                foreach (var set in sets.OfType<JsonObject>()) Pack(set, "slots");
+        }
+
         var result = root.ToJsonString(Protocol.Json);
         if (Encoding.UTF8.GetByteCount(result) <= TargetTokens * EstimatedBytesPerToken) return result;
         // Only move optional observation detail to the existing immutable lookup snapshot.
@@ -84,6 +96,22 @@ internal readonly record struct RequestContextBudget(int TargetTokens, long Wind
                 if (Size(candidate) < Size(previous)) sections[key] = candidate;
             }
         return root.ToJsonString(Protocol.Json);
+    }
+
+    // Send repeated keys once. Require identical fields so missing and explicit null stay distinct.
+    private static void Pack(JsonObject? parent, string name)
+    {
+        if (parent?[name] is not JsonArray { Count: >= 8 } rows || rows[0] is not JsonObject first ||
+            first.Count == 0 || Size(rows) < 1024) return;
+        var columns = first.Select(pair => pair.Key).ToArray();
+        var values = new JsonArray();
+        foreach (var item in rows)
+        {
+            if (item is not JsonObject row || row.Count != columns.Length || !columns.All(row.ContainsKey)) return;
+            values.Add(new JsonArray(columns.Select(key => row[key]?.DeepClone()).ToArray()));
+        }
+        var table = new JsonObject { ["columns"] = JsonSerializer.SerializeToNode(columns), ["rows"] = values };
+        if (Size(table) < Size(rows)) parent[name] = table;
     }
 
     private static void ShareCounts(JsonObject resources, JsonArray items)
