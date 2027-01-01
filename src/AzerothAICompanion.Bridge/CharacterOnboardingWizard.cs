@@ -14,6 +14,7 @@ internal sealed class CharacterOnboardingWizard : Form
     private GoalPreferenceProfile? bankDraft;
     private GoalPreferenceProfile draft;
     private readonly GoalListEditor goalList = new();
+    private readonly GameplayInterestEditor interests = new();
     private readonly GoalBalanceEditor balance = new(false);
     private readonly CheckBox isBankAlt = new() { Name = "IsBankAlt", AutoSize = true,
         Text = "This character is a bank alt (money and inventory advice only)" };
@@ -60,6 +61,7 @@ internal sealed class CharacterOnboardingWizard : Form
         PreferenceModeLabels.Apply(companion); PreferenceModeLabels.Apply(adaptation);
         adaptation.Format += (_, e) => { if (e.ListItem is PreferenceAdaptation.AutomaticUnlocked) e.Value = "Automatic"; };
         var initial = GoalSuggestions.Current(draft);
+        interests.LoadDraft(draft);
         goalList.LoadSuggestions(initial.Select(item => item with { Scope = "character", Status = item.Status == "Rejected" ? "Rejected" : "Selected" }).ToList());
         if (original.Playstyle?.UnifiedDescription == true && draft.StructuredSelectionConfirmed
             && (draft.GoalReviewVersion == GoalSuggestions.ReviewVersion
@@ -146,7 +148,11 @@ internal sealed class CharacterOnboardingWizard : Form
         var analysis = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new(0, 60, 0, 0) };
         analysis.Controls.Add(analysisStatus);
         analysis.Controls.Add(spinner); analysis.Controls.Add(retry); analysis.Controls.Add(manual); AddPage(analysis);
-        AddPage(goalList); AddPage(balance);
+        var goalsPage = new Panel();
+        goalList.Dock = DockStyle.Fill;
+        goalsPage.Controls.Add(goalList);
+        goalsPage.Controls.Add(interests);
+        AddPage(goalsPage); AddPage(balance);
         var behaviour = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
         var bankHelp = new Label { Text = "Bank alts only receive advice and navigation when you ask. Use Update advice to review stock or type /nav followed by a destination in Chat.", AutoSize = true, MaximumSize = new(680, 0) };
         behaviour.Controls.Add(bankHelp);
@@ -189,7 +195,7 @@ internal sealed class CharacterOnboardingWizard : Form
         NeedsOnboarding = false,
         IsBankAlt = isBankAlt.Checked,
         BankAlt = new(!isBankAlt.Checked && hasBankAlt.Checked, !isBankAlt.Checked && hasBankAlt.Checked ? bankAlt.Text.Trim() : ""),
-        GoalPreferences = (isBankAlt.Checked ? bankDraft ?? original.GoalPreferences : draft with { Suggestions = goalList.Read() }) with { Scope = "character",
+        GoalPreferences = (isBankAlt.Checked ? bankDraft ?? original.GoalPreferences : draft with { Suggestions = goalList.Read(), Interests = interests.Read() }) with { Scope = "character",
             Companion = isBankAlt.Checked ? original.GoalPreferences.Companion : (CompanionMode)companion.SelectedItem!,
             CompanionOverride = !isBankAlt.Checked || original.GoalPreferences.CompanionOverride,
             Adaptation = (PreferenceAdaptation)adaptation.SelectedItem!, AdaptationOverride = true },
@@ -203,7 +209,7 @@ internal sealed class CharacterOnboardingWizard : Form
     {
         if (analysing || IsDisposed) return;
         ShowPage(1); analysing = true; next.Enabled = back.Enabled = false;
-        analysisStatus.Text = "Analysing your goals and finding complementary ideas…";
+        analysisStatus.Text = "Analysing your goals, interests and activities you prefer to avoid…";
         retry.Visible = manual.Visible = false; spinner.Visible = true;
         try
         {
@@ -216,18 +222,22 @@ internal sealed class CharacterOnboardingWizard : Form
             }
             else if (analysedDescription != goals.Text)
             {
-                var result = await discuss("Reconcile my description and current goals into one list of distinct intentions. Combine equivalent meanings using equivalentIds, preserve distinct ambitions, and add only genuinely complementary outcomes. Use strategy_propose_goals; keep my description unchanged.",
+                var result = await discuss("Reconcile my goals by intended outcome using equivalentIds. Extract interests and activities I prefer to avoid separately from my own description. Use strategy_propose_goals and keep my description unchanged.",
                     new(value));
                 if (IsDisposed || Disposing || DialogResult == DialogResult.Cancel) return;
+                if (goals.Text != value.Playstyle?.Goals)
+                    throw new ProtocolException("Your description changed. Review it before analysing again.");
                 var suggestions = result.SetupDraft?.GoalPreferences.Suggestions
                     ?? throw new ProtocolException("Your goals could not be analysed. Try again or continue and add goals yourself.");
                 GoalSuggestions.Validate(suggestions);
-                if (suggestions.Count == 0) throw new ProtocolException("No goals were returned. Try again or continue and add goals yourself.");
                 var reconciled = result.SetupDraft!.GoalPreferences;
+                if (suggestions.Count == 0 && reconciled.Interests.Count == 0)
+                    throw new ProtocolException("No goals or interests were returned. Try again or continue and add goals yourself.");
                 if (reconciled.GoalReviewVersion != GoalSuggestions.ReviewVersion)
                     throw new ProtocolException("Your goals were not reconciled. Try again or keep editing manually.");
                 GoalPreferences.Validate(reconciled);
                 analysedPreferences = result.SetupDraft;
+                interests.LoadDraft(reconciled);
                 draft = reconciled; goalList.LoadSuggestions(reconciled.Suggestions); analysedDescription = goals.Text;
             }
             ShowPage(2);
@@ -272,7 +282,8 @@ internal sealed class CharacterOnboardingWizard : Form
             }
             if (page == 2)
             {
-                draft = GoalSuggestions.Select(draft, goalList.Read(), goals.Text); balance.LoadProfile(draft);
+                draft = GoalSuggestions.Select(draft with { Interests = interests.Read() }, goalList.Read(), goals.Text);
+                balance.LoadProfile(draft);
             }
             Value = ReadValue(); Value.Validate();
             if (page == 3 && !balance.Profile.RelativeBalance)
@@ -293,9 +304,9 @@ internal sealed class CharacterOnboardingWizard : Form
     private void ShowPage(int index)
     {
         page = index;
-        string[] descriptions = ["What do you enjoy doing on this character? What would you like to achieve eventually?",
-            "Your description becomes an editable set of goals for this character.",
-            "Keep what fits. Remove anything you don't want, or add your own goals.",
+        string[] descriptions = ["Tell us what you enjoy, what you prefer to avoid and what you hope to achieve with this character.",
+            "Review your goals and interests together before saving.",
+            "Achievement · reach a measurable result once. Habit · repeat an activity. Aspiration · keep working toward an ideal. You can also describe what you prefer to avoid.",
             "Adjust relative focus. The strongest goal can be at most twice as important as the weakest.",
             "Choose how actively your companion helps and learns.",
             "Check your goals and limits. Done saves these preferences for this character."];
@@ -322,11 +333,19 @@ internal sealed class CharacterOnboardingWizard : Form
             .AppendLine("Preferred group role: " + value.GroupRole).AppendLine();
         text.AppendLine("Your goals");
         foreach (var goal in value.GoalPreferences.Goals.Where(goal => !goal.Rejected).OrderByDescending(goal => goal.Weight))
-            text.AppendLine(goal.Title + (goal.Timing switch
+            text.AppendLine((goal.GoalType == null ? "" : goal.GoalType + " · ") + goal.Title + (goal.Timing switch
             {
                 "Levelling" => " — while levelling", "EndGame" => " — at maximum level",
                 "ReachCap" => " — finish at maximum level", _ => ""
             }) + (goal.Locked ? " (locked)" : ""));
+        if (GoalSuggestions.Avoided(value.GoalPreferences) is { Length: > 0 } avoided)
+            text.AppendLine().AppendLine("Prefer to avoid (optional tips only)").AppendLine(string.Join(", ", avoided));
+        if (!value.IsBankAlt && value.GoalPreferences.Interests.Any(i => !i.Removed))
+        {
+            text.AppendLine().AppendLine("Interests and activities to avoid");
+            foreach (var item in value.GoalPreferences.Interests.Where(i => !i.Removed))
+                text.AppendLine(GameplayInterests.Summary(item));
+        }
         if (value.GoalPreferences.HardConstraints.Count > 0)
             text.AppendLine().AppendLine("Your limits").AppendLine(string.Join("\r\n", value.GoalPreferences.HardConstraints));
         if (!value.IsBankAlt) text.AppendLine().AppendLine("Companion behaviour: " + companion.GetItemText(companion.SelectedItem));

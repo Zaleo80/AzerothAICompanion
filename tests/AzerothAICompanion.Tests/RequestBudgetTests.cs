@@ -40,6 +40,7 @@ public class RequestBudgetTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.Contains("gameContext", input);
         var measurement = JsonNode.Parse(Assert.Single(diagnostics, d => d.Stage == "Context budget").Detail)!;
         Assert.Equal(System.Text.Encoding.UTF8.GetByteCount(input), measurement["inputBytes"]!.GetValue<int>());
+        output.WriteLine($"{task}/{count} input={measurement["inputBytes"]} schema={measurement["schemaBytes"]} tools={measurement["toolDefinitionBytes"]} overSoftTarget={measurement["overSoftTarget"]}");
         Assert.True(measurement["schemaBytes"]!.GetValue<int>() > 0);
         Assert.True(measurement["toolDefinitionBytes"]!.GetValue<int>() > 0);
         Assert.DoesNotContain("Test item", measurement.ToJsonString());

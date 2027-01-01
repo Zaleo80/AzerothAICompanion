@@ -73,6 +73,24 @@ public sealed class SqliteLlmDebugStore(string directory)
         return result;
     }
 
+    // Keep detail, model, account and request identifiers out of the public report path.
+    internal List<(long At, string Activity, string Stage)> RecentStages(string characterId)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT recorded_at, entry ->> '$.activity', entry ->> '$.stage'
+            FROM llm_debug WHERE entry ->> '$.characterId' = $character
+            ORDER BY id DESC LIMIT 20
+            """;
+        command.Parameters.AddWithValue("$character", characterId);
+        using var rows = command.ExecuteReader();
+        var result = new List<(long, string, string)>();
+        while (rows.Read())
+            result.Add((rows.GetInt64(0), rows[1].ToString() ?? "", rows[2].ToString() ?? ""));
+        return result;
+    }
+
     public long LatestId()
     {
         using var connection = Open();

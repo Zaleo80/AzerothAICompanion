@@ -29,6 +29,7 @@ public static class StrategicOrchestrator
             Resources = StrategicResources.Capture(state, now), Reservations = state.Strategy.Reservations,
             Gear = state.Strategy.Gear.Where(gear => StrategicSources.Current(gear.Source, state, now)),
             Opportunities = opportunities, Ranking = StrategicOpportunities.Rank(state, opportunities, now),
+            GameplayCandidates = GameplayCandidates.Context(state, now, opportunities),
             GeographicGroups = StrategicOpportunities.Groups(state, opportunities, now),
             Plan = state.Strategy.Plan is { } plan ? plan with
                 { Steps = plan.Steps.Select(step => step with { RelatedBenefits = [] }).ToList() } : null,
@@ -51,6 +52,9 @@ public static class StrategicOrchestrator
             var decision = ranking.FirstOrDefault(d => d.OpportunityId == member.Id);
             if (decision is not { Eligible: true })
                 return $"Step {member.AdviceStep}: " + (decision?.Reason ?? "The activity is missing its eligibility check.");
+            if (member.GameplayCheck?.EndsAt is { } end &&
+                chosen.Where(o => o.AdviceStep <= member.AdviceStep).Sum(o => o.DurationSeconds ?? 0) > end - now)
+                return $"Step {member.AdviceStep} would miss its regional occurrence after earlier actions.";
             // An item-only outcome must describe a change. Later steps may restore gear after a prior action.
             if (member is { AdviceStep: 1, Domain: "Gear", OutcomeCriteria.Count: > 0 } &&
                 member.OutcomeCriteria.All(criterion => criterion.Kind == "Equipment" &&
@@ -86,12 +90,16 @@ public static class StrategicOrchestrator
         var itinerary = ProgressionItineraries.Suggested(updated);
         var numbers = itinerary.Actions.Select(action => action.Number).ToHashSet();
         var chosen = opportunities.Where(opportunity => opportunity.AdviceStep > 0).ToList();
+        if (response is not null && response.Opportunities.Any(o => o.AdviceStep > 0 && chosen.All(current => current.Id != o.Id)))
+            throw new ProtocolException("A selected or supporting activity lost its source or eligibility before commit.");
         if (response is not null && itinerary.Actions.Any(action => chosen.All(opportunity => opportunity.AdviceStep != action.Number)))
             throw new ProtocolException("Each selected itinerary step needs a validated strategic opportunity and shared resource accounting.");
         if (chosen.Any(o => !numbers.Contains(o.AdviceStep)))
             throw new ProtocolException("A selected activity points outside the current itinerary.");
         if (SelectionConflict(updated, chosen, ranking, now) is { } conflict)
             throw new ProtocolException(conflict);
+        if (updated.Advice.SessionChoices is { Count: > 0 })
+            updated = updated with { Advice = updated.Advice with { SessionChoices = SessionMenu.Options(updated, now) } };
         var context = PlanningRevision(updated, now);
         var same = previous.Strategy.Plan is { } existing && previous.Advice.Itinerary?.Actions.Count == itinerary.Actions.Count
             && ProgressionItineraries.ConfirmationScope(previous with { RequestedSteps = [] }) == ProgressionItineraries.ConfirmationScope(updated with { RequestedSteps = [] })
@@ -230,7 +238,7 @@ public static class StrategicOrchestrator
         else if (command.Action == "UseSharedBalance")
             state = state with { Preferences = state.Preferences with { GoalPreferences = GoalPreferences.Record(state.Preferences.GoalPreferences,
                 state.Preferences.GoalPreferences with { Goals = [], StructuredSelectionConfirmed = false,
-                    Suggestions = state.Preferences.GoalPreferences.Suggestions.Where(value => value.Scope == "session" || value.Kind == "Session").ToList() }) } };
+                    Suggestions = state.Preferences.GoalPreferences.Suggestions.Where(value => value.Scope == "session" || value.Kind is "Session" or "Avoidance").ToList() }) } };
         else if (command.Action == "Profile" && command.Profile is { } profile)
             state = state with { Preferences = state.Preferences with { GoalPreferences = GoalPreferences.Record(state.Preferences.GoalPreferences,
                 profile with { Scope = "character" }) } };

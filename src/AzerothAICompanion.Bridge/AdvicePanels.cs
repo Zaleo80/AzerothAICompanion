@@ -2,7 +2,7 @@ using AzerothAICompanion.Core;
 
 namespace AzerothAICompanion.Bridge;
 
-internal sealed class AdvicePanels : UserControl
+internal sealed partial class AdvicePanels : UserControl
 {
     private static string ActionKey(string line)
     {
@@ -13,7 +13,11 @@ internal sealed class AdvicePanels : UserControl
     internal event Action<string, string>? ActivityRequested;
     internal event Action<CharacterState>? FocusRequested;
     internal event Action<CharacterState>? RecommendationChosen;
-    internal void HideSessionMenu(string id) => dismissedMenus.Add(id);
+    internal void HideSessionMenu(string id)
+    {
+        dismissedMenus.Add(id);
+        focusMenus.Remove(id);
+    }
     // The map shell keeps this panel across character changes and game logins.
     private readonly HashSet<string> dismissedMenus = new(StringComparer.Ordinal);
     internal IReadOnlyList<InlineTextAction> ActivityActions { get; private set; } = [];
@@ -93,6 +97,7 @@ internal sealed class AdvicePanels : UserControl
         sourceButton.LinkClicked += (_, _) => ShowSources();
         strategyButton.LinkClicked += async (_, _) => { using var dialog = CreateStrategyDialog(); await dialog.ShowInsideAsync(this); };
         Controls.Add(page); Controls.Add(sourceFooter);
+        InitializeFocusButton();
         WowTheme.Apply(this);
         Display(null, []);
     }
@@ -350,9 +355,7 @@ internal sealed class AdvicePanels : UserControl
             : canStart ? "Choose **Plan my first steps** to get advice for this character. For a change of pace tonight, tell your companion in **Chat**."
             : "Choose **ChatGPT → Update advice** to plan your next steps.");
         var markdown = ReferenceBrackets.Format(string.Join("\n\n", paragraphs), items, quests, destinations);
-        var rows = new List<(AdventureChoice Choice, string Text)>();
         var intro = "";
-        var askFocus = false;
         if (state is { Preferences.LlmRequestsEnabled: true, Preferences.NeedsOnboarding: false }
             && state.CharacterId != ObservationEngine.GeneralChat && opening.Length > 0
             && (checks.Count == 0 || focus is not null) && requests.Count == 0
@@ -361,80 +364,10 @@ internal sealed class AdvicePanels : UserControl
         {
             if (Additional(sections.SessionOpening) is { Length: > 0 } benefit) intro = "\n\n" + ReferenceBrackets.Format(benefit, items, quests, destinations);
         }
-        if (state is { Preferences.LlmRequestsEnabled: true, Preferences.NeedsOnboarding: false,
-                UncertainBatchId: null } && state.CharacterId != ObservationEngine.GeneralChat
-            && !dismissedMenus.Contains(state.CharacterId)
-            && !PriorityScheduling.ContextPending(state) && !state.Preferences.IsBankAlt)
-        {
-            askFocus = opening.Length == 0 && state.AssessedAt > 0 && state.Strategy.PendingPresentation is null
-                && !PriorityScheduling.IsUnloadedSnapshot(state) && SessionActivity.Current(state) is null
-                && requests.Count == 0 && !intentionsChanged;
-            if (!askFocus && SessionMenu.IsOpening(state))
-            {
-                foreach (var choice in SessionMenu.Options(state))
-                    rows.Add((choice, rows.Count == 0 ? choice.Label + " (Recommended)" : choice.Label));
-            }
-        }
-        const string dismiss = "Dismiss";
-        var prompt = SessionMenu.Prompt + "   " + dismiss;
-        if (rows.Count > 0) intro += "\n\n" + prompt + "\n" + string.Join("\n", rows.Select(r => r.Text)) + "\nOther";
-        if (askFocus) intro += "\n\n" + prompt + "\nChoose a focus";
-        markdown = markdown.Insert(paragraphs[0].Length, intro);
-        MarkdownView.Set(briefing, markdown, questDialog: true);
-        var activities = new List<InlineTextAction>();
-        var offset = 0;
-        var used = new HashSet<MapPoiSymbol>();
-        var goals = rows.Count > 0 && state is not null ? GameplayProgression.Planning(state).Goals : [];
-        foreach (var (choice, label) in rows)
-        {
-            var start = briefing.Text.IndexOf("\n" + label + "\n", offset, StringComparison.Ordinal) + 1;
-            if (start == 0 || state is null) break;
-            offset = start + label.Length;
-            var recommended = activities.Count == 0;
-            var icon = Enum.Parse<MapPoiSymbol>(choice.Icon);
-            if (!used.Add(icon))
-            {
-                icon = new[] { MapPoiSymbol.Objective, MapPoiSymbol.Book, MapPoiSymbol.Tower, MapPoiSymbol.Pin, MapPoiSymbol.Quest }
-                    .First(candidate => !used.Contains(candidate));
-                used.Add(icon);
-            }
-            var request = choice.Request(state);
-            var description = recommended ? "See your next steps." : "Ask for a new plan for this session.";
-            if (choice.GoalBenefits is { Count: > 0 } benefits)
-            {
-                var titles = benefits.Join(goals, benefit => benefit.GoalId, goal => goal.Id,
-                    (benefit, goal) => new { goal.Title, Score = (long)goal.Weight * benefit.Value })
-                    .OrderByDescending(item => item.Score).Select(item => item.Title).Distinct().Take(2).ToList();
-                if (titles.Count > 0) description = "Supports " + string.Join(" · ", titles) + "\n" + description;
-            }
-            activities.Add(new(start, label.Length, label, request, () =>
-            {
-                if (!recommended) { ActivityRequested?.Invoke(state.CharacterId, request); return; }
-                HideSessionMenu(state.CharacterId);
-                RecommendationChosen?.Invoke(state);
-                Display(state.Advice, sources, plan, state, navigationPlan);
-                var steps = briefing.Text.IndexOf("Next steps", StringComparison.Ordinal);
-                if (steps < 0) return;
-                briefing.Select(steps, 0);
-                briefing.ScrollToCaret();
-            }, description, icon));
-        }
-        if (rows.Count > 0 && state is not null && briefing.Text.IndexOf("\nOther\n", offset, StringComparison.Ordinal) is >= 0 and var other)
-            activities.Add(new(other + 1, 5, "Other", SessionActivity.Request(state, ""),
-                () => FocusRequested?.Invoke(state), "Describe another focus for this session.", MapPoiSymbol.Pin));
-        if (askFocus && state is not null && briefing.Text.IndexOf("\nChoose a focus", StringComparison.Ordinal) is >= 0 and var choose)
-            activities.Add(new(choose + 1, "Choose a focus".Length, "Choose a focus", SessionActivity.Request(state, ""),
-                () => FocusRequested?.Invoke(state), "Describe your focus for this session.", MapPoiSymbol.Pin));
-        ActivityActions = activities;
-        var menuLinks = new List<InlineTextAction>(activities);
-        var promptIndex = briefing.Text.IndexOf(prompt, StringComparison.Ordinal);
-        if ((rows.Count > 0 || askFocus) && state is not null && promptIndex >= 0)
-            menuLinks.Add(new(promptIndex + prompt.Length - dismiss.Length, dismiss.Length, dismiss,
-                "dismiss-session-menu:" + state.CharacterId, () =>
-                {
-                    dismissedMenus.Add(state.CharacterId);
-                    Display(state.Advice, sources, plan, state, navigationPlan);
-                }, "Let your companion decide. Hide this question for this character until AzerothAICompanion restarts."));
+        var emptyPlan = opening.Length == 0 && state is { AssessedAt: > 0, Strategy.PendingPresentation: null }
+            && requests.Count == 0 && !intentionsChanged;
+        var menuLinks = RenderFocusMenu(state, emptyPlan, sources, plan, navigationPlan,
+            markdown.Insert(paragraphs[0].Length, intro), paragraphs[0].Length + intro.Length);
         var originalActions = MainAdvice.Actions(sections?.NextSteps ?? "");
         var information = new List<ExternalTextLink>();
         var questions = new List<InlineTextAction>();

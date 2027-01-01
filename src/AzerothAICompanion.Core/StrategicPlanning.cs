@@ -59,10 +59,12 @@ public static class StrategicPlanning
         var effective = PlayerMemory.Project(state, now);
         var current = PlayerMemory.Current(state, now);
         var managed = state.Objectives.Items.Where(objective => objective.Status != ObjectiveStatus.Proposed).ToList();
-        var sourceIds = managed.Select(PlayerObjectives.SourceReference).Where(id => id.Length > 0).ToHashSet(StringComparer.Ordinal);
-        var active = GameplayProgression.Planning(state).Goals.Select(goal => "weighted:" + goal.Id).ToHashSet();
+        var goals = GameplayProgression.Planning(state).Goals.ToDictionary(goal => "weighted:" + goal.Id);
+        var sourceIds = managed.Where(item => !goals.TryGetValue(PlayerObjectives.SourceReference(item), out var goal)
+                || !GoalTypes.Continues(goal, item))
+            .Select(PlayerObjectives.SourceReference).Where(id => id.Length > 0).ToHashSet(StringComparer.Ordinal);
         var intentions = StatedIntentions(state, now).Where(intention => !sourceIds.Contains(intention.Id)
-            && (!intention.Id.StartsWith("weighted:", StringComparison.Ordinal) || active.Contains(intention.Id))).ToList();
+            && (!intention.Id.StartsWith("weighted:", StringComparison.Ordinal) || goals.ContainsKey(intention.Id))).ToList();
         intentions.AddRange(managed.Where(objective => objective.Status is ObjectiveStatus.Accepted or ObjectiveStatus.Active or ObjectiveStatus.Blocked
                 && PlayerObjectives.InScope(objective, state, now) && GameplayProgression.Applicable(state, objective)).Select(objective => new PlanningIntention(objective.Id,
                 objective.Definition.Title + (objective.Definition.Description.Length > 0 ? "\n" + objective.Definition.Description : ""),
@@ -140,7 +142,8 @@ public static class StrategicPlanning
         if (projected.Count == 0 || bound.Advice?.Itinerary is not { } itinerary ||
             bound.StrategyResponse is not { } strategy) return bound;
         var active = captured.Objectives.Items.Where(o => o.Status == ObjectiveStatus.Active)
-            .ToDictionary(o => o.Id, PlayerObjectives.SourceReference, StringComparer.Ordinal);
+            .ToDictionary(o => o.Id, StringComparer.Ordinal);
+        var goals = GameplayProgression.Planning(captured).Goals.ToDictionary(g => g.Id, StringComparer.Ordinal);
         var members = strategy.Opportunities.ToLookup(o => o.AdviceStep);
         var actions = itinerary.Actions.ToDictionary(a => a.Number);
         StrategicOpportunity Link(StrategicOpportunity member)
@@ -148,8 +151,9 @@ public static class StrategicPlanning
             if (member.AdviceStep <= 0 || !projected.Contains(member.Id) || member.ObjectiveIds is not { Count: 0 }
                 || !actions.TryGetValue(member.AdviceStep, out var action)) return member;
             var shared = members[member.AdviceStep].Skip(1).Any();
-            var links = (action.ObjectiveIds ?? []).Where(id => active.TryGetValue(id, out var source)
-                && (!shared || member.Contributions?.Any(c => c is { Value: > 0 } && source == "weighted:" + c.GoalId) == true)).ToList();
+            var links = (action.ObjectiveIds ?? []).Where(id => active.TryGetValue(id, out var objective)
+                && (!shared || member.Contributions?.Any(c => c is { Value: > 0 } &&
+                    goals.TryGetValue(c.GoalId, out var goal) && GameplayProgression.Linked(goal, objective)) == true)).ToList();
             // The complete review remains on the action even for a larger set of objectives.
             return links.Count <= 64 ? member with { ObjectiveIds = links } : member;
         }

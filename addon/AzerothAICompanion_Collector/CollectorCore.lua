@@ -21,11 +21,12 @@ local collectionEvents={}
 local milestonesDue=false
 -- API dependencies, not gameplay strategies. Unmapped events retain the full-collection fallback.
 local eventCollectors={
+    DUEL_REQUESTED={"activities"},DUEL_FINISHED={"activities"},PLAYER_GUILD_UPDATE={"activities"},
     ENCOUNTER_END={"activities","progression"},UPDATE_INSTANCE_INFO={"activities"},
     PVP_MATCH_COMPLETE={"activities"},PLAYER_PVP_RANK_CHANGED={"activities"},HONOR_XP_UPDATE={"activities"},HONOR_LEVEL_UPDATE={"activities"},
     PLAYER_DEAD={"statistics","equipment"},PLAYER_ALIVE={"statistics"},PLAYER_UNGHOST={"statistics"},
     PLAYER_MOUNT_DISPLAY_CHANGED={"travel"},ZONE_CHANGED_INDOORS={"travel"},
-    ZONE_CHANGED={"discovery","travel"},ZONE_CHANGED_NEW_AREA={"discovery","travel","progression"},
+    ZONE_CHANGED={"discovery","travel","activities"},ZONE_CHANGED_NEW_AREA={"discovery","travel","progression","activities"},
     MAP_EXPLORATION_UPDATED={"discovery"}, NEW_MOUNT_ADDED={"mounts"},
     NEW_PET_ADDED={"companions"},PET_JOURNAL_PET_DELETED={"companions"},
     PET_STABLE_SHOW={"stablePets"},PET_STABLE_UPDATE={"stablePets"},PET_STABLE_CLOSED={"stablePets"},
@@ -404,6 +405,7 @@ end
 
 local function event(_, name, ...)
     if name == "PLAYER_LOGIN" then
+        A.duelTimes=nil; A.crafterOpen=false
         inWorld = false
         loadingSnapshot = true
         logoutSaved = false
@@ -483,6 +485,7 @@ local function event(_, name, ...)
         end
         inWorld = false
         A.bankOpen=false; A.tradeSkillOpen=false; A.trainerOpen=false; A.merchantOpen=false
+        A.duelTimes=nil; A.crafterOpen=false
         A.auctionOpen=false; A.auctionQuery=nil; A.taxiOpen=false; npc={}
         if A.HideVisualLocation then A.HideVisualLocation() end
         return -- SavedVariables persist the last complete in-world export; do not recollect here.
@@ -495,6 +498,19 @@ local function event(_, name, ...)
         fullCollectionDue=true
     end
     if not inWorld then return end
+    if name=="DUEL_REQUESTED" or name=="DUEL_FINISHED" then
+        if not A.state.collectContext then return end
+        -- No event arguments. An invitation and a finish are independent observations.
+        local client=A.collectors.client()
+        local key=client.flavor.."/"..client.version.."/"..client.build
+        if not A.duelTimes or A.duelTimes.clientKey~=key then A.duelTimes={clientKey=key} end
+        if name=="DUEL_REQUESTED" then A.duelTimes.duelRequestedAt=now() else A.duelTimes.duelFinishedAt=now() end
+        contextRefreshDue=true
+    elseif name=="PLAYER_GUILD_UPDATE" then
+        if (...)~="player" then return end
+        contextRefreshDue=true
+    elseif name=="CRAFTINGORDERS_SHOW_CRAFTER" then A.crafterOpen=true
+    elseif name=="CRAFTINGORDERS_HIDE_CRAFTER" then A.crafterOpen=false end
     if name=="PLAYER_SPECIALIZATION_CHANGED" then
         -- This notification also covers party/raid members. Only the player's unit
         -- authorizes a player-context refresh or a strategic specialization event.
@@ -532,6 +548,10 @@ local function event(_, name, ...)
         elseif name=="PVP_MATCH_COMPLETE" then
             local _,duration=...
             value.duration=duration
+            if client.flavor=="Retail" and A.RetailMatch then
+                local ok,match=pcall(A.RetailMatch,true)
+                if ok then value.match=match end
+            end
             A.Json.encode(value)
             record("match_finished","pvp",nil,value)
         elseif name=="PLAYER_DEAD" then
@@ -671,6 +691,7 @@ for _, name in ipairs({"PLAYER_LOGIN","PLAYER_LOGOUT","PLAYER_LEAVING_WORLD","PL
     "SKILL_LINES_CHANGED","FACTION_STANDING_CHANGED","PLAYER_TALENT_UPDATE","TRAIT_CONFIG_UPDATED","PLAYER_SPECIALIZATION_CHANGED",
     "TRAIT_TREE_CURRENCY_INFO_UPDATED","ACHIEVEMENT_EARNED",
     "ENCOUNTER_END","UPDATE_INSTANCE_INFO","PVP_MATCH_COMPLETE","PLAYER_PVP_RANK_CHANGED","HONOR_XP_UPDATE","HONOR_LEVEL_UPDATE",
+    "DUEL_REQUESTED","DUEL_FINISHED","PLAYER_GUILD_UPDATE",
     "PLAYER_DEAD","PLAYER_ALIVE","PLAYER_UNGHOST","MAP_EXPLORATION_UPDATED","PET_STABLE_SHOW","PET_STABLE_UPDATE","PET_STABLE_CLOSED",
     "NEW_RECIPE_LEARNED","NEW_MOUNT_ADDED","NEW_PET_ADDED","PET_JOURNAL_PET_DELETED","LFG_COMPLETION_REWARD","GOSSIP_SHOW","GOSSIP_CLOSED","QUEST_DETAIL","QUEST_PROGRESS","QUEST_COMPLETE",
     "QUEST_FINISHED","MAIL_SHOW","MERCHANT_SHOW","MERCHANT_CLOSED","TRAINER_SHOW","TRAINER_CLOSED","BANKFRAME_OPENED","BANKFRAME_CLOSED",
@@ -751,6 +772,7 @@ local function collectorCommand(input)
         A.Print(mode == "on" and "Experimental visual location display enabled. No game input or AI request is generated. Policy approval is unverified."
             or "Visual location display disabled.")
     elseif command == "stop" then
+        A.duelTimes=nil; A.crafterOpen=false
         A.state.collectContext = false; AzerothAICompanionExport = nil
         if A.HideVisualLocation then A.HideVisualLocation() end
         A.Print("Local export disabled. Use /ai export to resume.")

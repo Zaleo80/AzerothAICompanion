@@ -687,6 +687,63 @@ public sealed class AdviceUpdateTests
         });
     }
 
+    [Fact]
+    public void FocusReminderResetsLocallyAndParchmentSelectionRequestsNewAdvice()
+    {
+        RunSta(() =>
+        {
+            var state = CreateStore(false).State with
+            {
+                Activity = new("PvE — Dungeons", "fixture", 1000),
+                History = [new("session", new(2, "dungeon_completed", "run", 2000))]
+            };
+            var sent = new List<string>();
+            using var view = new AdviceView(() => (null, "Fixture"), (_, text, _) =>
+            {
+                sent.Add(text);
+                return Task.FromResult("reply");
+            }, _ => null, () => [state], compact: true);
+            using var shell = new Form { Opacity = 0, ShowInTaskbar = false, ClientSize = new(960, 720) };
+            shell.Controls.Add(view);
+            shell.Show();
+            view.SelectCharacter(state.CharacterId);
+            view.FocusReset += selected =>
+            {
+                Assert.Equal(state.CharacterId, selected.CharacterId);
+                state = state with { Activity = null };
+            };
+            var panels = Children(view).OfType<AdvicePanels>().Single();
+            var reminder = Children(panels).OfType<Button>().Single(b => b.Name == "SessionFocusReminder");
+            Assert.True(reminder.Visible);
+            Assert.Contains("Dungeons", reminder.Text);
+            Assert.Empty(panels.ActivityActions);
+            reminder.PerformClick();
+            Assert.True(panels.FocusMenu.Visible);
+            Assert.NotNull(state.Activity);
+            var reset = Assert.Single(panels.FocusMenu.Items.OfType<ToolStripMenuItem>());
+            Assert.Equal("Reset focus", reset.Text);
+            reset.PerformClick();
+            Assert.Null(state.Activity);
+            Assert.False(reminder.Visible);
+            var text = Children(panels).OfType<RichTextBox>().Single(b => b.Name == "QuestBriefing");
+            void Click(string title)
+            {
+                var row = panels.ActivityActions.Single(a => a.Title == title);
+                Assert.True(panels.ActivateStepInformation(text.GetPositionFromCharIndex(row.Start + 1)), title);
+            }
+            Click("Gameplay domains");
+            Click("More…");
+            Click("Professions & Tradeskills");
+            Click("Back");
+            Click("Professions & Tradeskills");
+            Assert.Empty(sent);
+            Assert.Contains("Old next step.", text.Text);
+            Click("Gathering");
+            Assert.Equal(SessionActivity.Request(state, "Professions & Tradeskills — Gathering"), Assert.Single(sent));
+            Assert.Empty(shell.Dialogs());
+        });
+    }
+
     private static Store CreateStore(bool uncertain) => new(new CharacterState
     {
         CharacterId = "fixture", SessionId = "session", Version = 2, AssessedVersion = 1,

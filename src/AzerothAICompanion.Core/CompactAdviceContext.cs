@@ -11,7 +11,7 @@ public static class CompactAdviceContext
     {
         var view = JsonSerializer.SerializeToNode(preferences with
         {
-            GoalPreferences = preferences.GoalPreferences with { Suggestions = [], Proposals = [] }
+            GoalPreferences = preferences.GoalPreferences with { Suggestions = [], Proposals = [], Interests = [] }
         }, Protocol.Json)!.AsObject();
         // Setup progress and empty legacy answers are local state, not player intent.
         view.Remove("needsOnboarding");
@@ -371,7 +371,7 @@ public static class CompactAdviceContext
     public static JsonObject ChatStrategy(CharacterState state,long now)
     {
         var result = Strategy(state,now);
-        foreach (var key in new[]{"recommendations","observationSources","opportunities","ranking","historyCounts","geographicGroups"})
+        foreach (var key in new[]{"recommendations","observationSources","opportunities","ranking","gameplayCandidates","historyCounts","geographicGroups"})
             result.Remove(key);
         return result;
     }

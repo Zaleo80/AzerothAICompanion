@@ -99,6 +99,7 @@ public sealed record Recommendation(string Text, List<Citation> Sources, string 
     [JsonIgnore] internal List<WorldFact> Findings { get; init; } = [];
     public List<StrategyProposal> StrategicToolProposals { get; init; } = [];
     public List<GoalSuggestion> SetupSuggestions { get; init; } = [];
+    [JsonIgnore] internal List<GameplayInterest> SetupInterests { get; init; } = [];
     internal SetupRole? SetupSoloRole { get; init; }
     internal SetupRole? SetupGroupRole { get; init; }
     public PreferenceProposal? ToolPreferenceProposal { get; init; }
@@ -198,6 +199,8 @@ public sealed record CharacterState
     public NavigationOptions NavigationOptions { get; init; } = new();
     public List<MarketAsk> MarketHistory { get; init; } = [];
     public List<MapVisit> Visits { get; init; } = [];
+    public PlayHistory? PlayHistory { get; init; }
+    public TrendAdjustment? TrendAdjustment { get; init; }
     public TravelKnowledge? TravelKnowledge { get; init; }
 }
 

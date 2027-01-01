@@ -31,6 +31,10 @@ public sealed record ResourceAvailability(long? CarriedCopper, long GoldReserved
     Dictionary<int, long> CarriedItems, Dictionary<int, long> ItemReservations, Dictionary<int, long> AvailableItems,
     List<string> Conflicts);
 public sealed record OpportunityContribution(string GoalId, int Value);
+// The provider identifies the public target and points to a captured private observation.
+// The host checks both independently. An anchor does not award credit or change player state.
+public sealed record GameplayCheck(string ContentId, string Phase, string Requirement, string Section,
+    long ObservedAt, string Field, string Value, int? RegionId = null, long? StartsAt = null, long? EndsAt = null);
 public sealed record StrategicOpportunity(string Id, string Domain, string Description, List<string> ObjectiveIds,
     List<string> Dependencies, List<string> ConflictKeys, List<OpportunityContribution> Contributions,
     List<string> ConstraintTags, string ExpectedOutcome, double? DurationSeconds, long? CostCopper,
@@ -38,6 +42,12 @@ public sealed record StrategicOpportunity(string Id, string Domain, string Descr
     Dictionary<int, long> RequiredItems, StrategyProvenance Source)
 {
     public int AdviceStep { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ElementId { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ActivityId { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GameplayCheck? GameplayCheck { get; init; }
     public List<ExpectedOutcomeCriterion> OutcomeCriteria { get; init; } = [];
 }
 public sealed record ExpectedOutcomeCriterion(string Id, string Kind, string Target, long Amount, string Description)

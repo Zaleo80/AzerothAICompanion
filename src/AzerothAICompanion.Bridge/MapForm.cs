@@ -308,7 +308,7 @@ internal sealed partial class MapForm : Form
         help.DropDownItems.Add("External updates…", null, (_, _) => ShowComponentUpdates());
         help.DropDownItems.Add("About…",null,async (_,_)=>
         {
-            using var about=new AboutForm(openBrowser);await about.ShowInsideAsync(this);
+            using var about=new AboutForm(openBrowser, () => character, new SqliteLlmDebugStore(dataDirectory));await about.ShowInsideAsync(this);
             if(about.UpdatesRequested)ShowComponentUpdates();
         });
         LlmDebugForm? debug = null;

@@ -194,7 +194,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 description = setupDraft.Playstyle?.Describe(),
                 goals = GoalSuggestions.Current(setupDraft.GoalPreferences).Select(item => new
                 {
-                    item.Id, item.Title, item.Description, item.Kind, item.Timing, item.Status,
+                    item.Id, item.Title, item.Description, item.Kind, item.GoalType, item.Timing, item.Status,
                     item.Origin, item.SourceQuote, item.Complementary, item.ParentId,
                     balance = setupDraft.GoalPreferences.Goals.Where(goal => goal.Id == item.Id)
                         .Select(goal => new { goal.Locked, goal.Weight, goal.ObjectiveId }).FirstOrDefault()
@@ -284,6 +284,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
             if (openingGroupResearch)
                 instructionBytes += System.Text.Encoding.UTF8.GetByteCount(AdviceCoverage.OpeningGroupGuidance);
             AdviceCoverage.BindOptions(schema, payload);
+            GameplayAssessment.Bind(schema, context, capturedAt, payload);
             input = payload.ToJsonString(Protocol.Json);
         }
         if (knowledge is not null) WorldFinding.AddSchema(schema);
@@ -469,7 +470,11 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 var deferredOmittedFollowUp = false;
                 if (intent is not null && answer is not null)
                 {
-                    if (task == "advice") receipts.ResolveAdviceSourceReferences(answer);
+                    if (task == "advice")
+                    {
+                        GameplayAssessment.Unpack(answer, schema);
+                        receipts.ResolveAdviceSourceReferences(answer);
+                    }
                     AdviceMaps.Resolve(answer, editionMaps);
                     answer.Remove("optionsByGoal");
                     SessionQuestLinks.Expand(answer);
@@ -537,7 +542,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                 var (text, sections) = mapSearch ? (string.Empty, (AdviceSections?)null)
                     : bank ? (BankAdvice.Read(answer, context, chat), (AdviceSections?)null) : chat ? (ChatFormat.Parse(answer), (AdviceSections?)null) : AdviceFormat.Parse(answer);
                 if (!navigation && sections?.SessionChoices is { Count: >= 2 } choices && answer?["sessionReview"] is JsonObject review)
-                    sections = sections with { SessionChoices = await AdventureChoice.RankAlternativesAsync(context, choices, review, cancellationToken) };
+                    sections = sections with { SessionChoices = await AdventureChoice.RankAlternativesAsync(context, choices, review, cancellationToken, capturedAt) };
                 if (checkEvidence)
                 {
                     var retrieved = tools.RetrievedFacts;
@@ -580,6 +585,7 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                         var analysis = new Recommendation(text, [], "codex:" + threadId, full, research)
                         {
                             SetupSuggestions = strategicTools!.SetupSuggestions,
+                            SetupInterests = strategicTools.SetupInterests,
                             SetupSoloRole = answer?["soloRole"]?.Deserialize<SetupRole>(Protocol.Json),
                             SetupGroupRole = answer?["groupRole"]?.Deserialize<SetupRole>(Protocol.Json)
                         };
@@ -685,6 +691,13 @@ public sealed class ChatGptAdvisor(ICodexRpc rpc, string model, string workspace
                             omitUnverifiedAlternatives: result.Advice?.Itinerary is { Structured: true, Actions.Count: > 0 },
                             retainedResearch: result.RevisionResearch);
                         var chosen = preview.Opportunities.Where(o => o.AdviceStep > 0).ToArray();
+                        if (reportCommunication is not null)
+                        {
+                            // Compare only candidates bound to this turn. Diagnostics have no commit authority.
+                            var comparison = context with { Strategy = context.Strategy with { Opportunities = preview.Opportunities } };
+                            Trace("Gameplay comparison", GameplayCandidates.Compare(comparison, checkedAt, chosen));
+                            Trace("Gameplay evidence", GameplayEvidence.Outcomes(comparison, checkedAt));
+                        }
                         if (StrategicOrchestrator.SelectionConflict(context, chosen, ranking, checkedAt) is { } conflict)
                         {
                             result = result with { SelectionConflict = true };

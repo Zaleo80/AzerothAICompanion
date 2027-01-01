@@ -7,10 +7,23 @@ namespace AzerothAICompanion.Core;
 public enum CompanionMode { OnDemand, Minimal, Balanced, Proactive, Detailed }
 [JsonConverter(typeof(JsonStringEnumConverter<PreferenceAdaptation>))]
 public enum PreferenceAdaptation { Manual, Suggest, AutomaticUnlocked }
+public static class GoalTypes
+{
+    public static readonly IReadOnlyList<string> Values = Array.AsReadOnly(new[] { "Achievement", "Habit", "Aspiration" });
+    public const string Guidance = "Achievement is a measurable one-time outcome. Habit is recurring behaviour. Aspiration is an ongoing direction without a finish line.";
+
+    // Keep an ongoing intention after completing a milestone. Explicit reset schedules still govern availability.
+    internal static bool Continues(WeightedGoal goal, PlayerObjective? objective) =>
+        goal.GoalType is "Habit" or "Aspiration" && objective is { Status: ObjectiveStatus.Completed }
+        && !objective.Definition.Maintain && objective.Definition.RepeatHours == 0
+        && objective.Definition.Activity?.Reset is not ("Daily" or "Weekly");
+}
 public sealed record WeightedGoal(string Id, string Title, int Weight, bool Locked = false, bool Rejected = false,
     string ObjectiveId = "", string ParentId = "", string OriginalText = "", string Origin = "Player")
 {
     public string Timing { get; init; } = "Both";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? GoalType { get; init; }
 }
 public sealed record PreferenceProposal(string Id, long ProfileVersion, Dictionary<string, int> Weights,
     string Reason, List<string> EvidenceIds, double Confidence, long CreatedAt);
@@ -19,12 +32,18 @@ public sealed record GoalSuggestion(string Id, string Title, string Description,
     string Origin, string SourceQuote, string Reason, bool Complementary, string Status = "Proposed", string ParentId = "")
 {
     public string Timing { get; init; } = "Both";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? GoalType { get; init; }
     // Request-owned claims; the host resolves these before publishing a canonical private draft.
     public List<string> EquivalentIds { get; init; } = [];
     public List<GoalSuggestionSource> ReconciledFrom { get; init; } = [];
 }
 public sealed record GoalSuggestionSource(string Id, string Title, string Description, string Kind, string Scope,
-    string Origin, string SourceQuote, string Reason, bool Complementary, string Status, string ParentId);
+    string Origin, string SourceQuote, string Reason, bool Complementary, string Status, string ParentId)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? GoalType { get; init; }
+}
 public sealed record GoalPreferenceProfile
 {
     public bool Equals(GoalPreferenceProfile? other) => other is not null &&
@@ -45,6 +64,14 @@ public sealed record GoalPreferenceProfile
     public SessionFocus? Focus { get; init; }
     public List<PreferenceProposal> Proposals { get; init; } = [];
     public List<GoalSuggestion> Suggestions { get; init; } = [];
+    // Keep an empty legacy profile byte-compatible for planning and edit revisions.
+    [JsonIgnore] public List<GameplayInterest> Interests { get; init; } = [];
+    [JsonPropertyName("interests"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<GameplayInterest>? SavedInterests
+    {
+        get => Interests.Count == 0 ? null : Interests;
+        init => Interests = value ?? [];
+    }
     public int GoalReviewVersion { get; init; }
     public bool RelativeBalance { get; init; }
     public bool StructuredSelectionConfirmed { get; init; }
@@ -75,6 +102,7 @@ public static class GoalPreferences
             || profile.InitialGoalsTextHash is null || profile.InitialGoalsTextHash.Length > 64)
             throw new ProtocolException("Invalid goal preference profile.");
         GoalSuggestions.Validate(profile.Suggestions);
+        GameplayInterests.Validate(profile.Interests);
         if (profile.SelectedSessionId is null || profile.SelectedSessionId.Length > 200 || profile.SelectedSessionAt < 0 || profile.SelectedSessionUntil < 0
             || profile.SelectedSessionUntil > 0 && (profile.SelectedSessionUntil <= profile.SelectedSessionAt || profile.SelectedSessionUntil > profile.SelectedSessionAt + PlayerMemory.MaximumSessionSeconds))
             throw new ProtocolException("Invalid session preference selection.");
@@ -100,6 +128,7 @@ public static class GoalPreferences
     {
         if (goals is null || goals.Count > MaximumGoals || goals.Any(goal => goal is null || string.IsNullOrWhiteSpace(goal.Id)
             || !GameplayProgression.Timings.Contains(goal.Timing) || goal.Id.Length > 100 || string.IsNullOrWhiteSpace(goal.Title) || goal.Title.Length > 200
+            || goal.GoalType != null && !GoalTypes.Values.Contains(goal.GoalType)
             || goal.Weight is < 0 or > Total || goal.Rejected && goal.Weight != 0 || goal.ObjectiveId is null || goal.ObjectiveId.Length > 100
             || goal.ParentId is null || goal.ParentId.Length > 100 || goal.OriginalText is null || goal.OriginalText.Length > 4000
             || goal.Origin is not ("Player" or "ExplicitStatement" or "Suggested"))
@@ -226,7 +255,7 @@ public static class GoalPreferences
     {
         after = after with { Suggestions = after.Suggestions.Select(suggestion => after.Goals.FirstOrDefault(goal => goal.Id == suggestion.Id) is { } goal
             && suggestion.Kind is "Goal" or "Objective" or "MandatoryObjective" && suggestion.Scope != "session"
-                ? suggestion with { Title = goal.Title, Timing = goal.Timing, Status = goal.Rejected ? "Rejected" : "Selected" } : suggestion).ToList() };
+                ? suggestion with { Title = goal.Title, Timing = goal.Timing, GoalType = goal.GoalType, Status = goal.Rejected ? "Rejected" : "Selected" } : suggestion).ToList() };
         Validate(after);
         // Keep the concurrency token without retaining earlier profile contents.
         if (before == (after with { Version = before.Version })) return before;
@@ -242,6 +271,9 @@ public static class GoalPreferences
         var shared = state.SharedStrategy; var character = state.Preferences.GoalPreferences;
         var selected = HasOwnBalance(character) ? character : shared?.Preferences ?? character;
         return selected with { Scope = "character", Companion = character.CompanionOverride ? character.Companion : shared?.Preferences.Companion ?? character.Companion,
+            Interests = character.Interests,
+            Suggestions = ReferenceEquals(selected, character) ? character.Suggestions
+                : [.. selected.Suggestions.Where(s => s.Kind != "Avoidance"), .. character.Suggestions.Where(s => s.Kind == "Avoidance")],
             Adaptation = character.AdaptationOverride ? character.Adaptation : shared?.Preferences.Adaptation ?? character.Adaptation,
             Focus = character.Focus, MutedUntil = character.MutedUntil, MutedSessionId = character.MutedSessionId,
             HardConstraints = (shared?.Preferences.HardConstraints ?? []).Concat(character.HardConstraints).Distinct(StringComparer.Ordinal).ToList() };
@@ -251,7 +283,8 @@ public static class GoalPreferences
     public static GoalPreferenceProfile PlanningProfile(CharacterState state, long now)
     {
         var profile = Effective(state);
-        return profile with { Version = 0, Proposals = [], Suggestions = [], Companion = CompanionMode.Balanced,
+        return profile with { Version = 0, Proposals = [],
+            Suggestions = profile.Suggestions.Where(s => s.Kind == "Avoidance" && s.Status == "Selected").ToList(), Companion = CompanionMode.Balanced,
             CompanionOverride = false, Adaptation = PreferenceAdaptation.Manual, AdaptationOverride = false, MaximumAutomaticAdjustment = 200,
             Focus = FocusActive(profile, state, now) ? profile.Focus : null, MutedUntil = 0, MutedSessionId = "",
             SelectedSessionId = "", SelectedSessionAt = 0, SelectedSessionUntil = 0 };
@@ -303,8 +336,12 @@ public static class GoalPreferences
     {
         var profile = Effective(state);
         return new { profile.Version, profile.Scope, Progress = GameplayProgression.Balance(state),
-            Goals = profile.Goals.Select(goal => goal with { ObjectiveId = state.Objectives.Items.FirstOrDefault(objective => PlayerObjectives.SourceReference(objective) == "weighted:" + goal.Id)?.Id ?? "" }),
+            Goals = profile.Goals.Select(goal => goal with { ObjectiveId = GameplayProgression.Primary(state, goal) is { } objective
+                && !GoalTypes.Continues(goal, objective) ? objective.Id : "" }),
             profile.HardConstraints, profile.Companion,
+            GameplayInterests = AzerothAICompanion.Core.GameplayInterests.Context(state, now),
+            PreferToAvoid = ActivityPreferences.Resolve(state, now) is { Count: > 0 } avoided ? avoided : null,
+            Learned = PlayTrends.Active(state, now),
             profile.Adaptation, Focus = FocusActive(profile, state, now) ? GameplayProgression.Planning(state).Focus : null,
             SharedProfileId = state.SharedStrategy?.Id, SharedVersion = state.SharedStrategy?.Version,
             CharacterOverridesSharedWeights = HasOwnBalance(state.Preferences.GoalPreferences),

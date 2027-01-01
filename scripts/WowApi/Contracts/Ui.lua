@@ -61,6 +61,23 @@ function GetInventoryItemID(unit, slot) end
 ---@param slot number
 ---@return string?
 function GetInventoryItemLink(unit, slot) end
+-- Pinned Blizzard_Collections ToyBox and PetCollection call sites.
+---@return boolean?
+function PlayerHasToy(itemID) end
+C_ToyBox = {}
+---@return number?
+function C_ToyBox.GetNumFilteredToys() end
+---@return number?
+function C_ToyBox.GetToyFromIndex(index) end
+---@type { IsInBattle: fun(): boolean? }
+C_PetBattles = {}
+-- Blizzard_FrameXMLBase/Constants.lua and Blizzard_PVPUI/Mainline/Blizzard_PVPUI.lua.
+---@type number[]
+CONQUEST_BRACKET_INDEXES = {}
+---@return number?
+function GetCurrentArenaSeason() end
+---@return any ...
+function GetPersonalRatedInfo(bracketIndex) end
 ---@return number?, number?
 function GetInventoryItemDurability(slot) end
 ---@return table?

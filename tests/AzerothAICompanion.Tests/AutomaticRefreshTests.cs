@@ -56,6 +56,30 @@ public sealed class AutomaticRefreshTests
     }
 
     [Fact]
+    public async Task ChangingFocusUpdatesNextStepsAndKeepsSavedPreferences()
+    {
+        var store = new Store(State());
+        var preferences = store.State.Preferences;
+        var advisor = new Advisor();
+        var engine = new ObservationEngine(store, advisor, new Clock());
+        foreach (var focus in new[] { "PvE — Dungeons", "Professions & Tradeskills — Gathering" })
+        {
+            var steps = focus.StartsWith("PvE", StringComparison.Ordinal) ? "1. Join the group." : "1. Gather herbs.";
+            advisor.Reply = new("New advice.", [], "fake", Advice: new(NextSteps: steps));
+            await engine.AskAsync(store.State.CharacterId, SessionActivity.Request(store.State, focus), null, false, default);
+            Assert.Equal(steps, store.State.Advice.NextSteps);
+            Assert.Equal(focus, advisor.Activity);
+            Assert.Equal(focus, SessionActivity.Current(store.State));
+            Assert.Equal(preferences, store.State.Preferences);
+            engine.ResetFocus(store.State);
+            var reset = (await engine.ReadAsync(store.State.CharacterId, default))!;
+            Assert.Null(SessionActivity.Current(reset));
+            Assert.Equal(steps, reset.Advice.NextSteps);
+        }
+        Assert.Equal(2, advisor.Calls.Count);
+    }
+
+    [Fact]
     public async Task RecommendationIsLocalAndAppliesToLaterRequestsUntilApplicationRestart()
     {
         var state = State();

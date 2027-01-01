@@ -46,7 +46,7 @@ internal sealed class GoalBalanceEditor : UserControl
         try
         {
             Profile = Profile with { Goals = RelativeGoalBalance.Allocate(Profile.Goals, scores), RelativeBalance = true };
-            summary.Text = Profile.Goals.Any(g => !g.Rejected) ? "" : "Go back to add your goals.";
+            summary.Text = Profile.Goals.Any(g => !g.Rejected) ? "" : "You can continue without goals or go back to add one. Your interests are separate.";
             summary.Visible = summary.Text.Length > 0;
         }
         catch (ProtocolException error) { summary.Text = error.Message; summary.Visible = true; }

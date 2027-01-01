@@ -74,11 +74,20 @@ internal sealed record ModelComparison(string Model, string Edition, List<ModelC
         foreach (var group in Turns.Where(t => t.Metrics.LocationResult != null).GroupBy(t => (t.Status, t.Metrics.LocationResult)))
             text.AppendLine($"Map search ({group.Key.Status})  {group.Key.LocationResult}  × {group.Count()}");
         var advice = applied.Where(t => t.Activity == "Advice").Select(t => t.Metrics.Links!).ToList();
+        var current = advice.Where(a => a.Reviewed.ToHashSet(StringComparer.Ordinal).SetEquals(GameplayCatalog.ReviewKeys)).ToList();
+        var earlier = advice.Count(a => a.Reviewed.ToHashSet(StringComparer.Ordinal).SetEquals(GameplayCatalog.LegacyKeys));
+        text.AppendLine($"Complete gameplay reviews   Current ({GameplayCatalog.ReviewKeys.Count} checks) {current.Count}    Earlier ({GameplayCatalog.LegacyKeys.Count} checks) {earlier}    Other {advice.Count - current.Count - earlier}");
+        foreach (var domain in GameplayCatalog.Domains)
+        {
+            var selected = current.Count(turn => turn.Selected.Any(key => GameplayCatalog.DomainFor(key) == domain.Id));
+            text.AppendLine($"{domain.Name,-40} selected in {selected}/{current.Count} current reviews");
+        }
         text.AppendLine($"Steps combining domains {advice.Sum(l => l.CombinedSteps ?? 0)}/{advice.Where(l => l.CombinedSteps.HasValue).Sum(l => l.Steps)} measured");
         text.AppendLine($"Advice with steps {advice.Count(l => l.Steps > 0)}/{advice.Count}    Multiple domains selected {advice.Count(l => l.Selected.Count > 1)}    Explicitly linked {advice.Count(l => l.Shared.Count > 0)}");
         text.AppendLine($"Advice with observed search and citations {advice.Count(l => l.ResearchedWithSources == true)}/{advice.Count(l => l.ResearchedWithSources.HasValue)} measured");
         text.AppendLine($"Accounted steps {links.Sum(l => l.Accounted)}/{links.Sum(l => l.Steps)}    Navigation stops matched {links.Sum(l => l.Routed)}/{links.Sum(l => l.TravelSteps)} travel steps    Chat routes {links.Count(l => l.HasChatRoute)}");
         text.AppendLine($"Map searches with pins {applied.Count(t => t.Activity == "Map search" && t.Metrics.Links!.HasPins)}/{applied.Count(t => t.Activity == "Map search")}    Unresolved bindings or route evidence {links.Count(l => l.Unresolved)}");
+        text.AppendLine("Independent checks across all retained formats");
         text.AppendLine("Domain                  Review   Feasible   Goal   Plan   Shared   Nav   Asked   Match");
         foreach (var d in StrategicOpportunities.Domains)
         {

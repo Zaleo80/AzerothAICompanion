@@ -106,7 +106,7 @@ internal sealed class DesktopContext : ApplicationContext
                 () => (worker.LastRecommendation, worker.Status),
                 (id, text, keep) => SendAsync(id, text, keep, false),
                 requestId => replies.TryRemove(requestId, out var reply) ? reply : null,
-                () => worker.Characters.Values.ToList(), Configure, async id =>
+                worker.AdviceCharacters, Configure, async id =>
                 {
                     if (await EmbeddedDialogs.NotifyAsync(window, "An interrupted request may already have used your provider allowance. Clear the uncertainty marker and allow another attempt?", "AzerothAICompanion recovery",
                         MessageBoxButtons.YesNo) == DialogResult.Yes) await worker.RecoverAsync(id);
@@ -120,6 +120,7 @@ internal sealed class DesktopContext : ApplicationContext
                 sendChatRequest: (id, text, keep, images, objective) => SendAsync(id, text, keep, true, images, objective));
             conversation.NewAdviceSound += PlayAdviceSound;
             conversation.RecommendationChosen += worker.FollowRecommendation;
+            conversation.FocusReset += worker.ResetFocus;
             conversation.CancelStepRequested += async (id,key) =>
             {
                 try { await worker.CancelRequestedStepAsync(id,key); }

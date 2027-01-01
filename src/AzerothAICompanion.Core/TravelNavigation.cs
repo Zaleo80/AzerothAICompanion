@@ -21,6 +21,13 @@ public static class TravelNavigation
     public static Dictionary<string,ObservedSection> ProviderSections(CharacterState state, IReadOnlyDictionary<string,ObservedSection>? sections=null)
     {
         var result=(sections ?? state.Sections).ToDictionary(p=>p.Key,p=>p.Value);
+        // The optional gameplay object is exported only through the typed GameplayProbes projection.
+        if (result.GetValueOrDefault("activities") is { Data: { } activities } section && activities.ContainsKey("gameplay"))
+        {
+            var filtered = (JsonObject)activities.DeepClone();
+            filtered.Remove("gameplay");
+            result["activities"] = section with { Data = filtered };
+        }
         if(result.GetValueOrDefault("travel") is {Status:"available" or "partial",Data:{ } data} travel)
         {
             var projected=(JsonObject)data.DeepClone();

@@ -40,6 +40,12 @@ public static class StrategicValidation
             || opportunity.SuccessCriteria.Any(requirement => requirement is null || requirement.QuestId <= 0 || requirement.Phase is not ("Pickup" or "Objective" or "TurnIn"))
             || opportunity.AdviceStep is < 0 or > 10)
             throw new ProtocolException("Invalid strategic opportunity.");
+        if (!GameplayAssessment.Matches(opportunity.Domain, opportunity.ElementId, opportunity.ActivityId))
+            throw new ProtocolException("Gameplay activity does not match the assessed element and review key.");
+        if (opportunity.GameplayCheck is { } check && (opportunity.ElementId is null ||
+            !Id(check.ContentId) || !Id(check.Phase) || !Id(check.Section) || !Text(check.Requirement, 300, false) ||
+            !Id(check.Field) || !Id(check.Value) || check.ObservedAt <= 0 || !GameplayEvidence.ValidWindow(check)))
+            throw new ProtocolException("Invalid gameplay content, observation or occurrence.");
         Criteria(opportunity.OutcomeCriteria);
         Source(opportunity.Source);
     }
@@ -221,7 +227,8 @@ public static class StrategicValidation
                         UnverifiedResearchStep = (value as StrategicOpportunity)?.AdviceStep
                     };
                 return proposed with { SourceId = requestId, ClientKey = SqliteKnowledgeStore.ClientKey(captured) ?? "", ObservedAt = now,
-                    ExpiresAt = now + 7 * 86400, SearchObserved = true, ContentHash = hash };
+                    ExpiresAt = value is StrategicOpportunity { GameplayCheck.EndsAt: { } end } && end > now
+                        ? Math.Min(now + 7 * 86400, end) : now + 7 * 86400, SearchObserved = true, ContentHash = hash };
             }
             if (proposed.Origin == "Observation")
             {

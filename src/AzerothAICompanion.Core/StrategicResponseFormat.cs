@@ -56,6 +56,19 @@ public static class StrategicResponseFormat
         {
             var name = JsonNamingPolicy.CamelCase.ConvertName(property.Name); var schema = TypeSchema(property.PropertyType);
             Constrain(type, name, schema);
+            if (type == typeof(StrategicOpportunity) && name is "elementId" or "activityId")
+                schema = new JsonObject
+                {
+                    ["anyOf"] = new JsonArray(new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 100 },
+                        new JsonObject { ["type"] = "null" }),
+                    ["description"] = "Use an exact matching catalog ID supplied with the lead or interest. Keep unknown IDs null. An activityId requires its elementId."
+                };
+            if (type == typeof(StrategicOpportunity) && name == "gameplayCheck")
+                schema = new JsonObject
+                {
+                    ["anyOf"] = new JsonArray(schema, new JsonObject { ["type"] = "null" }),
+                    ["description"] = "Required for gameplayEvidence.researchElements. Use Research provenance. Give the sourced content ID and phase, the private requirement verified, its observation section and exact observedAt, relative field path (level or active/0/id), and matching integer or boolean as text. For events and seasons include regionId and UTC start/end Unix seconds. Otherwise null. Defer work with unknown prerequisites."
+                };
             if (property.Name == nameof(StrategicResponse.PreferenceProposal))
                 schema = new JsonObject { ["anyOf"] = new JsonArray(schema, new JsonObject { ["type"] = "null" }) };
             properties[name] = schema; required.Add(name);
@@ -102,6 +115,11 @@ public static class StrategicResponseFormat
         };
         if (values is not null) schema["enum"] = new JsonArray(values.Select(value => (JsonNode?)JsonValue.Create(value)).ToArray());
         var target = schema["anyOf"]?[0] ?? schema;
+        if (owner == typeof(GameplayCheck) && name is "contentId" or "phase" or "requirement" or "section" or "field" or "value")
+        {
+            target["minLength"] = 1;
+            target["maxLength"] = name == "requirement" ? 300 : 100;
+        }
         if (name == "contentHash") { target["minLength"] = 64; target["maxLength"] = 64; target["pattern"] = "^[0-9a-fA-F]{64}$"; }
         if (name is "id" or "sourceId" or "goalId" or "objectiveId" or "target" or "parentObjectiveId") target["maxLength"] = 100;
         if (name == "clientKey") target["maxLength"] = 150;

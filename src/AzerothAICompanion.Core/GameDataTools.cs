@@ -93,6 +93,10 @@ public sealed class GameDataSnapshot
     public static IEnumerable<GameDataRecord> CharacterRecords(CharacterState state, long now)
     {
         var client = SqliteKnowledgeStore.ClientKey(state);
+        var gameplayIndex = 0;
+        foreach (var fact in GameplayProbes.Capture(state, now))
+            yield return new("observations", $"activities/gameplay/{fact.ElementId}/{gameplayIndex++}", fact.ElementId, fact,
+                new(fact.Evidence, client, ObservedAt: fact.ObservedAt), Category: "Gameplay");
         foreach (var group in state.MarketHistory.Where(a => a.ClientKey == client).GroupBy(a => a.ItemId))
             foreach (var (ask, index) in group.Select((ask, index) => (ask, index)))
                 yield return new("observations", $"market/{ask.ItemId}/{index}", $"Auction asks for item {ask.ItemId}",

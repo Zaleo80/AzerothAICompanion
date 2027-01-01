@@ -218,7 +218,7 @@ public sealed class ModelComparisonTests
         var reopened = JsonSerializer.Deserialize<CharacterState>(JsonSerializer.Serialize(saved, Protocol.Json), Protocol.Json)!;
         var step = Assert.Single(reopened.Strategy.Plan!.Steps);
         Assert.Single(step.OpportunityIds);
-        Assert.Equal(18, step.RelatedBenefits.Count);
+        Assert.Equal(GameplayCatalog.ReviewKeys.Count - 1, step.RelatedBenefits.Count);
         Assert.Equal(0L, step.CostCopper);
         var context = JsonSerializer.Serialize(PlanLinks.Context(reopened, 120), Protocol.Json);
         Assert.All(domains, domain => Assert.Contains(domain, context));

@@ -20,6 +20,9 @@ internal sealed class GoalSelectionEditor : UserControl
         grid.Columns.Add("Reason", "Description / reason"); grid.Columns["Reason"]!.FillWeight = 170;
         grid.Columns.Add(new DataGridViewComboBoxColumn { Name = "Timing", HeaderText = "When", DataSource = GameplayProgression.Timings.ToArray(),
             ToolTipText = "Both phases, while levelling, at maximum level, or finish upon reaching the cap." });
+        grid.Columns["Kind"]!.HeaderText = "Kind";
+        grid.Columns.Add(new DataGridViewComboBoxColumn { Name = "GoalType", HeaderText = "Goal type",
+            DataSource = GoalTypes.Values.ToArray(), ToolTipText = GoalTypes.Guidance });
         grid.DataError += (_, e) => { e.ThrowException = false; };
         grid.CurrentCellDirtyStateChanged += (_, _) => { if (grid.IsCurrentCellDirty && grid.CurrentCell is DataGridViewCheckBoxCell) grid.CommitEdit(DataGridViewDataErrorContexts.Commit); };
         grid.CellValueChanged += (_, _) => { if (!rendering) Changed?.Invoke(); };
@@ -46,6 +49,8 @@ internal sealed class GoalSelectionEditor : UserControl
         {
             var row = grid.Rows[index]; var old = suggestions[index];
             suggestions[index] = old with { Title = row.Cells["Title"].Value?.ToString()?.Trim() ?? "",
+                GoalType = row.Cells["Kind"].Value?.ToString() is "Constraint" or "Session" || row.Cells["Scope"].Value?.ToString() == "session"
+                    ? null : row.Cells["GoalType"].Value?.ToString(),
                 Timing = row.Cells["Timing"].Value?.ToString() ?? "Both", Kind = row.Cells["Kind"].Value?.ToString() ?? "Goal", Scope = row.Cells["Scope"].Value?.ToString() ?? "character",
                 Description = row.Cells["Reason"].Value?.ToString() ?? "",
                 Status = row.Cells["Selected"].Value is true ? "Selected" : old.Status == "Selected" ? "Rejected" : old.Status };
@@ -58,6 +63,7 @@ internal sealed class GoalSelectionEditor : UserControl
         foreach (var value in suggestions)
         {
             var index = grid.Rows.Add(value.Status == "Selected", value.Title, value.Kind, value.Scope, value.Description.Length > 0 ? value.Description : value.Reason, value.Timing);
+            grid.Rows[index].Cells["GoalType"].Value = value.GoalType;
             grid.Rows[index].Cells["Title"].ToolTipText = $"{value.Origin}\nOriginal wording: {value.SourceQuote}\nWhy: {value.Reason}";
         }
         rendering = false;

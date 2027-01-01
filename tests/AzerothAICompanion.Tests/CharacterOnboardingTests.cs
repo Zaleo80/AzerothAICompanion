@@ -288,6 +288,24 @@ public sealed class CharacterOnboardingTests
             Assert.DoesNotContain(Descendants(wizard), control => control.Name is "BalanceProfileScope" or "ConfirmGoalSelection" or "IdentifyGoals" or "SuggestComplementaryGoals");
             list.SelectedIndex = 1; Find<Button>(wizard, "RemoveGoal").PerformClick(); Assert.Single(list.Items);
             Find<TextBox>(wizard, "NewGoalTitle").Text = "Learn with friends"; Find<Button>(wizard, "AddGoal").PerformClick(); Assert.Equal(2, list.Items.Count); Preview(wizard, "3-goals");
+            var goalType = Find<ComboBox>(wizard, "GoalType");
+            Assert.Equal(GoalTypes.Values, goalType.Items.Cast<string>().ToArray());
+            goalType.SelectedItem = "Habit";
+            typeof(ComboBox).GetMethod("OnSelectionChangeCommitted", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                .Invoke(goalType, [EventArgs.Empty]);
+            Assert.Equal("Habit", ((GoalSuggestion)list.SelectedItem!).GoalType);
+            var avoid = Find<Button>(wizard, "AddAvoidance");
+            var domain = Find<TextBox>(wizard, "AvoidanceElement");
+            Assert.False(avoid.Enabled);
+            domain.Text = "Long queues while playing alone";
+            avoid.PerformClick();
+            Assert.Contains("Prefer to avoid", list.GetItemText(list.SelectedItem));
+            Assert.False(Find<ComboBox>(wizard, "GoalTiming").Enabled);
+            Assert.False(goalType.Enabled);
+            Find<Button>(wizard, "RemoveGoal").PerformClick();
+            Assert.Equal(2, list.Items.Count);
+            domain.Text = "Long queues while playing alone";
+            avoid.PerformClick();
             Find<Button>(wizard, "OnboardingBack").PerformClick(); next.PerformClick(); Assert.Equal(1, calls);
             next.PerformClick(); Assert.Contains("04  Balance", Find<Label>(wizard, "OnboardingHeading").Text);
             Assert.Empty(Descendants(wizard).OfType<NumericUpDown>());
@@ -302,6 +320,8 @@ public sealed class CharacterOnboardingTests
             next.PerformClick(); Assert.Contains("05  Your companion", Find<Label>(wizard, "OnboardingHeading").Text); Preview(wizard, "5-companion");
             next.PerformClick(); Assert.Contains("06  Done", Find<Label>(wizard, "OnboardingHeading").Text);
             var review = Find<TextBox>(wizard, "OnboardingReview").Text;
+            Assert.Contains("Prefer to avoid (optional tips only)", review);
+            Assert.Contains("Habit · Learn with friends", review);
             Assert.Contains(FirstCharacterTips.CharacterChecklist, review);
             Assert.Contains("Bank alt: Quartermaster", review);
             Assert.Contains("Preferred solo role: Damage", review);
@@ -311,11 +331,15 @@ public sealed class CharacterOnboardingTests
             Assert.Equal(0, saves); Assert.Null(state.Preferences.Playstyle); Preview(wizard, "6-done"); next.PerformClick();
             Assert.Equal(1, saves); Assert.Equal(DialogResult.OK, wizard.DialogResult);
             Assert.Equal("character", saved!.GoalPreferences.Scope); Assert.Equal(10000, saved.GoalPreferences.Goals.Sum(goal => goal.Weight));
+            Assert.Equal("Long queues while playing alone", Assert.Single(GoalSuggestions.Avoided(saved.GoalPreferences)));
+            Assert.Equal("Habit", saved.GoalPreferences.Goals.Single(g => g.Title == "Learn with friends").GoalType);
+            Assert.DoesNotContain(saved.GoalPreferences.Goals, g => g.Title == "Long queues while playing alone");
             Assert.True(saved.GoalPreferences.StructuredSelectionConfirmed); Assert.Equal("Enjoy the journey", saved.Playstyle!.Goals);
             Assert.True(saved.Playstyle.UnifiedDescription); Assert.Equal("Healer", saved.GroupRole);
             Assert.Equal("Damage", saved.SoloRole);
             Assert.Equal(new BankAltPreference(true, "Quartermaster"), saved.BankAlt);
             using var reopened = new CharacterOnboardingWizard(state with { Preferences = saved });
+            Assert.Contains(Find<ListBox>(reopened, "OnboardingGoals").Items.Cast<GoalSuggestion>(), s => s.Kind == "Avoidance" && s.Title == "Long queues while playing alone");
             Assert.Equal("Quartermaster", Find<ComboBox>(reopened, "BankAltName").Text);
             Assert.Empty(state.Conversation); Assert.Null(state.Preferences.Playstyle);
         });
@@ -349,6 +373,64 @@ public sealed class CharacterOnboardingTests
             Assert.Equal(new[] { 6000, 4000 }, Descendants(wizard).OfType<GoalBalanceEditor>().Single().Profile.Goals.Select(goal => goal.Weight));
             Assert.Equal(0, saves); Assert.Equal(3, state.Preferences.GoalPreferences.Goals.Count);
             Find<Button>(wizard, "OnboardingLater").PerformClick(); Assert.Equal(0, saves);
+        });
+    }
+
+    [Fact]
+    public void InterestsOnlyDraftCanBeEditedLocallyAndSavedWithoutAllocatingGoalWeights()
+    {
+        InWindow(() =>
+        {
+            const string text = "I enjoy dungeons and would rather avoid raids";
+            var state = RetailTests.State();
+            CharacterPreferences? saved = null;
+            int calls = 0;
+            using var wizard = new CharacterOnboardingWizard(state, p => { saved = p; return Task.CompletedTask; }, (_, setup) =>
+            {
+                calls++;
+                var profile = GameplayInterests.Merge(GoalSuggestions.Reconcile(setup.Draft.GoalPreferences, []),
+                    [new("G04", 2, "I enjoy dungeons") { ElementId = "Dungeons" },
+                        new("G04", -1, "would rather avoid raids") { ElementId = "Raids" }], text);
+                return Task.FromResult(new Receipt(1, state.CharacterId, state.SessionId, "draft", 1, 1000, "Interests", [],
+                    SetupDraft: setup.Draft with { GoalPreferences = profile }));
+            }) { Opacity = 0, ShowInTaskbar = false };
+            wizard.Show();
+            Find<TextBox>(wizard, "Goals").Text = text;
+            var next = Find<Button>(wizard, "OnboardingNext");
+            next.PerformClick();
+            var entries = Find<ComboBox>(wizard, "GameplayInterests");
+            Assert.True(entries.Visible);
+            Assert.Equal(2, entries.Items.Count);
+            Assert.Empty(Find<ListBox>(wizard, "OnboardingGoals").Items);
+            Find<ComboBox>(wizard, "InterestLevel").SelectedIndex = 2;
+            Find<TextBox>(wizard, "InterestCondition").Text = "with friends";
+            entries.SelectedIndex = 1;
+            Find<Button>(wizard, "RemoveInterest").PerformClick();
+            Assert.Single(entries.Items.Cast<string>());
+            Assert.Contains("with friends", entries.Text);
+            Find<Button>(wizard, "OnboardingBack").PerformClick();
+            next.PerformClick();
+            Assert.Equal(1, calls);
+            next.PerformClick();
+            next.PerformClick();
+            next.PerformClick();
+            Assert.Null(saved);
+            Assert.Contains("Favourite · with friends", Find<TextBox>(wizard, "OnboardingReview").Text);
+            next.PerformClick();
+            Assert.Equal(1, calls);
+            Assert.Empty(saved!.GoalPreferences.Goals);
+            Assert.Equal(3, Assert.Single(saved.GoalPreferences.Interests, i => !i.Removed).Weight);
+            Assert.Equal(text, saved.Playstyle!.Goals);
+            using var reopened = new CharacterOnboardingWizard(state with { Preferences = saved }, discuss:
+                (_, _) => throw new InvalidOperationException("Unchanged wording must not cause reanalysis."))
+                { Opacity = 0, ShowInTaskbar = false };
+            reopened.Show();
+            Find<Button>(reopened, "OnboardingNext").PerformClick();
+            Assert.Contains("with friends", Find<ComboBox>(reopened, "GameplayInterests").Text);
+            Find<Button>(reopened, "RemoveInterest").PerformClick();
+            Assert.False(Find<GameplayInterestEditor>(reopened, "InterestEditor").Visible);
+            Find<Button>(reopened, "OnboardingLater").PerformClick();
+            Assert.Equal(3, Assert.Single(saved.GoalPreferences.Interests, i => !i.Removed).Weight);
         });
     }
 

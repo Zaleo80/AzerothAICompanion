@@ -141,7 +141,8 @@ public sealed class StoredOpportunityProvider(string domain) : IStrategicOpportu
 {
     public string Domain => domain;
     public IReadOnlyList<StrategicOpportunity> Capture(CharacterState state, long now) => state.Strategy.Opportunities
-        .Where(opportunity => opportunity.Domain == domain && StrategicSources.Current(opportunity.Source, state, now)).ToList();
+        .Where(opportunity => opportunity.Domain == domain && StrategicSources.Current(opportunity.Source, state, now)
+            && GameplayEvidence.Objection(state, opportunity, now) is null).ToList();
 }
 
 public static class StrategicSources
@@ -151,13 +152,15 @@ public static class StrategicSources
         && (source.Origin == "Player" || source.ClientKey == SqliteKnowledgeStore.ClientKey(state))
         && (source.Origin != "Observation" || source.ContentHash == RecommendationLifecycle.SectionHash(state, source.SourceId))
         && (source.Origin != "Research" || source.SearchObserved && source.ExpiresAt > source.ObservedAt
-            && source.ExpiresAt <= source.ObservedAt + 7 * 86400 && source.Citations is { Count: > 0 });
+            && source.ExpiresAt <= source.ObservedAt + 7 * 86400 && source.Citations is { Count: > 0 }
+            && source.Citations.All(c => Uri.TryCreate(c?.Url, UriKind.Absolute, out var uri)
+                && uri.Scheme is "http" or "https" && !GameProduct.ConflictingSource(uri, GameProduct.Retail(state))));
 }
 
 public static class StrategicOpportunities
 {
-    public static readonly string[] Domains = ["Quests", "Gear", "Dungeons", "Travel", "Talents", "Inventory", "Professions", "Raids", "Outdoor", "PvP", "Mastery", "Social", "Maintenance",
-        "CharacterDevelopment", "Exploration", "Economy", "Reputation", "Legacy", "Collections"];
+    // Independent assessment keys. GameplayCatalog groups these under the 14 gameplay domains.
+    public static readonly string[] Domains = [.. GameplayCatalog.ReviewKeys];
     public static IReadOnlyList<IStrategicOpportunityProvider> Providers { get; } = Domains.Select(domain =>
         (IStrategicOpportunityProvider)new StoredOpportunityProvider(domain)).ToList();
 
@@ -174,6 +177,10 @@ public static class StrategicOpportunities
             .ToHashSet(StringComparer.Ordinal);
         var goals = profile.Goals.Where(goal => !goal.Rejected).ToDictionary(goal => goal.Id, StringComparer.Ordinal);
         var candidates = opportunities.ToDictionary(opportunity => opportunity.Id, StringComparer.Ordinal);
+        var avoided = ActivityPreferences.Resolve(state, now).Select(p => p.Domain).ToHashSet();
+        var interests = opportunities.ToDictionary(o => o.Id, o => GameplayAssessment.Interest(state, now, o));
+        var learned = PlayTrends.Active(state, now)?.Goals.Where(g => g.Examples is not { Length: > 0 })
+            .ToDictionary(g => g.Domain, g => g.Relevance);
         var decisions = new Dictionary<string, OpportunityDecision>(StringComparer.Ordinal);
         var visiting = new HashSet<string>();
         OpportunityDecision Decide(StrategicOpportunity opportunity)
@@ -181,6 +188,9 @@ public static class StrategicOpportunities
             if (decisions.TryGetValue(opportunity.Id, out var existing)) return existing;
             if (!visiting.Add(opportunity.Id)) throw new ProtocolException("Strategic opportunity prerequisites contain a cycle.");
             string? reason = !StrategicSources.Current(opportunity.Source, state, now) ? "Source evidence is expired or incompatible." : null;
+            if (AdviceCoverage.Excluded(profile, opportunity.Domain))
+                reason ??= "Explicitly excluded activity.";
+            reason ??= GameplayEvidence.Objection(state, opportunity, now);
             if (ActivityReview.Window(state, now) is { } window && opportunity.DurationSeconds > window.EndsAt - now)
                 reason ??= "Estimated duration exceeds the remaining session.";
             if (opportunity.Contributions.Count > 0 && opportunity.Contributions.All(c => !goals.ContainsKey(c.GoalId)))
@@ -208,7 +218,12 @@ public static class StrategicOpportunities
             return decisions[opportunity.Id] = new(opportunity.Id, reason is null, score, reason ?? "Eligible under current goals, constraints and reserved resources.");
         }
         foreach (var opportunity in opportunities) Decide(opportunity);
-        return decisions.Values.OrderByDescending(decision => decision.Eligible).ThenByDescending(decision => decision.Score)
+        return decisions.Values.OrderByDescending(decision => decision.Eligible)
+            .ThenBy(decision => interests[decision.OpportunityId] is < 0 ||
+                interests[decision.OpportunityId] is null && avoided.Contains(candidates[decision.OpportunityId].Domain))
+            .ThenByDescending(decision => decision.Score)
+            .ThenByDescending(decision => interests[decision.OpportunityId] ?? 0)
+            .ThenByDescending(decision => decision.Eligible ? learned?.GetValueOrDefault(candidates[decision.OpportunityId].Domain) ?? 0 : 0)
             .ThenBy(decision => decision.OpportunityId, StringComparer.Ordinal).ToList();
     }
 

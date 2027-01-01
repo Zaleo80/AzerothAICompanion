@@ -1502,7 +1502,7 @@ public sealed class AssessmentContractTests
             answer["sessionReview"]![domain] = domain == "Quests" ? JsonValue.Create("Excluded") : new JsonObject { ["decision"]="Tradeoff", ["basis"]="Current eligibility checked.", ["candidate"]="Use available supplies.",
                 ["benefits"]=domain=="Professions" ? JsonNode.Parse("""{"craft":35,"journey":0}""") : JsonNode.Parse("""{"craft":0,"journey":0}""") };
         }
-        Assert.Equal(19, fields["sessionReview"]!["required"]!.AsArray().Count);
+        Assert.Equal(GameplayCatalog.ReviewKeys.Count, fields["sessionReview"]!["required"]!.AsArray().Count);
         var scores = schema["$defs"]!["domainReview"]!["properties"]!["benefits"]!;
         Assert.Equal(new[] { "craft", "journey" }, scores["required"]!.AsArray().Select(v => v!.ToString()));
         foreach (var bad in new[] { """{"craft":35}""", """{"craft":35,"excluded":10}""",
@@ -1590,6 +1590,104 @@ public sealed class AssessmentContractTests
         AssessmentContract.Expand(answer, schema);
         Assert.Empty(answer["itinerary"]!.AsArray());
         Assert.Equal("[clear]", answer["nextSteps"]!.ToString());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GameplayWireReviewPreservesSelectedWorkAndOriginalEvidence(bool retail)
+    {
+        var state = RetailTests.State(retail);
+        var update = ContextTests.Update() with { CharacterId = state.CharacterId, SessionId = state.SessionId };
+        var reply = Reply(state, update.ObservedAt);
+        var schema = AdviceFormat.Schema(false);
+        AdviceFormat.ConstrainAssessment(schema, state, StrategicPlanning.Capture(state, update.ObservedAt));
+        GameplayAssessment.Bind(schema, state, update.ObservedAt, new());
+        var review = GameplayAssessmentTests.Review(schema)["sessionReview"]!.DeepClone();
+        review["G06"]!["Professions"]!["decision"] = "Ready";
+        review["G07"]!["Gear"]!["playerAdvice"] = "Keep your current equipment.";
+        reply["sessionReview"] = review;
+        var selected = reply["itinerary"]![0]!["selectedOpportunity"]!;
+        selected["elementId"] = "Professions";
+        selected["activityId"] = null;
+        var rpc = new ChatGptAdvisorTests.FakeRpc { Response = reply.ToJsonString() };
+        var logs = new List<LlmCommunication>();
+        var result = await new ChatGptAdvisor(rpc, "fixture", "fixture", reportCommunication: logs.Add)
+            .RecommendAsync(state, update, default);
+        Assert.Single(rpc.Calls, c => c.Method == "turn/start");
+        Assert.Equal("Keep your current equipment.", result.Advice!.Gear);
+        var work = Assert.Single(result.StrategyResponse!.Opportunities, o => o.AdviceStep == 1);
+        Assert.Equal("Professions", work.ElementId);
+        Assert.Equal(55L, work.CostCopper);
+        Assert.Equal(3, work.RequiredItems[42]);
+        var metrics = JsonSerializer.Deserialize<TurnMetrics>(Assert.Single(logs, l => l.Stage == "Model metrics").Detail, Protocol.Json)!;
+        Assert.Equal(GameplayCatalog.ReviewKeys.Count, metrics.Links!.Reviewed.Count);
+    }
+
+    [Fact]
+    public void OriginalNineteenKeyReviewRequiresItsOriginalSchema()
+    {
+        var state = RetailTests.State();
+        var schema = AdviceFormat.Schema(false);
+        AdviceFormat.ConstrainAssessment(schema, state, StrategicPlanning.Capture(state, 1000));
+        var old = Reply(state, 1000);
+        foreach (var key in GameplayCatalog.ReviewKeys.Except(GameplayCatalog.LegacyKeys))
+            old["sessionReview"]!.AsObject().Remove(key);
+        Assert.Throws<ProtocolException>(() => AssessmentContract.Expand(old.DeepClone().AsObject(), schema));
+        var review = schema["properties"]!["sessionReview"]!;
+        foreach (var key in GameplayCatalog.ReviewKeys.Except(GameplayCatalog.LegacyKeys))
+            review["properties"]!.AsObject().Remove(key);
+        review["required"] = JsonSerializer.SerializeToNode(GameplayCatalog.LegacyKeys);
+        AssessmentContract.Expand(old, schema);
+        Assert.Equal(19, old["sessionReview"]!.AsObject().Count);
+        Assert.Equal("1. Check materials.", old["nextSteps"]!.ToString());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GameplayGapsUseOneExistingTurnWithEditionSpecificProof(bool retail)
+    {
+        var state = RetailTests.State(retail) with { Preferences = new() { GoalPreferences = new()
+        {
+            Interests = [new("G05", 3, "Rated arena") { ElementId = "RatedArenas" },
+                new("G13", 2, "Visit the faire") { ElementId = "DarkmoonFaire" },
+                new("G06", 1, "Deliver crates") { ElementId = "SupplyCrates" }]
+        } } };
+        if (!retail) state.Sections["client"].Data!["build"] = "71619";
+        var client = SqliteKnowledgeStore.ClientKey(state)!;
+        var facts = new JsonObject
+        {
+            ["clientKey"] = client, ["observedAt"] = 100, ["regionId"] = 3,
+            ["achievements"] = JsonNode.Parse("""[{"id":85,"completed":true,"earnedByMe":false}]"""),
+            ["unused"] = "PRIVATE_PAYLOAD"
+        };
+        state.Sections["activities"] = new("partial", 100, new() { ["gameplay"] = facts });
+        var update = ContextTests.Update() with { CharacterId = state.CharacterId, SessionId = state.SessionId,
+            Sections = state.Sections };
+        var reply = Reply(state, update.ObservedAt);
+        var schema = AdviceFormat.Schema(false);
+        AdviceFormat.ConstrainAssessment(schema, state, StrategicPlanning.Capture(state, update.ObservedAt));
+        GameplayAssessment.Bind(schema, state, update.ObservedAt, new());
+        var review = GameplayAssessmentTests.Review(schema)["sessionReview"]!.DeepClone();
+        review["G06"]!["Professions"]!["decision"] = "Ready";
+        review["G07"]!["Gear"]!["playerAdvice"] = "Keep your current equipment.";
+        reply["sessionReview"] = review;
+        var rpc = new ChatGptAdvisorTests.FakeRpc { Response = reply.ToJsonString() };
+        await new ChatGptAdvisor(rpc, "fixture", "fixture", clock: new ResearchFixture.Clock(1001))
+            .RecommendAsync(state, update, default);
+        var turn = Assert.Single(rpc.Calls, c => c.Method == "turn/start").Parameters;
+        var input = turn["input"]![0]!["text"]!.GetValue<string>();
+        Assert.DoesNotContain("PRIVATE_PAYLOAD", input);
+        var evidence = JsonNode.Parse(input)!["gameplayEvidence"]!;
+        Assert.Equal(client, evidence["client"]!.ToString());
+        Assert.NotNull(evidence["publicLeads"]!["urls"]![retail ? "R9" : "F11"]);
+        Assert.Equal(retail, evidence["signals"]!.AsArray().Any(s => s!["evidence"]!.ToString() == "Account credit only"));
+        Assert.DoesNotContain(evidence["signals"]!.AsArray(), s => s!["kind"]!.ToString() == "Completion");
+        var groups = turn["outputSchema"]!["properties"]!["sessionReview"]!["properties"]!;
+        var restricted = groups[retail ? "G06" : "G05"]!["properties"]!["elements"]!["properties"]!;
+        Assert.Equal(retail ? "OnHold" : "Unavailable", restricted[retail ? "SupplyCrates" : "RatedArenas"]!["enum"]![0]!.ToString());
+        Assert.NotNull(turn["outputSchema"]!["$defs"]!["selected"]!["properties"]!["gameplayCheck"]);
     }
 
     private static JsonObject Reply(CharacterState state, long now)
@@ -2005,8 +2103,11 @@ public sealed class AssessmentContractTests
         var pair = fields["independentReview"]!["properties"]!["pairs"]!["items"]!["properties"]!;
         foreach (var role in new[] { "primary", "other" })
             Assert.Equal(StrategicOpportunities.Domains, pair[role]!["enum"]!.AsArray().Select(d => d!.ToString()));
-        Assert.Equal(19, fields["sessionReview"]!["required"]!.AsArray().Count);
-        Assert.Equal(StrategicOpportunities.Domains, fields["sessionReview"]!["properties"]!.AsObject().Select(pair => pair.Key));
+        var grouped = fields["sessionReview"]!["properties"]!.AsObject();
+        Assert.Equal(14, GameplayCatalog.Domains.Count(d => grouped.ContainsKey(d.Id)));
+        Assert.Equal(["Inventory", "Maintenance"], grouped["support"]!["required"]!.AsArray().Select(v => v!.ToString()));
+        Assert.Equal(StrategicOpportunities.Domains.Order(), grouped.Where(g => g.Key != "version")
+            .SelectMany(g => g.Value!["properties"]!.AsObject().Select(r => r.Key)).Where(k => k != "elements").Order());
         Assert.Equal("1. Check materials.", result.Advice!.NextSteps);
         Assert.True(Assert.Single(result.Advice.StepCompletion!).ManualOnly);
         Assert.Equal(7, Assert.Single(result.Advice.JourneyReview!.Quests).QuestId);
@@ -2247,7 +2348,7 @@ public sealed class AssessmentContractTests
         Assert.Equal(3, result.StrategyResponse.Opportunities[0].RequiredItems[42]);
         var metrics = JsonSerializer.Deserialize<TurnMetrics>(Assert.Single(logs, l => l.Stage == "Model metrics").Detail, Protocol.Json)!;
         Assert.Equal(3, metrics.Restored.Count);
-        Assert.Equal(19, metrics.Links!.Reviewed.Count);
+        Assert.Equal(GameplayCatalog.ReviewKeys.Count, metrics.Links!.Reviewed.Count);
         Assert.Equal(["Professions"], metrics.Links.Selected);
         Assert.Empty(metrics.Links.Shared);
     }

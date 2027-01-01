@@ -235,6 +235,108 @@ local function publicRead(fn, ...)
     end, ...)
     if ok then return value end
 end
+-- Only project selected scalar fields. Neither a link, a private name nor an opaque
+-- object may enter activities. Missing/filtered data cannot prove a negative.
+local function safe(fn,...)
+    if type(fn) ~= "function" then return nil end
+    local ok,value = pcall(fn,...)
+    if ok and not (issecretvalue and issecretvalue(value)) then return value end
+    return nil
+end
+local function cell(row,key) return row[key] end
+local function number(value,minimum)
+    if issecretvalue and issecretvalue(value) then return nil end
+    if type(value)=="number" and value%1==0 and value>=(minimum or 1) and value<=2147483647 then return value end
+end
+local function flag(fn,...)
+    local value=safe(fn,...)
+    if type(value)=="boolean" then return value end
+end
+local function equippedAppearance(slot)
+    local api=C_TransmogCollection or {}
+    local link=safe(GetInventoryItemLink,"player",slot)
+    if type(link)~="string" or not api.GetItemInfo then return end
+    local rawVisual,rawSource=api.GetItemInfo(link)
+    local source,visual=number(rawSource),number(rawVisual)
+    if not source or not visual then return end
+    local info=safe(api.GetSourceInfo,source)
+    if number(safe(cell,info,"sourceID"))==source and number(safe(cell,info,"visualID"))==visual
+        and flag(cell,info,"isCollected")==true then
+        return {sourceId=source,visualId=visual,collected=true}
+    end
+end
+local function appearanceRows()
+    local rows,seen={},{}
+    for slot=1,19 do
+        local row=safe(equippedAppearance,slot)
+        if row and not seen[row.sourceId] then
+            rows[#rows+1]=row
+            seen[row.sourceId]=true
+        end
+    end
+    if next(rows) then return rows end
+end
+local function toyRows()
+    local api=C_ToyBox or {}
+    local count=number(safe(api.GetNumFilteredToys))
+    if not count then return end
+    local rows,seen={},{}
+    for index=1,math.min(24,count) do
+        local key=number(safe(api.GetToyFromIndex,index))
+        if key and not seen[key] and flag(PlayerHasToy,key)==true then
+            rows[#rows+1]={itemId=key,owned=true}
+            seen[key]=true
+        end
+    end
+    if next(rows) then return rows end
+end
+
+-- Read only visible, discovered currency rows. A merchant cost or an item ID
+-- cannot supply a balance. Use the same ID and visibility checks for both adapters.
+function A.VisibleCurrencies(limit,project)
+    local api=C_CurrencyInfo or {}
+    local count=number(safe(api.GetCurrencyListSize),0)
+    if not count then return end
+    local balances,seen={},{}
+    for index=1,math.min(count,limit) do
+        local info=safe(api.GetCurrencyListInfo,index)
+        local key=number(safe(cell,info,"currencyID"))
+        if key and not seen[key] and flag(cell,info,"isHeader")==false and flag(cell,info,"discovered")==true then
+            local row=safe(project,info,key)
+            if row then balances[#balances+1]=row; seen[key]=true end
+        end
+    end
+    return balances
+end
+
+local function gameplay()
+    local client=publicRead(A.collectors.client)
+    if not client or not tonumber(client.build) or not number(tonumber(client.build)) then return end
+    if client.flavor=="Forever" and client.version~="1.60.1" then return end
+    local pvp=C_PvP or {}
+    local data={inGuild=flag(IsInGuild),pvpFlagged=flag(UnitIsPVP,"player"),regionId=number(safe(GetCurrentRegion)),
+        appearances=safe(appearanceRows),toys=safe(toyRows)}
+    local zone=safe(pvp.GetZonePVPInfo)
+    if type(zone)=="string" and #zone<=32 and zone:match("^[%a]+$") then data.zonePvpType=zone end
+    if client.flavor=="Retail" then
+        if A.RetailGameplay then pcall(A.RetailGameplay,data) end
+    else
+        local currencies=A.VisibleCurrencies(32,function(info,key)
+            local amount=number(safe(cell,info,"quantity"),0)
+            if amount then return {currencyId=key,quantity=amount} end
+        end)
+        if currencies and next(currencies) then data.currencies=currencies end
+    end
+    local key=client.flavor.."/"..client.version.."/"..client.build
+    if A.duelTimes and A.duelTimes.clientKey==key then
+        data.duelRequestedAt=A.duelTimes.duelRequestedAt
+        data.duelFinishedAt=A.duelTimes.duelFinishedAt
+    end
+    if not next(data) then return end
+    data.clientKey=key
+    data.observedAt=time()
+    return data
+end
 -- Read already loaded information only. No requests to refresh the instance list.
 A.collectors.activities=function()
     local calendar=C_DateAndTime or {}
@@ -255,8 +357,10 @@ A.collectors.activities=function()
         end
     end
     data.retail=publicRead(A.RetailActivities)
+    data.gameplay=publicRead(gameplay)
     if not next(data) then return nil,"unavailable","Activity information unavailable." end
-    return data,"partial","Loaded saved locks only. Missing rows cannot establish availability. Reset clocks require separate activity applicability."
+    return data,"partial","Partial loaded observations only. Missing rows cannot establish availability. Reset clocks require separate activity applicability.",
+        data.gameplay and data.gameplay.observedAt
 end
 
 local function source()

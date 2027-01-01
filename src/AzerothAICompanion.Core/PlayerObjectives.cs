@@ -224,6 +224,10 @@ public static class PlayerObjectives
                 }
                 continue;
             }
+            // A second goal can explicitly share an existing character objective. Keep a
+            // single evidence ledger and leave the owning definition and its source intact.
+            if (weightedProfile.Goals.Any(g => "weighted:" + g.Id == source.Id && g.ObjectiveId.Length > 0 &&
+                items.Any(o => o.Id == g.ObjectiveId && o.CharacterId == state.CharacterId && o.Definition.Scope == "character"))) continue;
             if (items.Count >= Capacity) continue;
             var id = "objective:" + NavigationNetworks.Fingerprint(state.CharacterId + ":" + source.Id)[..32].ToLowerInvariant();
             var title = Regex.Replace(source.Text, @"\s+", " ").Trim();

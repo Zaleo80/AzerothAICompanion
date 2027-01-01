@@ -101,10 +101,19 @@ A.collectors.talents = function()
     local talents = C_ClassTalents or {}
     local configId = talents.GetActiveConfigID and talents.GetActiveConfigID()
     local specialization = C_SpecializationInfo or {}
-    if not configId and specialization.GetActiveSpecGroup and specialization.GetCombatConfigIDForSpecGroup then
-        configId = specialization.GetCombatConfigIDForSpecGroup(specialization.GetActiveSpecGroup())
+    local inspected,index=pcall(function()
+        return specialization.GetActiveSpecGroup and specialization.GetActiveSpecGroup()
+    end)
+    local group
+    if inspected and not (issecretvalue and issecretvalue(index)) and type(index)=="number"
+        and index>0 and index%1==0 and index<=2147483647 then group=index end
+    if not configId and group and specialization.GetCombatConfigIDForSpecGroup then
+        configId = specialization.GetCombatConfigIDForSpecGroup(group)
     end
-    return observeTraits(configId),
+    local data=observeTraits(configId)
+    local ok,client=pcall(A.collectors.client)
+    if ok and client and client.flavor=="Forever" then data.activeSpecGroup=group end
+    return data,
         "partial", "Observed trait configuration only; unsupported talent systems remain unavailable."
 end
 

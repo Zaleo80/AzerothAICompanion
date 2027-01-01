@@ -4,6 +4,7 @@ namespace AzerothAICompanion.Bridge;
 
 internal static class HelpLinks
 {
+    internal const string Support = "https://github.com/Zaleo80/AzerothAICompanion/discussions/categories/help-support";
     internal const string Sponsors = "https://github.com/sponsors/Zaleo80";
     internal const string Feedback = "https://github.com/Zaleo80/AzerothAICompanion/issues/new?template=feedback.yml";
     internal const string BugReport = "https://github.com/Zaleo80/AzerothAICompanion/issues/new?template=bug.yml";

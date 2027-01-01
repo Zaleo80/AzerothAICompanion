@@ -223,8 +223,8 @@ public sealed class QuestBriefingTests
                     CharacterState? selected = null;
                     empty.FocusRequested += hero => selected = hero;
                     empty.Display(notes, [], state: assessed);
-                    var focus = Assert.Single(empty.ActivityActions);
-                    Assert.Equal("Choose a focus", focus.Title);
+                    Assert.Equal(new[] { "Gameplay domains", "Other" }, empty.ActivityActions.Select(a => a.Title));
+                    var focus = empty.ActivityActions.Last();
                     var view = (RichTextBox)empty.Controls.Find("QuestBriefing", true).Single();
                     Assert.Contains(SessionMenu.Prompt, view.Text);
                     Assert.DoesNotContain(notes.Quests, view.Text);
@@ -238,7 +238,7 @@ public sealed class QuestBriefingTests
                 var text = (RichTextBox)panels.Controls.Find("QuestBriefing", true).Single();
                 Assert.Contains(advice.SessionOpening, text.Text);
                 Assert.Contains("Walk to town.", text.Text);
-                Assert.Equal(3, panels.ActivityActions.Count);
+                Assert.Equal(4, panels.ActivityActions.Count);
                 var first = panels.ActivityActions[0];
                 var second = panels.ActivityActions[1];
                 Assert.NotEqual(first.RowIcon, second.RowIcon);

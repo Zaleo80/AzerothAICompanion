@@ -176,6 +176,7 @@ internal sealed class SelectionHistory
                 // for a planning task on the strength of a fast empty response.
                 var complete = links.ConcreteResult != false && !links.Unresolved &&
                     (task.Activity != "Advice" || (links.Reviewed.Count == StrategicOpportunities.Domains.Length &&
+                        links.Reviewed.ToHashSet(StringComparer.Ordinal).SetEquals(GameplayCatalog.ReviewKeys) &&
                         links.Steps > 0 && links.Steps == links.Accounted)) &&
                     (task.Activity != "Navigation" || links.Routed == links.TravelSteps);
                 var advice = task.Activity == "Advice";

@@ -142,6 +142,9 @@ internal sealed partial class BridgeWorker : BackgroundService
             foreach (var other in Characters.Values.Where(c => c.CharacterId != ObservationEngine.GeneralChat && c.Preferences.Playstyle is null))
                 Characters.TryRemove(new KeyValuePair<string,CharacterState>(other.CharacterId,other));
     }
+    // Session choices can change between stored observations and while a replacement plan is in flight.
+    internal List<CharacterState> AdviceCharacters() => Characters.Values.Select(engine.WithSessionFocus).ToList();
+    internal void ResetFocus(CharacterState state) => engine.ResetFocus(state);
     internal void FollowRecommendation(CharacterState state) => engine.FollowRecommendation(state);
     public ConcurrentDictionary<string, CharacterState> Characters { get; } = new();
     public string Status { get; private set; } = "Chat is available without WoW context. Configure sign-in in Settings.";

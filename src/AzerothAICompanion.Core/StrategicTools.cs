@@ -11,6 +11,7 @@ public sealed class StrategicToolSession
     private readonly long now;
     private int proposals;
     public List<GoalSuggestion> SetupSuggestions { get; } = [];
+    internal List<GameplayInterest> SetupInterests { get; } = [];
     public List<StrategyProposal> ObjectiveProposals { get; } = [];
     public PreferenceProposal? PreferenceProposal { get; private set; }
     public StrategicResponse? Development { get; private set; }
@@ -40,11 +41,21 @@ public sealed class StrategicToolSession
             ["inputSchema"]!["properties"]!["goals"]!;
         goals["minItems"] = 1;
         var goalSchema = goals["items"]!;
+        goalSchema["properties"]!["kind"]!["enum"] = JsonSerializer.SerializeToNode(GoalSuggestions.Kinds);
+        goalSchema["properties"]!["kind"]!["description"] =
+            "For a new dislike, prefer interests. For lower enjoyment outside its catalog use Avoidance with a short free-text title retaining the precise activity and conditions, timing Both, complementary false and a literal sourceQuote. Preserve existing avoidance titles. " +
+            "Only use Constraint for explicit hard limits. Never infer avoidance from omission. Only use a whole domain title if the preference covers it entirely. Examples of whole domains: " +
+            string.Join(", ", StrategicOpportunities.Domains);
         goalSchema["properties"]!["id"]!["minLength"] = 1;
         goalSchema["properties"]!["title"]!["minLength"] = 1;
         if (setup is not null)
         {
             var ids = GoalSuggestions.Current(setup.Draft.GoalPreferences).Select(item => item.Id).ToArray();
+            var schema = goals.Parent!.Parent!.AsObject();
+            schema["properties"]!["interests"] = GameplayInterests.Schema();
+            schema["required"]!.AsArray().Add("interests");
+            if (ids.Length == 0) goals["minItems"] = 0;
+            goals["description"] = "Review all existing intentions. For interests alone with no goals use []. Never turn an interest into an invented ambition.";
             var claims = goalSchema["properties"]!["equivalentIds"]!;
             claims["maxItems"] = ids.Length;
             if (ids.Length > 0) claims["items"]!["enum"] = JsonSerializer.SerializeToNode(ids);
@@ -55,6 +66,13 @@ public sealed class StrategicToolSession
         StrategicResponseFormat.ConstrainPreferences(preferences);
         goalSchema["properties"]!["timing"] = new JsonObject { ["type"] = "string",
             ["enum"] = JsonSerializer.SerializeToNode(GameplayProgression.Timings) };
+        goalSchema["properties"]!["goalType"] = new JsonObject
+        {
+            ["anyOf"] = new JsonArray(new JsonObject { ["type"] = "string", ["enum"] = JsonSerializer.SerializeToNode(GoalTypes.Values) },
+                new JsonObject { ["type"] = "null" }),
+            ["description"] = GoalTypes.Guidance + " Classify each weighted goal by intended outcome. Keep existing types. Use the description to specify the finish condition, recurring behaviour or lasting direction without inventing a metric or cadence. Use null for non-goals."
+        };
+        goalSchema["required"]!.AsArray().Add("goalType");
         goalSchema["required"]!.AsArray().Add("equivalentIds");
         definitions.Add(new JsonObject { ["type"] = "function", ["name"] = "strategy_propose_development",
             ["description"] = "Stage bounded sourced milestone, future capability, gear-retention and resource-reservation proposals. No active-plan replacement or acceptance. Final citations and search are validated on successful completion.",
@@ -101,14 +119,20 @@ public sealed class StrategicToolSession
         if (proposals >= 16) throw new ArgumentException("Strategic proposal limit reached.");
         if (tool == "strategy_propose_goals")
         {
-            Keys("goals"); if (request.CharacterSetup is not { } setup || args["goals"] is not JsonArray rows || rows.Count is < 1 or > 8
+            Keys("goals", "interests"); if (request.CharacterSetup is not { } setup || args["goals"] is not JsonArray rows || rows.Count > 8
                 || rows.Any(row => row is not JsonObject)) throw new ArgumentException("Goal extraction requires a private setup draft.");
+            var description = setup.Draft.Playstyle?.Describe() ?? "";
+            var interests = args["interests"] is JsonArray items ? GameplayInterests.Parse(items, description)
+                : args.ContainsKey("interests") ? throw new ArgumentException("Invalid interests.") : new List<GameplayInterest>();
+            if (rows.Count == 0 && (interests.Count == 0 || GoalSuggestions.Current(setup.Draft.GoalPreferences).Count > 0))
+                throw new ArgumentException("Review existing goals or provide explicit interests.");
+            _ = GameplayInterests.Merge(setup.Draft.GoalPreferences, [.. SetupInterests, .. interests], description);
             var values = new List<GoalSuggestion>();
             foreach (var row in rows.OfType<JsonObject>())
             {
                 string[] allowed = ["id", "title", "description", "kind", "scope", "sourceQuote", "reason", "complementary"];
                 if (row.Count < allowed.Length || allowed.Any(key => !row.ContainsKey(key))
-                    || row.Any(pair => !allowed.Contains(pair.Key) && pair.Key is not ("equivalentIds" or "timing"))
+                    || row.Any(pair => !allowed.Contains(pair.Key) && pair.Key is not ("equivalentIds" or "timing" or "goalType"))
                     || !row.ContainsKey("equivalentIds")) throw new ArgumentException();
                 var suggestion = row.Deserialize<GoalSuggestion>(Protocol.Json) ?? throw new ArgumentException();
                 if (suggestion.Scope != "character") throw new ArgumentException("Onboarding goals belong to the selected character.");
@@ -123,8 +147,8 @@ public sealed class StrategicToolSession
             }
             GoalSuggestions.Validate(values); GoalSuggestions.Validate(SetupSuggestions.Concat(values).ToList());
             GoalSuggestions.ValidateClaims(setup.Draft.GoalPreferences, SetupSuggestions.Concat(values).ToList(), complete: false);
-            SetupSuggestions.AddRange(values); proposals++;
-            return new { staged = values.Count, destination = "Private setup draft; nothing saved or selected" };
+            SetupSuggestions.AddRange(values); SetupInterests.AddRange(interests); proposals++;
+            return new { staged = values.Count, interests = interests.Count, destination = "Private setup draft; nothing saved or selected" };
         }
         if (tool == "strategy_propose_development")
         {
@@ -178,6 +202,8 @@ public sealed class StrategicToolSession
     {
         var profile = GoalPreferences.Effective(captured);
         return new { profile.Version, profile.Scope, profile.Companion, profile.Adaptation, profile.HardConstraints,
+            PreferToAvoid = ActivityPreferences.Resolve(captured, now),
+            GameplayInterests = AzerothAICompanion.Core.GameplayInterests.Context(captured, now, offset, limit),
             totalGoals = profile.Goals.Count, goals = profile.Goals.Skip(offset).Take(limit).ToList() };
     }
 }

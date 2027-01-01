@@ -107,7 +107,7 @@ internal sealed class LlmDebugForm : Form
         entries.EndUpdate();
         ShowEntry();
         summary.Text = models.Count == 0 ? "Model comparison starts with the next request. Opening Debug does not send one."
-            : $"Choose a model to see all {StrategicOpportunities.Domains.Length} domains. Based on retained local Debug entries since this feature was added. No extra requests.";
+            : $"Choose a model to see {GameplayCatalog.Domains.Count} gameplay domains and {GameplayCatalog.ReviewKeys.Count} independent checks. Uses retained local Debug entries. No extra requests.";
     }
 
     private void ShowEntry()

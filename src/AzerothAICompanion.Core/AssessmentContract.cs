@@ -70,7 +70,7 @@ internal static class AssessmentContract
             Keep damage, speed and DPS per weapon. Verify pairing, set effects and eligibility
             separately. Even optional swaps require level, class, learned proficiency and item
             checks against character and applicable public restrictions. If uncertain keep worn
-            gear and name consequential requirements to check. In sessionReview.Gear.playerAdvice
+            gear and name consequential requirements to check. In sessionReview.G07.Gear.playerAdvice
             give the best eligible swap, exact position and gain even outside this trip, or explain
             a consequential or goal-relevant keep decision against the specific alternative.
 
@@ -89,7 +89,8 @@ internal static class AssessmentContract
             then search live this turn for viable options. Verify and cite exact edition and applicable
             build. Skip excluded or established facts unless live verification is mandatory.
             Keep independent work. Reconcile high-value omissions in review with concrete constraints.
-            Use Model for proposals. Direct Observation requires exact observationSources ID, never
+            Use Research for gameplayEvidence.researchElements and Model for reasoning alone.
+            Direct Observation requires exact observationSources ID, never
             dataset or path. Windows adds hash and timestamp and derives stepCompletion.
             Check questAreas.observedStops against phase, objectives, readiness and goals.
             These unique hints are approximate. Query game_data_query pois for detail. For locally
@@ -402,6 +403,11 @@ internal static class AssessmentContract
             answer["nextSteps"]?.ToString() != "[itinerary]" &&
             !(answer["itinerary"] as JsonArray ?? []).OfType<JsonObject>().Any(a => a.ContainsKey("selectedOpportunity"))) return;
 
+        // Stored compact reviews predate the grouped wire contract. Never fill gaps in
+        // a current response by synthesizing decisions for previously absent keys.
+        var reviewKeys = schema["properties"]?["sessionReview"]?["properties"] is JsonObject reviewSpec &&
+            reviewSpec.Count == GameplayCatalog.LegacyKeys.Count && GameplayCatalog.LegacyKeys.All(reviewSpec.ContainsKey)
+            ? GameplayCatalog.LegacyKeys : GameplayCatalog.ReviewKeys;
         // The raw response retains each basis. Ranking consumes the same benefits
         // projection as earlier array-based responses.
         if (answer["sessionReview"] is JsonObject reviews && reviews.Any(pair => pair.Value is JsonObject or JsonValue))
@@ -414,7 +420,7 @@ internal static class AssessmentContract
             else if (!answer.ContainsKey("gearAdvice"))
                 answer["gearAdvice"] = "";
 
-            foreach (var domain in StrategicOpportunities.Domains)
+            foreach (var domain in reviewKeys)
             {
                 if (reviews[domain] is JsonValue excluded && excluded.ToString() == "Excluded")
                 {
@@ -444,8 +450,8 @@ internal static class AssessmentContract
                 reviews[domain] = benefits;
             }
         }
-        if (answer["sessionReview"] is not JsonObject domains || domains.Count != StrategicOpportunities.Domains.Length ||
-            !StrategicOpportunities.Domains.All(key => domains.ContainsKey(key) && domains[key] is null or JsonArray))
+        if (answer["sessionReview"] is not JsonObject domains || domains.Count != reviewKeys.Count ||
+            !reviewKeys.All(key => domains.ContainsKey(key) && domains[key] is null or JsonArray))
             throw new ProtocolException("The assessment must evaluate every gameplay domain.");
 
         var explicitlyEmpty = answer["itinerary"] is JsonArray { Count: 0 } && answer["nextSteps"]?.ToString() == "[clear]";

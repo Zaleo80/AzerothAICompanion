@@ -25,7 +25,7 @@ The Windows app includes the Collector. No separate download is needed. Visit th
 
 Version **0.10.1** moves overlapping pins away from routes and place names where space permits. Red arrows point to the source locations. Type `/ai` in the standalone Collector for Windows setup instructions. The starter guide covers ChatGPT sign-in, Collector installation and your first character.
 
-**You need an OpenAI ChatGPT account to use AzerothAICompanion. A Free or Go account works, though less capable models may give less accurate advice.** If you play regularly, you'll probably reach the Free plan's usage limit within 30 days.
+**AzerothAICompanion works with your existing ChatGPT account, including Free and Go.** With ChatGPT Plus or Pro, more capable models can help the companion plan further ahead and suggest a better order for quests, travel and other goals. Usage limits vary by plan.
 
 ## Inside the companion
 
@@ -51,10 +51,12 @@ Keep the executable in a writable folder and retain its original filename. Your 
 
 ## Plan a session
 
-1. **Choose your goals.** In **Character → Preferences**, describe what you enjoy. Try “I want to explore new zones, keep up with crafting and avoid long trips.” Review the suggested goals, adjust their balance and choose **Done**.
+1. **Choose your goals.** In **Character → Preferences**, describe what you want to achieve, what you enjoy and what you prefer to avoid. Try “I want to collect mounts. I love exploring, enjoy dungeons with friends and usually skip raids.” Review the goals and interests together. You can change an interest, adjust when it applies or remove it. **Balance** sets the priorities of your goals. Choose **Done** to save.
 2. **Pick your next step.** Read **Your next adventure** and use the checklist to track what you finish. Choose **Why this plan** to see how the advice fits your goals.
 3. **Find your way.** Check the map for destinations and travel connections. Open **View → POI layers** to choose which points of interest appear.
 4. **Ask a follow-up.** In Chat, try “I have 20 minutes. Which of these steps is nearby?” Press **Enter** to send or **Ctrl+Enter** for a new line. Asking a question leaves your plan in place.
+
+Choose a suggestion on the **Your next adventure** parchment, browse **Gameplay domains**, or select **Other** to write your own focus. To change direction, click your focus in the upper-right corner and choose **Reset focus**. The list returns on the parchment. Selecting a new focus updates your next steps while keeping your saved goals intact.
 
 ## Switch characters or games
 
@@ -80,6 +82,13 @@ For uneven monitors, try `/ai compact` for a 640 × 3 stripe at the top left. Us
 - [Report a bug](https://github.com/Zaleo80/AzerothAICompanion/issues/new?template=bug.yml) · [Follow progress](https://github.com/users/Zaleo80/projects/2)
 
 Discussions and issues are public. Keep personal details, character names, game files, logs and chat history private.
+
+For troubleshooting, select the affected character and open **Help → About → Anonymous support report**
+soon after the problem occurs. Describe what you did, what you expected and what happened instead.
+Review the summary, then copy it into a Help & Support discussion or attach the saved text file.
+It includes versions, context availability, relative ages, scheduling state and up to 20 recent AI stages
+for that character. Names, realms, identifiers, locations,
+chat and raw logs stay local. Nothing is posted automatically. Your GitHub username is visible when you post.
 
 ## For developers
 

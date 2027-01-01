@@ -43,28 +43,59 @@ public static class SessionMenu
             "Exploration" => ("Exploration and discovery", "Boat"),
             "Economy" => ("Gold and trading", "Coins"),
             "Collections" => ("Collections and unlocks", "Objective"),
+            "Lifestyle" => ("Lifestyle and creativity", "Hearthstone"),
+            "Events" => ("Events and special activities", "Tower"),
+            "Challenges" => ("Challenges and alternative playstyles", "Skull"),
+            "PvE" => ("Other PvE activities", "DungeonEntrance"),
             _ => (domain, "Portal")
         };
         return new(label, icon) { Domain = domain };
     }
 
-    public static List<AdventureChoice> Options(CharacterState state)
+    public static List<AdventureChoice> Options(CharacterState state) => Options(state, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+
+    internal static List<AdventureChoice> Options(CharacterState state, long now)
     {
         var profile = GameplayProgression.Planning(state);
+        var client = SqliteKnowledgeStore.ClientKey(state);
+        bool Compatible(AdventureChoice choice)
+        {
+            var work = choice.WorkId is null ? null : state.Strategy.Opportunities.FirstOrDefault(o => o.Id == choice.WorkId);
+            var id = choice.ElementId ?? work?.ElementId;
+            if (id is null) return true;
+            if (choice.Domain is null || !GameplayAssessment.Matches(choice.Domain, id, null)
+                || GameplayCoverage.Restricted(client, id, now)) return false;
+            if (work is null) return GameplayCoverage.Route(client, id) switch
+            {
+                GameplayRoute.PublicResearch => false,
+                GameplayRoute.PlayerIntent => id != "CommunityEvents" && client is not null &&
+                    (choice.GoalBenefits?.Any(b => profile.Goals.Any(g => g.Id == b.GoalId && !g.Rejected && g.Weight > 0)) == true
+                        || GameplaySignals.Intent(state, client, now).Any(s => s.ElementId == id && s.Kind == "Intent")),
+                _ => true
+            };
+            // Legacy model labels describe a topic, never renewed readiness. Time-bound
+            // research and its private anchors still have to be valid when the menu opens.
+            return work.Domain == choice.Domain && work.ElementId == id &&
+                (work.Source.Origin != "Research" || StrategicSources.Current(work.Source, state, now)) &&
+                GameplayEvidence.Objection(state, work, now) is null;
+        }
         bool Allowed(string domain) => StrategicOpportunities.Domains.Contains(domain) &&
             !AdviceCoverage.Excluded(profile, domain);
         if (state.Advice.SessionChoices is { Count: > 0 } saved)
         {
             bool Applicable(AdventureChoice choice) => !choice.Label.Equals("Other", StringComparison.OrdinalIgnoreCase)
+                && Compatible(choice)
                 && (choice.Domain is null || Allowed(choice.Domain))
                 && (choice.GoalBenefits is not { Count: > 0 } benefits ||
                     benefits.Any(b => profile.Goals.Any(g => g.Id == b.GoalId && g.Weight > 0 && !g.Rejected)));
             if (!Applicable(saved[0])) return [];
-            return saved.Where(Applicable).DistinctBy(c => c.Domain ?? c.Label).Take(3).ToList();
+            return saved.Where(Applicable).DistinctBy(c => c.WorkId ?? c.Label, StringComparer.OrdinalIgnoreCase)
+                .DistinctBy(c => c.Label, StringComparer.OrdinalIgnoreCase).Take(3).ToList();
         }
 
         // Older plans have no menu. Reuse their domain links, never old instructions or readiness.
-        var main = state.Strategy.Opportunities.Where(o => o.AdviceStep > 0 && Allowed(o.Domain))
+        var main = state.Strategy.Opportunities.Where(o => o.AdviceStep > 0 && Allowed(o.Domain)
+                && GameplayEvidence.Objection(state, o, now) is null)
             .OrderBy(o => o.AdviceStep).FirstOrDefault();
         if (main is null) return [];
         var result = new List<AdventureChoice> { Topic(main.Domain) };

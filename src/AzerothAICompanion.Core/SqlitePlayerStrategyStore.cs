@@ -55,9 +55,7 @@ public sealed partial class SqliteCharacterStore
         write.Parameters.AddWithValue("$next", profile.Version); write.Parameters.AddWithValue("$expected", expectedVersion); write.Parameters.AddWithValue("$id", profile.Id);
         write.Parameters.AddWithValue("$state", JsonSerializer.Serialize(profile, Protocol.Json));
         if (await write.ExecuteNonQueryAsync(token) != 1) throw new ProtocolException("The shared profile changed. Reopen before saving.");
-        using var character = connection.CreateCommand(); character.Transaction = transaction;
-        character.CommandText = "INSERT INTO characters(id,state) VALUES($id,$state) ON CONFLICT(id) DO UPDATE SET state=$state";
-        character.Parameters.AddWithValue("$id", state.CharacterId); character.Parameters.AddWithValue("$state", JsonSerializer.Serialize(state, Protocol.Json));
-        await character.ExecuteNonQueryAsync(token); await transaction.CommitAsync(token);
+        await WriteCharacterAsync(connection, transaction, state, token);
+        await transaction.CommitAsync(token);
     }
 }

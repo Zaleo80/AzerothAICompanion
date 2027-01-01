@@ -567,8 +567,14 @@ function A.Collect(requested)
     local signatures = A.Object()
     local changed = false
     for name, section in pairs(sections) do
+        local facts=section.data
+        if name=="activities" and facts and facts.gameplay and (not requested or requested[name]) then
+            -- Re-observing identical facts must not increment the semantic revision.
+            facts=A.Copy(facts)
+            facts.gameplay.observedAt=nil
+        end
         signatures[name] = requested and not requested[name] and A.state.localSignatures and A.state.localSignatures[name]
-            or A.Json.encode({ status = section.status, data = section.data, diagnostic = section.diagnostic })
+            or A.Json.encode({ status = section.status, data = facts, diagnostic = section.diagnostic })
         if not A.state.localSignatures or A.state.localSignatures[name] ~= signatures[name] then changed = true end
     end
     if changed then A.state.version = (A.state.version or 0) + 1 end

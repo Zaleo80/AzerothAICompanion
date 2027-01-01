@@ -234,6 +234,27 @@ public sealed class PhaseOneIntegrationTests
         _ = tools.Invoke("strategy_propose_goals", args); Assert.Equal("Suggested", tools.SetupSuggestions[1].Origin); Assert.Equal("Proposed", tools.SetupSuggestions[1].Status);
     }
     [Fact]
+    public async Task InterestsAloneStayInTheDraftUntilDoneAndRejectAStaleSave()
+    {
+        var state = State();
+        var store = new Store(state);
+        var draft = state.Preferences with { Playstyle = new(Goals: "I enjoy exploration") { UnifiedDescription = true } };
+        var advisor = new Advisor { Result = new("Done", [], "fake") { SetupInterests = [new("G02", 2, "I enjoy exploration")] } };
+        var engine = new ObservationEngine(store, advisor, new Clock());
+        var receipt = await engine.AskAsync(state.CharacterId, "Analyse", null, false, default, chat: true, setup: new(draft));
+        Assert.Empty(store.State.Preferences.GoalPreferences.Interests);
+        var profile = GoalSuggestions.Select(receipt.SetupDraft!.GoalPreferences, [], draft.Playstyle.Goals);
+        Assert.Empty(profile.Goals);
+        Assert.Equal(2, Assert.Single(profile.Interests).Weight);
+        var selected = receipt.SetupDraft with { GoalPreferences = profile };
+        await engine.SavePreferencesAsync(state.CharacterId, selected, default);
+        Assert.Equal(1, advisor.Calls);
+        Assert.Equal(2, GameplayInterests.Fit(store.State, 1000, "G02"));
+        await Assert.ThrowsAsync<ProtocolException>(() => engine.SavePreferencesAsync(state.CharacterId, draft, default));
+        Assert.Equal(2, GameplayInterests.Fit(store.State, 1000, "G02"));
+    }
+
+    [Fact]
     public async Task AutomaticSetupAnalysisCannotRewriteProseOrPersistGoalsBeforeFinalSave()
     {
         var state = State(); var store = new Store(state);

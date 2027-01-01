@@ -251,23 +251,126 @@ A.collectors.renown = function()
 end
 
 A.collectors.currencies = function()
-    local api = C_CurrencyInfo or {}
-    local count = scalar(read(api.GetCurrencyListSize))
-    local balances
-    if type(count) == "number" and count >= 0 and count % 1 == 0 then
-        balances = {}
-        for i = 1, math.min(count, 160) do
-            local info = read(api.GetCurrencyListInfo, i)
-            local key = field(info, "currencyID")
-            if id(key) and field(info,"isHeader") == false and field(info,"discovered") == true then
-                balances[#balances+1] = selectFields(info, {"currencyID","name","quantity","maxQuantity",
-                    "quantityEarnedThisWeek","maxWeeklyQuantity","isAccountWide","isAccountTransferable","useTotalEarnedForMaxQty","totalEarned"})
-            end
-        end
-    end
+    local balances=A.VisibleCurrencies(160,function(info)
+        return selectFields(info, {"currencyID","name","quantity","maxQuantity",
+            "quantityEarnedThisWeek","maxWeeklyQuantity","isAccountWide","isAccountTransferable","useTotalEarnedForMaxQty","totalEarned"})
+    end)
     return partial({balances=balances}, "Visible currencies only. Collapsed rows are unknown. Transferable balances are not pooled.")
 end
 
+local function boolean(fn,...)
+    local value=read(fn,...)
+    if type(value)=="boolean" then return value end
+end
+local function whole(value)
+    if type(value)=="number" and value>=0 and value<=2147483647 and value%1==0 then return value end
+end
+local function instance()
+    return select(8,GetInstanceInfo())
+end
+
+-- Read the current instance at the event itself. Never join a new match to an
+-- earlier result by name, bracket, elapsed time or the last cached observation.
+function A.RetailMatch(ending)
+    local api=C_PvP or {}
+    local active=boolean(api.IsMatchActive)
+    if ending then
+        if boolean(api.IsMatchComplete)~=true then return end
+    elseif active~=true then return end
+    local match={active=active,battleground=boolean(api.IsBattleground),
+        ratedArena=boolean(api.IsRatedArena),ratedBattleground=boolean(api.IsRatedBattleground),
+        soloRbg=boolean(api.IsRatedSoloRBG),soloShuffle=boolean(api.IsRatedSoloShuffle)}
+    if not (match.battleground or match.ratedArena or match.ratedBattleground or match.soloRbg or match.soloShuffle) then return end
+    if (match.ratedArena or match.soloShuffle) and (match.battleground or match.ratedBattleground or match.soloRbg) then return end
+    local instanceId=read(instance)
+    local bracket=read(api.GetActiveMatchBracket)
+    local season=read(GetCurrentArenaSeason)
+    if id(instanceId) then match.instanceId=instanceId end
+    if id(bracket) then match.bracket=bracket end
+    if id(season) then match.seasonId=season end
+    if match.instanceId or match.bracket then return match end
+end
+
+-- Bracket names and indices from 12.1.7 Blizzard_FrameXMLBase/Constants.lua.
+-- Use the current personal rating only. Historic and weekly bests are unrelated.
+local modes={[1]="2v2",[2]="3v3",[4]="RatedBattleground",[7]="SoloShuffle",[9]="BattlegroundBlitz"}
+local function ratings()
+    local season=read(GetCurrentArenaSeason)
+    if not id(season) then return end
+    local list=rows(CONQUEST_BRACKET_INDEXES,8,function(bracket)
+        if not id(bracket) or not modes[bracket] then return end
+        local rating=whole(read(GetPersonalRatedInfo,bracket))
+        if rating then return {seasonId=season,bracket=bracket,rating=rating,mode=modes[bracket]} end
+    end)
+    if list and next(list) then return list end
+end
+
+local function criterion(key,index)
+    local _,_,rawDone,_,_,_,_,_,_,rawId=GetAchievementCriteriaInfo(key,index)
+    local done,criterionId=scalar(rawDone),scalar(rawId)
+    if id(criterionId) and type(done)=="boolean" then return {id=criterionId,completed=done} end
+end
+local function achievement(key)
+    if not id(key) then return end
+    local returned,_,_,rawCompleted,_,_,_,_,_,_,_,guild,rawPersonal=GetAchievementInfo(key)
+    if scalar(returned)~=key or scalar(guild)~=false then return end
+    local completed,personal=scalar(rawCompleted),scalar(rawPersonal)
+    if type(completed)~="boolean" or personal==true and not completed then return end
+    local row={id=key,completed=completed}
+    if type(personal)=="boolean" then row.earnedByMe=personal end
+    local count=whole(read(GetAchievementNumCriteria,key))
+    if count then
+        local criteria={}
+        for i=1,math.min(count,6) do
+            local item=read(criterion,key,i)
+            if item then criteria[#criteria+1]=item end
+        end
+        if next(criteria) then row.criteria=criteria end
+    end
+    return row
+end
+local function trackedAchievements()
+    local kind=Enum and Enum.ContentTrackingType and Enum.ContentTrackingType.Achievement
+    if not kind then return end
+    local tracking=C_ContentTracking or {}
+    local list=rows(read(tracking.GetTrackedIDs,kind),6,achievement)
+    if list and next(list) then return list end
+end
+
+-- Loaded crafter view only. Reagents describe the observed order, never the
+-- full recipe, spendable inventory, a buyer identity or a guaranteed payout.
+local function suppliedReagent(entry)
+    local info=read(get,entry,"reagentInfo")
+    local item=field(read(get,info,"reagent"),"itemID")
+    local count=field(info,"quantity")
+    if id(item) and id(count) then return {itemId=item,quantity=count,source=whole(field(entry,"source"))} end
+end
+local function craftingOrders()
+    if not A.crafterOpen then return end
+    local api=C_CraftingOrders or {}
+    local list=rows(read(api.GetCrafterOrders),5,function(info)
+        local kind=whole(field(info,"orderType"))
+        local spell=field(info,"spellID")
+        local expiry=field(info,"expirationTime")
+        if not kind or not id(spell) or not id(expiry) or expiry<=time() then return end
+        local row={orderType=kind,spellId=spell,expiresAt=expiry,minQuality=whole(field(info,"minQuality")),
+            orderState=whole(field(info,"orderState"))}
+        local reagents=rows(read(get,info,"reagents"),6,suppliedReagent)
+        if reagents and next(reagents) then row.reagents=reagents end
+        return row
+    end)
+    if list and next(list) then return list end
+end
+function A.RetailGameplay(data)
+    local pvp=C_PvP or {}
+    local pets=C_PetBattles or {}
+    data.warModeActive=boolean(pvp.IsWarModeActive)
+    data.petBattle=boolean(pets.IsInBattle)
+    data.match=read(A.RetailMatch,false)
+    data.ratings=read(ratings)
+    data.achievements=read(trackedAchievements)
+    data.orders=read(craftingOrders)
+end
 function A.RetailActivities()
     local season, perks = C_SeasonInfo or {}, C_PerksActivities or {}
     local data = { displaySeasonID=scalar(read(season.GetCurrentDisplaySeasonID)),
@@ -394,6 +497,9 @@ end
 
 -- These notifications invalidate only their observations. They never enter the gameplay journal.
 A.retailEvents = {
+    CRAFTINGORDERS_SHOW_CRAFTER={"activities"},CRAFTINGORDERS_HIDE_CRAFTER={"activities"},
+    CRAFTINGORDERS_UPDATE_ORDER_COUNT={"activities"},PVP_MATCH_ACTIVE={"activities"},
+    PVP_MATCH_INACTIVE={"activities"},PVP_RATED_STATS_UPDATE={"activities"},WAR_MODE_STATUS_UPDATE={"activities"},
     PLAYER_CAN_GLIDE_CHANGED={"travel"},
     PERKS_ACTIVITIES_UPDATED={"activities"}, PERKS_ACTIVITIES_TRACKED_UPDATED={"activities"},
     PERKS_ACTIVITIES_TRACKED_LIST_CHANGED={"activities"}, PERKS_ACTIVITY_COMPLETED={"activities"},

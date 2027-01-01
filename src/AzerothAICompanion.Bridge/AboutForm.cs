@@ -5,7 +5,8 @@ namespace AzerothAICompanion.Bridge;
 internal sealed class AboutForm : Form
 {
     internal bool UpdatesRequested { get; private set; }
-    internal AboutForm(Action<string>? openBrowser = null)
+    internal AboutForm(Action<string>? openBrowser = null, Func<CharacterState?>? selectedCharacter = null,
+        SqliteLlmDebugStore? history = null)
     {
         Text = "About AzerothAICompanion";
         Size = new(760, 760);
@@ -58,6 +59,13 @@ internal sealed class AboutForm : Form
             : "Local-only build. AI requests are unavailable because this package has no intelligence engine.");
         var updates=new Button {Name="OpenComponentUpdates",Text="External updates…",AutoSize=true,Margin=new(3,8,3,8)};
         updates.Click+=(_,_)=>{UpdatesRequested=true;Close();};content.Controls.Add(updates);
+        var support = new Button { Name = "OpenSupportReport", Text = "Anonymous support report…", AutoSize = true };
+        support.Click += async (_, _) =>
+        {
+            using var report = new SupportReportForm(selectedCharacter?.Invoke(), openBrowser, history: history);
+            await report.ShowInsideAsync(this);
+        };
+        content.Controls.Add(support);
         Paragraph("Game observations and reference sources", true);
         Paragraph("Blizzard Entertainment — World of Warcraft, original map artwork and supported in-game APIs, including C_QuestLog for quest objectives and progress.");
         Link("Blizzard Entertainment — World of Warcraft", "https://worldofwarcraft.blizzard.com/");

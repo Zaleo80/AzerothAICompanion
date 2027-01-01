@@ -11,6 +11,7 @@ internal sealed class AdviceView : UserControl
     internal event Action<string, bool>? AdviceMuteChanged;
     internal event Action? NewAdviceSound;
     internal event Action<CharacterState>? RecommendationChosen;
+    internal event Action<CharacterState>? FocusReset;
 
     internal void SetAdviceMuted(bool muted)
     {
@@ -497,6 +498,7 @@ internal sealed class AdviceView : UserControl
         }
         Task UpdateAdviceAsync() => SubmitAsync(ConversationHistory.UpdateAdviceQuestion);
         panels.RecommendationChosen += state => RecommendationChosen?.Invoke(state);
+        panels.FocusReset += state => FocusReset?.Invoke(state);
         panels.ActivityRequested += async (id, request) =>
         {
             if (id != selected || !reloadAdvice.Enabled) return;
@@ -506,7 +508,7 @@ internal sealed class AdviceView : UserControl
         panels.FocusRequested += async state =>
         {
             if (state.CharacterId != selected || !reloadAdvice.Enabled) return;
-            using var dialog = new SessionFocusDialog(null);
+            using var dialog = new SessionFocusDialog(null, "What else would you like to focus on?");
             if (await dialog.ShowInsideAsync(this) == DialogResult.OK && selected == state.CharacterId && reloadAdvice.Enabled)
             {
                 panels.HideSessionMenu(selected);
@@ -903,6 +905,7 @@ internal sealed class AdviceView : UserControl
             update.Enabled = canRequest && !Busy(AdviceWorkKind.Advice);
             canResearch = canRequest && !Busy(AdviceWorkKind.Navigation);
             reloadAdvice.Enabled = update.Enabled;
+            panels.EnableFocusChanges(update.Enabled);
             researchNavigation.Enabled = canResearch && navigationPlan?.LocalOnly != true
                 && selected == navigationCharacter;
             if (updateAction is not null) updateAction.Enabled = update.Enabled;

@@ -9,7 +9,9 @@ internal static class AdviceCoverage
     // Match only the existing whole-domain preference format. The model interprets
     // free text, exceptions and combined constraints in the captured player context.
     internal static bool Excluded(GoalPreferenceProfile profile, string domain) =>
-        profile.HardConstraints.Any(rule => rule.Trim().TrimEnd('.').Equals("Avoid " + domain, StringComparison.OrdinalIgnoreCase));
+        profile.HardConstraints.Any(rule =>
+            rule.Trim().TrimEnd('.').Equals("Avoid " + domain, StringComparison.OrdinalIgnoreCase) ||
+            GameplayCatalog.DomainFor(domain) == "G04" && rule.Trim().TrimEnd('.').Equals("Avoid PvE", StringComparison.OrdinalIgnoreCase));
 
     internal static void Bind(JsonObject fields, JsonObject definitions, JsonObject domains,
         string[] goals, GoalPreferenceProfile profile)
@@ -312,7 +314,7 @@ internal static class AdviceCoverage
         payload.Remove("persistentPlan");
         if (payload["priorResearch"] is JsonObject prior) prior.Remove("previousDecisionsToReconsider");
         if (payload["strategicContext"] is JsonObject strategy)
-            foreach (var key in new[] { "opportunities", "ranking", "recommendations", "plan" }) strategy.Remove(key);
+            foreach (var key in new[] { "opportunities", "ranking", "gameplayCandidates", "recommendations", "plan" }) strategy.Remove(key);
         if (payload["questPlanning"]?["quests"] is JsonArray quests)
         {
             var work = quests.OfType<JsonObject>().Where(q => q["failed"]?.ToString() != "true");
@@ -756,6 +758,7 @@ internal static class AdviceCoverage
             answer["itinerary"] is not JsonArray actions || !checks.ContainsKey("continuation")) return [];
         var profile = GameplayProgression.Planning(state);
         var selected = SelectedDomains(actions);
+        var avoided = ActivityPreferences.Resolve(state, checkpointAt ?? state.ImportedAt).Select(p => p.Domain).ToHashSet();
         if (selected.Any(domain => Excluded(profile, domain)))
             throw new ProtocolException("A selected activity is excluded.");
         reviewExclusions = selected.Where(domain => review[domain] is JsonValue value &&
@@ -780,6 +783,8 @@ internal static class AdviceCoverage
             if (Excluded(profile, domain) || review[domain] is JsonValue skip && skip.ToString() == "Excluded")
                 continue;
             if (review[domain] is not JsonObject row) continue; // Structural validation belongs to Expand.
+            // A useful optional tip need not become a scheduled stop or trigger a correction.
+            if (avoided.Contains(domain) && !selected.Contains(domain)) continue;
             var decision = row["decision"]?.ToString();
             var question = decision == "PublicGap" || decision == "Inconclusive" &&
                 (!searched || row["decisionSource"]?.ToString() != "-1");

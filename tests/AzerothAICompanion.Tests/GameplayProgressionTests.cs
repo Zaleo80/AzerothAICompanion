@@ -79,6 +79,49 @@ public sealed class GameplayProgressionTests
     }
 
     [Theory]
+    [InlineData("Achievement", false)]
+    [InlineData("Habit", true)]
+    [InlineData("Aspiration", true)]
+    public void CompletingOneObjectiveRespectsGoalTypeAndKeepsEvidence(string type, bool continues)
+    {
+        var goal = new WeightedGoal("aim", "My chosen outcome", 10000, Locked: true) { GoalType = type };
+        var state = PlayerObjectives.Reconcile(State() with { Preferences = new() { GoalPreferences = new() { Goals = [goal] } } }, 1000);
+        var id = Assert.Single(state.Objectives.Items).Id;
+        state = PlayerObjectives.Apply(state, new("Accept", id), 1001);
+        state = PlayerObjectives.Apply(state, new("Complete", id), 1002);
+        state = JsonSerializer.Deserialize<CharacterState>(JsonSerializer.Serialize(state, Protocol.Json), Protocol.Json)!;
+        Assert.Equal(continues ? 1 : 0, GameplayProgression.Planning(state).Goals.Count);
+        Assert.Equal(continues ? 1 : 0, StrategicPlanning.Capture(state, 1002).Intentions.Count);
+        Assert.Equal(ObjectiveStatus.Completed, Assert.Single(state.Objectives.Items).Status);
+        Assert.Equal(goal, Assert.Single(state.Preferences.GoalPreferences.Goals));
+        var context = CompactAdviceContext.Strategy(state, 1002)["preferences"]!;
+        Assert.Equal(type, context["goals"]![0]!["goalType"]!.ToString());
+        if (continues) Assert.Equal("", context["goals"]![0]!["objectiveId"]!.ToString());
+        if (type != "Habit") return;
+        Assert.Equal(1, Assert.Single(GameplayProgression.Balance(state)).RecordedOccurrences);
+        state = PlayerObjectives.Apply(state, new("Reopen", id), 1003);
+        Assert.Equal(1, Assert.Single(GameplayProgression.Balance(state)).RecordedOccurrences);
+        state = PlayerObjectives.Apply(state, new("Complete", id), 1004);
+        var progress = Assert.Single(GameplayProgression.Balance(state));
+        Assert.Equal(2, progress.RecordedOccurrences);
+        Assert.Equal(1004, progress.LastOccurrenceAt);
+    }
+
+    [Fact]
+    public void ReconciliationKeepsThePlayersGoalTypeAndSeparateMeanings()
+    {
+        var profile = new GoalPreferenceProfile { Goals = [
+            new("one", "Practice", 5000) { GoalType = "Habit" },
+            new("two", "Practice", 5000) { GoalType = "Achievement" }] };
+        var current = GoalSuggestions.Current(profile);
+        Assert.Throws<ProtocolException>(() => GoalSuggestions.Reconcile(profile, [current[0] with { EquivalentIds = ["one", "two"] }]));
+        Assert.Throws<ProtocolException>(() => GoalSuggestions.Validate([current[0] with { GoalType = "Guess" }]));
+        var result = GoalSuggestions.Reconcile(profile, current.Select(s => s with { GoalType = null }).ToList());
+        Assert.Equal(new[] { "Habit", "Achievement" }, result.Goals.Select(g => g.GoalType));
+        Assert.Equal(10000, result.Goals.Sum(g => g.Weight));
+    }
+
+    [Theory]
     [InlineData("Level","","character","{\"level\":60}",60)]
     [InlineData("MaximumLevel","","character","{\"level\":60,\"maximumLevel\":60}",1)]
     [InlineData("Gold","","character","{\"moneyCopper\":900}",900)]
