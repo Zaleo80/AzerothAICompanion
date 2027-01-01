@@ -1,3 +1,16 @@
+const preview = document.querySelector('#walkthrough .frame');
+preview?.addEventListener('click', event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  const player = document.createElement('iframe');
+  player.title = 'AzerothAICompanion walkthrough in Westfall';
+  player.allow = 'autoplay; fullscreen; picture-in-picture';
+  player.referrerPolicy = 'strict-origin-when-cross-origin';
+  player.src = 'https://www.youtube-nocookie.com/embed/wcpQIImhqv4?autoplay=1';
+  preview.replaceWith(player);
+  player.focus();
+});
+
 const shots = [...document.querySelectorAll('.shot')];
 const modal = document.querySelector('dialog');
 const gallery = document.querySelector('.shots');
