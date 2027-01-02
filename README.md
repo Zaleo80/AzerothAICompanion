@@ -9,6 +9,12 @@
 
 AzerothAICompanion is a Windows companion for World of Warcraft. Tell it how you like to play, then use the advice and map together to decide what to do next.
 
+**[Combat safeguards, data flow and Blizzard’s rules](https://azerothaicompanion.com/trust.html)** · [Inspect the release code](https://azerothaicompanion.com/trust.html#review) · [Technical discussion](https://github.com/Zaleo80/AzerothAICompanion/discussions/6)
+
+No real-time combat decisions. No gameplay automation. No external commands or messages into WoW.
+
+In 0.10.1, the Collector can still display data during combat and flags combat lockdown for Windows. The mandatory pause for both display modes is planned for **0.10.2** on Forever and Retail. Blizzard has not confirmed that external decoding of the display is permitted.
+
 **[Watch the 79-second walkthrough on YouTube](https://youtu.be/wcpQIImhqv4)** · See how a paladin with twenty minutes to play gets a three-step plan and follows the route from Sentinel Hill to The Deadmines.
 
 [![World of Warcraft on the left and AzerothAICompanion showing advice and a route through Westfall on the right](website/assets/westfall-video.jpg)](https://youtu.be/wcpQIImhqv4)
