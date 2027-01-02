@@ -57,6 +57,16 @@ try {
             throw 'A synthetic native worker disclosure was accepted.'
         }
     }
+    # A runtime identifier copied into a different image grants no exemption.
+    'Variable' | Set-Content $list
+    [IO.File]::WriteAllText($sample,(' ' * 1354006 + 'RhNewVariableSizeObject'))
+    try { & $scan -IntelligencePath $sample -PrivateList $list }
+    catch {
+        if ($_.Exception.Message -ne 'Publication blocked by private content in the native worker.') { throw }
+        $copyBlocked=$true
+    }
+    if (!$copyBlocked) { throw 'A copied runtime identifier was accepted.' }
+    'Samplehero' | Set-Content $list
     try { & $scan -IntelligencePath $sample -PrivateList (Join-Path $root 'missing.txt') }
     catch {
         if ($_.Exception.Message -ne 'Private publication list missing or empty.') { throw }

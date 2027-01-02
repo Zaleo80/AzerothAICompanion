@@ -103,6 +103,19 @@ if ($IntelligencePath) {
         throw 'Invalid native worker input for publication.'
     }
     $bytes=[IO.File]::ReadAllBytes($item.FullName)
+    # Reviewed .NET runtime identifiers in the published 0.10.1 image only.
+    # Offsets refer to the UTF-8 decoded string, never to either wide view.
+    $runtimeSymbols=@{}
+    if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)) -eq
+        '21F465178B0CA619BE49BDFDCED47C87E6433CF8E7BA3DEA7C1E0CE8BC3F79DD') {
+        $runtimeSymbols=@{
+            1339774='InitializeOpenStaticThunk'
+            1354006='RhNewVariableSizeObject'
+            1377840='GetSizeofEEType'
+            1515176='IsSizeOptimized'
+            1884918='SIZEOF'
+        }
+    }
     # Native runtime symbol names can contain @ and long dotted identifiers.
     $identity=[regex]::new((
         'github(?:usercontent)?\.com|[a-z]:[\\/][^\\/\s\0]+[\\/]|/(users|home)/|\.pdb\b' +
@@ -117,8 +130,21 @@ if ($IntelligencePath) {
         }
         # Native length prefixes and adjacent strings need not be word boundaries.
         foreach ($term in $nativeTerms) {
-            if ($text.Contains($term,[StringComparison]::OrdinalIgnoreCase)) {
-                throw 'Publication blocked by private content in the native worker.'
+            $start=0
+            while (($hit=$text.IndexOf($term,$start,[StringComparison]::OrdinalIgnoreCase)) -ge 0) {
+                $reviewed=$false
+                if ($offset -eq -1) {
+                    foreach ($index in $runtimeSymbols.Keys) {
+                        $symbol=$runtimeSymbols[$index]
+                        if ($hit -gt $index -and $hit+$term.Length -lt $index+$symbol.Length -and
+                            $text.Substring($index,$symbol.Length) -ceq $symbol) {
+                            $reviewed=$true
+                            break
+                        }
+                    }
+                }
+                if (!$reviewed) { throw 'Publication blocked by private content in the native worker.' }
+                $start=$hit+1
             }
         }
     }

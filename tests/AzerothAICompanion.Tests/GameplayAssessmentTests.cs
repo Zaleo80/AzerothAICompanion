@@ -6,6 +6,50 @@ namespace AzerothAICompanion.Tests;
 
 public sealed class GameplayAssessmentTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WorkUsesOneEditionBoundCatalogSelection(bool retail)
+    {
+        var state = RetailTests.State(retail);
+        var schema = Schema(state, 1000);
+        var choices = schema["$defs"]!["gameplayWork"]!["enum"]!.AsArray()
+            .Select(v => v!.GetValue<string>()).ToArray();
+        Assert.Equal(retail, choices.Contains("Housing/DecorateHouse"));
+        Assert.DoesNotContain("Specializations/ChooseTalent", choices);
+        Assert.Contains("Talents/ChooseTalent", choices);
+        var fields = schema["$defs"]!["selected"]!["properties"]!.AsObject();
+        Assert.False(fields.ContainsKey("domain"));
+        Assert.Equal("#/$defs/gameplayWork", fields["gameplay"]!["$ref"]!.ToString());
+        var answer = Review(schema);
+        answer["itinerary"] = JsonNode.Parse("""
+            [{"selectedOpportunity":{"gameplay":"Talents/ChooseTalent","contributions":[{"goalId":"practice","value":70}]},
+              "supportingOpportunities":[{"gameplay":"Quests/TurnInQuest"}]}]
+            """);
+        answer["strategy"] = JsonNode.Parse("""{"opportunities":[{"gameplay":"Specializations"}]}""");
+        answer["sessionChoices"] = JsonNode.Parse("""[{"gameplay":"Talents/ChooseTalent"}]""");
+        var forged = answer.DeepClone().AsObject();
+        forged["itinerary"]![0]!["selectedOpportunity"]!["domain"] = "Talents";
+        Assert.Throws<ProtocolException>(() => GameplayAssessment.Unpack(forged, schema));
+        foreach (var invalid in new[] { "Specializations/ChooseTalent", "unknown", retail ? "SupplyCrates" : "Housing" })
+        {
+            var bad = answer.DeepClone().AsObject();
+            bad["itinerary"]![0]!["selectedOpportunity"]!["gameplay"] = invalid;
+            var error = Assert.Throws<ProtocolException>(() => GameplayAssessment.Unpack(bad, schema));
+            Assert.Contains("itinerary[0].selectedOpportunity.gameplay", error.Message);
+        }
+        GameplayAssessment.Unpack(answer, schema);
+        var action = answer["itinerary"]![0]!;
+        var selected = action["selectedOpportunity"]!;
+        Assert.Equal("Talents", selected["domain"]!.ToString());
+        Assert.Equal("Talents", selected["elementId"]!.ToString());
+        Assert.Equal("ChooseTalent", selected["activityId"]!.ToString());
+        Assert.Equal("practice", selected["contributions"]![0]!["goalId"]!.ToString());
+        Assert.Equal("TurnInQuest", action["supportingOpportunities"]![0]!["activityId"]!.ToString());
+        Assert.Equal("CharacterDevelopment", answer["strategy"]!["opportunities"]![0]!["domain"]!.ToString());
+        Assert.Equal("Talents", answer["sessionChoices"]![0]!["elementId"]!.ToString());
+    }
+
     private static JsonObject Schema(CharacterState state, long now)
     {
         var schema = AdviceFormat.Schema(false);

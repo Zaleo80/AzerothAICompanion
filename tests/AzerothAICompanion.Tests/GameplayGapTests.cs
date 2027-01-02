@@ -81,6 +81,21 @@ public sealed class GameplayGapTests
         Assert.Equal(pending, rows.Count(r => r.Verification == "Unverified"));
         var actual = rows.Where(r => r.Route != GameplayRoute.Standard).Select(r => r.FixtureId).Order();
         Assert.Equal(Audit().Select(a => (string)a[0]).Where(f => f.StartsWith(client + "/", StringComparison.Ordinal)).Order(), actual);
+
+        var state = State(retail);
+        var schema = AdviceFormat.Schema(false);
+        AdviceFormat.ConstrainAssessment(schema, state, StrategicPlanning.Capture(state, Now));
+        GameplayAssessment.Bind(schema, state, Now, new());
+        var choices = schema["$defs"]!["gameplayWork"]!["enum"]!.AsArray()
+            .Select(v => v!.GetValue<string>()).ToArray();
+        Assert.Distinct(choices);
+        foreach (var row in rows)
+        {
+            var selectable = row.Availability is not ("Unavailable" or "OnHold" or "Planned");
+            Assert.Equal(selectable, choices.Contains(row.ElementId));
+            foreach (var activity in row.Activities)
+                Assert.Equal(selectable, choices.Contains($"{row.ElementId}/{activity.Id}"));
+        }
     }
 
     [Theory]
